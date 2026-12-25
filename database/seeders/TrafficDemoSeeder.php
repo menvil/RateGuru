@@ -24,6 +24,7 @@ use App\Models\TrafficSpendDay;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
@@ -92,7 +93,7 @@ final class TrafficDemoSeeder extends Seeder
 
         foreach (['popads' => 'PopAds main', 'exoclick' => 'ExoClick tests'] as $key => $name) {
             $preset = $catalog->find($key);
-            $draft = SourceDefaults::forPreset($key, $preset, $catalog->connector($preset['connector'] ?? null) !== null, TrafficSource::query()->pluck('link_key')->all());
+            $draft = SourceDefaults::forPreset($key, $preset, app(ConnectorRegistry::class)->blockLevelsOfPreset($preset), TrafficSource::query()->pluck('link_key')->all());
             $draft['source']['spend_mode'] = 'click_cost';
             $sources[$key] = $save->handle($admin, null, [...$draft['source'], 'name' => $name], $draft['rules']);
         }

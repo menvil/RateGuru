@@ -41,7 +41,7 @@ function popAdsAnswering(Closure|array $byCountry): void
 {
     Http::fake(function (Request $request) use ($byCountry) {
         if (! str_contains($request->url(), 'report_advertiser')) {
-            return Http::response(['data' => ['general_information' => ['name' => 'US popunder']]]);
+            return Http::response(['campaign' => ['general_information' => ['name' => 'US popunder']]]);
         }
 
         parse_str($request->body(), $form);

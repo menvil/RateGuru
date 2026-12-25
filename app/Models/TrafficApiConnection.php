@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\TrafficConnectionStatus;
 use App\Enums\TrafficConnector;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use Carbon\CarbonImmutable;
 use Database\Factories\TrafficApiConnectionFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property TrafficConnector $connector
  * @property array<string, mixed>|null $credentials
  * @property string|null $account_label
+ * @property CarbonImmutable|null $connected_at when its key was typed in; null for one never known
  * @property TrafficConnectionStatus $status
  * @property CarbonImmutable|null $last_synced_at
  * @property CarbonImmutable|null $next_sync_at
@@ -57,6 +59,7 @@ class TrafficApiConnection extends Model
             'connector' => TrafficConnector::class,
             'credentials' => 'encrypted:array',
             'status' => TrafficConnectionStatus::class,
+            'connected_at' => 'immutable_datetime',
             'last_synced_at' => 'immutable_datetime',
             'next_sync_at' => 'immutable_datetime',
             'campaigns_synced_at' => 'immutable_datetime',
@@ -66,6 +69,19 @@ class TrafficApiConnection extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * The day its key stops working at the latest, for a network whose keys
+     * live so long and no longer: counted from the day it was typed in, as
+     * the network doesn't tell when it was made. Null for a key that lives
+     * for ever, or once it is forgotten.
+     */
+    public function keyEndsOn(): ?CarbonImmutable
+    {
+        $days = ConnectorDescription::of($this->connector)->keyLivesDays;
+
+        return $days === null || $this->connected_at === null || $this->status === TrafficConnectionStatus::Disconnected ? null : $this->connected_at->addDays($days);
     }
 
     /** @return BelongsTo<TrafficSource, $this> */

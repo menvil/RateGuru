@@ -54,7 +54,10 @@
                             <span class="rg-admin-traffic__status"><span class="rg-admin-traffic__status-dot rg-admin-traffic__status-dot--{{ $editor['connection']['status']->value === 'connected' ? 'success' : 'danger' }}"></span>{{ $editor['connection']['status']->value === 'connected' ? 'Connected' : 'Needs attention' }}{{ $editor['connection']['account_label'] ? ' as '.$editor['connection']['account_label'] : '' }}</span>
                             <x-admin.ui.button size="sm" wire:click="disconnectApi">Disconnect</x-admin.ui.button>
                         </div>
-                        <span class="rg-admin-traffic__note">{{ $editor['connection']['last_synced_at'] ? 'Last sync '.$editor['connection']['last_synced_at']->format('j M H:i').'. ' : '' }}{{ $editor['connector']['promise'] ?? '' }}{{ $editor['connection']['last_error'] ? ' · '.\App\Enums\TrafficConnectorFailure::tryFrom($editor['connection']['last_error'])?->message() : '' }}</span>
+                        <span class="rg-admin-traffic__note">{{ $editor['connection']['last_synced_at'] ? 'Last sync '.$editor['connection']['last_synced_at']->format('j M H:i').'. ' : '' }}{{ $editor['connector']?->promise }}{{ $editor['connection']['last_error'] ? ' · '.\App\Enums\TrafficConnectorFailure::tryFrom($editor['connection']['last_error'])?->message() : '' }}</span>
+                        @if ($editor['keyNotice'] !== null)
+                            <x-admin.ui.inline-notice tone="warning" data-testid="traffic-source-key-ends">{{ $editor['keyNotice'] }}</x-admin.ui.inline-notice>
+                        @endif
                     @endif
                 </div>
             @endif
@@ -385,22 +388,27 @@
 
                 @if (! $editor['new'] && $editor['connector'] !== null)
                     <div class="rg-admin-traffic__preset-card">
-                        <strong>{{ $editor['connector']['name'] ?? 'API' }} @unless ($editor['connector']['verified'])<x-admin.ui.badge tone="warning">Unverified</x-admin.ui.badge>@endunless</strong>
-                        <span class="rg-admin-traffic__note">{{ $editor['connector']['promise'] ?? '' }}</span>
+                        <strong>{{ $editor['connector']->name }} @unless ($editor['connector']->verified)<x-admin.ui.badge tone="warning">Unverified</x-admin.ui.badge>@endunless</strong>
+                        <span class="rg-admin-traffic__note">{{ $editor['connector']->promise }}</span>
                         @if ($connected)
                             <div class="rg-admin-traffic__row">
                                 <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="syncNow">Sync now</x-admin.ui.button>
                                 <x-admin.ui.button size="sm" wire:click="disconnectApi">Disconnect</x-admin.ui.button>
                             </div>
                         @endif
-                        {{-- Where to find the key goes below the field and its button, so the button lines up with the field itself. --}}
+                        @if ($editor['keyNotice'] !== null)
+                            <x-admin.ui.inline-notice tone="warning">{{ $editor['keyNotice'] }}</x-admin.ui.inline-notice>
+                        @endif
+                        {{-- A field for each thing the network asks for. Where to find them goes below the fields and their button, so the button lines up with the fields themselves. --}}
                         <div class="rg-admin-traffic__row rg-admin-traffic__key-row">
-                            <x-admin.ui.text-field :label="$editor['connector']['credential_label'] ?? 'Key'" id="rg-admin-source-secret" type="password" :value="''" :aria-describedby="isset($editor['connector']['credential_help']) ? 'rg-admin-source-secret-hint' : null" wire:model="secret" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore />
+                            @foreach ($editor['connector']->credentials as $credential)
+                                <x-admin.ui.text-field :label="$credential['label']" :id="'rg-admin-source-secret-'.$credential['key']" type="password" :value="''" :aria-describedby="'rg-admin-source-secret-'.$credential['key'].'-hint'" :wire:model="'secrets.'.$credential['key']" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore />
+                            @endforeach
                             <x-admin.ui.button size="sm" wire:click="connectApi">{{ $connected ? 'Reconnect' : 'Connect' }}</x-admin.ui.button>
                         </div>
-                        @isset($editor['connector']['credential_help'])
-                            <span id="rg-admin-source-secret-hint" class="rg-admin-traffic__note">{{ $editor['connector']['credential_help'] }}</span>
-                        @endisset
+                        @foreach ($editor['connector']->credentials as $credential)
+                            <span id="rg-admin-source-secret-{{ $credential['key'] }}-hint" class="rg-admin-traffic__note">{{ count($editor['connector']->credentials) > 1 ? $credential['label'].': ' : '' }}{{ $credential['help'] }}</span>
+                        @endforeach
                     </div>
                 @endif
             </div>

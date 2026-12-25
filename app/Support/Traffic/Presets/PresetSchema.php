@@ -12,13 +12,17 @@ use App\Support\Traffic\Postbacks\PostbackTemplate;
  * Whether config/traffic_presets.php is what a source can be made from:
  * every preset complete, its link parameters ones the click capture reads,
  * its postback address one RateGuru can send once filled in, its connector
- * described. A test runs it over the file.
+ * described; and every connector in code described whole. A test runs it
+ * over the file.
  */
 final class PresetSchema
 {
     public const array ATTRIBUTION_DAYS = [1, 2, 3, 7, 30];
 
     private const array RESPONSE_OUTCOMES = ['ok', 'duplicate', 'rejected'];
+
+    /** What a connector is described by: anything else is a slip of the pen, and would otherwise be taken for a thing left out. */
+    private const array CONNECTOR_FIELDS = ['name', 'promise', 'verified', 'credentials', 'reports_in', 'sync_every_minutes', 'key_lives_days'];
 
     /**
      * @param  array<string, mixed>  $config
@@ -33,18 +37,12 @@ final class PresetSchema
         $keys = [];
 
         foreach ($connectors as $key => $connector) {
-            if (TrafficConnector::tryFrom((string) $key) === null) {
-                $problems[] = "connector {$key}: no such connector in code";
-            }
+            $problems = [...$problems, ...self::connectorViolations((string) $key, is_array($connector) ? $connector : [])];
+        }
 
-            foreach (['name', 'credential_label', 'credential_help', 'promise'] as $field) {
-                if (! is_string($connector[$field] ?? null) || $connector[$field] === '') {
-                    $problems[] = "connector {$key}: {$field} missing";
-                }
-            }
-
-            if (! is_bool($connector['verified'] ?? null)) {
-                $problems[] = "connector {$key}: verified must be true or false";
+        foreach (TrafficConnector::cases() as $connector) {
+            if (! array_key_exists($connector->value, $connectors)) {
+                $problems[] = "connector {$connector->value}: not described";
             }
         }
 
@@ -85,10 +83,60 @@ final class PresetSchema
 
             if ($connector !== null && ! array_key_exists((string) $connector, $connectors)) {
                 $problems[] = "{$at}: connector {$connector} is not described under connectors";
+            } elseif ($connector !== null && ($preset['reporting_timezone'] ?? null) !== ($connectors[$connector]['reports_in'] ?? null)) {
+                $problems[] = "{$at}: reporting_timezone must be the one its connector reports in";
             }
 
             $problems = [...$problems, ...self::linkParamViolations($at, is_array($preset['link_params'] ?? null) ? $preset['link_params'] : [], $reservedParams)];
             $problems = [...$problems, ...self::postbackViolations($at, is_array($preset['postback'] ?? null) ? $preset['postback'] : [])];
+        }
+
+        return $problems;
+    }
+
+    /**
+     * @param  array<string, mixed>  $connector
+     * @return list<string>
+     */
+    private static function connectorViolations(string $key, array $connector): array
+    {
+        $at = "connector {$key}";
+        $problems = array_map(fn (string $field): string => "{$at}: {$field} is nothing a connector is described by", array_keys(array_diff_key($connector, array_flip(self::CONNECTOR_FIELDS))));
+
+        if (TrafficConnector::tryFrom($key) === null) {
+            $problems[] = "{$at}: no such connector in code";
+        }
+
+        foreach (['name', 'promise'] as $field) {
+            if (! is_string($connector[$field] ?? null) || $connector[$field] === '') {
+                $problems[] = "{$at}: {$field} missing";
+            }
+        }
+
+        if (! is_bool($connector['verified'] ?? null)) {
+            $problems[] = "{$at}: verified must be true or false";
+        }
+
+        $credentials = is_array($connector['credentials'] ?? null) ? $connector['credentials'] : [];
+        $named = array_filter($credentials, fn (mixed $credential): bool => is_array($credential)
+            && preg_match('/^[a-z][a-z0-9_]{0,39}$/', (string) ($credential['key'] ?? '')) === 1
+            && is_string($credential['label'] ?? null) && $credential['label'] !== ''
+            && is_string($credential['help'] ?? null) && $credential['help'] !== '');
+
+        if ($credentials === [] || ! array_is_list($credentials) || $named !== $credentials) {
+            $problems[] = "{$at}: credentials must list what is typed to connect it, each with a key, a label and a help";
+        } elseif (count(array_unique(array_column($credentials, 'key'))) !== count($credentials)) {
+            $problems[] = "{$at}: two credentials share a key";
+        }
+
+        if (! in_array($connector['reports_in'] ?? null, timezone_identifiers_list(), true)) {
+            $problems[] = "{$at}: reports_in is not a time zone";
+        }
+
+        foreach (['sync_every_minutes' => 1440, 'key_lives_days' => 3650] as $field => $most) {
+            if (isset($connector[$field]) && (! is_int($connector[$field]) || $connector[$field] < 1 || $connector[$field] > $most)) {
+                $problems[] = "{$at}: {$field} must be a whole number from 1 to {$most}";
+            }
         }
 
         return $problems;

@@ -216,12 +216,13 @@ filter.
 
 ## Presets
 
-`config/traffic_presets.php` holds eight networks and "Other ad network" as data:
+`config/traffic_presets.php` holds the networks and "Other ad network" as data:
 link tokens, the postback address and how to read the answer, time zone, window,
-cost unit and connector. A new source copies them (`SourceDefaults`); only
+cost unit and connector; and under "connectors", what there is to know of each
+network's API (below). A new source copies its preset (`SourceDefaults`); only
 labels are read live. `PresetSchema` checks the whole file in a test. A new
 network starts as a preset checked with a test postback; an API connector is
-separate code added later.
+separate code added later ("Adding a network").
 
 ## Worth
 
@@ -336,19 +337,108 @@ visits came through it.
 
 ## Connectors
 
-`App\Services\Traffic\Connectors`: PopAds and ExoClick, each checking its key
-and reading spend and campaigns and editing block lists through the interfaces
-it implements — `EditsBlockLists` extends `ReadsBlockLists`, whose
-`blockLevels()` and `blockLists()` read campaigns' lists and never write one;
-the sync's read of the lists is given a `ReadsBlockLists` alone. Keys are kept in `traffic_api_connections.credentials`
-(`encrypted:array`, hidden, redacted from logs); a backup restored without the
-same `APP_KEY` makes them unreadable, and the connection asks for the key
-again. Neither connector ever changes a bid or a budget or touches money, and
-each is unverified until checked on a real account
-(`config/traffic_presets.php`, "connectors"): an unverified one reads and
-blocks when an administrator asks, never by the rule alone. PopAds is
-checked — its days' impressions and spend, by campaign, matched its own
-report in UTC to the cent; ExoClick waits for the owner's token.
+`App\Services\Traffic\Connectors`: a class for each network's API —
+`PopAdsConnector`, and `ExadsConnector` for ExoClick and TrafficFactory, which
+run on the same software — checking its key and reading spend and campaigns and
+editing block lists through the interfaces it implements: `EditsBlockLists`
+extends `ReadsBlockLists`, whose `blockLevels()` and `blockLists()` read
+campaigns' lists and never write one; the sync's read of the lists is given a
+`ReadsBlockLists` alone. `ConnectorRegistry` is the one place that names a
+connector's class. Everything else there is to know of a network's API is in
+its entry of `config/traffic_presets.php`, "connectors", read as a
+`ConnectorDescription`:
+
+- `name` and `promise` — what the editor says of it;
+- `verified` — whether its spend matched the network's own report on a real
+  account. An unverified connector reads, and blocks when an administrator
+  asks, never by the rule alone. PopAds is checked — its days' impressions and
+  spend, by campaign, matched its own report in UTC to the cent; ExoClick and
+  TrafficFactory wait for a token;
+- `credentials` — what the administrator types to connect it, a field each,
+  all of them secret: kept under their keys in
+  `traffic_api_connections.credentials` (`encrypted:array`, hidden, redacted
+  from logs), never drawn back. A backup restored without the same `APP_KEY`
+  makes them unreadable, and the connection asks for them again;
+- `reports_in` — the time zone the network counts its days in, which its
+  sources file their visits by;
+- `sync_every_minutes` — how often it is asked, 5 where not said;
+- `key_lives_days` — how long a key works, for a network whose keys end.
+  Counted from when it was typed in (`connected_at`), since the network doesn't
+  tell when it was made: the last day it can work, not the day it stops. From
+  30 days before, the source's editor and the Sources list say so.
+
+A connector that `ReadsCampaigns` lists what its network says of a campaign
+(`campaignDetails()`: `TrafficCampaignDetail` — name, format, countries,
+devices, bid, daily budget), and `campaigns()` gives back nothing else.
+`ConnectorRegistry::reportedBy()` answers it for a source's connection, nothing
+without one that works: those the campaign's panel shows as the network gave
+them and `SaveTrafficCampaignAction` never writes; the rest is typed in, and the
+sync leaves it alone. In a `NetworkCampaign` and in `traffic_campaigns`, null is
+what the network didn't say, and an empty list of countries or devices is every
+one of them — so a campaign opened to all takes the place of the few it was
+narrowed to. A campaign read before the two were told apart keeps null, shown as
+every country and device, until its next turn.
+
+No connector ever changes a bid or a budget, starts or pauses a campaign, or
+touches money. A call that fails becomes a `TrafficConnectorFailure` and nothing
+else: never the network's words, nor the address, which may carry the key.
+
+What several networks need is shared, and a connector takes the parts it needs:
+
+- `CallsNetworkApi` — the client, its time limits, a failure's reason, and the
+  pause a network's limits ask for between calls (`pauseBetweenCalls()`, and
+  `pace()` for a kind of call limited apart);
+- `SignsInForASession` — a key exchanged for a session, kept beside the key,
+  signed in for again before it ends and once more on a 401;
+- `StrictAnswer` — rows, amounts, counts and IDs taken only where the answer
+  says them. A row without its cost, or an answer that is no report, fails the
+  read and leaves the figures already kept, never a guess and never 0;
+- `SpendDayReport::campaignByCampaign()` — a day from a network whose report
+  takes one breakdown a call: a call a campaign, each held to what the day says
+  the campaign cost;
+- `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
+  the network replaces it whole, takes an entry at a time or keeps it in a list
+  campaigns point to: read first, only what changes sent, judged by the list
+  read back.
+
+### ExoClick and TrafficFactory
+
+Both run on EXADS and serve the same API file
+(`https://api.exoclick.com/v2/docs/swagger.json`), so `ExadsConnector` serves
+both; the registry gives each its address. The API token signs in for a session.
+A row of `POST /statistics/a/global` holds its figures at the top and what it is
+grouped by under `group_by`, an object each (`group_by.campaign_id.id`); one that
+doesn't say its day, campaign, zone or site fails the read. ExoClick's rows name
+a site by its domain (`site_hostname`) — the only name the report can group by
+and the only one it blocks a site by — so its preset passes `{src_hostname}`,
+the domain, and not `{site_id}`: the visit's site, the spend's and the block's
+are one value. A source whose link passes another token than its preset has the
+sync keep its spend by campaign and zone alone, which both name the same; a site
+known by its ID is refused when it is blocked, never sent. TrafficFactory's
+public settings (`GET /v2/network/settings`) have domains switched off: spend by
+zone, and only zones blocked.
+
+Zones are blocked by rewriting the campaign's (`PUT /campaigns/{id}`): objects
+(`{"id": …}`), those already there sent back with their price and sub IDs, and
+`zone_targeting` with the campaign's own `network_selection` and
+`partner_networks`, which the API takes only together. `type` 0 blocks the zones
+listed, 1 allows only those (`Unsupported`), 2 takes every zone — so none is
+blocked, and the last zone let go puts the campaign back to it. A campaign that
+takes every zone and still keeps some with prices is left alone. Sites are added
+to and taken off `/campaigns/{id}/blocked/sites` by domain. A campaign blocks up
+to 4,000 zones and 2,000 domains; the API takes 150 calls a minute, 25 of them
+for statistics.
+
+A campaign's bid and budget are not read: the API file gives them without a
+unit, and its own examples and limits read as cents in one place and dollars in
+another. What an administrator types for them stays.
+
+### PopAds
+
+A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
+whose `data` is always null; an answer without it is refused. Its devices are
+typed in: PopAds gives form factors as numbers without documenting their names,
+and none for a campaign narrowed to phones by its operating systems.
 
 PopAds replaces a campaign's website list whole and refuses one to exclude
 without a site (a validation error, which PopAds sends with HTTP 500): the last
@@ -372,8 +462,8 @@ list the campaign reads back ("Blocking").
 ## Sync
 
 `traffic:sync-networks` is the one process that calls networks' APIs: waiting
-blocks first, then each connection due — every five minutes — today and
-yesterday's spend in the network's day, a day closed once its figures came
+blocks first, then each connection due — every five minutes, or as often as the
+network's description says (`sync_every_minutes`) — today and yesterday's spend in the network's day, a day closed once its figures came
 whole, up to 30 days back after connecting, and the campaigns' own details,
 only for campaigns RateGuru saw a click of, so a new campaign is named within
 minutes of its first click; and every six hours (`block_lists_read_at`) each
@@ -396,8 +486,11 @@ RateGuru's own blocks for the running campaigns they are missing from
 had its first click is sent them within minutes. The same figures again
 change nothing: a day is
 shared out over its visits again only when the network's figures for it
-changed. Failures wait longer each time; a refused
-key, an account not in dollars or five failures running need the administrator.
+changed. Failures wait longer each time, never less than the network's own
+interval; a refused key, an account not in dollars or five failures running need the administrator.
+Campaigns' details that can't be read — an answer the site doesn't understand —
+cost only themselves: the spend is kept, the blocks go on, and the source's
+editor says why (`last_error` on a connection still connected).
 
 A connector that `ReadsImpressionsByCountry` (PopAds) is asked for the same
 days by country, after the turn's spend is stored, into
@@ -640,8 +733,32 @@ every list it was on — a block found in the panel gone, or RateGuru's own now
 `taken_off` — which the block rule leaves to the owner for 30 days, as it
 does a site an administrator unblocked, "Taken off in the panel" in Logs →
 Blocks; or taken off some lists only (`partial`), "Taken off some lists in
-the panel", still blocked on the others. ExoClick reads its campaigns'
-blocked zones the same way, unverified like the rest of its connector.
+the panel", still blocked on the others. ExoClick's campaigns are read for the
+zones and the sites they block, TrafficFactory's for the zones, the same way.
+
+## Adding a network
+
+A network with a connector is, and is nowhere else named:
+
+1. a case of `TrafficConnector`, with its label;
+2. a class in `App\Services\Traffic\Connectors` implementing
+   `TrafficNetworkConnector` and the interfaces for what its API can do, made of
+   the shared parts — one that reads campaigns lists in `campaignDetails()` what
+   its API says of them, and its panel asks for the rest — and its line in `ConnectorRegistry` — a network that runs
+   on software already spoken to is only that line;
+3. its entries in `config/traffic_presets.php`: the preset, and under
+   "connectors" its description, `verified` false;
+4. a test file of its own, answering as the network's own documentation says it
+   answers.
+
+`PresetSchema` and `DescribedConnectorsTest` hold it to the rest: described
+whole, its class there, its levels answered, nothing read of a campaign that it
+doesn't list, a refused key told as refused, a
+page that is no JSON refused, no secret in an exception or a log. Its screens,
+sync and blocking follow from the description. The preset's site and zone tokens
+must bring what the network's report and block lists call a site and a zone, or
+no spend finds its clicks and no block its site. It turns `verified` once its
+spend matched the network's own report on a real account.
 
 ## Reports
 

@@ -2,26 +2,23 @@
 
 namespace App\Enums;
 
-/** The networks RateGuru has an API connector for. */
+/**
+ * The networks RateGuru has an API connector for. What else there is to know
+ * of one is said where it is described (config/traffic_presets.php,
+ * "connectors") and its class where it is looked up (ConnectorRegistry).
+ */
 enum TrafficConnector: string
 {
     case PopAds = 'popads';
     case ExoClick = 'exoclick';
+    case TrafficFactory = 'trafficfactory';
 
     public function label(): string
     {
         return match ($this) {
             self::PopAds => 'PopAds',
             self::ExoClick => 'ExoClick',
-        };
-    }
-
-    /** The time zone the network's spend comes in by day: a source it reads for files its visits by the same days. */
-    public function reportsIn(): string
-    {
-        return match ($this) {
-            self::PopAds => 'UTC',
-            self::ExoClick => 'America/New_York',
+            self::TrafficFactory => 'TrafficFactory',
         };
     }
 }

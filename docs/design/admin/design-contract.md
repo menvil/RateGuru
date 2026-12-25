@@ -1799,7 +1799,7 @@ Deviations from the fifth delivery, each for the reason given:
 | Go to Page → Games catalog | a feed category, a tag, a page of the site, another site | the site has no catalog |
 | Feeds Main / Top today / Newest | the site's sorts Newest / Top / Hot | that is how the feed sorts |
 | Post `/p/{id}-{slug}` | `/posts/{id}`, shown as `#id` | the site's own address |
-| ExoClick blocks sites by API | zones by API, sites by hand | the API cannot block a site |
+| ExoClick blocks sites by API | sites, by their domain, and zones | its API blocks both |
 | Draft / Tracking only source states | no draft; "Tracking only" is an active network without rules | a state too many |
 | The report's period in calendar days | each network's own day, in its reporting time zone | the figures match the network's |
 | Country only in the report | country › city | the owner's decision |

@@ -134,13 +134,13 @@ it('lines up Reconnect with the API key’s field, the hint where to find the ke
 
     waitForScript($page, "document.querySelector('#rg-admin-traffic-source [role=\"tab\"][aria-selected=\"true\"]') !== null");
     $page->click('#rg-admin-traffic-source [role="tab"]:has-text("Blocking")');
-    waitForScript($page, "document.querySelector('#rg-admin-source-secret')?.offsetParent !== null");
+    waitForScript($page, "document.querySelector('#rg-admin-source-secret-api_key')?.offsetParent !== null");
 
     $boxes = $page->script(<<<'JS'
         (() => {
-            const input = document.querySelector('#rg-admin-source-secret').closest('.rg-admin-input').getBoundingClientRect()
+            const input = document.querySelector('#rg-admin-source-secret-api_key').closest('.rg-admin-input').getBoundingClientRect()
             const button = [...document.querySelectorAll('#rg-admin-traffic-source button')].find((node) => node.textContent.trim() === 'Reconnect').getBoundingClientRect()
-            const hint = document.querySelector('#rg-admin-source-secret-hint').getBoundingClientRect()
+            const hint = document.querySelector('#rg-admin-source-secret-api_key-hint').getBoundingClientRect()
 
             return { offset: Math.abs((input.top + input.height / 2) - (button.top + button.height / 2)), beside: button.left >= input.right, hintBelow: hint.top >= Math.max(input.bottom, button.bottom) }
         })()
@@ -149,7 +149,7 @@ it('lines up Reconnect with the API key’s field, the hint where to find the ke
     expect($boxes['offset'])->toBeLessThanOrEqual(1)
         ->and($boxes['beside'])->toBeTrue()
         ->and($boxes['hintBelow'])->toBeTrue()
-        ->and($page->script("document.querySelector('#rg-admin-source-secret').getAttribute('aria-describedby')"))->toContain('rg-admin-source-secret-hint');
+        ->and($page->script("document.querySelector('#rg-admin-source-secret-api_key').getAttribute('aria-describedby')"))->toContain('rg-admin-source-secret-api_key-hint');
 
     $page->assertNoJavaScriptErrors();
 })->with([1440, 1024]);

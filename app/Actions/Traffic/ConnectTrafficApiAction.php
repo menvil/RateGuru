@@ -8,6 +8,7 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\TrafficApiConnection;
 use App\Models\TrafficSource;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Connectors\ConnectorSession;
@@ -30,18 +31,25 @@ final class ConnectTrafficApiAction
     public function __construct(private readonly ConnectorRegistry $registry) {}
 
     /**
-     * @param  array<string, string>  $secret  `api_key` for PopAds, `api_token` for ExoClick
+     * @param  array<string, mixed>  $typed  what the network's description asks for (`credentials`), by its keys; anything else is left out
      *
      * @throws CannotManageTrafficException
      */
-    public function connect(User $admin, TrafficSource $source, array $secret): TrafficApiConnection
+    public function connect(User $admin, TrafficSource $source, array $typed): TrafficApiConnection
     {
         if ($source->connector === null) {
             throw CannotManageTrafficException::because('This network has no API '.site_name().' can connect to yet.');
         }
 
         DB::transaction(fn () => $this->lockAdministrator($admin));
-        $session = new ConnectorSession(array_map('trim', $secret));
+        $credentials = [];
+
+        foreach (ConnectorDescription::of($source->connector)->credentials as $credential) {
+            $value = $typed[$credential['key']] ?? null;
+            $credentials[$credential['key']] = is_string($value) && trim($value) !== '' ? trim($value) : throw CannotManageTrafficException::because('Enter the '.$credential['label'].' first.');
+        }
+
+        $session = new ConnectorSession($credentials);
 
         try {
             $account = $this->registry->connector($source->connector)->verify($session);
@@ -60,6 +68,7 @@ final class ConnectTrafficApiAction
                 'credentials' => $session->credentials(),
                 'account_label' => mb_substr($account->label, 0, 120),
                 'status' => TrafficConnectionStatus::Connected,
+                'connected_at' => now(),
                 'next_sync_at' => now(),
                 'campaigns_synced_at' => null,
                 'backfill_cursor' => CarbonImmutable::now($source->reporting_timezone)->subDays(self::BACKFILL_DAYS)->toDateString(),

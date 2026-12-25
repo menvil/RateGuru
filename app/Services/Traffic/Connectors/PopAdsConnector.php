@@ -3,13 +3,13 @@
 namespace App\Services\Traffic\Connectors;
 
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
-use Illuminate\Support\Sleep;
 
 /**
  * PopAds' API (https://www.popads.net/docs/): the key as the `key`
@@ -18,18 +18,18 @@ use Illuminate\Support\Sleep;
  * same day by campaign alone; campaigns from `apiv2/campaign/details`;
  * websites blocked through the campaign's website exclusion list, which
  * PopAds replaces whole — and refuses empty: the last site taken off turns
- * the campaign's targeting off instead — and read, a second between
- * campaigns, with nothing written, so the sync sees what was blocked in
- * PopAds' own panel. An error PopAds explains (a JSON
- * `errors` list, sent with HTTP 500 for a request it refused) is a refusal,
- * not an API that is down. The report's fields are not documented: they are
- * read under the names third-party clients use, and the connector stays
- * unverified until a real answer has been read. The key opens the whole
- * account, money included — none of those calls is ever made.
+ * the campaign's targeting off instead — and read with nothing written, so
+ * the sync sees what was blocked in PopAds' own panel. An error PopAds
+ * explains (a JSON `errors` list, sent with HTTP 500 for a request it
+ * refused) is a refusal, not an API that is down. The report's fields are not
+ * documented: they are read under the names third-party clients use, which a
+ * real account's answers bore out. The key opens the whole account, money
+ * included — none of those calls is ever made.
  */
 final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImpressionsByCountry, ReadsSpend, TrafficNetworkConnector
 {
     use CallsNetworkApi;
+    use KeepsCampaignBlockLists;
 
     public const string BASE = 'https://www.popads.net';
 
@@ -61,13 +61,12 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
                 'campaign' => (string) ($row['campaign_id'] ?? $row['campaign'] ?? ''),
                 'site' => (string) ($row['website_id'] ?? $row['website'] ?? ''),
                 'zone' => '',
-                'amount' => TrafficMoney::stored($this->costOf($row)),
+                'amount' => $this->costOf($row),
                 'clicks' => null,
-                'impressions' => isset($row['impressions']) ? $this->impressionCount($row['impressions']) : null,
+                'impressions' => isset($row['impressions']) ? StrictAnswer::count($row['impressions']) : null,
             ];
         }
 
-        Sleep::for(1)->second();
         $totals = array_sum(array_map(fn (array $row): float => (float) $this->costOf($row), $this->spendReport($session, [...$form, 'groups' => 'campaign,datetime:day'])));
         $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
 
@@ -87,7 +86,6 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
             return [];
         }
 
-        Sleep::for(1)->second();
         $reported = $this->report($session, [...$this->reportForm($networkDay, $campaignIds), 'groups' => 'country,campaign,website,datetime:day']);
         $ofDay = array_filter($reported, fn (array $row): bool => substr((string) ($row['datetime'] ?? $row['date'] ?? $networkDay), 0, 10) === $networkDay);
         $rows = [];
@@ -104,8 +102,8 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
                 'campaign' => (string) ($row['campaign_id'] ?? $row['campaign'] ?? ''),
                 'site' => (string) ($row['website_id'] ?? $row['website'] ?? ''),
                 'country' => $country,
-                'impressions' => $this->impressionCount($row['impressions'] ?? null),
-                'amount' => TrafficMoney::stored($this->costOf($row)),
+                'impressions' => StrictAnswer::count($row['impressions'] ?? null),
+                'amount' => $this->costOf($row),
             ];
         }
 
@@ -140,11 +138,11 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
             default => $answer,
         };
 
-        if (array_key_exists('errors', $answer) || ! is_array($rows) || array_filter($rows, 'is_array') !== $rows) {
+        if (array_key_exists('errors', $answer)) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
         }
 
-        return array_values($rows);
+        return StrictAnswer::rows($rows);
     }
 
     /**
@@ -175,15 +173,9 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
      *
      * @throws ConnectorException
      */
-    private function costOf(array $row): int|float|string
+    private function costOf(array $row): string
     {
-        $cost = $row['cost'] ?? $row['spent'] ?? $row['amount'] ?? null;
-
-        if (! is_numeric($cost)) {
-            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-        }
-
-        return $cost;
+        return StrictAnswer::amount($row['cost'] ?? $row['spent'] ?? $row['amount'] ?? null);
     }
 
     /**
@@ -196,18 +188,6 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
         return is_array($answer['errors'] ?? null) && $answer['errors'] !== [];
     }
 
-    /** A whole number of impressions, zero included, as a number or in a string. */
-    private function impressionCount(mixed $value): int
-    {
-        $count = is_numeric($value) ? (float) $value : -1.0;
-
-        if ($count < 0 || is_infinite($count) || floor($count) !== $count) {
-            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-        }
-
-        return (int) $count;
-    }
-
     /**
      * What every report of one day is asked for, in the time zone PopAds reports in.
      *
@@ -216,47 +196,52 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
      */
     private function reportForm(string $networkDay, array $campaignIds): array
     {
-        $zone = TrafficConnector::PopAds->reportsIn();
+        $zone = ConnectorDescription::of(TrafficConnector::PopAds)->reportsIn;
         $next = CarbonImmutable::parse($networkDay, $zone)->addDay()->toDateString();
 
         return ['zone' => $zone, 'start' => $networkDay.' 00:00', 'end' => $next.' 00:00', 'campaigns' => implode(',', $campaignIds)];
+    }
+
+    /**
+     * Everything but the devices: form factors come as numbers whose names
+     * aren't documented, and a campaign for phones may be one by its operating
+     * systems alone.
+     */
+    public function campaignDetails(): array
+    {
+        return TrafficCampaignDetail::besides([TrafficCampaignDetail::Devices]);
     }
 
     public function campaigns(ConnectorSession $session, array $campaignIds): array
     {
         $campaigns = [];
 
-        foreach ($campaignIds as $index => $id) {
-            if ($index > 0) {
-                Sleep::for(1)->second();
-            }
-
+        foreach ($campaignIds as $id) {
             // A campaign PopAds doesn't know — deleted there, a typo, a forged click — is left out; it says nothing about the key.
             try {
                 $details = $this->json($this->get($session, '/apiv2/campaign/details/'.rawurlencode($id)));
             } catch (ConnectorException $exception) {
-                if (in_array($exception->httpStatus, [403, 404], true)) {
+                if ($this->unknownCampaign($exception)) {
                     continue;
                 }
 
                 throw $exception;
             }
 
-            $data = is_array($details['data'] ?? null) ? $details['data'] : $details;
-            $bid = isset($data['budget']['max_bid']) ? TrafficMoney::stored($data['budget']['max_bid'], 6) : null;
-            $factors = array_map('strval', (array) ($data['device']['form_factor'] ?? []));
+            // The campaign is under `campaign`, its `data` null (https://www.popads.net/docs/api_v2.html): an answer without it is no campaign read.
+            $data = is_array($details['campaign'] ?? null) ? $details['campaign'] : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+            $bid = isset($data['budget']['max_bid']) ? TrafficMoney::stored(StrictAnswer::amount($data['budget']['max_bid']), 6) : null;
 
             $campaigns[] = new NetworkCampaign(
                 id: (string) $id,
                 name: isset($data['general_information']['name']) ? (string) $data['general_information']['name'] : null,
                 countries: isset($data['countries']['codes']) ? array_values(array_map(fn ($code): string => strtoupper((string) $code), (array) $data['countries']['codes'])) : null,
-                devices: $factors === [] ? null : array_values(array_unique(array_map(fn (string $factor): string => in_array(strtolower($factor), ['desktop', '1'], true) ? 'desktop' : 'mobile', $factors))),
-                format: 'Popunder',
+                format: isset($data['general_information']['ad_type']) ? ucfirst((string) $data['general_information']['ad_type']) : null,
                 // max_bid is the price of one popunder impression, which is one visit.
                 bidModel: $bid === null ? null : 'click',
                 bidMobile: $bid,
                 bidDesktop: $bid,
-                dailyBudget: isset($data['budget']['max_per_day']) ? TrafficMoney::stored($data['budget']['max_per_day'], 2) : null,
+                dailyBudget: isset($data['budget']['max_per_day']) ? TrafficMoney::stored(StrictAnswer::amount($data['budget']['max_per_day']), 2) : null,
             );
         }
 
@@ -268,78 +253,30 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
         return [TrafficBlockLevel::Site];
     }
 
-    public function blockLists(ConnectorSession $session, array $campaignIds, TrafficBlockLevel $level): BlockListsRead
+    /**
+     * Written whole to where the campaign's list is — its own, or the one it
+     * shares. A campaign with its targeting off holds none of the sites to
+     * take off, so nothing is written for them, and the sites it keeps stay
+     * as they are.
+     */
+    private function changeBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, CampaignBlockList $list, array $add, array $remove): array
     {
-        if ($level !== TrafficBlockLevel::Site) {
-            throw new ConnectorException(TrafficConnectorFailure::Unsupported);
-        }
-
-        $lists = [];
-        $failure = null;
-
-        foreach ($campaignIds as $index => $id) {
-            if ($index > 0) {
-                Sleep::for(1)->second();
-            }
-
-            // A campaign PopAds doesn't know, or one listing sites to allow, has no list of sites to block.
-            try {
-                [, $items, $mode] = $this->exclusionList($session, $id);
-            } catch (ConnectorException $exception) {
-                if ($exception->failure === TrafficConnectorFailure::Unsupported || in_array($exception->httpStatus, [403, 404], true)) {
-                    continue;
-                }
-
-                if ($exception->failure->needsAttention()) {
-                    throw $exception->forCampaign($id);
-                }
-
-                // The sync says whose list it couldn't read; the other campaigns' are read all the same, unless PopAds is down, slow or busy.
-                $failure ??= $exception->forCampaign($id);
-
-                if ($exception->failure->passes()) {
-                    break;
-                }
-
-                continue;
-            }
-
-            $lists[$id] = array_values(array_unique($items));
-        }
-
-        return new BlockListsRead($lists, $failure);
-    }
-
-    public function applyBlockDelta(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $add, array $remove): BlockDeltaResult
-    {
-        if ($level !== TrafficBlockLevel::Site) {
-            throw new ConnectorException(TrafficConnectorFailure::Unsupported);
-        }
-
-        [$path, $items, $mode] = $this->exclusionList($session, $campaignId);
-
-        // A campaign with its targeting off holds none of the sites to take off: nothing is written, and the sites it keeps stay as they are.
-        if ($mode === 'none' && $add === []) {
-            return new BlockDeltaResult(true, null, []);
-        }
-
-        $list = array_values(array_diff(array_unique([...$items, ...$add]), $remove));
+        ['path' => $path, 'mode' => $mode] = $list->from;
+        $sites = $this->rewritten($list, $add, $remove);
 
         // A list to exclude needs a site: the campaign's own, emptied, is its targeting turned off; a list other campaigns share can't be turned off for one.
-        if ($list === [] && $mode === 'global') {
+        if ($sites === [] && $mode === 'global') {
             throw new ConnectorException(TrafficConnectorFailure::SharedList);
         }
 
-        Sleep::for(1)->second();
         $response = $this->call(fn (PendingRequest $client) => $client
-            ->withBody(implode("\n", $list), 'text/plain')
-            ->post(self::BASE.$path.'?'.http_build_query(['key' => (string) $session->get('api_key'), 'mode' => $list === [] ? 'none' : 'exclude'])));
+            ->withBody(implode("\n", $sites), 'text/plain')
+            ->post(self::BASE.$path.'?'.http_build_query(['key' => (string) $session->get('api_key'), 'mode' => $sites === [] ? 'none' : 'exclude'])));
         $json = $response->json();
         $listed = is_array($json) ? ($json['items'] ?? $json['global_items'] ?? (($json['mode'] ?? null) === 'none' ? [] : null)) : null;
 
         // An answer without the list proves nothing: the list is read back, never taken to be the one sent — nor an empty one when the read back has none.
         if (! is_array($listed)) {
-            Sleep::for(1)->second();
             $again = $this->json($this->get($session, '/api/campaign_website_targeting/'.rawurlencode($campaignId)));
             $listed = match (true) {
                 ($again['mode'] ?? null) === 'none' => [],
@@ -354,9 +291,7 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
 
         // Judged by the sites the list holds: an entry that is no site ID says nothing of those written, and is left out — the change
         // stands, never taken for one that didn't go, which an unblock would then leave on the list.
-        $listed = array_values(array_map('strval', array_filter($listed, fn (mixed $item): bool => is_int($item) || (is_string($item) && trim($item) !== ''))));
-
-        return new BlockDeltaResult(array_diff($add, $listed) === [] && array_intersect($remove, $listed) === [], $response->status(), $listed);
+        return [$response->status(), array_values(array_map('strval', array_filter($listed, fn (mixed $item): bool => is_int($item) || (is_string($item) && trim($item) !== ''))))];
     }
 
     /**
@@ -364,13 +299,11 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
      * shares through `global` targeting — with where it is written and the
      * campaign's mode; none while its targeting is off. A list read without
      * its sites, or an answer without the mode, is never taken for an empty
-     * one: rewritten from it, the sites it held would be lost.
-     *
-     * @return array{0: string, 1: list<string>, 2: string} where it is written, its sites, the mode
-     *
-     * @throws ConnectorException
+     * one: rewritten from it, the sites it held would be lost. Nor is an
+     * entry that is no site ID: read as a blank, every site the list held
+     * would look taken off.
      */
-    private function exclusionList(ConnectorSession $session, string $campaignId): array
+    private function campaignBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level): CampaignBlockList
     {
         $targeting = $this->json($this->get($session, '/api/campaign_website_targeting/'.rawurlencode($campaignId)));
         $mode = $targeting['mode'] ?? null;
@@ -388,32 +321,17 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
             default => throw new ConnectorException(TrafficConnectorFailure::Unsupported),
         };
 
-        return [$path, $this->siteIds($items), $mode];
-    }
-
-    /**
-     * A list's site IDs, each a number or a string with something in it. A
-     * list missing, or holding anything else, is an answer this doesn't
-     * understand, never an empty entry: read as one, every site it held
-     * would look taken off, and written back, the list would hold a blank.
-     *
-     * @return list<string>
-     *
-     * @throws ConnectorException
-     */
-    private function siteIds(mixed $items): array
-    {
         if (! is_array($items)) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
         }
 
-        foreach ($items as $item) {
-            if (! is_int($item) && ! (is_string($item) && trim($item) !== '')) {
-                throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-            }
-        }
+        return new CampaignBlockList(array_values(array_map(StrictAnswer::id(...), $items)), ['path' => $path, 'mode' => $mode]);
+    }
 
-        return array_values(array_map('strval', $items));
+    /** PopAds refuses a campaign it doesn't know with 403 too: it says nothing about the key. */
+    private function unknownCampaign(ConnectorException $exception): bool
+    {
+        return in_array($exception->httpStatus, [403, 404], true);
     }
 
     /**
@@ -431,6 +349,11 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
             $response->serverError() => TrafficConnectorFailure::Unavailable,
             default => TrafficConnectorFailure::Rejected,
         };
+    }
+
+    private function pauseBetweenCalls(): int
+    {
+        return 1_000;
     }
 
     private function get(ConnectorSession $session, string $path): Response

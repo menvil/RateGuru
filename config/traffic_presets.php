@@ -8,7 +8,7 @@
  * it. Only the labels — name, formats, what to fill in, the window note and
  * what the network's API offers — are read live. A new network gets a
  * preset once someone has set it up and checked it with a test postback;
- * an API connector is code of its own, added later.
+ * an API connector is code of its own, described at the end of this file.
  *
  * Every value is a literal; PresetSchema checks the whole file.
  */
@@ -86,7 +86,8 @@ return [
             'link_params' => [
                 ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversions_tracking}', 'note' => 'Needed for postbacks'],
                 ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign_id}', 'note' => ''],
-                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site_id}', 'note' => ''],
+                // The site's domain, not {site_id}: ExoClick's statistics name a site by its domain, and block it by its domain.
+                ['kind' => 'site', 'label' => 'Site', 'param' => 'site', 'token' => '{src_hostname}', 'note' => ''],
                 ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zone_id}', 'note' => ''],
                 ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{variation_id}', 'note' => ''],
                 ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{actual_cost}', 'note' => 'Spend per click'],
@@ -196,6 +197,45 @@ return [
             'custom' => false,
         ],
 
+        'trafficfactory' => [
+            'name' => 'TrafficFactory',
+            'link_key' => 'tf',
+            'formats' => ['Popunder', 'Banner', 'Native', 'Pre-roll'],
+            'connector' => 'trafficfactory',
+            'network_api' => 'statistics and zone blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => 'TrafficFactory keeps a goal’s conversion window at 24 hours unless you raise it: set it to the source’s window where you set up the goal.',
+            'reporting_timezone' => 'America/New_York',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversions_tracking}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign_id}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site_id}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zone_id}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{variation_id}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{actual_cost}', 'note' => 'Spend per click'],
+            ],
+            'postback' => [
+                // Its host as TrafficFactory's public settings name it, `s.` before it as ExoClick's: the panel shows the one to use.
+                'url_template' => 'https://s.tf4srv.com/tag.php?goal={goal_code}&tag={click_id}&value={value}',
+                // The software ExoClick runs on: 200 to everything, and the body says what happened.
+                'response_rules' => [
+                    ['outcome' => 'ok', 'match' => 'equals', 'text' => 'OK'],
+                    ['outcome' => 'duplicate', 'match' => 'contains', 'text' => 'already been notified'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'Conversion window is not respected'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'Tag is invalid'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'No tag data'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'Goal ID is invalid'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'No Goal ID'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'Goal value is invalid'],
+                ],
+                'otherwise' => 'retry',
+            ],
+            'fill' => 'A goal ID for each postback, from Conversion Tracking (set the goal to a dynamic value so it takes the worth), and an API token. Check that the postback address shown there starts like the one filled in here. TrafficFactory’s rules refuse free tube sites, OnlyFans and deepfake products: ask before you pay.',
+            'custom' => false,
+        ],
+
         'trafficjunky' => [
             'name' => 'TrafficJunky',
             'link_key' => 'tj',
@@ -277,24 +317,51 @@ return [
 
     ],
 
-    // The networks whose API RateGuru can talk to: code of its own for each
-    // (App\Services\Traffic\Connectors). "verified" turns true once it has
-    // been checked on a real account.
+    /*
+     * The networks whose API RateGuru can talk to, each described here and
+     * nowhere else (docs/architecture/traffic.md, "Adding a network"):
+     *
+     * - promise: what the connector does and never does, as the editor says it;
+     * - verified: true once its spend matched the network's own report on a
+     *   real account; until then it reads, and blocks only when asked;
+     * - credentials: what the administrator types to connect it, a field
+     *   each, all of them secret, kept under their keys;
+     * - reports_in: the time zone the network counts its days in;
+     * - sync_every_minutes: how often it is asked, 5 where not said, more for
+     *   a network that limits its calls by the hour;
+     * - key_lives_days: how long a key works after it is made, not said for
+     *   one that lives for ever.
+     */
     'connectors' => [
         'exoclick' => [
             'name' => 'ExoClick API',
-            'credential_label' => 'API token',
-            'credential_help' => 'ExoClick → Account → API tokens',
-            'promise' => ':site only reads statistics and edits campaign blacklists; it never changes bids or budgets.',
+            'promise' => ':site only reads statistics and campaigns and edits the sites and zones a campaign blocks; it never changes bids or budgets.',
             'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'ExoClick → My Profile → API Tokens'],
+            ],
+            'reports_in' => 'America/New_York',
+            'key_lives_days' => 365,
         ],
         'popads' => [
             'name' => 'PopAds API',
-            'credential_label' => 'API key',
-            'credential_help' => 'PopAds → Account → API',
             'promise' => ':site only reads statistics and campaigns and edits website exclusion lists; it never changes bids, budgets or funds.',
             // Checked on the owner's account: impressions and spend by day and campaign matched PopAds' own report (UTC) to the cent.
             'verified' => true,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'PopAds → Account → API'],
+            ],
+            'reports_in' => 'UTC',
+        ],
+        'trafficfactory' => [
+            'name' => 'TrafficFactory API',
+            'promise' => ':site only reads statistics and campaigns and edits the zones a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'TrafficFactory → My Profile → API Tokens'],
+            ],
+            'reports_in' => 'America/New_York',
+            'key_lives_days' => 365,
         ],
     ],
 
