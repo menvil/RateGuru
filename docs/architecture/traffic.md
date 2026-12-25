@@ -595,6 +595,103 @@ which campaigns are scheduled. A turn is nine calls for up to a hundred
 campaigns of each type — five days, two types of campaigns, the names of formats
 and platforms — every 15 minutes, its figures being up to an hour late.
 
+### Adsterra
+
+A placement is a "zone" here: the one place the report counts by, and the one a
+campaign's blacklist holds. The link brings the publisher's site as well
+(`##ZONE_ID##`), but no figure and no block goes by it. A day is one report of the whole account, by campaign and
+placement, in GMT; it is whole once every row it counts came and the statistics
+were last brought up to date (`dbLastUpdateTime`) after the day ended. The
+report's `spent` may be rounded a row, so it isn't held to a sum.
+
+A campaign has a price for each country it is shown in. One price for all of
+them is its bid; other prices for other countries are none to show.
+
+Blacklist and whitelist are two lists of a campaign, and a campaign that has a
+whitelist is left alone (`Unsupported`). A placement is a number, or 32 letters
+and digits on campaigns that buy resold traffic; a campaign takes one kind, and
+one wrong placement gets a call refused whole, so each kind goes in a call of its
+own. For twenty campaigns a turn is 3 calls, 6 with three older days to read and
+40 more when the block lists are; the API takes 1,200 a minute.
+
+### Mondiad
+
+What Mondiad calls a zone is a website, and its SubIDs are that website's ad
+zones: `[zoneid]` is a visit's site here and `[subid]` its zone. The report
+takes one breakdown a call, so a day is a call for the campaigns and one for
+each that cost something, by zone ID, the coarser of the two: SubIDs are many
+times more rows, and `[bid]` in the link shares a site's spend out over its
+visits by what each cost.
+
+A day with nothing in it is answered with HTTP 404 and "No results found…", as
+are campaigns the account doesn't have. Only those words are taken for it: any
+other 404 fails the read.
+
+A campaign keeps a list of zone IDs and one of SubIDs, each with a mode, and
+either is blocked by sending it whole (`POST /advertising/campaign/update`) with
+its mode and nothing more. The API's text says an update changes only the fields
+sent; its schema calls a dozen others required, which is for a real key to
+settle. A list whose mode is `whitelist` is left alone. Zones a campaign takes
+from an audience made in the panel aren't told by the API.
+
+No limit on calls is published. For twenty campaigns that all cost something a
+turn is 45 calls, 110 with three older days to read and 40 more when the block
+lists are, a new session every 45 seconds among them, half a second apart; it is
+asked every 15 minutes.
+
+### ReachEffect
+
+It runs on GoAdServer, an ad server sold to networks under their own names, so
+the class is named after it (`GoAdServerConnector`): each network of it has the
+same API at its panel's address, known by keys that start with `gas_live_` and
+by `/api/public/openapi.json` there. Another is a case, a line in the registry
+and its entries in the presets.
+
+`{subid}`, the source, is a site here and `{spaceid}`, the ad zone, a zone; the
+report groups by both at once, so a day is one call a thousand rows. An answer
+names the time zone its days are counted in, and the network publishes it
+nowhere: the connector holds each answer to `reports_in`, a guess, and refuses
+the account when it connects if the two don't start their days together. Then
+`reports_in` and the preset's `reporting_timezone` are to be set to the zone the
+network's panel shows. A date the API doesn't take is answered with the last
+seven days, so the days it answers for are checked as well.
+
+What a campaign blocks is in filters: one lists some campaigns, or reaches every
+one of an ad type, or every one there is. Read, a campaign blocks what every
+filter switched on that reaches it holds. Written, only a filter that lists that
+campaign alone: a campaign without one gets a new one, always with its ad type
+and its own ID, for without either it would block everywhere. A source blocked by
+a filter other campaigns share can't be unblocked for one, and its block says
+so. A campaign with a filter of what to allow is left alone (`Unsupported`).
+
+A key takes 60 calls a minute. For twenty campaigns a turn is 3 calls, 6 with
+three older days to read, and some 80 more when the block lists of both levels
+are, 1.1 seconds apart; it is asked every 10 minutes.
+
+### AdOperator
+
+It names one place, the subid, a site here. One report gives a day by campaign
+and subid, a thousand rows a call, and is asked for in a set order: by itself it
+comes in the order of the day alone, which holds nothing from page to page.
+
+A campaign has one list of subids, to allow or to block, and adding to the one it
+doesn't have takes from the other: the list to allow is read before the list to
+block, and a campaign that has it is left alone (`Unsupported`). Subids are added
+with `PATCH`, and taken off by sending the list whole, since there is no call for
+that.
+
+An account that has spent less than $3,000 has "limited or restricted API
+access", as the help puts it, and a method closed to it answers 403, as a token
+refused does. The report answers for the token, being read first in each turn; a
+403 beside it fails only the campaigns' details, or the block lists
+(`Rejected`), and the spend goes on.
+
+`old_id` stands beside a campaign's ID; the report, the link's `{campaign}` and
+the campaign's address are taken for its ID alike. No limit on calls is
+published: for twenty campaigns a turn is 22 calls, 25 with three older days to
+read and 40 more when the block lists are, half a second apart; it is asked every
+15 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
@@ -903,9 +1000,8 @@ every list it was on — a block found in the panel gone, or RateGuru's own now
 `taken_off` — which the block rule leaves to the owner for 30 days, as it
 does a site an administrator unblocked, "Taken off in the panel" in Logs →
 Blocks; or taken off some lists only (`partial`), "Taken off some lists in
-the panel", still blocked on the others. ExoClick's campaigns are read for the
-zones and the sites they block, TrafficFactory's for the zones, Adnium's and
-AdZumo's for the sites, the same way.
+the panel", still blocked on the others. Every network's campaigns are read the
+same way, for whichever of the two it blocks: sites, zones or both.
 
 ## Adding a network
 

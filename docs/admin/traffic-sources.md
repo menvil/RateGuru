@@ -177,6 +177,10 @@ spend has matched the network's own panel.
 | TrafficJunky | campaign | name, format, countries, devices, budget | nothing |
 | JuicyAds | site | name, format, countries | nothing |
 | TrafficHaus | campaign | nothing | nothing |
+| Adsterra | zone | name, format, countries, bid, budget | zones |
+| Mondiad | site | name, format, countries, bid, budget | sites, zones |
+| ReachEffect | site and zone | name, format, countries, devices, bid, budget | sites, zones |
+| AdOperator | site | name, format, countries, bid, budget | sites |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -231,6 +235,33 @@ everywhere. What else to know of each:
   the developers, and count the spend by a rate or type it in meanwhile. Its
   rules hold a site to the US law on records of performers' ages (2257): ask what
   that means for members' photos before you pay in.
+- **Adsterra** — its placements count as zones here. A new token stops the one
+  any other tool uses. A placement blocked through the API works without showing
+  in Adsterra's own panel, by its own words, and a help page of 2023 says a
+  campaign goes back to moderation when its blacklist is changed there: after the
+  first block, look at the campaign's state in the panel. A campaign's bid shows
+  only while it is one for every country. Its rules refuse adult content: have
+  its manager's yes in writing before you pay in.
+- **Mondiad** — its Zone ID is a website, a site here, and its SubID an ad zone
+  of one, a zone here. What a campaign blocks through an audience made in the
+  panel doesn't show here. After the first block through the API, look at the
+  campaign's state in the panel: it should run on as it did. A campaign shown
+  everywhere but in a few countries has none to show. Paid impressions come by
+  site, so a zone's row shows none.
+- **ReachEffect** — its sources are sites here. It keeps what a campaign blocks
+  in lists under Filters: RateGuru makes one for each campaign it blocks on,
+  "RateGuru campaign 445071 …", and changes no list that other campaigns share —
+  a source on a shared list stays **Blocked · unblock failed** until you take it
+  off there. Which time zone the network's days are in isn't published: RateGuru
+  expects Amsterdam's, and refuses to connect, saying the network answered in a
+  way it doesn't understand, if the network says another. A campaign's bid shows
+  only while all its ads bid alike.
+- **AdOperator** — its subids are sites here. Its help says an account that has
+  spent less than $3,000 there has limited access to the API, without saying to
+  what. If the campaigns or their lists are closed to it, the spend is still
+  read, the editor says "The network refused the change", the campaigns' fields
+  stay **Not read yet**, and sites are blocked by hand in AdOperator's panel. Its
+  rules refuse explicit content: have its manager's yes in writing too.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

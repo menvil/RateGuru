@@ -31,6 +31,10 @@ final class ConnectorRegistry
             TrafficConnector::TrafficJunky => app(TrafficJunkyConnector::class),
             TrafficConnector::JuicyAds => app(JuicyAdsConnector::class),
             TrafficConnector::TrafficHaus => app(TrafficHausConnector::class),
+            TrafficConnector::Adsterra => app(AdsterraConnector::class),
+            TrafficConnector::Mondiad => app(MondiadConnector::class),
+            TrafficConnector::ReachEffect => new GoAdServerConnector($connector, 'https://panel.reacheffect.com'),
+            TrafficConnector::AdOperator => app(AdOperatorConnector::class),
         };
     }
 

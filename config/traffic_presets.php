@@ -50,31 +50,63 @@ return [
             'custom' => false,
         ],
 
+        'adoperator' => [
+            'name' => 'AdOperator',
+            'link_key' => 'adop',
+            'formats' => ['Popunder', 'Push', 'In-page push'],
+            'connector' => 'adoperator',
+            'network_api' => 'statistics and subid blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // {bid} is the price of a click, and of a popunder's one view, which is one visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversion}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Subid (source)', 'param' => 'site', 'token' => '{subid}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{bid}', 'note' => 'Price of the click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://s2s.adoperator.com/conversion?c={click_id}&value={value}',
+                // AdOperator answers 200 to a call it refuses too, with this word first.
+                'response_rules' => [
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => 'Invalid:'],
+                ],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing: the postback address is the same for every account. If you send AdOperator more than one event, add &id= to each address with the ID of a goal of its own, from Conversion Tracking.',
+            'custom' => false,
+        ],
+
         'adsterra' => [
             'name' => 'Adsterra',
             'link_key' => 'adst',
             'formats' => ['Popunder', 'Social bar', 'Native', 'Banner'],
-            'connector' => null,
+            'connector' => 'adsterra',
             'network_api' => 'statistics and blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
             'reporting_timezone' => 'UTC',
-            'cost_unit' => 'cpm',
+            // ##COST_CPC## is the price of a click, and on a CPM campaign of one impression: one popunder impression is one visit.
+            'cost_unit' => 'click',
             'link_params' => [
                 ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '##SUB_ID_SHORT(action)##', 'note' => 'Needed for postbacks'],
                 ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '##CAMPAIGN_ID##', 'note' => ''],
                 ['kind' => 'site', 'label' => 'Site (Adsterra zone)', 'param' => 'site', 'token' => '##ZONE_ID##', 'note' => ''],
+                // Adsterra's statistics and blacklists go by the placement alone.
                 ['kind' => 'zone', 'label' => 'Placement', 'param' => 'zone', 'token' => '##PLACEMENT_ID##', 'note' => ''],
                 ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '##BANNER_ID##', 'note' => ''],
-                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '##COST_CPM##', 'note' => 'Spend per 1000 clicks'],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '##COST_CPC##', 'note' => 'CPC and CPM campaigns'],
             ],
             'postback' => [
                 'url_template' => 'https://www.pbterra.com/name/…/at?subid_short={click_id}',
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'Your Adsterra username in the postback address, in place of … (it is case-sensitive). On CPC campaigns use ##COST_CPC## for the click cost. Adsterra reads atpay as what you pay it for a conversion, not what the conversion is worth to you, so the address leaves it out: on a CPA campaign, add &atpay= with your CPA price, never {value}.',
+            'fill' => 'Your Adsterra username in the postback address, in place of … (it is case-sensitive). Adsterra reads atpay as what you pay it for a conversion, not what the conversion is worth to you, so the address leaves it out: on a CPA campaign, add &atpay= with your CPA price, never {value}.',
             'custom' => false,
         ],
 
@@ -237,6 +269,36 @@ return [
             'custom' => false,
         ],
 
+        'mondiad' => [
+            'name' => 'Mondiad',
+            'link_key' => 'mond',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Native', 'Banner', 'Interstitial'],
+            'connector' => 'mondiad',
+            'network_api' => 'statistics, zone and SubID blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // [bid] is the price of a click, and of a popunder's one impression, which is one visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[clickid]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[campaignid]', 'note' => ''],
+                // Mondiad's zone is a website and its SubIDs are the ad zones of one: a site and its zones here.
+                ['kind' => 'site', 'label' => 'Zone ID (a website)', 'param' => 'site', 'token' => '[zoneid]', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'SubID (its ad zone)', 'param' => 'zone', 'token' => '[subid]', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '[creativeid]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[bid]', 'note' => 'Popunders and CPC campaigns'],
+            ],
+            'postback' => [
+                'url_template' => 'https://postback.mondiad.com/track?uid=…&clickid={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your user ID in the postback address, in place of …: Mondiad shows the whole address under Conversion Tracking → Custom integration.',
+            'custom' => false,
+        ],
+
         'popads' => [
             'name' => 'PopAds',
             'link_key' => 'pop',
@@ -321,6 +383,39 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'aid and tid, shown filled in on the Tracking tab of PropellerAds. One help page spells the tokens {zone_id} and {campaign_id}; the link check shows which arrive.',
+            'custom' => false,
+        ],
+
+        'reacheffect' => [
+            'name' => 'ReachEffect',
+            'link_key' => 'reach',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Native', 'Banner', 'Interstitial'],
+            'connector' => 'reacheffect',
+            'network_api' => 'statistics, source and ad zone filters',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            // Not published: the zone the reference of the software it runs on shows. The API names it, and the connector holds it to this one.
+            'reporting_timezone' => 'Europe/Amsterdam',
+            // {paid} is what this click, or this impression, cost.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{tracking}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignid}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Source ID (SubID)', 'param' => 'site', 'token' => '{subid}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Ad zone ID', 'param' => 'zone', 'token' => '{spaceid}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{adid}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{paid}', 'note' => 'Price of the click or impression'],
+            ],
+            'postback' => [
+                'url_template' => 'https://go1.reacheffecti.work/conversion.go?pid=…&cid={click_id}&conv_type={goal_code}&amount={value}',
+                // ReachEffect answers 200 to a call it can't use too, with this one word.
+                'response_rules' => [
+                    ['outcome' => 'rejected', 'match' => 'equals', 'text' => 'Error'],
+                ],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account ID in the postback address, in place of …, and for each postback the letter of its conversion type (a, b, c…) as the goal code. Both are in the address ReachEffect shows under Tracking → Conversion Tracking → More Info, once the type is active: use its host too, if it isn’t the one filled in here.',
             'custom' => false,
         ],
 
@@ -502,6 +597,25 @@ return [
             'reports_in' => 'UTC',
             'sync_every_minutes' => 15,
         ],
+        'adoperator' => [
+            'name' => 'AdOperator API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'AdOperator → Account → API. It is shown once, and stops working when you make another or reset the account’s password.'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 15,
+        ],
+        'adsterra' => [
+            'name' => 'Adsterra API',
+            'promise' => ':site only reads statistics and campaigns and edits the placements a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Adsterra → Settings → API → Generate new token. Only one works at a time: a new one stops the one any other tool uses.'],
+            ],
+            'reports_in' => 'UTC',
+        ],
         'adzumo' => [
             'name' => 'AdZumo API',
             'promise' => ':site only reads statistics and edits the sites a campaign excludes; it never changes bids or budgets.',
@@ -545,6 +659,17 @@ return [
             // A call for each campaign, whose limit isn't published.
             'sync_every_minutes' => 10,
         ],
+        'mondiad' => [
+            'name' => 'Mondiad API',
+            'promise' => ':site only reads statistics and campaigns and edits the zones and SubIDs a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'client_id', 'label' => 'Client ID', 'help' => 'Mondiad → Account Settings → API key → create one'],
+                ['key' => 'client_secret', 'label' => 'Client secret', 'help' => 'Shown beside the client ID when the key is made'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 15,
+        ],
         'popads' => [
             'name' => 'PopAds API',
             'promise' => ':site only reads statistics and campaigns and edits website exclusion lists; it never changes bids, budgets or funds.',
@@ -565,6 +690,16 @@ return [
             'reports_in' => 'UTC',
             // 60 reports an hour for each campaign, a day of its spend by website being one.
             'sync_every_minutes' => 15,
+        ],
+        'reacheffect' => [
+            'name' => 'ReachEffect API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources and ad zones a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'ReachEffect → Settings → API access. Give the key account.read, funds.read (the account’s currency is told there), stats.read, campaigns.read, tracking.read and tracking.write, and no other.'],
+            ],
+            'reports_in' => 'Europe/Amsterdam',
+            'sync_every_minutes' => 10,
         ],
         'trafficfactory' => [
             'name' => 'TrafficFactory API',
