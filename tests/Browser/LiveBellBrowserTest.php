@@ -114,6 +114,23 @@ function waitForConnections(int $connections): void
     eventually(fn () => expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe($connections), 20.0);
 }
 
+/**
+ * Waits until the page is told of notices: let into its channel, and answered about what happened until then. The
+ * service counts it as connected a moment before the page hears of it and asks, so its count alone is too early for
+ * whoever counts what the page asks.
+ */
+function waitUntilTold(mixed $page): void
+{
+    waitForScript($page, <<<'JS'
+        (() => {
+            const answered = performance.getEntriesByType('resource');
+            const letIn = answered.findLast((entry) => entry.name.endsWith('/live/authorize'));
+
+            return letIn !== undefined && answered.some((entry) => entry.name.endsWith('/live/unread') && entry.startTime >= letIn.responseEnd);
+        })()
+        JS, timeoutSeconds: 20.0);
+}
+
 beforeEach(function () {
     if (! is_file(base_path('infrastructure/live-updates/vendor/autoload.php'))) {
         expect(getenv('CI'))->toBeFalse('CI installs infrastructure/live-updates before the Browser suite');
@@ -250,7 +267,7 @@ it('asks at a time of its own after a service that stopped left every page at on
     config(['live_updates.page.spread' => 600]);
     $this->service = startLiveService($this->port, $this->scratch);
     $page = openPageWithBell(route('feed'));
-    waitForConnections(1);
+    waitUntilTold($page);
     $asked = countChecks($page);
     $page->script('Math.random = () => 0.5');
 
@@ -267,12 +284,11 @@ it('asks the site by itself while the service is down, and is told again once it
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
 
     $this->service = startLiveService($this->port, $this->scratch);
-    waitForConnections(1);
+    waitUntilTold($page);
     noticeArrives($this->member, 'Told as it happens');
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '2');
 
-    // Connected, it asks nothing more: twice the time between two of its checks would show one. What it asked on joining
-    // its channel went out before the message came.
+    // Connected, it asks nothing more: twice the time between two of its checks would show one.
     $before = $page->script($asked);
     expect($before)->toBeGreaterThan(0);
     proveNothingHappensFor($page, 2.0, 'a connected page checking the count by itself');
