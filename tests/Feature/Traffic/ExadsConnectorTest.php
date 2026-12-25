@@ -122,6 +122,7 @@ it('keeps the figures of a day it has when a row of the answer doesn’t say all
     'the campaign at the top of the row' => fn (array $row): array => [...$row, 'campaign_id' => 555, 'group_by' => array_diff_key($row['group_by'], ['campaign_id' => true])],
     'no zone' => fn (array $row): array => [...$row, 'group_by' => array_diff_key($row['group_by'], ['zone_id' => true])],
     'no site' => fn (array $row): array => [...$row, 'group_by' => array_diff_key($row['group_by'], ['site_hostname' => true])],
+    'a site that is null' => fn (array $row): array => array_replace_recursive($row, ['group_by' => ['site_hostname' => ['site_hostname' => null]]]),
     'another day' => fn (array $row): array => array_replace_recursive($row, ['group_by' => ['date' => ['date' => '2026-10-01']]]),
     'no cost' => fn (array $row): array => array_diff_key($row, ['cost' => true]),
     'a cost in words' => fn (array $row): array => [...$row, 'cost' => 'n/a'],
@@ -272,6 +273,15 @@ it('blocks a first zone on a campaign that takes them all, and leaves alone one 
         ->and([$campaigns[556], $campaigns[557]])->toBe([$were[556], $were[557]])
         // The one that lists zones to allow has no list of zones it blocks; the one that takes them all blocks none.
         ->and($connector->blockLists($session, ['555', '556', '557'], TrafficBlockLevel::Zone)->lists)->toBe([555 => ['30'], 557 => []]);
+});
+
+it('never rewrites a campaign’s zones from a list with one that is no number in it', function () {
+    $campaigns = [555 => ['zones' => [['idzone' => 'bad', 'price' => 0]], 'zone_targeting' => ['type' => 0, 'network_selection' => 0, 'partner_networks' => 0]]];
+    exadsNetwork($campaigns);
+
+    expect(fn () => exadsConnector()->applyBlockDelta(new ConnectorSession(['api_token' => 't']), '555', TrafficBlockLevel::Zone, ['30'], []))
+        ->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::UnexpectedResponse))
+        ->and($campaigns[555]['zones'])->toBe([['idzone' => 'bad', 'price' => 0]]);
 });
 
 it('blocks a site by its domain and takes it off again, and never sends one known by its ID', function () {

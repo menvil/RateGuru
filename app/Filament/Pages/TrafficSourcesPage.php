@@ -919,7 +919,8 @@ final class TrafficSourcesPage extends Page
             return;
         }
 
-        $devices = (array) $this->campaignDraft['devices'];
+        // None chosen is every one, and shows as both on: pressing one then takes it out.
+        $devices = (array) $this->campaignDraft['devices'] ?: ['mobile', 'desktop'];
         $this->campaignDraft['devices'] = in_array($device, $devices, true) ? array_values(array_diff($devices, [$device])) : [...$devices, $device];
     }
 

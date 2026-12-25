@@ -57,6 +57,7 @@ final class SaveTrafficCampaignAction
         $input = Arr::except($input, array_merge([], ...array_map(fn (TrafficCampaignDetail $detail): array => $detail->fields(), $reported)));
         $has = fn (string $key): bool => array_key_exists($key, $input);
         $money = ['nullable', 'numeric', 'regex:/^\d{1,10}(\.\d{1,8})?$/', 'min:0', 'max:1000000'];
+        // A bid the network reported when the panel was opened, its connection failing since, is not in what the panel sends: the one read before stands.
         Validator::make($input, [
             'name' => ['nullable', 'string', 'max:120'],
             'game_id' => ['nullable', 'integer', Rule::exists('games', 'id')],
@@ -69,7 +70,7 @@ final class SaveTrafficCampaignAction
             'target_cpa' => [...$money, 'max:1000'],
             'whitelist_name' => ['nullable', 'string', 'max:120'],
             'spend_mode' => ['nullable', Rule::in([TrafficSpendMode::Price->value])],
-            'bid_model' => ['nullable', Rule::enum(TrafficCostUnit::class), Rule::requiredIf(($input['spend_mode'] ?? null) === TrafficSpendMode::Price->value && ! in_array(TrafficCampaignDetail::Bid, $reported, true))],
+            'bid_model' => ['nullable', Rule::enum(TrafficCostUnit::class), Rule::requiredIf(($input['spend_mode'] ?? null) === TrafficSpendMode::Price->value && ($has('bid_model') || $campaign->bid_model === null) && ! in_array(TrafficCampaignDetail::Bid, $reported, true))],
             'bid_mobile' => [...$money, 'max:100'],
             'bid_desktop' => [...$money, 'max:100'],
             'price_from' => ['nullable', 'date_format:Y-m-d'],

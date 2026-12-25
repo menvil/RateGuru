@@ -554,7 +554,8 @@ it('shows a campaign in its panel — stages, results, targeting typed in where 
         ->call('load')
         ->assertSeeHtmlInOrder(['data-testid="traffic-campaign-results" aria-busy="false"', 'Results by stage', 'Visits', 'last 30 days', 'Cost / account', 'ROI'])
         ->call('toggleCampaignCountry', 'ca')
-        ->call('toggleCampaignDevice', 'mobile')
+        // None chosen shows both on: pressing one takes it out.
+        ->call('toggleCampaignDevice', 'desktop')
         ->call('saveCampaign')
         ->assertHasNoErrors();
 
@@ -611,7 +612,7 @@ it('lets be typed what the network’s API doesn’t say of a campaign, field by
         ->assertDontSeeHtml('wire:model="campaignDraft.name"')
         ->assertSeeHtml('wire:model="campaignDraft.daily_budget"')
         ->call('toggleCampaignCountry', 'CA')
-        ->call('toggleCampaignDevice', 'mobile')
+        ->call('toggleCampaignDevice', 'desktop')
         ->set('campaignDraft.bid_model', 'cpm')
         ->set('campaignDraft.bid_mobile', '0.9')
         ->set('campaignDraft.daily_budget', '25')
@@ -658,6 +659,18 @@ it('shows a bid and a budget the network’s API gives as it gave them, and coun
     $page->call('openCampaign', $campaign->id)->assertDontSeeHtml('id="rg-admin-campaign-from"')->set('campaignDraft.target_cpa', '1')->call('saveCampaign')->assertHasNoErrors();
     expect($campaign->fresh())->bid_mobile->toBe('0.000700')->target_cpa->toBe('1.0000')
         ->and($prices())->toBe([['mobile', '2026-11-10', '0.000500'], ['desktop', '2026-11-10', '0.000500']]);
+});
+
+it('saves a campaign counted at the network’s bid when its connection fails while the panel is open', function () {
+    $source = TrafficSource::factory()->create(['connector' => 'popads']);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id, 'spend_mode' => 'price', 'bid_model' => 'click', 'bid_mobile' => '0.0005', 'bid_desktop' => '0.0005', 'synced_at' => now()]);
+    $page = Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class);
+
+    $connection->forceFill(['status' => 'needs_attention'])->save();
+    $page->set('campaignDraft.target_cpa', '1')->call('saveCampaign')->assertHasNoErrors();
+
+    expect($campaign->fresh())->target_cpa->toBe('1.0000')->bid_model->toBe('click')->bid_mobile->toBe('0.000500');
 });
 
 it('refuses a campaign target that is no amount by its field, drawing the panel against the source’s target meanwhile', function () {

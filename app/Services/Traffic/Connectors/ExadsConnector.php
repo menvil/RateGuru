@@ -184,7 +184,8 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
         }
 
         $zones = StrictAnswer::rows($details['zones'] ?? null);
-        $refs = array_map(fn (array $zone): string => StrictAnswer::id($zone['idzone'] ?? null), $zones);
+        // A zone is a number: one that isn't would go back as zone 0 when the list is rewritten.
+        $refs = array_map(fn (array $zone): string => (string) StrictAnswer::count($zone['idzone'] ?? null), $zones);
 
         // A campaign that takes every zone blocks none, whatever zones it still keeps.
         return new CampaignBlockList($type === self::ZONES_ALL ? [] : $refs, [
@@ -291,7 +292,7 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
     private function spendRow(array $row, string $networkDay): array
     {
         $by = is_array($row['group_by'] ?? null) ? $row['group_by'] : [];
-        $saysSite = is_array($by['site_hostname'] ?? null) && array_key_exists('site_hostname', $by['site_hostname']);
+        $saysSite = is_string($by['site_hostname']['site_hostname'] ?? null);
 
         if (substr(StrictAnswer::id($by['date']['date'] ?? null), 0, 10) !== $networkDay || ($this->bySite && ! $saysSite)) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
@@ -299,7 +300,7 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
 
         return [
             'campaign' => StrictAnswer::id($by['campaign_id']['id'] ?? null),
-            'site' => $this->bySite ? trim((string) $by['site_hostname']['site_hostname']) : '',
+            'site' => $this->bySite ? trim($by['site_hostname']['site_hostname']) : '',
             'zone' => StrictAnswer::id($by['zone_id']['id'] ?? null),
             'amount' => StrictAnswer::amount($row['cost'] ?? null),
             'clicks' => StrictAnswer::count($row['clicks'] ?? null),
