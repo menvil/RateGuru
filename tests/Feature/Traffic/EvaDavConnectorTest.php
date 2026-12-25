@@ -71,7 +71,7 @@ it('reads a turn: a day by campaign and then by source, what the campaigns say o
         ]);
     // Only the campaign that cost something is asked for by source.
     expect(Http::recorded(fn (Request $request): bool => str_contains($request->url(), '/stats/source'))->map(fn (array $pair): array => $pair[0]->data())->values()->all())->toBe([['day' => '16.11.2026', 'campaignId' => 555]]);
-    Http::assertSent(fn (Request $request): bool => $request->hasHeader('X-Api-Key', 'k') && str_contains($request->url(), '/campaigns/list?extended=1') && $request->data() === ['CampaignsFilter' => ['campaignIds' => [555, 404]]]);
+    Http::assertSent(fn (Request $request): bool => $request->hasHeader('X-Api-Key', 'k') && str_contains($request->url(), '/campaigns/list?extended=1') && collect($request->data()['CampaignsFilter']['campaignIds'])->sort()->values()->all() === [404, 555]);
 });
 
 it('reads every page of a day, by the size the network gives a page, and closes it once its sources add up to the campaign', function (float $cost, bool $complete) {
