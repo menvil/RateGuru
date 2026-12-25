@@ -193,6 +193,10 @@ spend has matched the network's own panel.
 | TrafficShop | zone | name, format, countries, bid | sites |
 | EroAdvertising | zone | name, format | zones |
 | MyBid | site | name, format, countries, bid, budget | sites |
+| RollerAds | zone | name, format, countries, devices, bid, budget | sites, zones |
+| Galaksion | zone | name, format, countries, devices, bid, budget | zones |
+| PropellerAds | zone | name, countries, bid, budget | zones |
+| Adcash | zone | name, format, countries | zones |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -361,6 +365,35 @@ everywhere. What else to know of each:
   **Reconnect** in time. A campaign with a white list is left as it is. The bid
   of a banner, native or video campaign is typed in, since MyBid doesn't say if
   it is for a click or a thousand impressions.
+- **RollerAds** — it refuses adult sites, and its terms let it keep the balance
+  after a breach: for a site without them only. Its account manager gives the
+  token; the panel doesn't. Its feeds are sites here. Spend and paid impressions
+  come by zone, so a feed's row shows no paid impressions. After the first block
+  through the API, look at the campaign's state in the panel: it should run on as
+  it did. Should a site or zone you unblock stay **Blocked · unblock failed**,
+  take it off in the panel.
+- **Galaksion** — it refuses adult sites: for a site without them only. Use an API
+  key made in your account, not the token a login gives, which ends the next
+  time anyone signs in. Its days are taken for UTC ones, which it writes nowhere:
+  compare a day's spend with its panel before you trust it, and tell the
+  developers if the panel's day starts at another hour. After the first block
+  through the API, look at the campaign in the panel: its targeting should be as
+  it was. A campaign's bid shows only while it is one for every country.
+- **PropellerAds** — it refuses adult sites and any nudity: for a site without
+  them only. Its blog says the API is open to accounts that have spent or paid in
+  $1,000 or more: if your profile there makes no token, ask its support. Its
+  panel shows days in EST; choose UTC there to compare a day with this page. A
+  zone blocked takes its subzones with it, and a subzone blocked in its panel
+  doesn't show here. A campaign's bid shows only while it is one for every
+  country.
+- **Adcash** — for a site without adult content only: it is closing its adult
+  traffic, and moves its adult publishers to another platform. Choose US dollars
+  as you open the account: one in euros is refused. It asks for two tokens, the
+  Reporting API's and the Client API's, both switched on under API Tokens. Its
+  days are Paris ones. The link passes the zone's number alone (`[mzone]`): with
+  `[zone]` in its place no spend would find its clicks. Blocked zones go into a
+  zone list Adcash makes by itself, "Client API…": leave it to RateGuru. A zone
+  excluded in one country alone doesn't show as blocked here.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

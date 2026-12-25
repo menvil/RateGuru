@@ -56,6 +56,25 @@ trait CallsNetworkApi
         throw new ConnectorException($this->failureOf($response), $response->status());
     }
 
+    /**
+     * A call beside the report, which every turn has read by then: a key
+     * refused here (HTTP 403) is one good for less than the rest, or for no
+     * campaign of another account, which a click may have made up — not one
+     * to replace, and it costs what the call was for alone.
+     *
+     * @param  callable(): Response  $call
+     *
+     * @throws ConnectorException
+     */
+    private function outsideTheReport(callable $call): Response
+    {
+        try {
+            return $call();
+        } catch (ConnectorException $exception) {
+            throw $exception->httpStatus === 403 ? new ConnectorException(TrafficConnectorFailure::Rejected, 403) : $exception;
+        }
+    }
+
     /** How long to leave between two calls, in milliseconds, by what the network allows: a network with a limit answers for itself. */
     private function pauseBetweenCalls(): int
     {

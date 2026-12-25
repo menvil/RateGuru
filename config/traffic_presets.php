@@ -5,7 +5,8 @@
  * (docs/architecture/traffic.md, "Presets"). A preset fills a new source
  * with the network's link tokens, its postback address and what is still to
  * fill in; the source keeps a copy, so a later change here never touches
- * it. Only the labels — name, formats, what to fill in, the window note and
+ * it. Only the labels — name, formats, whether it takes adult sites
+ * (`adult_sites`, yes where not said), what to fill in, the window note and
  * what the network's API offers — are read live. A new network gets a
  * preset once someone has set it up and checked it with a test postback;
  * an API connector is code of its own, described at the end of this file.
@@ -16,6 +17,36 @@
 return [
 
     'presets' => [
+
+        'adcash' => [
+            'name' => 'Adcash',
+            'link_key' => 'adc',
+            'adult_sites' => false,
+            'formats' => ['Popunder', 'In-page push', 'Interstitial', 'Banner', 'Video'],
+            'connector' => 'adcash',
+            'network_api' => 'statistics and zones to exclude',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'Europe/Paris',
+            // [redirection_cost] is the price of the click, or of the one impression that brought the visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[clickid]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[campaign]', 'note' => ''],
+                // The zone alone, as its statistics by zone name it: [zone] brings the system and the browser with it.
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '[mzone]', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '[ban]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[redirection_cost]', 'note' => 'Not on CPA campaigns'],
+            ],
+            'postback' => [
+                'url_template' => 'https://www.pixelhere.com/et/event.php?advertiser=…&id={goal_code}&cid={click_id}&value={value}&tid={conversion_id}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your advertiser ID in the postback address, in place of …, and a goal’s ID for each postback: Tracking → Goals shows both in the goal’s tracking code. Open the account in US dollars, not euros. Adcash is closing its adult traffic: don’t advertise an adult site there.',
+            'custom' => false,
+        ],
 
         'adexium' => [
             'name' => 'Adexium',
@@ -350,6 +381,36 @@ return [
             'custom' => false,
         ],
 
+        'galaksion' => [
+            'name' => 'Galaksion',
+            'link_key' => 'gal',
+            'adult_sites' => false,
+            'formats' => ['Popunder', 'Native', 'Push', 'On-page notification', 'Interstitial'],
+            'connector' => 'galaksion',
+            'network_api' => 'statistics and zone blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            // Not published: a guess.
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{click_id}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{cid}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zoneid}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{creative_id}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'Price per click'],
+            ],
+            'postback' => [
+                // `cost` here is what the conversion is worth, not what the click cost.
+                'url_template' => 'https://postback.report/postback?cid=…&click_id={click_id}&cost={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'The cid of the postback address Galaksion shows you, in place of …, and an API key made in your account. Galaksion counts one conversion a click unless told otherwise: for a second rule add &event=registration (or deposit, purchase, subscription, login) and &rebill=1 to its address. It refuses adult sites.',
+            'custom' => false,
+        ],
+
         'hilltopads' => [
             'name' => 'HilltopAds',
             'link_key' => 'hilltop',
@@ -558,18 +619,20 @@ return [
         'propellerads' => [
             'name' => 'PropellerAds',
             'link_key' => 'prop',
+            'adult_sites' => false,
             'formats' => ['Popunder', 'Push', 'In-page push', 'Interstitial'],
-            'connector' => null,
-            'network_api' => 'statistics and blacklists',
+            'connector' => 'propellerads',
+            'network_api' => 'statistics and zone blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
+            // Its panel counts days in EST unless asked otherwise; its API is asked for UTC ones.
             'reporting_timezone' => 'UTC',
             'cost_unit' => 'click',
             'link_params' => [
                 ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '${SUBID}', 'note' => 'Needed for postbacks'],
-                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignid}', 'note' => ''],
-                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zoneid}', 'note' => ''],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign_id}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zone_id}', 'note' => ''],
                 ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{bannerid}', 'note' => ''],
                 ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'Spend per click'],
             ],
@@ -578,7 +641,7 @@ return [
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'aid and tid, shown filled in on the Tracking tab of PropellerAds. One help page spells the tokens {zone_id} and {campaign_id}; the link check shows which arrive.',
+            'fill' => 'aid and tid, shown filled in on the Tracking tab of PropellerAds, and an API token. The tokens are spelled as its help lists them; some trackers write {zoneid} and {campaignid}, and the link check shows which arrive. PropellerAds counts three events of a click apart: a second postback rule takes &goal=2, a third &goal=3. It refuses adult sites.',
             'custom' => false,
         ],
 
@@ -666,6 +729,36 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'Nothing in the postback address, but check that it starts like the one in the Tracking block of a campaign in RichAds. RichAds counts an approved conversion apart: a second postback rule takes action=conversion1. A popunder’s click carries no price: its cost comes through the API. The API key comes from your RichAds manager. Its terms (9.2) forbid pornographic material and its rules ask adult products for age verification: get the manager’s word before you pay.',
+            'custom' => false,
+        ],
+
+        'rollerads' => [
+            'name' => 'RollerAds',
+            'link_key' => 'roll',
+            'adult_sites' => false,
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Direct click'],
+            'connector' => 'rollerads',
+            'network_api' => 'statistics, feed and zone blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{clickId}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignId}', 'note' => ''],
+                // Spend comes by zone alone; a campaign blocks feeds and zones, a list each.
+                ['kind' => 'site', 'label' => 'Feed ID', 'param' => 'site', 'token' => '{feedId}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zoneId}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{creativeId}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'Spend per click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://trk.roller.ad/conversion/aid/…/…?click_id={click_id}&goal=1',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account number and tracking key in the postback address, in place of the two …: RollerAds shows the whole address under Campaigns → Tracking. Its help says it takes a payout too, without naming the parameter: ask your account manager, and add it with {value}. RollerAds counts three events of a click apart: a second postback rule takes goal=2 in place of goal=1, a third goal=3. It refuses adult sites.',
             'custom' => false,
         ],
 
@@ -893,6 +986,18 @@ return [
      *   one that lives for ever.
      */
     'connectors' => [
+        'adcash' => [
+            'name' => 'Adcash API',
+            'promise' => ':site only reads statistics and campaigns and edits the zones a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'reporting_token', 'label' => 'Reporting API token', 'help' => 'Adcash → API Tokens → switch on Reporting API'],
+                ['key' => 'client_token', 'label' => 'Client API token', 'help' => 'Adcash → API Tokens → switch on Client API'],
+            ],
+            'reports_in' => 'Europe/Paris',
+            // 60 calls a minute, two of them for each campaign.
+            'sync_every_minutes' => 15,
+        ],
         'adexium' => [
             'name' => 'Adexium API',
             'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks; it never changes bids or budgets.',
@@ -1013,6 +1118,18 @@ return [
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
         ],
+        'galaksion' => [
+            'name' => 'Galaksion API',
+            'promise' => ':site only reads statistics and campaigns and edits the zones a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'Make an API key in your Galaksion account. Not the token its API gives for a login: that one stops working at the next login.'],
+            ],
+            // Not documented: a guess.
+            'reports_in' => 'UTC',
+            // 70 reports an hour, a day of its spend being one.
+            'sync_every_minutes' => 15,
+        ],
         'hilltopads' => [
             'name' => 'HilltopAds API',
             'promise' => ':site only reads statistics and edits the zones a campaign blocks; it never changes bids or budgets.',
@@ -1092,6 +1209,18 @@ return [
             // 60 reports an hour for each campaign, a day of its spend by website being one.
             'sync_every_minutes' => 15,
         ],
+        'propellerads' => [
+            'name' => 'PropellerAds API',
+            'promise' => ':site only reads statistics and campaigns and edits the zones a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'PropellerAds → Profile → create an API token. It is shown once.'],
+            ],
+            // Its report is asked for in UTC.
+            'reports_in' => 'UTC',
+            // It has a limit a minute, whose number isn't published.
+            'sync_every_minutes' => 10,
+        ],
         'pushhouse' => [
             'name' => 'Push.House API',
             'promise' => ':site only reads statistics and campaigns and edits the sites on the lists campaigns block with; it never changes bids or budgets.',
@@ -1123,6 +1252,17 @@ return [
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.
             'sync_every_minutes' => 15,
+        ],
+        'rollerads' => [
+            'name' => 'RollerAds API',
+            'promise' => ':site only reads statistics and campaigns and edits the feeds and zones a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'access_token', 'label' => 'Access token', 'help' => 'Ask your RollerAds account manager for it: the panel doesn’t make one.'],
+            ],
+            // Its report is asked for in UTC.
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 10,
         ],
         'trafficfactory' => [
             'name' => 'TrafficFactory API',

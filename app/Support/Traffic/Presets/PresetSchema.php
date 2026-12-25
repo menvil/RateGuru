@@ -79,6 +79,10 @@ final class PresetSchema
                 $problems[] = "{$at}: cost_unit must be click or cpm";
             }
 
+            if (! is_bool($preset['adult_sites'] ?? true)) {
+                $problems[] = "{$at}: adult_sites must be true or false";
+            }
+
             $connector = $preset['connector'] ?? null;
 
             if ($connector !== null && ! array_key_exists((string) $connector, $connectors)) {

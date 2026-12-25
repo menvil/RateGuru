@@ -386,9 +386,10 @@ else: never the network's words, nor the address, which may carry the key.
 
 What several networks need is shared, and a connector takes the parts it needs:
 
-- `CallsNetworkApi` — the client, its time limits, a failure's reason, and the
+- `CallsNetworkApi` — the client, its time limits, a failure's reason, the
   pause a network's limits ask for between calls (`pauseBetweenCalls()`, and
-  `pace()` for a kind of call limited apart);
+  `pace()` for a kind of call limited apart), and a 403 that is of what was asked
+  and not of the key (`outsideTheReport()`);
 - `SignsInForASession` — a key exchanged for a session, kept beside the key,
   signed in for again before it ends and once more on a 401;
 - `StrictAnswer` — rows, amounts, counts and IDs taken only where the answer
@@ -1027,6 +1028,120 @@ is asked every 15 minutes.
 Its tokens are written `{%campaign_id%}`, whose `%ca` reads as an encoded
 letter: the check of a link (`LinkInspector`) keeps a value that decodes to no
 text as it was pasted.
+
+### RollerAds
+
+What it calls a feed is a site here, `{feedId}`, and its zone a zone. The report
+takes one of a few fixed breakdowns, `campaign-zone` the finest that names the
+campaign: a day is one call for the whole account, its rows by zone with no feed
+named. A click brings both, so a feed's spend is its zones'. The rows don't say
+their day.
+
+A campaign keeps what it allows and what it blocks, zones under
+`targetings.zone` and feeds under `targetings.account`, and one that lists
+anything to allow is left alone (`Unsupported`). `POST /campaigns/{id}/zone`
+takes `allow` and `deny`, without saying whether they take the place of the
+campaign's lists or are put beside them. The whole list is sent, which blocks
+the same either way; were it put beside, a zone let go would stay blocked, and
+the list read back says so.
+
+A token it doesn't know is answered with HTTP 200 and `is_logged_in` false. How
+a campaign the account doesn't have is refused isn't documented: campaigns' own
+details are read only for those in the account's list, and a 403 to one asked by
+its ID, which a click may have made up, is taken for the campaign's and never for
+the token's. For twenty campaigns a turn is 24 calls, 27 with three older days to
+read and 40 more when the block lists of both levels are, a quarter of a second
+apart; it is asked every 10 minutes, and the API takes 300 calls a minute, 45 of
+them for statistics.
+
+### Galaksion
+
+Its API file (in the page at `https://ssp2-api.galaksion.com/api/v1/doc`) calls a
+report's rows objects and no more. That one holds `campaignId`, `zone`, `money`,
+`clicks` and `impressions`, and that a day is asked for with its hours and an
+order, is from the client of a tracker that ran on a live account
+(`github.com/fenjo26/Orbitra.link`, `GalaxionEngine.php`, October 2026): any other
+row fails the read with `UnexpectedResponse`. Nothing says which time zone its
+days are in. UTC is a guess, and the first comparison with its panel's hours
+settles it: `reports_in` and the preset's `reporting_timezone` are then to be set
+to the panel's.
+
+A campaign's zones are one list, to exclude or to allow (`Unsupported`), and it
+is written by an edit of the campaign (`PATCH /advertiser/campaigns/{id}`). An
+edit changes the fields sent, by its name and by that client, which sent the
+name and the zones alone; the file wants the ID and the ISPs as well. So the zones
+go with those, and with whatever else narrows the campaign and the edit takes,
+as it was read; what is empty is left out. That client also found that the whole
+targeting sent back is refused on CPA campaigns: such a refusal is `Rejected`,
+and changes nothing.
+
+A GET without a JSON content type is refused with a 400. A campaign's countries
+are those of its rates in force; one rate for all of them is its bid. Reports are
+limited to 70 an hour, and campaigns by a number it doesn't write. For twenty
+campaigns a turn is 22 calls, 2 of them reports, 25 and 5 with three older days
+to read and 20 more when the block lists are, two seconds apart; it is asked
+every 15 minutes.
+
+### PropellerAds
+
+Its API file (`https://ssp-api.propellerads.com/v5/docs/adv/specs.yaml`, an index
+of files beside it) says that a row's fields depend on what the report is grouped
+by, and lists none of those. That a zone is `zone_id`, and that `money` is what a
+row cost, is from the clients of trackers that ran on live accounts
+(`github.com/fenjo26/Orbitra.link`, `PropellerAdsEngine.php`, October 2026). A row
+has `spent` as well, without VAT, which the file's examples round to a tenth of a
+cent, more than many a zone costs a day; `money` has six decimals. Whether VAT is
+in it isn't said: on an account that pays VAT the first day compared with the
+panel shows it. The rows are held to the report's own total. The panel shows days
+in EST unless it is asked for others, and the API too: it is asked for UTC ones.
+
+Up to a hundred campaigns come in one call, and their rates in another, whose
+countries are taken for those they are shown in. A campaign's format is a number
+whose meaning isn't documented, and its devices would take a call each: both are
+typed in.
+
+Zones are added with `PATCH` and taken off by sending the list whole (`PUT`),
+since there is no call for that; 5,000 at most. A campaign with zones to allow is
+left alone (`Unsupported`). Its subzones have a list of their own, and the report
+isn't asked for them: a zone forbidden takes them with it. A campaign archived
+there answers a change with 403, as a refused token is answered: beside the
+report it is the campaign's alone (`outsideTheReport()`). The file names no way a
+campaign the account doesn't have is refused, only a 400 for an ID it doesn't
+take: read by its ID, one refused with 400, 403 or 404 has no list.
+
+It takes so many calls a minute without saying how many. For twenty campaigns a
+turn is 4 calls, 7 with three older days to read and 40 more when the block lists
+are, half a second apart; it is asked every 10 minutes.
+
+### Adcash
+
+It has two APIs, each with a token of its own: the reporting one says what a day
+cost, the client one what a campaign is and which zones it excludes. Either token
+opens a session of 15 minutes, kept beside it under the name of its API, so that
+both go through `SignsInForASession`. The full reference
+(`adcash.myadcash.com/docs/client-api`) is closed without an account: the class
+is built from the help (`https://support.adcash.com/en/categories/50-client-api`
+and `/articles/38-advertiser-reporting-api-v-2`), and does nothing the help
+doesn't show.
+
+A report takes two breakdowns at most, so a day is asked for alone, by campaign
+and zone. The answer says its days, its time zone and its currency, and is
+refused when one of them is another: an account in euros is `Currency` at any
+time, not only as it is connected. `[mzone]` is the zone the report counts by and
+a campaign excludes; `[zone]` adds the system and the browser, which Adcash calls
+a source. The help doesn't show a row by zone, nor the most rows a page may have:
+a hundred are asked for at a time.
+
+What a campaign is targeted by is a list of rules, those of zones `type_id` 41.
+One to include zones leaves the campaign alone (`Unsupported`); one to exclude
+them in a single country, which Adcash's own rules may make, isn't a block of the
+campaign and isn't read as one. Zones are excluded with `POST` and let back with
+`DELETE`. Adcash keeps them in a zone list it makes by itself, "Client API…".
+
+For twenty campaigns a turn is 44 calls — 2 sign-ins, a report for each day, 2 for
+each campaign — with 3 more for older days, 20 more when the block lists are read,
+and one for each hundred rows a day has beyond the first. A token takes 60 calls a
+minute: they are 1.1 seconds apart, and it is asked every 15 minutes.
 
 ### PopAds
 

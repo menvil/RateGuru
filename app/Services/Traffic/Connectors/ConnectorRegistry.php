@@ -47,6 +47,10 @@ final class ConnectorRegistry
             TrafficConnector::TrafficShop => app(TrafficShopConnector::class),
             TrafficConnector::EroAdvertising => app(EroAdvertisingConnector::class),
             TrafficConnector::MyBid => app(MyBidConnector::class),
+            TrafficConnector::RollerAds => app(RollerAdsConnector::class),
+            TrafficConnector::Galaksion => app(GalaksionConnector::class),
+            TrafficConnector::PropellerAds => app(PropellerAdsConnector::class),
+            TrafficConnector::Adcash => app(AdcashConnector::class),
         };
     }
 

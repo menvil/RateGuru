@@ -249,24 +249,6 @@ final class AdOperatorConnector implements EditsBlockLists, ReadsCampaigns, Read
         };
     }
 
-    /**
-     * A call beside the report, which every turn has read by then: a token
-     * refused here (HTTP 403) is one good for less than the rest, not one to
-     * replace, and costs what the call was for alone.
-     *
-     * @param  callable(): Response  $call
-     *
-     * @throws ConnectorException
-     */
-    private function outsideTheReport(callable $call): Response
-    {
-        try {
-            return $call();
-        } catch (ConnectorException $exception) {
-            throw $exception->httpStatus === 403 ? new ConnectorException(TrafficConnectorFailure::Rejected, 403) : $exception;
-        }
-    }
-
     private function get(ConnectorSession $session, string $path): Response
     {
         return $this->call(fn (PendingRequest $client): Response => $client->withToken((string) $session->get('api_token'))->get(self::BASE.$path));
