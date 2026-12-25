@@ -546,7 +546,10 @@ changed. Failures wait longer each time, never less than the network's own
 interval; a refused key, an account not in dollars or five failures running need the administrator.
 Campaigns' details that can't be read — an answer the site doesn't understand —
 cost only themselves: the spend is kept, the blocks go on, and the source's
-editor says why (`last_error` on a connection still connected).
+editor says why (`last_error` on a connection still connected). So it does when
+an unverified connector's network names no spend for yesterday though 20 clicks
+or more came (`NoSpend`): the day stays open, since a day asked for in a way the
+network takes for another comes back just as empty.
 
 A connector that `ReadsImpressionsByCountry` (PopAds) is asked for the same
 days by country, after the turn's spend is stored, into

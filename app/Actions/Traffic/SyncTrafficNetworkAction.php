@@ -61,6 +61,9 @@ final class SyncTrafficNetworkAction
 {
     private const int CLOSE_AFTER_HOURS = 6;
 
+    /** Clicks a day has to have before a network that names no spend for it is doubted: a paused campaign's stray ones are nothing to pay for. */
+    private const int CLICKS_TO_PAY_FOR = 20;
+
     private const int BACKFILL_PER_RUN = 3;
 
     private const int FAILURES = 5;
@@ -99,10 +102,10 @@ final class SyncTrafficNetworkAction
         try {
             $connector = $this->registry->connector($connection->connector);
             $campaigns = TrafficCampaign::query()->where('source_id', $source->id)->pluck('id', 'external_id')->all();
-            $unread = null;
+            $missed = null;
 
             if ($connector instanceof ReadsSpend) {
-                $this->spend($connector, $session, $connection, $source, array_map('strval', array_keys($campaigns)), $campaigns, $now);
+                $missed = $this->spend($connector, $session, $connection, $source, array_map('strval', array_keys($campaigns)), $campaigns, $now);
             }
 
             if ($connector instanceof ReadsCampaigns) {
@@ -111,7 +114,7 @@ final class SyncTrafficNetworkAction
                 $details = $this->readCampaigns($connector, $session, $running, $connection);
 
                 if ($details instanceof ConnectorException) {
-                    $unread = $details;
+                    $missed ??= $details->failure;
                 } else {
                     $this->campaigns($details, $source, $now);
                     $connection->campaigns_synced_at = $now;
@@ -142,8 +145,8 @@ final class SyncTrafficNetworkAction
                 'last_synced_at' => $now,
                 'next_sync_at' => $now->addMinutes(ConnectorDescription::of($connection->connector)->syncEveryMinutes),
                 'failures' => 0,
-                // The spend came, the campaigns' details didn't: said on the connection, which goes on as it was.
-                'last_error' => $unread?->failure->value,
+                // What this turn went without — a day's spend, the campaigns' details — is said on the connection, which goes on as it was.
+                'last_error' => $missed?->value,
             ]);
         } catch (ConnectorException $exception) {
             if ($session->changed()) {
@@ -161,8 +164,9 @@ final class SyncTrafficNetworkAction
     /**
      * @param  list<string>  $networkIds
      * @param  array<string, int>  $campaigns  by the network's ID
+     * @return TrafficConnectorFailure|null why yesterday can't be closed yet, where the network said nothing was wrong
      */
-    private function spend(ReadsSpend $connector, ConnectorSession $session, TrafficApiConnection $connection, TrafficSource $source, array $networkIds, array $campaigns, CarbonImmutable $now): void
+    private function spend(ReadsSpend $connector, ConnectorSession $session, TrafficApiConnection $connection, TrafficSource $source, array $networkIds, array $campaigns, CarbonImmutable $now): ?TrafficConnectorFailure
     {
         $local = $now->setTimezone($source->reporting_timezone);
         $today = $local->toDateString();
@@ -181,6 +185,7 @@ final class SyncTrafficNetworkAction
         }
 
         $complete = [];
+        $costs = [];
         $sitesAlike = $this->namesSitesAlike($source);
 
         foreach (array_unique($days) as $day) {
@@ -196,13 +201,16 @@ final class SyncTrafficNetworkAction
                 $rows[] = ['campaign_id' => $row['campaign'] === '' ? null : $campaigns[$row['campaign']], 'site_ref' => $row['site'], 'zone_ref' => $row['zone'], 'amount' => $row['amount'], 'clicks' => $row['clicks'], 'impressions' => $row['impressions']];
             }
 
+            $costs[$day] = array_any($rows, fn (array $row): bool => (float) $row['amount'] > 0);
             $rows = $sitesAlike ? $rows : self::withoutSites($rows);
             DB::transaction(fn () => $this->slices->handle((int) $source->id, $day, TrafficSpendOrigin::Api, $rows));
         }
 
         $closable = $now->greaterThanOrEqualTo($yesterday->addDay()->startOfDay()->addHours(self::CLOSE_AFTER_HOURS));
 
-        if ($closable && ($complete[$yesterday->toDateString()] ?? false)) {
+        $unpaid = $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString());
+
+        if ($closable && ! $unpaid && ($complete[$yesterday->toDateString()] ?? false)) {
             $connection->spend_closed_through = max((string) $connection->spend_closed_through, $yesterday->toDateString());
         }
 
@@ -211,6 +219,20 @@ final class SyncTrafficNetworkAction
         if ($connector instanceof ReadsImpressionsByCountry) {
             $this->countries($connector, $session, $connection, $source, array_values(array_unique($days)), $networkIds, $campaigns, $yesterday->toDateString());
         }
+
+        return $unpaid ? TrafficConnectorFailure::NoSpend : null;
+    }
+
+    /**
+     * Whether a day the network names no spend for had clicks it must have
+     * been paid for. A connector not yet checked on a real account may have
+     * asked for the day in a way the network takes for another: its nothing
+     * is doubted, and said so, where a checked one's is taken.
+     */
+    private function hadClicksToPayFor(TrafficSource $source, string $day): bool
+    {
+        return $source->connector !== null && ! $this->registry->verified($source->connector)
+            && TrafficVisit::query()->where('source_id', $source->id)->where('network_day', $day)->whereNotNull('campaign_id')->count() >= self::CLICKS_TO_PAY_FOR;
     }
 
     /**
