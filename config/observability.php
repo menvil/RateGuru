@@ -34,6 +34,7 @@ return [
             'credentials',
             'api_key',
             'api_token',
+            'user_token',
             'key',
             'session_token',
             'refresh_token',

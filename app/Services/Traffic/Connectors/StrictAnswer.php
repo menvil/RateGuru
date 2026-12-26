@@ -80,6 +80,22 @@ final class StrictAnswer
         return is_int($value) || (is_string($value) && trim($value) !== '') ? trim((string) $value) : throw self::unexpected();
     }
 
+    /**
+     * The site or the zone a row of a report by it names: nothing where the
+     * row leaves it blank, as for traffic of no known place, whose cost is
+     * then its campaign's. A row without the field isn't one by it.
+     *
+     * @param  array<mixed>  $row
+     *
+     * @throws ConnectorException
+     */
+    public static function place(array $row, string $field): string
+    {
+        $place = array_key_exists($field, $row) ? $row[$field] ?? '' : null;
+
+        return is_string($place) && trim($place) === '' ? '' : self::id($place);
+    }
+
     private static function unexpected(): ConnectorException
     {
         return new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
