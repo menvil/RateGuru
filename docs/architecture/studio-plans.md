@@ -3057,9 +3057,12 @@ kept in the address as State and Image are. The pages hold no rule of their own:
   options for its analysis is in the post's language — looked at as the lists show them, a batch that kept no
   language being the project default's — they are written again — the analysis with them, one paid request,
   waited for — and the thread follows; only an attempt the post written again queued itself
-  (`RequestStudioImageAnalysisAction::queue()` says so) carries its word (`REWRITE_SESSION`, bound to that attempt
+  (`RequestStudioImageAnalysisAction::queue()` says so) carries its word (`REWRITE_CACHE`, bound to that attempt
   and to the page the language was chosen on, `pageKey`), and it goes on from that attempt alone: one that takes
-  its place — Write again, Try again, another tab's — or a failure ends the word, no thread following. One already
+  its place — Write again, Try again, another tab's — or a failure ends the word, no thread following. By that word
+  the card also knows its own attempt when the answer that asked for it never reached the page — Livewire drops a
+  poll's answer for a call made while it is on its way, as the browser's own call once the language has settled may
+  be — and waits for it as if it had (`check()`). The word is kept for as long as a session lasts. One already
   on its way when it asks is only waited out. Options in the post's language already — the language chosen back
   before anything was written again — are kept, asking nothing, and only a thread taken in in another language,
   with none on its way, is asked for again. Media never written from, still processed, or whose request failed with
@@ -3077,7 +3080,7 @@ kept in the address as State and Image are. The pages hold no rule of their own:
   as none is for an option of a batch in another language. The thread replaces the discussion unasked only when
   it is in another language and nobody changed it since it was taken in (`StudioPlanThreadQuery::untouched()`,
   `StudioPlanDiscussionGeneration::untouchedIn()`), on the word the card keeps on the server for the attempt that
-  wrote the post again and the page that chose it (`StudioPlanTextSuggestionsCard::REWRITE_SESSION`, taken once); the
+  wrote the post again and the page that chose it (`StudioPlanTextSuggestionsCard::rewritingFor()`, taken once); the
   Discussion step promises it only while that post is on its way with both requests configured, and otherwise says
   Regenerate writes it in the post's language. A proposal waited for that is in a language the post no longer has
   is settled before the thread is asked for, never standing in its way. A discussion changed by

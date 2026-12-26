@@ -24,6 +24,7 @@ use App\Support\StudioAi\StudioPostWriter;
 use App\Support\StudioAi\StudioThreadWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -65,7 +66,7 @@ use Livewire\Component;
  * so here (LANGUAGE_EVENT): once it has stayed LANGUAGE_SETTLES_MS, the post
  * is written again in it (rewrite()) — the options with the analysis, then
  * the thread, which replaces unasked only a discussion nobody changed since
- * it was taken in (REWRITE_SESSION). What is on its way meanwhile finishes,
+ * it was taken in (REWRITE_CACHE). What is on its way meanwhile finishes,
  * but what it wrote in the language the post had never goes on: a request
  * that wrote the options in it asks for no thread, and a thread on its way in
  * it is ended (EndOutdatedStudioThreadsAction). One request
@@ -141,13 +142,17 @@ final class StudioPlanTextSuggestionsCard extends Component
     public const LANGUAGE_SETTLES_MS = 2500;
 
     /**
-     * Where the card keeps, by plan, the attempt that writes the post again
-     * in a language just chosen, and the page it was chosen on: its thread
-     * may replace a discussion nobody changed since it was taken in
-     * (StudioPlanThreadQuery::untouched()) — that attempt's alone, on that
-     * page alone, taken once (rewritingFor()).
+     * Where the card keeps, by plan, by the page the language was chosen on
+     * (`pageKey`) and by the attempt that writes the post again in it, that
+     * language: the attempt's thread may replace a discussion nobody changed
+     * since it was taken in (StudioPlanThreadQuery::untouched()) — its alone,
+     * on that page alone, taken once (rewritingFor()). By it the card also
+     * knows its own attempt again when the answer that asked for it never
+     * reached the page (check()). Each attempt's is kept apart, so of two
+     * requests at once neither ends the other's, and for as long as a session
+     * lasts: a tab may sleep before it goes on.
      */
-    public const REWRITE_SESSION = 'rg-admin-studio-post-rewrite';
+    private const REWRITE_CACHE = 'rg-admin-studio-post-rewrite';
 
     #[Locked]
     public int $planId = 0;
@@ -201,7 +206,7 @@ final class StudioPlanTextSuggestionsCard extends Component
     /**
      * The attempt the post written again queued itself — the only one its
      * thread follows, and whose thread may replace an unchanged discussion
-     * (REWRITE_SESSION). Another that takes its place, an options-only Write
+     * (REWRITE_CACHE). Another that takes its place, an options-only Write
      * again or Try again or another tab's, goes on to none of that.
      */
     #[Locked]
@@ -355,6 +360,12 @@ final class StudioPlanTextSuggestionsCard extends Component
      * post no longer has never goes on, and the post is written again in its
      * language when one was just chosen here (rewrite()). Nothing goes on at
      * all while a language just chosen may still change.
+     *
+     * An answer may never reach the page: Livewire drops a poll's for a call
+     * made while it is on its way, which is then sent from the page as it
+     * was. The post written again may have been asked for by then, and the
+     * page knows nothing of it: the card waits for it as if the answer had
+     * come, whatever it was waiting for before.
      */
     public function check(): void
     {
@@ -413,6 +424,16 @@ final class StudioPlanTextSuggestionsCard extends Component
             return;
         }
 
+        // Asked for by this page, in an answer that never reached it: its language waits no more to be asked for,
+        // one chosen since still does.
+        $askedIn = $this->rewriteWord($analysis->attempt_id);
+
+        if ($askedIn !== null && $analysis->attempt_id !== $this->rewriteAttempt) {
+            $this->awaiting = $analysis->attempt_id;
+            $this->rewriteAttempt = $analysis->attempt_id;
+            $this->rewriteLanguage = $this->rewriteLanguage === $askedIn ? null : $this->rewriteLanguage;
+        }
+
         // The post written again goes on from its own attempt alone: another that took its place — Write again,
         // Try again, another tab's — goes on to no thread of its, and never takes its word.
         if ($this->rewriteAttempt !== null && $analysis->attempt_id !== $this->rewriteAttempt) {
@@ -455,6 +476,11 @@ final class StudioPlanTextSuggestionsCard extends Component
             return;
         }
 
+        // Asked for in the language the post has, but sent while it had another: still to be written in it.
+        if ($completed && $askedIn === $plan->language) {
+            $this->rewriteLanguage = $askedIn;
+        }
+
         // Failed, or written in a language the post no longer has: the post written again's word goes with it.
         $this->endRewrite();
 
@@ -468,15 +494,8 @@ final class StudioPlanTextSuggestionsCard extends Component
     /** The post written again goes on no more from its attempt: its word is forgotten. */
     private function endRewrite(): void
     {
-        if ($this->rewriteAttempt === null) {
-            return;
-        }
-
-        $key = self::REWRITE_SESSION.'.'.$this->planId;
-        $kept = session($key);
-
-        if (is_array($kept) && ($kept['attempt'] ?? null) === $this->rewriteAttempt) {
-            session()->forget($key);
+        if ($this->rewriteAttempt !== null) {
+            Cache::forget(self::rewriteKey($this->planId, $this->pageKey, $this->rewriteAttempt));
         }
 
         $this->rewriteAttempt = null;
@@ -489,7 +508,7 @@ final class StudioPlanTextSuggestionsCard extends Component
      * language, or from another analysis, are ended first: they could never
      * be taken in. Options written in another language are written again —
      * the analysis with them, a paid request — and waited for, their thread
-     * following (REWRITE_SESSION). Options in the post's language already —
+     * following (REWRITE_CACHE). Options in the post's language already —
      * the language chosen back before anything was written again — are kept,
      * and only a thread taken in in another language, with none on its way,
      * is asked for again. Media never written from, or whose request failed
@@ -539,7 +558,7 @@ final class StudioPlanTextSuggestionsCard extends Component
             if ($this->configured()) {
                 $this->awaiting = $asked['analysis']->attempt_id;
                 $this->rewriteAttempt = $asked['analysis']->attempt_id;
-                $this->giveRewriteWord($asked['analysis']->attempt_id);
+                $this->giveRewriteWord($asked['analysis']->attempt_id, $language);
             }
 
             return;
@@ -552,15 +571,31 @@ final class StudioPlanTextSuggestionsCard extends Component
         $threads = app(StudioPlanThreadQuery::class);
 
         if ($this->configured() && $threads->takenIn($plan)['otherLanguage'] !== null && $threads->progress($plan, CarbonImmutable::now())['phase'] !== 'writing') {
-            $this->giveRewriteWord($current->attempt_id);
+            $this->giveRewriteWord($current->attempt_id, $language);
             $this->dispatch(self::WRITTEN_EVENT, planId: $this->planId, attemptId: $current->attempt_id);
         }
     }
 
     /** The post written again's word, kept on the server for this attempt on this page (rewritingFor()). */
-    private function giveRewriteWord(string $attemptId): void
+    private function giveRewriteWord(string $attemptId, string $language): void
     {
-        session()->put(self::REWRITE_SESSION.'.'.$this->planId, ['page' => $this->pageKey, 'attempt' => $attemptId]);
+        if ($this->pageKey !== '') {
+            Cache::put(self::rewriteKey($this->planId, $this->pageKey, $attemptId), $language, CarbonImmutable::now()->addMinutes((int) config('session.lifetime')));
+        }
+    }
+
+    /** The language this page asked for that attempt in, to write the post again; none when it did not, or has gone on from it. */
+    private function rewriteWord(string $attemptId): ?string
+    {
+        $language = $this->pageKey !== '' ? Cache::get(self::rewriteKey($this->planId, $this->pageKey, $attemptId)) : null;
+
+        return is_string($language) ? $language : null;
+    }
+
+    /** Where the word of this page's attempt is kept (REWRITE_CACHE). */
+    public static function rewriteKey(int $planId, string $pageKey, string $attemptId): string
+    {
+        return self::REWRITE_CACHE.':'.$planId.':'.$pageKey.':'.$attemptId;
     }
 
     /**
@@ -611,24 +646,14 @@ final class StudioPlanTextSuggestionsCard extends Component
 
     /**
      * Whether the thread of this attempt is the one of the post written
-     * again in a language just chosen (REWRITE_SESSION) — so it may replace a
+     * again in a language just chosen (REWRITE_CACHE) — so it may replace a
      * discussion nobody changed since it was taken in. Taken by that attempt
      * alone, on the page the language was chosen on alone, once: another
      * page of the plan leaves it be.
      */
     public static function rewritingFor(int $planId, string $attemptId, string $pageKey): bool
     {
-        $key = self::REWRITE_SESSION.'.'.$planId;
-        $kept = session($key);
-
-        if ($pageKey === '' || ! is_array($kept) || ! is_string($kept['page'] ?? null) || ! is_string($kept['attempt'] ?? null)
-            || ! hash_equals($kept['page'], $pageKey) || ! hash_equals($kept['attempt'], $attemptId)) {
-            return false;
-        }
-
-        session()->forget($key);
-
-        return true;
+        return $pageKey !== '' && Cache::pull(self::rewriteKey($planId, $pageKey, $attemptId)) !== null;
     }
 
     /** The thread was asked for on the page: drawn again, to show it on its way. */
@@ -814,8 +839,10 @@ final class StudioPlanTextSuggestionsCard extends Component
         }
 
         $analysis = $asked['analysis'];
-        // Generate post's own chain from now on: whatever the post written again waited for is no longer its.
+        // Generate post's own chain from now on: whatever the post written again waited for is no longer its — nor
+        // the attempt joined here, should the post written again have asked for it in an answer that never came.
         $this->endRewrite();
+        Cache::forget(self::rewriteKey($this->planId, $this->pageKey, $analysis->attempt_id));
         $this->awaiting = $analysis->attempt_id;
 
         // The answer is for this attempt, and for the comments the question showed.

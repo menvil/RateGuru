@@ -35,6 +35,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -82,7 +83,7 @@ function chooseLanguage(Testable $page, Testable $card, string $language): void
 /**
  * The post written again in a language, as the card asks for it: a new
  * attempt of the same analysis, its options in that language, kept on the
- * server as the post written again (REWRITE_SESSION) for the page the
+ * server as the post written again (rewriteKey()) for the page the
  * language was chosen on. The attempt.
  */
 function writtenAgainIn(StudioPlan $plan, string $language, Testable $page): string
@@ -90,9 +91,15 @@ function writtenAgainIn(StudioPlan $plan, string $language, Testable $page): str
     $attempt = (string) Str::uuid();
     StudioPlanImageAnalysis::query()->where('studio_plan_id', $plan->id)->update(['attempt_id' => $attempt]);
     StudioPlanTextGeneration::factory()->forPlan($plan)->completed(StudioPlanTextGenerationFactory::titles($language.': '))->create(['attempt_id' => $attempt, 'language' => $language]);
-    session()->put(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id, ['page' => $page->get('pageKey'), 'attempt' => $attempt]);
+    Cache::put(StudioPlanTextSuggestionsCard::rewriteKey($plan->id, $page->get('pageKey'), $attempt), $language);
 
     return $attempt;
+}
+
+/** The language the server keeps that this page asked for that attempt in, to write the post again; none otherwise. */
+function rewriteWord(StudioPlan $plan, Testable $page, string $attempt): ?string
+{
+    return Cache::get(StudioPlanTextSuggestionsCard::rewriteKey($plan->id, $page->get('pageKey'), $attempt));
 }
 
 /**
@@ -176,7 +183,7 @@ it('writes the post again once the language has stayed chosen: one chain, in the
     $plan = studioPlanWithStoredPhoto();
     runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
-    $card = suggestionsCard($plan)->assertSee($this->first.': '.StudioPlanTextGenerationFactory::titles()[0]);
+    $card = suggestionsCard($plan, on: $page)->assertSee($this->first.': '.StudioPlanTextGenerationFactory::titles()[0]);
 
     // Through the list, a second apart: each saved, each starting the wait again, nothing sent.
     chooseLanguage($page, $card, $this->second);
@@ -208,7 +215,7 @@ it('writes the post again once the language has stayed chosen: one chain, in the
 
     expect(StudioPlanTextGeneration::query()->where('attempt_id', $again->attempt_id)->value('language'))->toBe($this->third)
         ->and(StudioPlanTextGeneration::query()->where('language', $this->second)->exists())->toBeFalse()
-        ->and(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBe(['page' => '', 'attempt' => $again->attempt_id]);
+        ->and(rewriteWord($plan, $page, $again->attempt_id))->toBe($this->third);
 });
 
 it('asks for no thread from a post written in the language the post had, writing it again in the one chosen, then its thread', function () {
@@ -263,8 +270,8 @@ it('takes a request still waiting when the language is chosen as written in it, 
     answerInPlanLanguage();
     $plan = studioPlanWithStoredPhoto();
     $waiting = requestStudioImageAnalysis($this->admin, $plan);
-    $card = suggestionsCard($plan, afterMedia: true);
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, afterMedia: true, on: $page);
 
     chooseLanguage($page, $card, $this->second);
     $this->travel(3)->seconds();
@@ -277,7 +284,7 @@ it('takes a request still waiting when the language is chosen as written in it, 
     // It goes on as the request it is — media kept here, replacing no comment unasked: the word to replace an
     // unchanged discussion is only for a request the post written again asked for itself.
     expect(StudioPlanTextGeneration::query()->sole()->language)->toBe($this->second)
-        ->and(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull();
+        ->and(rewriteWord($plan, $page, $waiting->attempt_id))->toBeNull();
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 1);
 });
 
@@ -471,7 +478,7 @@ it('replaces unasked a thread nobody changed since it was taken in, with the pos
     $other->forceFill(['language' => $this->second])->save();
     $otherPage = Livewire::test(EditStudioPlan::class, ['record' => $other->id]);
     $attempt = writtenAgainIn($other, $this->second, $otherPage);
-    session()->forget(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$other->id);
+    Cache::forget(StudioPlanTextSuggestionsCard::rewriteKey($other->id, $otherPage->get('pageKey'), $attempt));
 
     $otherPage->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $other->id, attemptId: $attempt)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT)
@@ -489,7 +496,7 @@ it('leaves the post written again\'s word to the page the language was chosen on
         ->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertNotDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT);
 
-    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBe(['page' => $chosenOn->get('pageKey'), 'attempt' => $again]);
+    expect(rewriteWord($plan, $chosenOn, $again))->toBe($this->second);
 
     // The page it was chosen on takes it, for that attempt alone.
     expect(StudioPlanTextSuggestionsCard::rewritingFor($plan->id, 'another-attempt', $chosenOn->get('pageKey')))->toBeFalse();
@@ -497,7 +504,7 @@ it('leaves the post written again\'s word to the page the language was chosen on
     $chosenOn->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again)
         ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
 
-    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull();
+    expect(rewriteWord($plan, $chosenOn, $again))->toBeNull();
 });
 
 it('never replaces a thread changed since it was taken in, offering to write it in the post\'s language, which asks first', function (Closure $change) {
@@ -772,7 +779,7 @@ it('takes no request of the options alone for the post written again when the la
     $plan = studioPlanWithStoredPhoto();
     runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
-    $card = suggestionsCard($plan);
+    $card = suggestionsCard($plan, on: $page);
 
     // Write again: the options alone, on its way.
     $card->call('generate')->assertSet('awaiting', null);
@@ -789,7 +796,7 @@ it('takes no request of the options alone for the post written again when the la
     runStudioImageAnalysisJob($writeAgain);
     $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)->assertSet('rewriteLanguage', null);
 
-    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull()
+    expect(rewriteWord($plan, $page, $writeAgain->attempt_id))->toBeNull()
         ->and($plan->fresh()->language)->toBe($this->first);
     Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
     Queue::assertNotPushed(GenerateStudioDiscussionJob::class);
@@ -977,7 +984,7 @@ it('goes on from the post written again\'s own attempt alone: a retry of the opt
     $plan = studioPlanWithStoredPhoto();
     runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
-    $card = suggestionsCard($plan);
+    $card = suggestionsCard($plan, on: $page);
 
     chooseLanguage($page, $card, $this->second);
     $this->travel(3)->seconds();
@@ -990,12 +997,198 @@ it('goes on from the post written again\'s own attempt alone: a retry of the opt
     $retry = requestStudioImageAnalysis($this->admin, $plan->fresh(), replacing: $rewrite->attempt_id);
 
     $card->call('check')->assertSet('awaiting', null)->assertSet('rewriteAttempt', null);
-    expect(session(StudioPlanTextSuggestionsCard::REWRITE_SESSION.'.'.$plan->id))->toBeNull();
+    expect(rewriteWord($plan, $page, $rewrite->attempt_id))->toBeNull()->and(rewriteWord($plan, $page, $retry->attempt_id))->toBeNull();
 
     runStudioImageAnalysisJob($retry);
     $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
     Queue::assertNotPushed(GenerateStudioDiscussionJob::class);
 });
+
+it('goes on from the post written again though the browser dropped the answer that asked for it, however often, paying once', function (bool $writtenMeanwhile, bool $hasThread) {
+    answerInPlanLanguage();
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = studioPlanWithStoredPhoto(['created_by_user_id' => $this->admin->id]);
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $thread = $hasThread ? threadTakenIn($plan, $this->first) : null;
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+
+    // Its poll asks for the post, and the browser drops what it answered for the call that finds the language
+    // settled, sent from the page as it was.
+    $before = $card->snapshot;
+    $card->call('check');
+    $again = StudioPlanImageAnalysis::query()->sole();
+    $card->snapshot = $before;
+
+    if (! $writtenMeanwhile) {
+        $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
+        $card->snapshot = $before;
+    }
+
+    runStudioImageAnalysisJob($again);
+    $written = ['planId' => $plan->id, 'attemptId' => $again->attempt_id];
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written);
+    $card->snapshot = $before;
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written);
+
+    // As if every answer had come: the first option goes in and the thread is asked for, in place of one nobody changed.
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written)
+        ->assertSet('postTitle', $this->second.': '.StudioPlanTextGenerationFactory::titles()[0])
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
+
+    // The page has gone on from it: another language and back again is no reason to say it once more.
+    $thread?->forceFill(['parameters' => ['language' => $this->second]])->save();
+    chooseLanguage($page, $card, $this->third);
+    $this->travel(1)->seconds();
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
+})->with(['read again while it is on its way' => false, 'written before it is read again' => true])
+    ->with(['no thread yet' => false, 'a thread in the language before' => true]);
+
+it('asks for nothing more by itself once the post written again failed, the answer that asked for it dropped', function (bool $afterGeneratePost, array $failure) {
+    answerInPlanLanguage();
+    $plan = studioPlanWithStoredPhoto();
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    $afterGeneratePost ? $card->call('generatePost') : requestStudioImageAnalysis($this->admin, $plan);
+    $first = StudioPlanImageAnalysis::query()->sole();
+    runStudioImageAnalysisJob($first);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $before = $card->assertSet('awaiting', $afterGeneratePost ? $first->attempt_id : null)->snapshot;
+    $card->call('check');
+    $card->snapshot = $before;
+
+    // Known for the page's own again, and then lost: what says so is dropped once too.
+    $before = $card->call('check')->snapshot;
+    StudioPlanImageAnalysis::query()->sole()->forceFill($failure)->save();
+    $card->call('check');
+    $card->snapshot = $before;
+    $card->call('check')->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT)
+        ->assertSet('awaiting', null)->assertSet('rewriteAttempt', null)->assertDontSeeHtml('data-suggestions="queued"');
+
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
+
+    // Chosen again, it is asked for again: a failure stands in no later choice's way.
+    chooseLanguage($page, $card, $this->first);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check');
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 3);
+})->with(['nothing waited for' => false, 'Generate post\'s waited for' => true])->with([
+    'refused' => [['status' => StudioImageAnalysisStatus::Failed, 'error_code' => StudioImageAnalysisError::RateLimited]],
+    'never finished' => [['requested_at' => '2020-01-01 00:00:00']],
+]);
+
+it('goes on from the post written again on a tab that slept for as long as its session lasts', function () {
+    answerInPlanLanguage();
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = studioPlanWithStoredPhoto(['created_by_user_id' => $this->admin->id]);
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    threadTakenIn($plan, $this->first);
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check');
+    $again = StudioPlanImageAnalysis::query()->sole();
+    runStudioImageAnalysisJob($again);
+
+    $this->travel(config('session.lifetime') - 1)->minutes();
+
+    $written = ['planId' => $plan->id, 'attemptId' => $again->attempt_id];
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written);
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written)
+        ->assertSet('postTitle', $this->second.': '.StudioPlanTextGenerationFactory::titles()[0])
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+});
+
+it('leaves the post written again to Generate post pressed while it is on its way, the answer that asked for it dropped', function () {
+    answerInPlanLanguage();
+    $plan = studioPlanWithStoredPhoto();
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $before = $card->snapshot;
+    $card->call('check');
+    $again = StudioPlanImageAnalysis::query()->sole();
+    $card->snapshot = $before;
+
+    // The one on its way is joined, and goes on as Generate post's: no word to replace a discussion unasked.
+    $card->call('generatePost')->assertSet('awaiting', $again->attempt_id);
+    expect(rewriteWord($plan, $page, $again->attempt_id))->toBeNull();
+
+    runStudioImageAnalysisJob($again);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $again->attempt_id);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 2);
+});
+
+it('goes on from the post written again in the last language, the answer that asked for it dropped while the one before was waited for', function () {
+    answerInPlanLanguage();
+    $plan = studioPlanWithStoredPhoto();
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check');
+    $inSecond = StudioPlanImageAnalysis::query()->sole();
+    runStudioImageAnalysisJob($inSecond);
+
+    // Written in the second just before the third is chosen: the page still waits for it when it asks for the next.
+    chooseLanguage($page, $card, $this->third);
+    $this->travel(3)->seconds();
+    $before = $card->assertSet('rewriteAttempt', $inSecond->attempt_id)->snapshot;
+    $card->call('check');
+    $inThird = StudioPlanImageAnalysis::query()->sole();
+    expect($inThird->attempt_id)->not->toBe($inSecond->attempt_id);
+    $card->snapshot = $before;
+
+    $card->call('check')->assertSet('awaiting', $inThird->attempt_id);
+    runStudioImageAnalysisJob($inThird);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $inThird->attempt_id);
+    expect(rewriteWord($plan, $page, $inThird->attempt_id))->toBe($this->third);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 3);
+});
+
+it('writes the post again in the language chosen last, though the answer that asked for one before was dropped', function (bool $chosenBack) {
+    answerInPlanLanguage();
+    $plan = studioPlanWithStoredPhoto();
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $before = $card->snapshot;
+    $card->call('check');
+    $card->snapshot = $before;
+
+    // Sent in the language the post has by then.
+    if ($chosenBack) {
+        chooseLanguage($page, $card, $this->third);
+        runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
+        chooseLanguage($page, $card, $this->second);
+    } else {
+        runStudioImageAnalysisJob(StudioPlanImageAnalysis::query()->sole());
+        chooseLanguage($page, $card, $this->third);
+    }
+
+    $this->travel(3)->seconds();
+    $card->call('check')->assertNotDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT);
+    Queue::assertPushed(AnalyzeStudioPlanImageJob::class, 3);
+
+    $last = StudioPlanImageAnalysis::query()->sole();
+    runStudioImageAnalysisJob($last);
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, planId: $plan->id, attemptId: $last->attempt_id);
+    expect(StudioPlanTextGeneration::query()->where('attempt_id', $last->attempt_id)->value('language'))->toBe($chosenBack ? $this->second : $this->third);
+})->with(['another one' => false, 'back to it, another written in meanwhile' => true]);
 
 it('writes nothing again when options in the post\'s language are there, however newer those in another', function () {
     [$plan] = postWrittenPlan();
