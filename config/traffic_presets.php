@@ -264,7 +264,7 @@ return [
             'link_key' => 'bdv',
             'formats' => ['Popunder', 'Direct', 'Push', 'Native'],
             'connector' => 'bidvertiser',
-            'network_api' => 'statistics by campaign',
+            'network_api' => 'statistics and source blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
@@ -291,7 +291,7 @@ return [
             'link_key' => 'adilla',
             'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video', 'Tab-direct link', 'Interstitial'],
             'connector' => 'clickadilla',
-            'network_api' => 'statistics by site',
+            'network_api' => 'statistics and spots to block',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
@@ -676,7 +676,7 @@ return [
             'link_key' => 'onclicka',
             'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video', 'Tab-direct link', 'Interstitial', 'Telegram Mini Apps'],
             'connector' => 'onclicka',
-            'network_api' => 'statistics by site',
+            'network_api' => 'statistics and spots to block',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
@@ -1281,7 +1281,7 @@ return [
         ],
         'bidvertiser' => [
             'name' => 'BidVertiser API',
-            'promise' => ':site only reads statistics and campaigns; it never changes bids, budgets or the sources a campaign blocks.',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks, once an hour at most; it never changes bids or budgets.',
             'verified' => false,
             'credentials' => [
                 ['key' => 'api_key', 'label' => 'API key', 'help' => 'BidVertiser → Manage Account → API'],
@@ -1291,13 +1291,15 @@ return [
             // One report of a type an hour, so one day a turn, and never two within the hour.
             'sync_every_minutes' => 65,
             'days_a_turn' => 1,
+            // "Limited to 1 call per hour per campaign", and a minute for the clocks.
+            'block_lists_every_minutes' => 61,
         ],
         'clickadilla' => [
             'name' => 'ClickAdilla API',
-            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'promise' => ':site only reads statistics and campaigns and, once you allow it, sets the spots a campaign blocks; it never changes bids or budgets.',
             'verified' => false,
             'credentials' => [
-                ['key' => 'api_token', 'label' => 'API token', 'help' => 'ClickAdilla → API in the menu → Create API key. Read-only access is enough. It is not the token of the postback address.'],
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'ClickAdilla → API in the menu → Create API key. Read-only access is enough to read; to block spots too, give it full access. It is not the token of the postback address.'],
             ],
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.
@@ -1444,10 +1446,10 @@ return [
         ],
         'onclicka' => [
             'name' => 'Onclicka API',
-            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'promise' => ':site only reads statistics and campaigns and, once you allow it, sets the spots a campaign blocks; it never changes bids or budgets.',
             'verified' => false,
             'credentials' => [
-                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Onclicka → API in the menu → Create API key. Read-only access is enough. It is not the token of the postback address.'],
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Onclicka → API in the menu → Create API key. Read-only access is enough to read; to block spots too, give it full access. It is not the token of the postback address.'],
             ],
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.

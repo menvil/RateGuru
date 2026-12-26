@@ -189,7 +189,7 @@ spend has matched the network's own panel.
 | Adexium | site | name, format, countries, bid, budget | sites |
 | EvaDav | site and zone | name, format, countries, budget | zones |
 | RichAds | site | name, format, countries, devices, bid, budget | sites |
-| BidVertiser | campaign | name, format, devices, bid, budget | nothing |
+| BidVertiser | campaign | name, format, devices, bid, budget | sites, once an hour |
 | TrafficShop | zone | name, format, countries, bid | sites |
 | EroAdvertising | zone | name, format | zones |
 | MyBid | site | name, format, countries, bid, budget | sites |
@@ -197,7 +197,7 @@ spend has matched the network's own panel.
 | Galaksion | zone | name, format, countries, devices, bid, budget | zones |
 | PropellerAds | zone | name, countries, bid, budget | zones |
 | Adcash | zone | name, format, countries | zones |
-| ClickAdilla, Onclicka | site | name, format, bid, budget | nothing |
+| ClickAdilla, Onclicka | site | name, format, bid, budget | zones, once you allow it |
 | TwinRed | site | name, format, bid, budget | nothing |
 | AdsCompass | site | name, format, countries, devices, bid, budget | sites |
 | Clickaine | site | name, format, countries, bid, budget | sites |

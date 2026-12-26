@@ -2,6 +2,7 @@
 
 namespace App\Services\Traffic\Connectors;
 
+use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
@@ -18,21 +19,27 @@ use Illuminate\Http\Client\Response;
  * in one list.
  *
  * It gives "1 type of report per 1 hour per campaign", so a turn, more than
- * an hour after the last, reads one day. That is why two things its API has
- * are left alone. The report by source comes a hundred sources a page, each
- * page a report of its own, and leaves out the small ones: a click carries
- * the price of its visit, and the day is shared out by it. The list of
- * blocked sources is only ever replaced whole, and a campaign takes one such
- * call an hour: the reading of it that has to come first is that call.
+ * an hour after the last, reads one day. That is why the report by source is
+ * left alone: it comes a hundred sources a page, each page a report of its
+ * own, and leaves out the small ones; a click carries the price of its visit,
+ * and the day is shared out by it.
+ *
+ * A campaign's blocked sources, sites here, are replaced whole, and it takes
+ * one call about them an hour, the reading of them counted as one until it is
+ * known not to be (`block_lists_every_minutes`): a list is read, and written
+ * at the campaign's next turn. How the sources of a list are separated isn't
+ * written of this one; by commas, as its others are: a list read otherwise is
+ * not understood, and so never written over.
  *
  * An amount says its unit, "USD": any other is refused. Not documented: the
  * time zone of a day, taken for GMT, in which BidVertiser schedules
  * campaigns; and how a wrong key is refused. Unverified until checked on the
  * owner's key.
  */
-final class BidVertiserConnector implements ReadsCampaigns, ReadsSpend, TrafficNetworkConnector
+final class BidVertiserConnector implements ReadsBlockLists, ReadsCampaigns, ReadsSpend, ReplacesBlockLists, TrafficNetworkConnector
 {
     use CallsNetworkApi;
+    use ReadsCampaignBlockLists;
 
     private const string BASE = 'https://my.bidvertiser.com/bdv/bidvertiser/api/adv';
 
@@ -120,6 +127,77 @@ final class BidVertiserConnector implements ReadsCampaigns, ReadsSpend, TrafficN
         return $campaigns;
     }
 
+    public function blockLevels(): array
+    {
+        return [TrafficBlockLevel::Site];
+    }
+
+    /** Its sources are codes of letters and figures: what couldn't stand in a list of them came with a click made up. */
+    public function listable(ConnectorSession $session, TrafficBlockLevel $level, array $refs): array
+    {
+        return array_values(array_filter($refs, self::isSource(...)));
+    }
+
+    public function replaceBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $refs): array
+    {
+        return [200, $this->blacklist($session, 'POST', $campaignId, ['SOURCES' => implode(',', $refs)])];
+    }
+
+    private function campaignBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level): CampaignBlockList
+    {
+        return new CampaignBlockList($this->blacklist($session, 'GET', $campaignId));
+    }
+
+    /** Asked for a campaign's list by its number alone, with a key it takes, what it refuses is the number. */
+    private function unknownCampaign(ConnectorException $exception): bool
+    {
+        return $exception->failure === TrafficConnectorFailure::Rejected;
+    }
+
+    /**
+     * The sources a campaign blocks, by the answer to a read or to a write.
+     * The file has them in a string for the one and in a list for the other,
+     * the campaign and its list each alone or in a list.
+     *
+     * @param  array<string, string>  $body
+     * @return list<string>
+     *
+     * @throws ConnectorException
+     */
+    private function blacklist(ConnectorSession $session, string $method, string $campaignId, array $body = []): array
+    {
+        if ($this->numbers([$campaignId]) === []) {
+            throw new ConnectorException(TrafficConnectorFailure::Rejected, 404);
+        }
+
+        $each = fn (mixed $found): array => StrictAnswer::rows(is_array($found) && ! array_is_list($found) ? [$found] : $found);
+        $sources = [];
+
+        foreach ($each($this->ask($session, $method, "/{$campaignId}/TARGETING/BLACKLIST/", $body)['RESULTS']['CAMPAIGNS'] ?? null) as $campaign) {
+            if (StrictAnswer::id($this->accepted($campaign, 200)['ID'] ?? null) !== $campaignId) {
+                throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+            }
+
+            foreach ($each($campaign['BLACKLIST'] ?? null) as $list) {
+                $named = $this->accepted($list, 200)['SOURCES'] ?? null;
+                $named = is_string($named) ? array_filter(array_map(trim(...), explode(',', $named)), fn (string $source): bool => $source !== '') : $named;
+
+                foreach (is_array($named) ? $named : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse) as $source) {
+                    $sources[] = self::isSource($source = StrictAnswer::id($source)) ? $source : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+                }
+            }
+
+            return $sources;
+        }
+
+        throw new ConnectorException(TrafficConnectorFailure::Rejected);
+    }
+
+    private static function isSource(string $source): bool
+    {
+        return preg_match('/\A[^\s,;|]{1,120}\z/u', $source) === 1;
+    }
+
     /**
      * An amount, `{"AMOUNT": 1.25, "UNITS": "USD"}`, in dollars or refused.
      *
@@ -149,23 +227,37 @@ final class BidVertiserConnector implements ReadsCampaigns, ReadsSpend, TrafficN
             ->send($method, self::BASE.$path, $body === [] ? [] : ['json' => $body]));
         $answer = $this->json($response)['BDV_API'] ?? null;
 
-        return match (true) {
-            ! is_array($answer) => throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse, $response->status()),
-            isset($answer['ERROR']) => throw new ConnectorException($this->failureOf($response), $response->status()),
-            default => $answer,
-        };
+        return $this->accepted(is_array($answer) ? $answer : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse, $response->status()), $response->status());
     }
 
-    /** Told by its words, the limits before the key: they are "per TOKEN". By the file, any refusal is a 403, its words straight under `BDV_API`. */
+    /**
+     * An answer, or a part of one, that says no error.
+     *
+     * @param  array<mixed>  $answer
+     * @return array<mixed>
+     *
+     * @throws ConnectorException
+     */
+    private function accepted(array $answer, int $status): array
+    {
+        return empty($answer['ERROR']) ? $answer : throw new ConnectorException(self::reason($status, is_array($answer['ERROR']) ? $answer['ERROR']['NOTE'] ?? null : null), $status);
+    }
+
+    /** By the file, any refusal is a 403, its words straight under `BDV_API`. */
     private function failureOf(Response $response): TrafficConnectorFailure
     {
-        $said = $response->json('BDV_API.ERROR.NOTE') ?? $response->json('BDV_API.NOTE');
+        return self::reason($response->status(), $response->json('BDV_API.ERROR.NOTE') ?? $response->json('BDV_API.NOTE'));
+    }
+
+    /** Told by its words, the limits before the key: they are "per TOKEN". */
+    private static function reason(int $status, mixed $said): TrafficConnectorFailure
+    {
         $said = is_string($said) ? $said : '';
 
         return match (true) {
-            $response->status() === 429, preg_match('/limit|exceed|too many|per (hour|second)/i', $said) === 1 => TrafficConnectorFailure::RateLimited,
-            in_array($response->status(), [401, 403], true), preg_match('/key|token|header|authenticat|authori[sz]|credential/i', $said) === 1 => TrafficConnectorFailure::Auth,
-            $response->serverError() => TrafficConnectorFailure::Unavailable,
+            $status === 429, preg_match('/limit|exceed|too many|per (hour|second)/i', $said) === 1 => TrafficConnectorFailure::RateLimited,
+            in_array($status, [401, 403], true), preg_match('/key|token|header|authenticat|authori[sz]|credential/i', $said) === 1 => TrafficConnectorFailure::Auth,
+            $status >= 500 => TrafficConnectorFailure::Unavailable,
             default => TrafficConnectorFailure::Rejected,
         };
     }

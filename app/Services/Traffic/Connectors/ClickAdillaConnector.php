@@ -2,6 +2,7 @@
 
 namespace App\Services\Traffic\Connectors;
 
+use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
@@ -16,17 +17,20 @@ use Illuminate\Http\Client\Response;
  * a day is read by campaign, then each campaign that cost something by site,
  * which is its domain, as `[DOMAIN]` in the link is.
  *
- * Nothing is blocked. The one call for it sets the spots a campaign allows or
- * blocks, not saying whether it adds to those set before or takes their
- * place, and no answer shows them: a list to allow would be overwritten
- * unseen. For sites there is no call at all.
+ * Spots, a visit's zones, are blocked; for sites there is no call. The one for
+ * spots sets those a campaign blocks or allows, and no answer shows them, nor
+ * whether they are to allow: each change sends the whole list RateGuru knows,
+ * to block, on the administrator's word (ReplacesBlockLists). That it takes
+ * the place of the one there is, is how the panel keeps them, not written; so
+ * is that `[SPOT_ID]` brings the number the panel shows (`tds_id`), by which
+ * the network's own is looked up.
  *
  * Costs are in dollars by the file, prices and limits by the help, which has
  * the days in UTC. Not documented: whether the last day asked for is counted
  * in, and how often the API may be called. Unverified until checked on the
  * owner's keys.
  */
-final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, TrafficNetworkConnector
+final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, ReplacesBlockLists, TrafficNetworkConnector
 {
     use CallsNetworkApi;
 
@@ -41,6 +45,9 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, TrafficN
 
     /** What a campaign's `price` is for, by its `pricing_model`: a thousand impressions, or a click. */
     private const array BID_MODELS = ['cpm' => 'cpm', 'cpc' => 'click'];
+
+    /** @var array<array-key, string|null> the network's own number of each spot looked up, by the one it shows; null for one it doesn't know */
+    private array $spots = [];
 
     /** @param  string  $base  the network's API, without a slash at its end */
     public function __construct(private readonly string $base) {}
@@ -122,6 +129,103 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, TrafficN
         }
 
         return $campaigns;
+    }
+
+    public function blockLevels(): array
+    {
+        return [TrafficBlockLevel::Zone];
+    }
+
+    public function listable(ConnectorSession $session, TrafficBlockLevel $level, array $refs): array
+    {
+        return array_map('strval', array_keys($this->spots($session, $refs)));
+    }
+
+    public function replaceBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $refs): array
+    {
+        if ($this->numbers([$campaignId]) === []) {
+            throw new ConnectorException(TrafficConnectorFailure::Rejected, 404);
+        }
+
+        $spots = $this->spots($session, $refs);
+
+        // One it knew when it was blocked, left out, would be let back in with nobody told.
+        if (count($spots) < count($refs)) {
+            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+        }
+
+        // 0 denies the campaign these spots; 1, which is never sent, would leave it them alone.
+        $list = implode('&', ['accept=0', ...array_map(fn (string $id): string => 'spot_ids[]='.$id, array_values($spots))]);
+
+        try {
+            $response = $this->call(fn (PendingRequest $client): Response => $client->withToken((string) $session->get('api_token'))->send('POST', "{$this->base}/campaigns/{$campaignId}/targets/spot?{$list}"));
+        } catch (ConnectorException $exception) {
+            // The list goes in the address, which can be only so long.
+            throw $exception->httpStatus === 414 ? new ConnectorException(TrafficConnectorFailure::LimitReached, 414) : $exception;
+        }
+
+        // It answers with nothing: the list is what was sent.
+        return [$response->status(), array_map('strval', array_keys($spots))];
+    }
+
+    /**
+     * The network's own numbers of the spots it knows, by the ones it shows.
+     *
+     * @param  list<string>  $refs
+     * @return array<array-key, string>
+     *
+     * @throws ConnectorException
+     */
+    private function spots(ConnectorSession $session, array $refs): array
+    {
+        $unasked = array_values(array_filter($this->numbers($refs), fn (string $ref): bool => ! array_key_exists($ref, $this->spots)));
+
+        if ($unasked !== []) {
+            $this->lookUp($session, $unasked);
+        }
+
+        $known = [];
+
+        foreach ($refs as $ref) {
+            if (isset($this->spots[$ref])) {
+                $known[$ref] = $this->spots[$ref];
+            }
+        }
+
+        return $known;
+    }
+
+    /**
+     * Asks for spots by the numbers shown. Whether one the network doesn't
+     * know is left out or gets the rest refused isn't written: refused
+     * together, they are asked for by halves, until it is alone.
+     *
+     * @param  non-empty-list<string>  $refs
+     *
+     * @throws ConnectorException
+     */
+    private function lookUp(ConnectorSession $session, array $refs): void
+    {
+        try {
+            $answer = $this->json($this->call(fn (PendingRequest $client): Response => $client->withToken((string) $session->get('api_token'))
+                ->post($this->base.'/spots/collection', ['tds_ids' => array_map(intval(...), $refs)])));
+        } catch (ConnectorException $exception) {
+            if ($exception->failure !== TrafficConnectorFailure::Rejected) {
+                throw $exception;
+            }
+
+            foreach (count($refs) === 1 ? [] : array_chunk($refs, max(1, intdiv(count($refs) + 1, 2))) as $half) {
+                $this->lookUp($session, $half);
+            }
+
+            $answer = ['data' => []];
+        }
+
+        $this->spots += array_fill_keys($refs, null);
+
+        foreach (StrictAnswer::rows($answer['data'] ?? null) as $spot) {
+            $this->spots[StrictAnswer::id($spot['tds_id'] ?? null)] = StrictAnswer::id($spot['id'] ?? null);
+        }
     }
 
     /**

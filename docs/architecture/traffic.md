@@ -926,8 +926,9 @@ gives one report of a type an hour for each campaign, and none by day. What
 every campaign cost is one report, so a turn asks for it once, for one day
 (`days_a_turn` 1), and comes every 65 minutes: today and yesterday are each
 read every other hour, every third while older days are read. A turn is two
-calls, whatever the number of campaigns; the token takes 1,150 an hour, 115 once
-the account is out of money.
+calls, whatever the number of campaigns, and one more a campaign when the block
+lists are read; the token takes 1,150 an hour, 115 once the account is out of
+money.
 
 The report by source is left alone. It comes a hundred sources a page, each
 page a report of its own, and leaves out those with fewer than ten visits unless
@@ -935,11 +936,18 @@ asked otherwise. The preset passes `{BV_BID}`, the bid each visit is charged by,
 and the day is shared out over the campaign's visits by it ("Spend"): what a
 source cost is right but where it has a bid of its own in BidVertiser's panel.
 
-Nothing is blocked. The list of blocked sources is replaced whole, so it has to
-be read first, and "targeting calls are limited to 1 call per hour per
-campaign": the write would wait an hour, and undo what was blocked in the panel
-meanwhile. The file doesn't say if a read counts, nor how the sources in the
-list are separated.
+Blocked sources, sites here, are a list replaced whole, and "targeting calls are
+limited to 1 call per hour per campaign". The file doesn't say if a read counts,
+so it is counted: a list is read, and written an hour later ("Lists sent
+whole"). A write is answered with the list as it then is, so none is read after
+it, and the next change within the two hours is written from that answer. Nor is
+it said how the sources of a list are separated: the file's other lists are by
+commas, while the panel's own box takes one a line. A list is taken for one by
+commas or not understood, and then never written over: the source's Blocking
+pane says whose couldn't be read. A campaign's white list is another list, which
+RateGuru neither reads nor changes. The campaign's own Auto Optimization adds to
+the same black list, so what it adds between the read and the write is lost
+until it adds it again.
 
 A refusal comes with HTTP 200 (`BDV_API.ERROR`), and by the file with a 403 for
 anything: a key is told from a limit by the words. The time zone of a day isn't
@@ -1165,11 +1173,22 @@ the sites of each that cost something. The report calls a site by its domain, an
 taken to be written alike, which the first compared day shows. `[SPOT_ID]`, the
 place on the site, is a visit's zone, and no figure goes by it.
 
-Nothing is blocked. `POST /campaigns/{id}/targets/spot` takes a list of spots and
-whether they are allowed or blocked; whether it adds to the list there is or
-replaces it isn't said, and no answer shows that list or that a campaign has one
-to allow. The file has a spot under two numbers (`id`, `tds_id`) without saying
-which one a link brings, and no call for sites.
+Spots are blocked, and sites by no call. `POST /campaigns/{id}/targets/spot` takes
+spots and whether they are to block or to allow (`accept`), is answered with
+nothing, and no call shows what a campaign has: its lists are replaced unread, to
+block, once an administrator lets RateGuru do it ("Lists sent whole"). The panel
+keeps a campaign's spots as one list with one `accept`, set as a whole, and has
+another call of its own that adds; so this one is taken to replace, which the
+file doesn't say. The panel blocks no spots on a campaign with a list to allow, on
+a flat deal, or of a format without them; the API tells none of the three. A spot
+has two numbers: the panel shows, and `[SPOT_ID]` is taken to bring, its
+`tds_id`; the call takes its `id`, asked for by the other (`POST
+/spots/collection`), as the panel does before it blocks. A spot that isn't known
+there is left out, or found by halves where it gets the rest refused; one that was
+known when it was blocked and no longer is fails the change instead, since left
+out of the list it would be let back in with nobody told. The list
+goes in the address, which a server takes some three hundred spots long: past
+that the block says the list is full (HTTP 414).
 
 No limit on calls is published. For twenty campaigns that all cost something a
 turn is 44 calls, 107 with three older days to read, a second apart; it is asked
