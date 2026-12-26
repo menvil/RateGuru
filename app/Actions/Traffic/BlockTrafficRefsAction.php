@@ -70,7 +70,7 @@ final class BlockTrafficRefsAction
             }
 
             if ($viaApi && ! $this->canBlockViaApi($current, $level)) {
-                throw CannotManageTrafficException::because('This source’s API can’t block '.($level === TrafficBlockLevel::Zone ? 'zones' : 'sites').'. Mark them as blocked and add them to the network’s list by hand.');
+                throw CannotManageTrafficException::because('This source’s API can’t block '.($level === TrafficBlockLevel::Zone ? 'zones' : 'sites').'. Mark them here and add them to the network’s list by hand.');
             }
 
             $batch = (string) Str::ulid();
@@ -114,7 +114,7 @@ final class BlockTrafficRefsAction
                     'actor' => $locked === null ? TrafficActor::BlockRule : TrafficActor::User,
                     'actor_user_id' => $locked?->id,
                     'ok' => true,
-                    'note' => $viaApi ? 'Waiting to be added to the network’s list' : 'Marked as blocked; add the IDs to the network’s list',
+                    'note' => $viaApi ? 'Waiting to be added to the network’s list' : 'Only marked here; add the IDs to the network’s list',
                     'occurred_at' => now(),
                 ]);
             }

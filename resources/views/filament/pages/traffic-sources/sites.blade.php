@@ -22,7 +22,7 @@
         'profit' => ['Profitable', 'var(--rg-admin-status-success-fg)', 'Enough data and value above spend'],
         'watch' => ['Below the line', 'var(--rg-admin-status-warning-dot)', 'Enough data, losing a little, not yet bad enough to block — or losing, but still within the days the rule waits after a first click'],
         'early' => ['Too early', 'var(--rg-admin-border-strong)', 'Not enough spend or clicks to judge the money; bots and a weak start still show'],
-        'blocked' => ['Blocked', 'var(--rg-admin-text-secondary)', 'Blocked already; tick them to unblock'],
+        'blocked' => ['Blocked', 'var(--rg-admin-text-secondary)', 'Blocked already, or marked here to block by hand; tick them to unblock'],
     ];
     $quality = $listColumns === 'quality';
     $sorts = $quality ? [
@@ -145,6 +145,8 @@
                 {{-- To every campaign each is for, through the network's API: one on some lists only, refused, taken off in the panel, or still sending. --}}
                 <x-admin.ui.button size="sm" variant="ghost" icon="refresh-cw" wire:click="pushSelected" title="Send them to the network’s lists again, to every campaign">Push again</x-admin.ui.button>
             @else
+                {{-- Where Block sends them, before it is pressed: to the network through its API, or nowhere but this page. --}}
+                <span class="rg-admin-traffic__note" data-testid="traffic-block-goes">{{ $list['blockGoes'] }}</span>
                 <x-admin.ui.button size="sm" variant="danger" icon="ban" wire:click="blockSelected">Block {{ number_format($list['selected']) }}</x-admin.ui.button>
             @endif
             {{-- Says Copied only once the clipboard took the IDs: the write can be refused, and there is no clipboard outside a secure page. --}}

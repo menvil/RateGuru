@@ -1205,6 +1205,65 @@ it('promises on a network’s card and in its editor no blocking its connector d
         ->assertDontSee('Through the API');
 });
 
+it('lets an administrator give the word to replace lists the network’s API doesn’t show, in plain words, off until then and once disconnected', function () {
+    $source = TrafficSource::factory()->create(['preset_key' => 'clickadilla', 'connector' => TrafficConnector::ClickAdilla, 'block_level' => TrafficBlockLevel::Zone]);
+    TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::ClickAdilla, 'credentials' => ['api_token' => 't']]);
+    $may = fn (): bool => $source->apiConnection()->sole()->may_replace_block_lists;
+    $said = 'ClickAdilla’s API doesn’t show what a campaign blocks, so each block and unblock sends the campaign a whole new list: the zones blocked or marked here, and nothing else. What you blocked in the ClickAdilla panel alone comes off the list, and a list of zones to allow becomes one to block.';
+
+    $page = Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $source->id])->test(TrafficSourcesPage::class)
+        ->assertSeeInOrder(['Started from the ClickAdilla preset', 'Blocking', 'By hand', 'The ClickAdilla API may not replace the network’s lists yet: let it below.', 'Let RateGuru replace ClickAdilla’s block lists', 'Until you turn this on, you block by hand. '.$said])
+        ->assertViewHas('editor', fn (array $editor): bool => $editor['blocking']['connected'] === false)
+        ->set('replacesLists', true)
+        ->assertDispatched('rg-admin-toast', message: 'Blocks go through the API from now on.', tone: 'success')
+        ->assertViewHas('editor', fn (array $editor): bool => $editor['blocking']['connected'] === true)
+        ->assertDontSee('may not replace the network’s lists yet');
+
+    expect($may())->toBeTrue();
+
+    $page->call('disconnectApi')->assertSet('replacesLists', false)->assertDontSee('traffic-source-replaces-lists')
+        // No connection to keep it on.
+        ->set('replacesLists', true)->assertSet('replacesLists', false);
+
+    expect($may())->toBeFalse();
+});
+
+it('says in Sources and Add source whether a network blocks through its API, by hand only, once an hour, or once it is let to', function () {
+    $source = function (TrafficConnector $connector, ?array $connection = []): void {
+        $source = TrafficSource::factory()->create(['name' => $connector->label(), 'connector' => $connector]);
+
+        if ($connection !== null) {
+            TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => $connector, ...$connection]);
+        }
+    };
+    $source(TrafficConnector::PopAds);
+    $source(TrafficConnector::ExoClick, null);
+    $source(TrafficConnector::JuicyAds);
+    $source(TrafficConnector::BidVertiser);
+    $source(TrafficConnector::ClickAdilla);
+    $source(TrafficConnector::Onclicka, ['may_replace_block_lists' => true]);
+    $juicy = TrafficSource::query()->where('name', 'JuicyAds')->sole();
+    TrafficBlock::factory()->count(2)->sequence(['ref' => '1'], ['ref' => '2'])->create(['source_id' => $juicy->id, 'method' => TrafficBlockMethod::Manual, 'network_state' => TrafficBlockNetworkState::ByHand]);
+    TrafficBlock::factory()->create(['source_id' => TrafficSource::query()->where('name', 'PopAds')->sole()->id, 'method' => TrafficBlockMethod::Api, 'network_state' => TrafficBlockNetworkState::Applied]);
+    $page = Livewire::withQueryParams(['tab' => 'sources'])->test(TrafficSourcesPage::class)->call('load')->set('adding', true);
+    $blocks = collect($page->viewData('networks'))->mapWithKeys(fn (array $row): array => [$row['name'] => $row['blocks']])->all();
+    $chips = collect($page->viewData('presetCards'))->mapWithKeys(fn (array $card): array => [$card['key'] => end($card['chips'])[0]]);
+
+    expect($blocks)->toEqual([
+        'PopAds' => 'Blocks through the API · 1 blocked',
+        'ExoClick' => 'Blocks by hand until the API is connected',
+        // Marks alone: nothing is blocked there as far as RateGuru knows.
+        'JuicyAds' => 'Blocks by hand only · 2 marked',
+        'BidVertiser' => 'Blocks through the API, once an hour',
+        'ClickAdilla' => 'Blocks by hand until you let the API do it',
+        'Onclicka' => 'Blocks through the API',
+    ])
+        ->and($chips->only(['popads', 'juicyads', 'bidvertiser', 'clickadilla', 'onclicka'])->all())->toEqual([
+            'popads' => 'Blocking via API', 'juicyads' => 'Blocking by hand', 'bidvertiser' => 'Blocking via API, once an hour',
+            'clickadilla' => 'Blocking via API, once you allow it', 'onclicka' => 'Blocking via API, once you allow it',
+        ]);
+});
+
 it('says on Blocking what the rule would need, as a note, while the source doesn’t ask it to block', function () {
     config(['traffic_presets.connectors.popads.verified' => false]);
     $source = TrafficSource::factory()->create(['connector' => TrafficConnector::PopAds, 'block_level' => TrafficBlockLevel::Site, 'block_auto' => false]);

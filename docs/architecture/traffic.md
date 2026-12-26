@@ -1416,8 +1416,10 @@ leaves the cursor, and does not count as a failure of the connection.
 
 ## Blocking
 
-Sites and zones are blocked by hand — marked, their IDs copied for the network's
-list — or queued for the API and applied per campaign. A click the network
+Sites and zones are blocked by hand — marked here, their IDs copied for the
+network's list, and called marked, never blocked, on every screen — or queued for
+the API and applied per campaign. Sites & zones says which of the two becomes of
+the ticked rows before Block is pressed (`TrafficSourcesView::blockGoes()`). A click the network
 still sends an hour after a block is counted. `BlockJudge` calls a site bots,
 losing (judged only once 30 accounts are measured) or off to a weak start by
 its last 30 days, a pure function of the site's figures, its source's

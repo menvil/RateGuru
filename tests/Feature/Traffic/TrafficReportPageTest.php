@@ -568,6 +568,67 @@ it('keeps ticked, for Copy IDs, the blocks Push again can’t send because their
         ->assertSet('selected', [$offline->id.':site:70002']);
 });
 
+it('says before Block is pressed how many of the ticked go through each network’s API and how many are only marked, and calls no marked one blocked', function () {
+    $this->source->forceFill(['connector' => TrafficConnector::PopAds])->save();
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
+    $network = function (TrafficConnector $connector, array $connection = []): TrafficSource {
+        $source = TrafficSource::factory()->create(['name' => $connector->label(), 'connector' => $connector]);
+        TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => $connector, ...$connection]);
+
+        return $source;
+    };
+    $juicy = $network(TrafficConnector::JuicyAds);
+    $hourly = $network(TrafficConnector::BidVertiser);
+    $unread = $network(TrafficConnector::ClickAdilla);
+    $other = TrafficSource::factory()->create(['name' => 'Some network', 'connector' => null]);
+    $ticked = [];
+
+    foreach ([[$this->source, ['1', '2']], [$juicy, ['3', '4']], [$hourly, ['5']], [$other, ['6']]] as [$source, $sites]) {
+        foreach ($sites as $site) {
+            siteClicks($source, $site, 1, 1);
+            $ticked[] = $source->id.':site:'.$site;
+        }
+    }
+
+    siteClicks($unread, 'cats.example.com', 1, 1, ['zone_ref' => '7']);
+    $ticked[] = $unread->id.':zone:7';
+    $page = Livewire::withQueryParams(['view' => 'sites'])->test(TrafficSourcesPage::class)->call('load')->set('selected', $ticked)
+        ->assertSeeHtmlInOrder(['data-testid="traffic-block-goes"', '2 go to PopAds through its API · 1 goes to BidVertiser through its API, within about two hours: change no blacklist in its panel until then · 2 are only marked here: block them in the JuicyAds panel · 1 is only marked here: block it in the ClickAdilla panel · 1 is only marked here: block it in the Some network panel', 'Block 7']);
+
+    $unread->apiConnection()->update(['may_replace_block_lists' => true]);
+    $page->set('selected', [$unread->id.':zone:7'])->assertSee('1 goes to ClickAdilla through its API')->assertDontSee('only marked here');
+
+    $page->set('selected', $ticked)->call('blockSelected')->set('segment', 'blocked');
+    $flags = collect($page->viewData('list')['rows'])->mapWithKeys(fn (array $row): array => [$row['ref'] => $row['flag']])->all();
+
+    expect($flags['3'])->toBe(['label' => 'Marked · block by hand', 'tone' => 'neutral', 'tip' => 'Marked 17 Nov · JuicyAds wasn’t told: Copy IDs and block it in the JuicyAds panel'])
+        ->and(collect($flags)->map(fn (array $flag): string => $flag['label'])->countBy()->all())->toBe(['Blocking…' => 4, 'Marked · block by hand' => 3]);
+
+    // Its clicks still come: the mark alone stops nothing.
+    TrafficBlock::query()->where('ref', '3')->update(['clicks_after' => 4]);
+    expect(collect($page->call('load')->viewData('list')['rows'])->firstWhere('ref', '3')['flag'])->toMatchArray(['label' => 'Marked · still sending', 'tone' => 'danger']);
+});
+
+it('says by when a block waiting for a campaign’s hour goes', function () {
+    $this->source->forceFill(['connector' => TrafficConnector::BidVertiser])->save();
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'connector' => TrafficConnector::BidVertiser]);
+    // Seen twenty minutes ago: written at the next call. Never seen: read first, and written an hour after.
+    TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'block_list_seen' => [], 'block_list_seen_at' => now()->subMinutes(20), 'block_list_called_at' => now()->subMinutes(20)]);
+    $new = TrafficCampaign::factory()->create(['source_id' => $this->source->id]);
+    TrafficBlock::factory()->create(['source_id' => $this->source->id, 'level' => TrafficBlockLevel::Site, 'ref' => 'abc1', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending]);
+    $tip = fn (): string => collect(Livewire::withQueryParams(['view' => 'sites', 'seg' => 'blocked'])->test(TrafficSourcesPage::class)->call('load')->viewData('list')['rows'])->sole()['flag']['tip'];
+
+    expect($tip())->toEndWith('waiting to be added to the network’s list: BidVertiser takes one call an hour about each campaign’s list, so by 13:02 at the latest');
+
+    $new->forceFill(['status' => 'archived'])->save();
+    expect($tip())->toEndWith('so by 12:42 at the latest');
+
+    Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $this->source->id])->test(TrafficSourcesPage::class)
+        ->assertSeeHtmlInOrder(['data-testid="traffic-source-lists-in-turns"', 'a block or an unblock is there within about two hours. What waits now goes by 12:42 at the latest. What is put on that list in the BidVertiser panel in those two hours can be lost'])
+        ->assertSee('A block reaches the network within about two hours.')
+        ->assertDontSee('traffic-source-replaces-lists');
+});
+
 it('keeps every site Select all ticks, past two thousand, through a change of search, threshold or segment', function () {
     $this->source->forceFill(['connector' => TrafficConnector::PopAds, 'block_level' => TrafficBlockLevel::Site])->save();
     TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
