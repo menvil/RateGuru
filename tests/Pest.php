@@ -15948,10 +15948,10 @@ function postVotesEditor(StudioPlan $plan): Testable
     return Livewire::test(StudioPlanPostVotesEditor::class, ['planId' => $plan->id]);
 }
 
-/** The Post step's Generate post and options card of this plan, as its editor draws it — about the media it shows, the plan's own unless another is named. */
-function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
+/** The Post step's Generate post and options card of this plan, as its editor draws it — about the media it shows, the plan's own unless another is named, and on the page named, if one is. */
+function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false, ?Testable $on = null): Testable
 {
-    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
+    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia, 'pageKey' => $on?->get('pageKey') ?? '']);
 }
 
 /**
