@@ -975,6 +975,36 @@ return [
             'custom' => false,
         ],
 
+        'traffichunt' => [
+            'name' => 'TrafficHunt',
+            'link_key' => 'hunt',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Banner', 'Native'],
+            'connector' => 'traffichunt',
+            'network_api' => 'statistics and ad spaces to exclude',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            // Not said of a report: the zone its panel has a campaign's hours in.
+            'reporting_timezone' => 'UTC',
+            // [cpc] is the price of a click, and on a popunder of the one impression that brought the visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[txn_id]', 'note' => 'Needed for postbacks'],
+                // TrafficHunt has no token for it.
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '', 'note' => 'Needed for spend: type the campaign’s ID into its own link'],
+                ['kind' => 'site', 'label' => 'Ad space ID', 'param' => 'site', 'token' => '[source_id]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[cpc]', 'note' => 'Popunders, and campaigns paid by the click'],
+            ],
+            'postback' => [
+                // As the panel shows it, http and all. What it answers isn't published.
+                'url_template' => 'http://ads.traffichunt.com/adx-dir-d/servlet/WebF_AdManager.AdActionManager?nid=…&txn_id={click_id}&dp={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account’s number in the postback address, in place of …: TrafficHunt shows the whole address on its Conversion Pixel page, the number after nid=. No token brings the campaign, so end each campaign’s own link with &campaign= and its ID: spend is read only for campaigns a click has named. TrafficHunt adds up the values of all the postbacks of one click. With a second postback rule, tell them apart: add &conversion_type=registration to one address, and confirm, sale or custom in its place to the others. Its API answers only the addresses it was told of: before you connect it, ask your account manager to add this server’s IP address to the whitelist.',
+            'custom' => false,
+        ],
+
         'trafficjunky' => [
             'name' => 'TrafficJunky',
             'link_key' => 'tj',
@@ -1551,6 +1581,19 @@ return [
             'reports_in' => 'America/Los_Angeles',
             // A call for each campaign's day.
             'sync_every_minutes' => 60,
+        ],
+        'traffichunt' => [
+            'name' => 'TrafficHunt API',
+            'promise' => ':site only reads statistics and campaigns and edits the ad spaces a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'login', 'label' => 'Login', 'help' => 'The one you sign in to adv.traffichunt.com with. Ask your account manager first to add this server’s IP address (IPv4, and IPv6 if it has one) to TrafficHunt’s whitelist: its API answers no other.'],
+                ['key' => 'password', 'label' => 'Password', 'help' => 'The account’s own, since TrafficHunt has no key for its API. Only its MD5 is kept, encrypted, but that opens the whole account as the password does: give the account a long password you use nowhere else.'],
+            ],
+            // Not documented: the zone its panel has a campaign's hours in.
+            'reports_in' => 'UTC',
+            // A call for each campaign, whose limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'trafficjunky' => [
             'name' => 'TrafficJunky API',

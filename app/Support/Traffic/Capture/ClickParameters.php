@@ -10,7 +10,7 @@ use App\Support\Traffic\Links\LinkTokenDetector;
  * click's price, and up to twenty other parameters kept for the postback's
  * {param:name}. A value that is a network's unfilled placeholder, not a
  * string, or longer than its limit counts as none; a price must be a plain
- * decimal number.
+ * decimal number, a comma in place of its point as some networks write it.
  */
 final readonly class ClickParameters
 {
@@ -56,7 +56,7 @@ final readonly class ClickParameters
 
         $creative = $values['creative'] ?? self::value($query['rg_cr'] ?? null, self::MAX_REF);
         $named['rg_cr'] = true;
-        $cost = $values['cost'] !== null && preg_match('/^\d{1,6}(\.\d{1,8})?$/', $values['cost']) === 1 ? $values['cost'] : null;
+        $cost = $values['cost'] !== null && preg_match('/^\d{1,6}([.,]\d{1,8})?$/', $values['cost']) === 1 ? str_replace(',', '.', $values['cost']) : null;
 
         $extra = [];
 

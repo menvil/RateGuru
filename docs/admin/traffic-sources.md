@@ -210,6 +210,7 @@ spend has matched the network's own panel.
 | Clickaine | site | name, format, countries, bid, budget | sites |
 | Yeesshh | site and zone | name, budget | sites, zones |
 | EZmob | site and zone | name, budget | sites, zones |
+| TrafficHunt | site | name, format, countries, bid, budget | sites |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere but at ClickAdilla and Onclicka, whose API doesn't tell the two apart.
@@ -490,6 +491,24 @@ What else to know of each:
   and their clicks would cost nothing. Its terms let it refuse "pornography,
   adult or mature content", while it sells adult campaigns: get its manager's
   word on the site in writing before you pay in.
+- **TrafficHunt** — before you connect it, have its account manager put the
+  server's IP address, the IPv4 and, if the server has one, the IPv6, on its
+  whitelist: until then Connect fails, as if the password were wrong or the API
+  down. Do that again when the site moves to another server. It has no API key,
+  so it takes the account's own login and password. RateGuru keeps the
+  password's MD5 alone, encrypted. That opens the whole account, its money
+  included, as the password does, and a short password can be worked out from
+  it: give the account a long one used nowhere else, and after changing it enter
+  the new one with **Reconnect**. No token brings the campaign: end each
+  campaign's own link with `&campaign=` and its ID, or its spend is never read.
+  Its ad spaces are sites here. Set a campaign's traffic zones to **All Zones**
+  to block from here. One on **Target Zones** buys the ad spaces ticked in it
+  and is left as it is: TrafficHunt puts an ad space you unblock into the
+  campaign by itself, which could buy one you never chose, so untick a bad one
+  in its panel. A campaign's bid shows only on All Zones. Its days are taken for
+  UTC ones: compare the first closed day with its panel's Spend. It sells adult
+  traffic, while its terms refuse "obscene" content without saying which: get
+  its manager's word on the site in writing before you pay in.
 
 **Checking how a network keeps its lists.** How BidVertiser, ClickAdilla and
 Onclicka take a list is partly read between the lines of their documentation, so

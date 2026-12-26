@@ -1337,6 +1337,62 @@ No limit of calls is written: twenty campaigns take three calls a turn, six whil
 older days are read, and 40 more every six hours for the lists, two a second at
 most, every 15 minutes.
 
+### TrafficHunt
+
+Its nine Swagger files open without a login
+(`https://adv.traffichunt.com/apiv3/v3/swagger-ui.html`). They name the fields
+and leave out what most are of; the panel's own script, which calls the same
+addresses, is where the rest is from. The API answers only the addresses its
+manager put on a list.
+
+There is no key: `POST /auth/stat/login` takes the account's login and the MD5
+of its password. The sign-in puts the MD5 in the password's place in the
+connection's credentials before it calls anything, so the password itself is
+never stored. The MD5 is worth as much: whoever has it signs in as the owner, to
+the campaigns, the money and the profile, so it is kept as every secret is. Once
+the password is changed there, it is refused.
+
+A report's `revenue` is the network's, which is what the advertiser paid: the
+panel shows it as "Spend ($)", and works out the CPM and the CPC from it. `cost`
+and `paidCost` are of what publishers get out of it, the latter being what their
+own report asks for, and `requestsCost` isn't explained: taken for the spend,
+each would look right enough. A day is one report of every campaign of the
+account by ad space, asked for with the groupings the panel asks for together,
+since the file doesn't say which column a grouping fills. It comes whole, with
+no pages, and is held to its own total. `onHold`, a report the network holds
+back, is a network that can't answer yet: its rows are not read, and no day is
+passed over.
+
+An ad space is a site here: `aid` in the report, `[source_id]` in the link ("the
+AdSpace ID", by the panel's list of macros), `id` in what a campaign excludes.
+The panel's reports call by the same words, "Source ID", the feed that sold the
+ad space where one did, and the ad space its subsource: should the link bring
+the feed's number for such traffic, its clicks match no row, which the first
+compared day shows. A row that names a feed and no ad space is the campaign's
+own. A SubID is reported on too, and blocked only by saving the campaign whole,
+which is never done: it isn't read.
+
+To exclude an ad space takes it out of the campaign, and to let it go puts it
+back in, by the file's own words. On a campaign for all zones (`RON`) that is
+all there is to it: it buys every ad space it doesn't exclude. One for target
+zones (`PerSite`) buys the ad spaces it lists, and letting go of one it never
+listed, blocked there for another campaign's sake, would start to buy it: such a
+campaign is left alone both ways (`Unsupported`), and so is a block of
+RateGuru's on one switched to target zones since. `POST /campaign/{id}/exclude`
+isn't used: its `enabled` is described as the ad space being on in the campaign,
+and in the panel's script is its being on the blacklist.
+
+`[cpc]` brings a price with a comma in its example, `0,003`, which a click is
+read with as with a point. Days are taken for UTC ones: the panel has a
+campaign's hours in UTC, and the file's own examples of a period begin at
+midnight there. Dollars: the panel opens every account in them, invoices alone
+may be in euros, and a sign-in that names another currency is refused.
+
+Neither the life of a session nor a limit of calls is written. One is used for
+half an hour, or until a 401. For twenty campaigns a turn is 22 calls, 25 with
+three older days to read, 20 more when the blacklists are, and a sign-in every
+other turn, half a second apart, every 15 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
