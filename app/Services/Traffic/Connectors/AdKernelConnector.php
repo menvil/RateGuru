@@ -90,7 +90,8 @@ final class AdKernelConnector implements EditsBlockLists, ReadsCampaigns, ReadsS
             $rows = [...$rows, ...array_map($this->spendRow(...), $found)];
 
             if (count($found) < self::ROWS) {
-                return SpendDayReport::ofAccount($rows, is_array($report['total'] ?? null) ? $report['total']['adv_cost'] ?? null : null, $campaigns);
+                // It says 0 for a day without traffic: a report without its total is none, whatever its rows.
+                return SpendDayReport::ofAccount($rows, StrictAnswer::amount(is_array($report['total'] ?? null) ? $report['total']['adv_cost'] ?? null : null), $campaigns);
             }
         }
 

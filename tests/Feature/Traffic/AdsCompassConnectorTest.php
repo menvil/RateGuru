@@ -120,6 +120,7 @@ it('takes a day nothing was spent for one, and an answer of another shape for no
         'no rows' => [['total' => ['balance' => 0]], [], false],
         'rows missing' => [['data' => null, 'total' => ['balance' => 3]], [], false],
         'no total' => [['data' => [$row]], [], false],
+        'neither rows nor a total' => [['data' => null], [], false],
         'another day' => [['data' => [[...$row, 'date' => '2026-11-15']], 'total' => ['balance' => 1]], [], false],
         'no cost, only what the conversions brought' => [['data' => [array_diff_key([...$row, 'price' => 1], ['balance' => 0])], 'total' => ['balance' => 1]], [], false],
         'no pages' => [$spent, ['data' => [$source]], false],

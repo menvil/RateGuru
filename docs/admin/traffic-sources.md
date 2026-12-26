@@ -429,15 +429,16 @@ everywhere. What else to know of each:
   later blocks change the list alone. To spare a campaign that, make the list in
   the panel before you start it: a smart one, named exactly so — "tits.guru:
   blocked in campaign 12345", with your site's name and the campaign's number —
-  and cleared after 0 days, and choose it in the campaign as one to exclude.
-  It changes no other list, since other campaigns may have the same: a source on
-  one of yours stays **Blocked · unblock failed** until you take it off there. A
-  campaign whose lists are to allow is left as it is. Its days
-  are taken for UTC ones, as its panel counts them: compare the first closed day
-  with it. Take the postback address from the Tracker page of its panel, which
-  shows it ready to copy. It takes adult offers with limits on how explicit they
-  are, and its terms let it refuse pornography: get its manager's word before
-  you pay in.
+  and cleared after 0 days, and choose it in the campaign as one to exclude. A
+  campaign whose lists are switched off has them taken off with that first
+  block, or it would start to block all they hold. It changes no other list,
+  since other campaigns may have the same: a source on one of yours stays
+  **Blocked · unblock failed** until you take it off there. A campaign whose
+  lists are to allow is left as it is. Its days are taken for UTC ones, as its
+  panel counts them: compare the first closed day with it. Take the postback
+  address from the Tracker page of its panel, which shows it ready to copy. It
+  takes adult offers with limits on how explicit they are, and its terms let it
+  refuse pornography: get its manager's word before you pay in.
 - **Clickaine** — its sources, the hosts an ad was shown on, are sites here, by
   number. It keeps what a campaign blocks in lists under Filters. RateGuru adds
   to one that this campaign alone uses, or makes one, "RateGuru campaign 555 …",

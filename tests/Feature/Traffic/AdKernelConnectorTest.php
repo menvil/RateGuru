@@ -110,6 +110,7 @@ it('refuses a report of another shape, and leaves open a day whose rows don’t 
     'a row short' => [fn (array $report): array => array_replace_recursive($report, ['response' => ['total' => ['adv_cost' => 2]]]), false],
     'rows on their own, as an older version gives them' => [fn (array $report): array => ['status' => 'OK', 'response' => ['list' => $report['response']['list']['rows']]]],
     'no total' => [fn (array $report): array => ['status' => 'OK', 'response' => ['list' => $report['response']['list']]]],
+    'neither rows nor a total' => [fn (array $report): array => ['status' => 'OK', 'response' => ['list' => ['total' => 0, 'rows' => []]]]],
     'no word of how it went' => [fn (array $report): array => ['response' => $report['response']]],
     'no campaign' => [fn (array $report): array => array_replace_recursive($report, ['response' => ['list' => ['rows' => ['r0' => ['campaign_id' => null]]]]])],
     'no feed' => [fn (array $report): array => array_replace_recursive($report, ['response' => ['list' => ['rows' => ['r0' => ['feed_id' => null]]]]])],

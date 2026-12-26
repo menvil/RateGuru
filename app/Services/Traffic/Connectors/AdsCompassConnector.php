@@ -95,7 +95,7 @@ final class AdsCompassConnector implements EditsBlockLists, ReadsCampaigns, Read
         $rows = array_map(fn (array $row): array => ($row['date'] ?? null) === $networkDay
             ? ['campaign' => StrictAnswer::id($row['campaign_id'] ?? null), 'site' => '', 'zone' => '', ...$this->figures($row)]
             : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse), $this->rows($answer));
-        $spent = SpendDayReport::ofAccount($rows, $answer['total']['balance'] ?? null, $campaigns);
+        $spent = SpendDayReport::ofAccount($rows, StrictAnswer::amount($answer['total']['balance'] ?? null), $campaigns);
         $report = SpendDayReport::campaignByCampaign($campaigns, array_column($spent->rows, 'amount', 'campaign'), fn (string $id): array => $this->bySource($session, [...$day, 'campaign_id' => $id]));
 
         // A campaign the day left out is short in no campaign's own sources, only in the account's total.
