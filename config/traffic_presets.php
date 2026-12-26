@@ -344,6 +344,34 @@ return [
             'custom' => false,
         ],
 
+        'clickaine' => [
+            'name' => 'Clickaine',
+            'link_key' => 'caine',
+            'formats' => ['Popunder', 'Native', 'Spotlight bar', 'Skim', 'Banner', 'Pre-roll', 'Video slider'],
+            'connector' => 'clickaine',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // Popunders are sold by the thousand. {cost} is left out: the panel gives an example of it (0.001) and never says of how many impressions it is the price.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{clickid}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignId}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Host ID (source)', 'param' => 'site', 'token' => '{hostId}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{creativeId}', 'note' => ''],
+            ],
+            'postback' => [
+                // `cost` here is what the conversion is worth, not what the click cost.
+                'url_template' => 'https://api.clickaine.com/v2/postback?clickid={click_id}&cost={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'An API key; the postback address is the same for every account. An identity check comes before the first deposit.',
+            'custom' => false,
+        ],
+
         'eroadvertising' => [
             'name' => 'EroAdvertising',
             'link_key' => 'ero',
@@ -435,6 +463,36 @@ return [
                 'otherwise' => 'retry',
             ],
             'fill' => 'A goal ID for each postback, from Campaigns → Conversions Tracking (set the goal to Dynamic value so it takes the worth), and an API token.',
+            'custom' => false,
+        ],
+
+        'ezmob' => [
+            'name' => 'EZmob',
+            'link_key' => 'ezmob',
+            'formats' => ['Popunder', 'Direct click', 'Push', 'In-page push'],
+            'connector' => 'ezmob',
+            'network_api' => 'statistics and SubID blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'America/Los_Angeles',
+            // {bid} is the price of the click, a popunder being one.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversion}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Feed ID', 'param' => 'site', 'token' => '{pubfeed}', 'note' => ''],
+                // Both, as its blacklists name a SubID: another feed may have the same one.
+                ['kind' => 'zone', 'label' => 'SubID', 'param' => 'zone', 'token' => '{pubfeed}.{subid}', 'note' => 'The feed’s, as 1011.abc'],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{banner}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{bid}', 'note' => ''],
+            ],
+            'postback' => [
+                'url_template' => 'https://s2s.ezmob.com/?clickid={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing in the postback address. EZmob asks for one postback a conversion: a second rule adds &goal= and the event’s name to its address. Its API is opened on request, by the account manager or support. Buy banners and video in a source of their own: the API’s report doesn’t hold them. Its terms let it refuse adult content: get the manager’s word on the site before you pay.',
             'custom' => false,
         ],
 
@@ -1034,6 +1092,36 @@ return [
             'custom' => false,
         ],
 
+        'yeesshh' => [
+            'name' => 'Yeesshh',
+            'link_key' => 'yeesshh',
+            'formats' => ['Popunder', 'New tab', 'Redirect'],
+            'connector' => 'yeesshh',
+            'network_api' => 'statistics and SubID blocklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'America/Los_Angeles',
+            // {bid} is what the visit cost.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversion}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Feed ID', 'param' => 'site', 'token' => '{pubfeed}', 'note' => ''],
+                // Both, as its blocklists name a SubID: another feed may have the same one.
+                ['kind' => 'zone', 'label' => 'SubID', 'param' => 'zone', 'token' => '{pubfeed}.{subid}', 'note' => 'The feed’s, as 1011.abc'],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{banner}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{bid}', 'note' => ''],
+            ],
+            'postback' => [
+                'url_template' => 'https://xml.yeesshh.com/conversion?c={click_id}&value={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing in the postback address: check it against the one a campaign shows as Conversion Postback URL. Yeesshh counts conversions only on a campaign with a goal of its own. Its agreement forbids “certain sexually oriented materials” without saying which: ask your manager about the site before you pay.',
+            'custom' => false,
+        ],
+
         'youtarget' => [
             'name' => 'Youtarget',
             'link_key' => 'youtarget',
@@ -1225,6 +1313,18 @@ return [
             'reports_in' => 'UTC',
             'sync_every_minutes' => 60,
         ],
+        'clickaine' => [
+            'name' => 'Clickaine API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks, in filters no other campaign uses; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'Clickaine → your profile menu → API → Generate API token'],
+            ],
+            // Its reports are asked for in UTC.
+            'reports_in' => 'UTC',
+            // A call for every 300 rows of a day, whose limit isn't published.
+            'sync_every_minutes' => 15,
+        ],
         'eroadvertising' => [
             'name' => 'EroAdvertising API',
             'promise' => ':site only reads statistics and campaigns and edits the ad spaces a campaign blocks; it never changes bids or budgets.',
@@ -1259,6 +1359,18 @@ return [
             ],
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
+        ],
+        'ezmob' => [
+            'name' => 'EZmob API',
+            'promise' => ':site only reads statistics and campaigns and edits the feeds and SubIDs a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'user_token', 'label' => 'User token', 'help' => 'Ask your EZmob account manager or support@ezmob.com to open the API, then make one under Settings → API Tokens at adk.ezmob.com/advertiser. Not the account’s password.'],
+            ],
+            // Its panel's days; its help of 2025 doesn't say that a report takes another zone.
+            'reports_in' => 'America/Los_Angeles',
+            // Its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'galaksion' => [
             'name' => 'Galaksion API',
@@ -1485,6 +1597,18 @@ return [
             'reports_in' => 'UTC',
             // Two reports a day read, one list of campaigns; its limit isn't published.
             'sync_every_minutes' => 10,
+        ],
+        'yeesshh' => [
+            'name' => 'Yeesshh API',
+            'promise' => ':site only reads statistics and campaigns and edits the feeds and SubIDs a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'user_token', 'label' => 'User token', 'help' => 'Yeesshh → Settings → API Tokens. Not the account’s password.'],
+            ],
+            // Asked for so: its agreement counts by Pacific time.
+            'reports_in' => 'America/Los_Angeles',
+            // Its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'youtarget' => [
             'name' => 'Youtarget API',

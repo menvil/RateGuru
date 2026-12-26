@@ -200,6 +200,9 @@ spend has matched the network's own panel.
 | ClickAdilla, Onclicka | site | name, format, bid, budget | nothing |
 | TwinRed | site | name, format, bid, budget | nothing |
 | AdsCompass | site | name, format, countries, devices, bid, budget | sites |
+| Clickaine | site | name, format, countries, bid, budget | sites |
+| Yeesshh | site and zone | name, budget | sites, zones |
+| EZmob | site and zone | name, budget | sites, zones |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -437,6 +440,32 @@ everywhere. What else to know of each:
   shows it ready to copy. It takes adult offers with limits on how explicit they
   are, and its terms let it refuse pornography: get its manager's word before
   you pay in.
+- **Clickaine** — its sources, the hosts an ad was shown on, are sites here, by
+  number. It keeps what a campaign blocks in lists under Filters. RateGuru adds
+  to one that this campaign alone uses, or makes one, "RateGuru campaign 555 …",
+  and changes no filter that other campaigns use: a source on such a one stays
+  **Blocked · unblock failed** until you take it off there. After the first
+  block through the API, look at the campaign's state in the panel: it should
+  run on as it did. A click carries no price, since Clickaine doesn't say what
+  its own is the price of: spend is known only with the API connected. The bid
+  of a campaign on SmartBid isn't shown. It wants an identity check before the
+  first deposit.
+- **Yeesshh** — connect it with a token made under Settings → API Tokens, never
+  with the password. A site here is a publisher's feed and a zone one SubID of
+  it, written as its blocklist has it, `1011.abc`: choose zones as the level to
+  block, since a feed blocked takes all of its SubIDs. A line you put there
+  without a feed, `.abc`, or a SubID switched off in one offer of a campaign,
+  doesn't show here. Its days are Pacific ones. Conversions count only on a
+  campaign with a goal, made in its panel. Its agreement forbids "certain
+  sexually oriented materials" without saying which: get its manager's word on
+  the site in writing before you pay in.
+- **EZmob** — the same software as Yeesshh's: its token, its feeds and SubIDs,
+  what doesn't show here of its lists, and its days are as above. Its account
+  manager or support opens the API on request. Keep banners and video in a
+  source of their own with the API unconnected: its report doesn't hold them,
+  and their clicks would cost nothing. Its terms let it refuse "pornography,
+  adult or mature content", while it sells adult campaigns: get its manager's
+  word on the site in writing before you pay in.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

@@ -25,6 +25,7 @@ it('tells every network\'s placeholder from a real value', function (string $val
 })->with([
     ['{click_id}', true], ['[IMPRESSIONID]', true], ['##SUB_ID_SHORT(action)##', true], ['${SUBID}', true],
     ['%7Bconversions_tracking%7D', true], ['abc123', false], ['12{3}', false], ['', false],
+    ['{pubfeed}.{subid}', true], ['1011.{subid}', false], ['{pubfeed}.test', false], ['{pubfeed}{subid}', false],
 ]);
 
 it('reads a paid click by the source\'s own parameters, and keeps the other ones', function () {

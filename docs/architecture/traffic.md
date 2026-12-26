@@ -1238,6 +1238,83 @@ is documented. For twenty campaigns that all cost something a turn is 43 calls,
 106 with three older days to read and 40 more when the block lists are, half a
 second apart, every 15 minutes.
 
+### Clickaine
+
+Written from the API file Clickaine's panel shows to an account, and from the
+panel's own script, which calls the same addresses: the file shows what a report
+adds up to and never a row. A day is one report by campaign and source, 300 rows
+a call, held to `overallTotal`, which is of every row while `total` is of those
+shown. The panel groups by one thing and a time at most; that `campaign,source`
+answers with `campaignID` and `pageHostID` on each row is taken from the rows of
+each apart. A source is the host an ad was shown on: `{hostId}` in the link,
+`pageHostID` in the report, `hosts` in a filter, and a site here. It has a row
+for each publisher it was bought from, added up. The file spells the time zone
+`timeZone` and the script `timezone`: UTC is sent under both names.
+
+What a campaign blocks is in its own rules, which no call changes, and in
+filters (`targets`) that any number of campaigns may name: read, all of them.
+Written, only a filter that no other campaign of the account names. A block goes
+to one of those that allows nothing, else to a new one, made with a name of its
+own ("RateGuru campaign 555 …"), found by that name since making it doesn't say
+its number, and named by the campaign beside the filters it names already. What
+a shared filter blocks can't be let go for one campaign, and its block says so. A
+campaign that lists sources to allow, by itself or in a filter, is left alone
+(`Unsupported`). A filter made just before a call failed is left behind, named by
+no campaign. The panel keeps the sources of a mainstream campaign in a list
+apart: one whose own rules allow the category `mainstream` alone is read and
+blocked by `mainstreamHostIDs`, any other by `hosts`.
+
+No limit of calls is written: twenty campaigns take four calls a turn, seven
+while older days are read, and one more for each 300 rows a day has beyond the
+first; and every six hours two for each filter a campaign names, 40 where each
+has one. They are two a second at most, every 15 minutes.
+
+### Yeesshh and EZmob
+
+Both run on AdKernel, an ad server sold to networks under their own names, so
+the class is named after it (`AdKernelConnector`): each network of it has the
+same API under its panel for advertisers, its help at `api/help` there. Another
+is a case, a line in the registry and its entries in the presets. The key is a
+user token, not the account's password.
+
+A publisher's feed is a site here, and a zone is a feed's SubID written with the
+feed before it, `1011.abc`, as a campaign's blocklist has it: two feeds may have
+the same SubID. The link says it with two tokens joined,
+`{pubfeed}.{subid}`, which count as one (`LinkTokenDetector`). `{original_subid}`
+isn't the report's `pubsubid`, by EZmob's words "not limited". Traffic a feed
+gave no SubID of is the feed's own figure.
+
+One report gives a day by campaign, feed and SubID (`AdvertiserReports`): a
+popunder is bought from feeds and counted by its click, by EZmob's guide to its
+reports. The other one (`CpmAdvertiserReports`) is of ad zones, which banners and
+video are bought in: it names no feed, and isn't said to hold what the first one
+does or not to, so the two are never added up. A campaign bought there has no
+figure here. The help shows no report's answer. An empty one was seen on
+Yeesshh's server; what a row calls its campaign and its feed is an open-source
+client's word.
+
+The two helps are of different ages. Yeesshh's, of December 2026, is of version
+6: a campaign has `feed_block_list` and `feed_allow_list` beside the older
+`feedlist` with its mode, ALLOW or BLOCK. EZmob's, printed in July 2025, is of
+version 4: `feedlist` alone, its mode WHITELIST or BLACKLIST. Each is asked by
+its own version, and which lists a campaign has is read from the answer:
+Yeesshh's server gives every one of them to version 4 as well. Both
+lists block where there are two; a block goes to `feed_block_list`, and a line is
+taken off `feedlist` only once the other doesn't hold it, since the two may be one
+list. A list of what to allow leaves the campaign alone (`Unsupported`). A line
+`.abc`, a SubID of any feed, blocks no one place: it is neither shown nor
+touched. What an offer switches off by itself, and the account's own blocklist
+for every campaign, aren't read.
+
+Days are Pacific ones: EZmob's panel counts by them, and Yeesshh's agreement does.
+The report is asked for them (`time_zone`), which EZmob's print doesn't name:
+Yeesshh's server takes it in version 4 too, and refuses a filter or a zone it
+doesn't know with a 400, never passes over it.
+
+No limit of calls is written: twenty campaigns take three calls a turn, six while
+older days are read, and 40 more every six hours for the lists, two a second at
+most, every 15 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
