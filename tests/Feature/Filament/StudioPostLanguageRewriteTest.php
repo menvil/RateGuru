@@ -1085,6 +1085,29 @@ it('asks for nothing more by itself once the post written again failed, the answ
     'never finished' => [['requested_at' => '2020-01-01 00:00:00']],
 ]);
 
+it('goes on from the post written again on a tab that slept for as long as its session lasts', function () {
+    answerInPlanLanguage();
+    [studioPersonaWithProfile(), studioPersonaWithProfile(), studioPersonaWithProfile()];
+    $plan = studioPlanWithStoredPhoto(['created_by_user_id' => $this->admin->id]);
+    runStudioImageAnalysisJob(requestStudioImageAnalysis($this->admin, $plan));
+    threadTakenIn($plan, $this->first);
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id]);
+    $card = suggestionsCard($plan, on: $page);
+    chooseLanguage($page, $card, $this->second);
+    $this->travel(3)->seconds();
+    $card->call('check');
+    $again = StudioPlanImageAnalysis::query()->sole();
+    runStudioImageAnalysisJob($again);
+
+    $this->travel(config('session.lifetime') - 1)->minutes();
+
+    $written = ['planId' => $plan->id, 'attemptId' => $again->attempt_id];
+    $card->call('check')->assertDispatched(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written);
+    $page->dispatch(StudioPlanTextSuggestionsCard::WRITTEN_EVENT, ...$written)
+        ->assertSet('postTitle', $this->second.': '.StudioPlanTextGenerationFactory::titles()[0])
+        ->assertDispatched(StudioPlanDiscussionEditor::GENERATE_EVENT, threadAskedConfirmed($plan->id));
+});
+
 it('leaves the post written again to Generate post pressed while it is on its way, the answer that asked for it dropped', function () {
     answerInPlanLanguage();
     $plan = studioPlanWithStoredPhoto();

@@ -3062,7 +3062,7 @@ kept in the address as State and Image are. The pages hold no rule of their own:
   its place — Write again, Try again, another tab's — or a failure ends the word, no thread following. By that word
   the card also knows its own attempt when the answer that asked for it never reached the page — Livewire drops a
   poll's answer for a call made while it is on its way, as the browser's own call once the language has settled may
-  be — and waits for it as if it had, never asking for another in its language by itself (`check()`). One already
+  be — and waits for it as if it had (`check()`). The word is kept for as long as a session lasts. One already
   on its way when it asks is only waited out. Options in the post's language already — the language chosen back
   before anything was written again — are kept, asking nothing, and only a thread taken in in another language,
   with none on its way, is asked for again. Media never written from, still processed, or whose request failed with

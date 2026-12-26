@@ -149,12 +149,10 @@ final class StudioPlanTextSuggestionsCard extends Component
      * on that page alone, taken once (rewritingFor()). By it the card also
      * knows its own attempt again when the answer that asked for it never
      * reached the page (check()). Each attempt's is kept apart, so of two
-     * requests at once neither ends the other's.
+     * requests at once neither ends the other's, and for as long as a session
+     * lasts: a tab may sleep before it goes on.
      */
     private const REWRITE_CACHE = 'rg-admin-studio-post-rewrite';
-
-    /** How long it is kept: far longer than a post and its thread take. */
-    private const REWRITE_SECONDS = 3600;
 
     #[Locked]
     public int $planId = 0;
@@ -582,7 +580,7 @@ final class StudioPlanTextSuggestionsCard extends Component
     private function giveRewriteWord(string $attemptId, string $language): void
     {
         if ($this->pageKey !== '') {
-            Cache::put(self::rewriteKey($this->planId, $this->pageKey, $attemptId), $language, self::REWRITE_SECONDS);
+            Cache::put(self::rewriteKey($this->planId, $this->pageKey, $attemptId), $language, CarbonImmutable::now()->addMinutes((int) config('session.lifetime')));
         }
     }
 
