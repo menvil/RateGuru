@@ -1213,16 +1213,15 @@ text of a source a line written whole, and "smart" ones, which take and drop
 single sources. One setting, `optlist_source_id_type`, says whether all of them
 are to allow, which leaves the campaign alone (`Unsupported`), or to block; that
 it goes for the smart ones too is how the panel has it, with one switch over
-both. No call says which campaigns have a list. RateGuru reads them all and adds
-to a smart one of its own for each campaign ("tits.guru: blocked in campaign
-123"), made with its first block and never cleared by itself (`period_clean` 0, a
-smart list's other values being the days it is cleared after). It is given to the
-campaign by an edit of the fields that differ alone: the panel changes a price
-that way, so what isn't sent stays as it was. A source unblocked comes off
-whichever list holds it, a shared one for all its campaigns; the last one of a
-list written whole may be refused, and stays blocked. A list of its own taken
-from the campaign in the panel isn't put back: the next block makes another. A
-list made just before a call failed is left behind, with no campaign.
+both. No call says which campaigns have a list. RateGuru reads them all and
+changes only a smart one of its own for each campaign ("tits.guru: blocked in
+campaign 123"), made with its first block and never cleared by itself
+(`period_clean` 0, a smart list's other values being the days it is cleared
+after): what another list blocks can't be let go from here, and its block says
+so. It is given to the campaign by an edit of the fields that differ alone: the
+panel changes a price that way, so what isn't sent stays as it was. A list of its
+own taken from the campaign in the panel isn't put back: the next block makes
+another. A list made just before a call failed is left behind, with no campaign.
 
 The panel has a setting to send a campaign's creatives back to moderation when
 its filters change. Whether it is on, whose it is to switch, and whether a list

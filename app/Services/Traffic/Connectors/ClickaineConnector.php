@@ -79,8 +79,8 @@ final class ClickaineConnector implements EditsBlockLists, ReadsCampaigns, Reads
                 // The file spells it one way, the panel the other.
                 'timeZone' => $zone,
                 'timezone' => $zone,
-                // As the panel puts sources in order: without one, two pages may hold the same row.
-                'orderBy' => '[{"column":"pageHostID","direction":"desc"}]',
+                // By the columns the panel orders each by: without an order, two pages may hold the same row.
+                'orderBy' => '[{"column":"pageHostID","direction":"desc"},{"column":"campaignID","direction":"desc"}]',
                 'offset' => (string) $read,
                 'limit' => (string) self::ROWS,
             ]);

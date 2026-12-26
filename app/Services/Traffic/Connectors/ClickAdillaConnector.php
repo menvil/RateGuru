@@ -116,7 +116,7 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, TrafficN
                 break;
             }
 
-            if ($page === self::MOST_PAGES) {
+            if ($wanted !== [] && $page === self::MOST_PAGES) {
                 throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
             }
         }

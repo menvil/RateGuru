@@ -20,7 +20,8 @@ use Illuminate\Support\Sleep;
 /*
  * TwinRed answers here as its API file shows it (OpenAPI 1.0, read in its
  * panel on 26 December 2026): a session of an hour, a report's rows bare in a
- * list with their `dimensions` and `measures`, money as text.
+ * list with their `dimensions` and `measures`, costs as numbers there and
+ * other money as text.
  */
 
 beforeEach(function () {

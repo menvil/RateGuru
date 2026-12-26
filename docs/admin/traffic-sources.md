@@ -430,11 +430,9 @@ everywhere. What else to know of each:
   the panel before you start it: a smart one, named exactly so — "tits.guru:
   blocked in campaign 12345", with your site's name and the campaign's number —
   and cleared after 0 days, and choose it in the campaign as one to exclude.
-  **Unblock** takes a source off every list the campaign blocks by, one shared
-  with other campaigns included; the last source of a plain optimization list
-  may stay **Blocked · unblock failed** until you take the list off the campaign
-  in the panel. A CPA Goal rule of yours may put back on its list a source you
-  unblock here. A campaign whose lists are to allow is left as it is. Its days
+  It changes no other list, since other campaigns may have the same: a source on
+  one of yours stays **Blocked · unblock failed** until you take it off there. A
+  campaign whose lists are to allow is left as it is. Its days
   are taken for UTC ones, as its panel counts them: compare the first closed day
   with it. Take the postback address from the Tracker page of its panel, which
   shows it ready to copy. It takes adult offers with limits on how explicit they

@@ -168,7 +168,7 @@ it('reads a campaign for what it says of itself', function (array $says, array $
     'of a kind its file doesn’t number' => [['traffic_type' => 99, 'payment_type' => 7], [null, ['DE', 'US'], ['mobile'], null, null, '10.00']],
 ]);
 
-it('puts what it blocks on a list of the campaign’s own, never on one it shares, and takes a source off whichever holds it', function () {
+it('blocks and lets go in a list of the campaign’s own, and never changes one it may share', function () {
     $campaigns = [555 => ['optlist_source_id_type' => 2, 'optlist_source_id' => [1], 'smart_opt_list_source_id' => [7]]];
     $plain = [1 => ['Bad for everyone', "s1\ns2"]];
     $smart = [7 => ['By a rule', ['s3']]];
@@ -181,18 +181,18 @@ it('puts what it blocks on a list of the campaign’s own, never on one it share
         ->and($smart)->toBe([7 => ['By a rule', ['s3']], 8 => [$own, ['s4']]])
         ->and($campaigns[555])->toBe(['optlist_source_id_type' => 2, 'optlist_source_id' => [1], 'smart_opt_list_source_id' => [7, 8]])
         // The next ones go to the same.
-        ->and($block(['s5'], ['s1', 's3', 's4']))->applied->toBeTrue()
-        ->and($plain[1][1])->toBe('s2')
-        ->and($smart)->toBe([7 => ['By a rule', []], 8 => [$own, ['s5']]])
-        // A plain list can't be left without a source: this one keeps its last, while the rest of the change goes.
-        ->and($block(['s6'], ['s2', 's5']))->applied->toBeFalse()->listed->toBe(['s2', 's6'])
+        ->and($block(['s5'], ['s4']))->applied->toBeTrue()->listed->toBe(['s1', 's2', 's3', 's5'])
+        // What another list blocks stays so, while the rest of the change goes.
+        ->and($block(['s6'], ['s1', 's3', 's5']))->applied->toBeFalse()->listed->toBe(['s1', 's2', 's3', 's6'])
+        ->and($plain[1][1])->toBe("s1\ns2")
+        ->and($smart)->toBe([7 => ['By a rule', ['s3']], 8 => [$own, ['s6']]])
         // The campaign itself is changed once, in what differs alone: a change of it may send its creatives back to moderation.
         ->and(adsCompassEdits())->toBe([['smart_opt_list_source_id' => [7, 8]]]);
 
     // Taken from the campaign in the panel, it would bring back what was let go there.
     $campaigns[555]['smart_opt_list_source_id'] = [];
 
-    expect($block(['s7']))->applied->toBeTrue()->listed->toBe(['s2', 's7'])
+    expect($block(['s7']))->applied->toBeTrue()->listed->toBe(['s1', 's2', 's7'])
         ->and($campaigns[555]['smart_opt_list_source_id'])->toBe([9]);
     // Never cleared by itself.
     Http::assertSent(fn (Request $request): bool => $request->method() === 'PUT' && $request->data() === ['type' => 1, 'name' => $own, 'period_clean' => 0]);
@@ -316,14 +316,6 @@ function adsCompassNetwork(array &$campaigns, array &$plain, array &$smart, arra
                 return adsCompassAnswer(['id' => $id, ...$campaigns[$id]]);
             case 'POST /opt-lists/#':
                 return isset($plain[$id]) ? adsCompassAnswer(['id' => $id, 'name' => $plain[$id][0], 'type' => 1, 'active' => $plain[$id][2] ?? true, 'value' => $plain[$id][1]]) : $refused();
-            case 'PUT /opt-lists/#':
-                if (($sent['value'] ?? '') === '' || $sent['name'] !== $plain[$id][0]) {
-                    return $refused(422);
-                }
-
-                $plain[$id][1] = $sent['value'];
-
-                return adsCompassAnswer(['id' => $id, 'name' => $sent['name'], 'type' => 1, 'value' => $sent['value']]);
             case 'POST /smart-opt-lists/':
                 return $page(array_map(fn (int $id): array => ['id' => $id, 'name' => $smart[$id][0]], $sent['id']));
             case 'PUT /smart-opt-lists/':

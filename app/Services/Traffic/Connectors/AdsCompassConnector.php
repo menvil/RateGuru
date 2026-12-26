@@ -23,9 +23,8 @@ use Illuminate\Http\Client\Response;
  * A campaign has lists of sources, all of them to block or all to allow
  * (`optlist_source_id_type`): plain ones, written whole, and "smart" ones,
  * changed a source at a time. Any other campaign may have the same lists, and
- * nothing says which do. So what RateGuru blocks goes to a smart list it makes
- * for that campaign alone, found again by its name, and a source let go comes
- * off whichever holds it.
+ * nothing says which do. So all are read, and only one is ever changed: a
+ * smart list made for that campaign alone, found again by its name.
  *
  * The panel has a setting to send a campaign's creatives back to moderation
  * when its filters change. Whether it is on, and whether lists are among those
@@ -189,7 +188,7 @@ final class AdsCompassConnector implements EditsBlockLists, ReadsCampaigns, Read
         try {
             foreach (self::listed($campaign, 'optlist_source_id') as $id) {
                 $list = $this->data($this->outsideTheReport(fn (): Response => $this->send($session, 'POST', '/opt-lists/'.$id)));
-                $plain[$id] = ['name' => StrictAnswer::id($list['name'] ?? null), 'sources' => self::sourcesOf($list)];
+                $plain[$id] = self::sourcesOf($list);
             }
 
             foreach (self::listed($campaign, 'smart_opt_list_source_id') as $id) {
@@ -200,28 +199,15 @@ final class AdsCompassConnector implements EditsBlockLists, ReadsCampaigns, Read
             throw $exception->failure === TrafficConnectorFailure::Rejected ? new ConnectorException(TrafficConnectorFailure::UnexpectedResponse) : $exception;
         }
 
-        return new CampaignBlockList(array_values(array_unique(array_merge([], ...array_column($plain, 'sources'), ...array_values($smart)))), ['campaign' => $campaign, 'plain' => $plain, 'smart' => $smart]);
+        return new CampaignBlockList(array_values(array_unique(array_merge([], ...array_values($plain), ...array_values($smart)))), ['campaign' => $campaign, 'plain' => $plain, 'smart' => $smart]);
     }
 
+    /** Only the campaign's own list is written: what another list blocks stays blocked, and is read back so. */
     private function changeBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, CampaignBlockList $list, array $add, array $remove): array
     {
         ['campaign' => $campaign, 'plain' => $plain, 'smart' => $smart] = $list->from;
-        $rewrites = [];
-
-        foreach ($plain as $id => ['name' => $name, 'sources' => $sources]) {
-            $left = array_values(array_diff($sources, $remove));
-
-            // The panel takes no list without a source: one refused as it loses its last keeps it, and is read back with it.
-            if ($left !== $sources) {
-                $rewrites[] = fn (): Response => $this->change($session, 'PUT', '/opt-lists/'.$id, ['name' => $name, 'value' => implode("\n", $left)]);
-            }
-        }
-
-        $status = $this->eachInTurn($rewrites);
-
-        foreach ($smart as $id => $sources) {
-            $status = $this->byHalvesWhereRefused(array_values(array_intersect($remove, $sources)), fn (array $some): Response => $this->change($session, 'DELETE', '/smart-opt-lists/'.$id.'/items', ['value' => $some]), self::SOURCES_A_CALL) ?? $status;
-        }
+        $own = $this->ownList($session, $campaignId, array_keys($smart));
+        $status = $own === null ? null : $this->byHalvesWhereRefused(array_values(array_intersect($remove, $smart[$own])), fn (array $some): Response => $this->change($session, 'DELETE', '/smart-opt-lists/'.$own.'/items', ['value' => $some]), self::SOURCES_A_CALL);
 
         // One written as no source is came with a click made up: it is not sent, and is not on the list read back.
         $add = array_values(preg_grep(self::SOURCE, $add) ?: []);
@@ -230,7 +216,6 @@ final class AdsCompassConnector implements EditsBlockLists, ReadsCampaigns, Read
             return [$status, null];
         }
 
-        $own = $this->ownList($session, $campaignId, array_keys($smart));
         $id = $own ?? $this->newList($session, $campaignId);
         $status = $this->byHalvesWhereRefused($add, fn (array $some): Response => $this->change($session, 'PUT', '/smart-opt-lists/'.$id.'/items', ['value' => $some]), self::SOURCES_A_CALL);
 
@@ -302,7 +287,7 @@ final class AdsCompassConnector implements EditsBlockLists, ReadsCampaigns, Read
     {
         $sources = is_string($list['value'] ?? null) ? array_values(array_filter(array_map('trim', explode("\n", $list['value'])), fn (string $source): bool => $source !== '')) : null;
 
-        // Lines cut otherwise would be one source to it, and be written back so.
+        // Lines cut otherwise would pass for one source.
         if ($sources === null || preg_grep(self::SOURCE, $sources) !== $sources) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
         }
