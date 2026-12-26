@@ -62,3 +62,17 @@ it('adds the listings and the columns, and takes them off again', function () {
         ->and(Schema::hasColumn('traffic_block_events', 'partial'))->toBeTrue()
         ->and(Schema::hasColumn('traffic_api_connections', 'block_lists_read_at'))->toBeTrue();
 });
+
+it('adds what lists sent whole are written from, nothing let to be replaced to begin with, and takes it off again', function () {
+    $migration = require database_path('migrations/2026_12_26_180000_add_whole_block_lists_to_traffic_tables.php');
+    $columns = fn (): array => [Schema::hasColumn('traffic_api_connections', 'may_replace_block_lists'), Schema::hasColumns('traffic_campaigns', ['block_list_seen', 'block_list_seen_at', 'block_list_called_at']), Schema::hasColumn('traffic_block_listings', 'request_version')];
+
+    expect(TrafficApiConnection::factory()->create()->fresh()->may_replace_block_lists)->toBeFalse()
+        ->and(TrafficCampaign::factory()->create()->fresh())->block_list_seen->toBeNull()->block_list_seen_at->toBeNull()->block_list_called_at->toBeNull();
+
+    $migration->down();
+    expect($columns())->toBe([false, false, false]);
+
+    $migration->up();
+    expect($columns())->toBe([true, true, true]);
+});

@@ -342,7 +342,9 @@ software several networks run on — checking its key, reading spend and campaig
 and editing block lists through the interfaces it implements: `EditsBlockLists`
 extends `ReadsBlockLists`, whose `blockLevels()` and `blockLists()` read
 campaigns' lists and never write one; the sync's read of the lists is given a
-`ReadsBlockLists` alone. `ConnectorRegistry` is the one place that names a
+`ReadsBlockLists` alone; `ReplacesBlockLists` is for a network that takes a list
+only whole and can't be asked for it just before ("Lists sent whole").
+`ConnectorRegistry` is the one place that names a
 connector's class. Everything else there is to know of a network's API is in
 its entry of `config/traffic_presets.php`, "connectors", read as a
 `ConnectorDescription`:
@@ -363,6 +365,8 @@ its entry of `config/traffic_presets.php`, "connectors", read as a
 - `sync_every_minutes` — how often it is asked, 5 where not said;
 - `days_a_turn` — how many days' spend it is asked for each time, for a network
   that gives few reports an hour ("Sync"); every day due where not said;
+- `block_lists_every_minutes` — how often it may be called about one campaign's
+  block list, for a network that counts such calls ("Lists sent whole");
 - `key_lives_days` — how long a key works, for a network whose keys end.
   Counted from when it was typed in (`connected_at`), since the network doesn't
   tell when it was made: the last day it can work, not the day it stops. From
@@ -406,7 +410,7 @@ What several networks need is shared, and a connector takes the parts it needs:
 - `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
   the network replaces it whole, takes an entry at a time or keeps it in a list
   campaigns point to: read first, only what changes sent, judged by the list
-  read back. A network that says a site is blocked only beside the site's
+  read back. Its reading alone is `ReadsCampaignBlockLists`. A network that says a site is blocked only beside the site's
   statistics gives back which sites it spoke of (`CampaignBlockList::$named`):
   of any other its answer says nothing, so a change of it is sent whatever the
   list read, and stands as the network took it.
@@ -1352,7 +1356,8 @@ late or failed skips none. The same turn reads the campaigns' own details,
 only for campaigns RateGuru saw a click of, so a new campaign is named within
 minutes of its first click; and every six hours (`block_lists_read_at`) each
 running campaign's block list, read and never written
-(`ReadTrafficBlockListsAction`, "Blocking"). A list that can't be read — an
+(`ReadTrafficBlockListsAction`, "Blocking"), but for a campaign its network
+was called about too lately to be called again, whose list was seen then. A list that can't be read — an
 answer of a shape RateGuru doesn't know, the API down for that call — changes
 nothing and fails nothing but itself: the other campaigns' lists are read and
 recorded all the same (`BlockListsRead`), but for those after an API that is
@@ -1617,8 +1622,9 @@ taken for one blocked in the panel:
   traffic stopped, which is what the block is for. It was taken off there only
   once the network says so.
 
-RateGuru takes nothing off a list that it did not put there, but for a block
-an administrator unblocks: a `panel` block unblocked comes off the lists that
+RateGuru takes nothing off a list that it did not put there, but where it
+replaces lists it can't read ("Lists sent whole"), and for a block an
+administrator unblocks: a `panel` block unblocked comes off the lists that
 hold it, as any other. A PopAds list shared through `global` targeting is
 read for each campaign that shares it, and left alone when it would be left
 empty, as before. The log says what a read found (`found`) and what it saw
@@ -1629,7 +1635,54 @@ every list it was on — a block found in the panel gone, or RateGuru's own now
 does a site an administrator unblocked, "Taken off in the panel" in Logs →
 Blocks; or taken off some lists only (`partial`), "Taken off some lists in
 the panel", still blocked on the others. Every network's campaigns are read the
-same way, for whichever of the two it blocks: sites, zones or both.
+same way, for whichever of the two it blocks: sites, zones or both — but for one
+whose lists no call shows.
+
+### Lists sent whole
+
+A network that takes a campaign's list only whole, and can't be asked for it just
+before, is a `ReplacesBlockLists`: `ApplyTrafficBlocksAction` sends its campaigns
+through `ReplaceCampaignBlockListAction`, which makes the list out of what it is
+known to hold, with what is to go on and without what is to come off. A site or
+zone the network can't have on a list (`listable()`) is refused without being
+sent, and a change of nothing else sends nothing. There are two such kinds, told
+apart by whether the connector is a `ReadsBlockLists` too:
+
+- **no call shows the list** (ClickAdilla, Onclicka). A write puts RateGuru's list
+  in the place of whatever the panel has, a list to allow among it, so none is
+  written until an administrator says so: a switch in the source's Blocking pane,
+  `traffic_api_connections.may_replace_block_lists`, off to begin with and off
+  again once the API is disconnected. Until then `canBlockViaApi()` says no, and
+  blocks are marked by hand. What the list is known to hold is what the listings
+  say (`mayBeListed()`): RateGuru's blocks, one whose sending may have gone through
+  among them. Blocks marked by hand go along with the first that is sent and
+  become RateGuru's own, since they are on the panel's list as far as the
+  administrator said, and would come off it. The answer that the call went
+  through is what a block stands on. No six-hourly read comes by, so nothing is
+  ever found blocked, or taken off, in the panel; and a block a campaign missed
+  only because the network was slow, down or busy waits for no read of the list,
+  but goes again at the next turn of the sync (`missingFromCampaigns()`): the same
+  list sent twice is the same list.
+- **a call shows it, once in a while** (BidVertiser: `block_lists_every_minutes`,
+  a read counted as a write is). The list is kept on the campaign as the network
+  last showed it (`traffic_campaigns.block_list_seen`, `block_list_seen_at`), by a
+  read or in its answer to a write, and a change is written from that and from
+  nothing else: what the panel has that RateGuru never recorded stays. Not from
+  one shown more than two such whiles ago: that one is read at the campaign's
+  turn, and written at the next (`TrafficCampaign::blockListWritableAt()`). So a
+  change waits two whiles at most, and only what the panel's list was given in
+  that time can be lost, which the source's Blocking pane says.
+
+Where calls are counted, a source's campaigns come up each in its turn. A block
+goes to those whose turn it is and stays `pending`, or `removing`, for the
+others: a listing's `request_version` says which request of the block its
+campaign answered, so none is sent the same twice and a refusal isn't asked for
+again. A network slow, down, busy or asked too often leaves the block waiting for
+the campaign's next turn, its listing saying it may be on the list. The batch's
+line of the log is about the campaigns called, and says when others are still to
+come; and it isn't `ok` when the network's answer leaves out something it was sent
+with again, which it names. A list that can't be read, or a campaign the network
+doesn't know, is never written: the block says why there and is done with it.
 
 ## Adding a network
 

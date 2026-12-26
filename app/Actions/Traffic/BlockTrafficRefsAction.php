@@ -259,12 +259,12 @@ final class BlockTrafficRefsAction
             && $source->connector !== null && $this->registry->verified($source->connector);
     }
 
+    /** Whether a block of this level goes through the API now: connected, able to, and — where that replaces lists no call shows — let to by an administrator. */
     public function canBlockViaApi(TrafficSource $source, TrafficBlockLevel $level): bool
     {
-        if ($source->connector === null || ! TrafficApiConnection::query()->where('source_id', $source->id)->where('status', TrafficConnectionStatus::Connected)->exists()) {
-            return false;
-        }
+        $connection = $source->connector === null ? null : TrafficApiConnection::query()->where('source_id', $source->id)->where('status', TrafficConnectionStatus::Connected)->first();
 
-        return in_array($level, $this->registry->blockLevels($source->connector), true);
+        return $connection !== null && in_array($level, $this->registry->blockLevels($source->connector), true)
+            && ($connection->may_replace_block_lists || ! $this->registry->replacesListsUnread($source->connector));
     }
 }

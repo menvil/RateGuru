@@ -2,6 +2,7 @@
 
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficConnectorFailure;
+use App\Models\TrafficCampaign;
 use App\Services\Traffic\Connectors\CallsNetworkApi;
 use App\Services\Traffic\Connectors\CampaignBlockList;
 use App\Services\Traffic\Connectors\ConnectorException;
@@ -236,6 +237,25 @@ it('takes from an answer only what it says', function (Closure $read, mixed $exp
     'no rows' => [fn () => StrictAnswer::rows([]), []],
     'rows not there' => [fn () => StrictAnswer::rows(null), null],
     'rows that are none' => [fn () => StrictAnswer::rows([['x' => 1], 'error']), null],
+]);
+
+it('says from when a campaign’s list may be written: at the next call once it was seen lately, else at the one after a read', function (?int $called, ?int $seen, int $callable, int $writable) {
+    $now = CarbonImmutable::parse('2026-11-17 12:00:00');
+    $campaign = new TrafficCampaign([
+        'block_list_called_at' => $called === null ? null : $now->subMinutes($called),
+        'block_list_seen_at' => $seen === null ? null : $now->subMinutes($seen),
+    ]);
+
+    expect((int) $now->diffInMinutes($campaign->blockListCallableAt(60, $now)))->toBe($callable)
+        ->and((int) $now->diffInMinutes($campaign->blockListWritableAt(60, $now)))->toBe($writable);
+})->with([
+    'never called about' => [null, null, 0, 60],
+    'read twenty minutes ago' => [20, 20, 40, 40],
+    'read an hour ago' => [60, 60, 0, 0],
+    'read two hours ago' => [120, 120, 0, 0],
+    'read longer ago' => [121, 121, 0, 60],
+    'called in vain since it was read' => [10, 71, 50, 110],
+    'called in vain, never seen' => [10, null, 50, 110],
 ]);
 
 /** A network whose report takes one breakdown a call: the day by campaign, or a campaign's day by site. */

@@ -9,6 +9,9 @@ namespace App\Services\Traffic\Connectors;
  */
 final readonly class BlockDeltaResult
 {
-    /** @param  list<string>  $listed  the list as the network has it now */
-    public function __construct(public bool $applied, public ?int $httpStatus, public array $listed) {}
+    /**
+     * @param  list<string>  $listed  the list as the network has it now
+     * @param  list<string>  $dropped  what was sent with a list written whole, was on it before, and is on it no longer by the network's answer
+     */
+    public function __construct(public bool $applied, public ?int $httpStatus, public array $listed, public array $dropped = []) {}
 }

@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $campaign_id
  * @property bool $listed
  * @property string|null $error
+ * @property int|null $request_version which request of its block the campaign answered, on a network whose campaigns are called apart (ApplyTrafficBlocksAction)
  * @property CarbonImmutable $checked_at
  */
 class TrafficBlockListing extends Model
@@ -54,6 +55,7 @@ class TrafficBlockListing extends Model
             'block_id' => 'integer',
             'campaign_id' => 'integer',
             'listed' => 'boolean',
+            'request_version' => 'integer',
             'checked_at' => 'immutable_datetime',
         ];
     }

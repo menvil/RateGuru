@@ -59,6 +59,7 @@ it('names what is wrong with how a connector is described', function () {
         'credentials' => [['key' => 'client_id', 'label' => 'Client ID', 'help' => '']],
         'sync_every_minutes' => '30',
         'days_a_turn' => 6,
+        'block_lists_every_minutes' => 0,
         'key_live_days' => 30,
     ];
     $presets['connectors']['exoclick'] = [
@@ -79,6 +80,7 @@ it('names what is wrong with how a connector is described', function () {
         'connector popads: credentials must list what is typed to connect it, each with a key, a label and a help',
         'connector popads: sync_every_minutes must be a whole number from 1 to 1440',
         'connector popads: days_a_turn must be a whole number from 1 to 5',
+        'connector popads: block_lists_every_minutes must be a whole number from 1 to 1440',
         'connector nowhere: no such connector in code',
         'connector nowhere: two credentials share a key',
         'connector nowhere: reports_in is not a time zone',

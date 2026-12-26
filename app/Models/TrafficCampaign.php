@@ -38,6 +38,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $first_click_at
  * @property CarbonImmutable|null $set_up_at
  * @property CarbonImmutable|null $synced_at
+ * @property list<string>|null $block_list_seen what its network blocks for it, as last shown, read or written: kept where a change is written from it (ReplaceCampaignBlockListAction)
+ * @property CarbonImmutable|null $block_list_seen_at
+ * @property CarbonImmutable|null $block_list_called_at when that network was last called about the list, answered or not
  * @property CarbonImmutable|null $archived_at
  * @property int|null $archived_by_user_id
  * @property bool $archived_automatically
@@ -75,6 +78,9 @@ class TrafficCampaign extends Model
             'first_click_at' => 'immutable_datetime',
             'set_up_at' => 'immutable_datetime',
             'synced_at' => 'immutable_datetime',
+            'block_list_seen' => 'array',
+            'block_list_seen_at' => 'immutable_datetime',
+            'block_list_called_at' => 'immutable_datetime',
             'archived_at' => 'immutable_datetime',
             'archived_by_user_id' => 'integer',
             'archived_automatically' => 'boolean',
@@ -89,6 +95,26 @@ class TrafficCampaign extends Model
     public function label(): string
     {
         return $this->name ?? 'Campaign '.$this->external_id;
+    }
+
+    /** From when its network may be called about its block list again: once so many minutes have passed since the last call. */
+    public function blockListCallableAt(int $everyMinutes, CarbonImmutable $now): CarbonImmutable
+    {
+        return max($now, $this->block_list_called_at?->addMinutes($everyMinutes) ?? $now);
+    }
+
+    /**
+     * From when its block list may be written whole: at the next call, if the
+     * network showed the list no more than two such spells before it; else
+     * that call reads the list, and the one after it writes. So a list is
+     * never replaced by one RateGuru knew from longer ago, and a change waits
+     * two spells at most.
+     */
+    public function blockListWritableAt(int $everyMinutes, CarbonImmutable $now): CarbonImmutable
+    {
+        $next = $this->blockListCallableAt($everyMinutes, $now);
+
+        return $this->block_list_seen_at?->greaterThanOrEqualTo($next->subMinutes(2 * $everyMinutes)) === true ? $next : $next->addMinutes($everyMinutes);
     }
 
     /** The target cost per account in force: the campaign's own, else its source's. */
