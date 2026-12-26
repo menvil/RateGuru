@@ -9,8 +9,8 @@ use App\Enums\TrafficConnector;
  * its name and what it promises, whether it was checked on a real account,
  * what the administrator types to connect it, the time zone the network's
  * days are counted in, how often its network is asked, for how many days'
- * spend at most, and how long its key lives. PresetSchema holds the file to
- * all of it.
+ * spend at most, how often about one campaign's block list, and how long its
+ * key lives. PresetSchema holds the file to all of it.
  */
 final readonly class ConnectorDescription
 {
@@ -26,6 +26,7 @@ final readonly class ConnectorDescription
         public string $reportsIn,
         public int $syncEveryMinutes,
         public ?int $daysATurn,
+        public ?int $blockListsEveryMinutes,
         public ?int $keyLivesDays,
     ) {}
 
@@ -41,6 +42,7 @@ final readonly class ConnectorDescription
             (string) ($described['reports_in'] ?? 'UTC'),
             (int) ($described['sync_every_minutes'] ?? self::SYNC_EVERY_MINUTES),
             isset($described['days_a_turn']) ? (int) $described['days_a_turn'] : null,
+            isset($described['block_lists_every_minutes']) ? (int) $described['block_lists_every_minutes'] : null,
             isset($described['key_lives_days']) ? (int) $described['key_lives_days'] : null,
         );
     }

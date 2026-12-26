@@ -29,6 +29,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $block_lists_read_at
  * @property string|null $block_lists_error why the last read of the campaigns' block lists failed, a TrafficConnectorFailure
  * @property string|null $block_lists_error_campaign the campaign, by the network's ID, whose list that read couldn't read
+ * @property bool $may_replace_block_lists whether an administrator let RateGuru replace campaigns' block lists it can't read
  * @property string|null $spend_closed_through
  * @property string|null $backfill_cursor
  * @property int $day_turn whose turn it is among its days, for a network that gives few reports an hour
@@ -66,6 +67,7 @@ class TrafficApiConnection extends Model
             'next_sync_at' => 'immutable_datetime',
             'campaigns_synced_at' => 'immutable_datetime',
             'block_lists_read_at' => 'immutable_datetime',
+            'may_replace_block_lists' => 'boolean',
             'failures' => 'integer',
             'day_turn' => 'integer',
             'connected_by_user_id' => 'integer',

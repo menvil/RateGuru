@@ -1,17 +1,26 @@
 <?php
 
+use App\Actions\Traffic\ApplyTrafficBlocksAction;
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficBlockNetworkState;
 use App\Enums\TrafficConnectorFailure;
+use App\Models\TrafficApiConnection;
+use App\Models\TrafficBlock;
+use App\Models\TrafficCampaign;
 use App\Services\Traffic\Connectors\CallsNetworkApi;
 use App\Services\Traffic\Connectors\CampaignBlockList;
+use App\Services\Traffic\Connectors\ConnectorAccount;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorSession;
 use App\Services\Traffic\Connectors\EditsBlockLists;
 use App\Services\Traffic\Connectors\KeepsCampaignBlockLists;
+use App\Services\Traffic\Connectors\PopAdsConnector;
 use App\Services\Traffic\Connectors\ReadsSpend;
+use App\Services\Traffic\Connectors\ReplacesBlockLists;
 use App\Services\Traffic\Connectors\SignsInForASession;
 use App\Services\Traffic\Connectors\SpendDayReport;
 use App\Services\Traffic\Connectors\StrictAnswer;
+use App\Services\Traffic\Connectors\TrafficNetworkConnector;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Request;
@@ -237,6 +246,75 @@ it('takes from an answer only what it says', function (Closure $read, mixed $exp
     'rows not there' => [fn () => StrictAnswer::rows(null), null],
     'rows that are none' => [fn () => StrictAnswer::rows([['x' => 1], 'error']), null],
 ]);
+
+it('says from when a campaign’s list may be written: at the next call once it was seen lately, else at the one after a read', function (?int $called, ?int $seen, int $callable, int $writable) {
+    $now = CarbonImmutable::parse('2026-11-17 12:00:00');
+    $campaign = new TrafficCampaign([
+        'block_list_called_at' => $called === null ? null : $now->subMinutes($called),
+        'block_list_seen_at' => $seen === null ? null : $now->subMinutes($seen),
+    ]);
+
+    expect((int) $now->diffInMinutes($campaign->blockListCallableAt(60, $now)))->toBe($callable)
+        ->and((int) $now->diffInMinutes($campaign->blockListWritableAt(60, $now)))->toBe($writable);
+})->with([
+    'never called about' => [null, null, 0, 60],
+    'read twenty minutes ago' => [20, 20, 40, 40],
+    'read an hour ago' => [60, 60, 0, 0],
+    'read two hours ago' => [120, 120, 0, 0],
+    'read longer ago' => [121, 121, 0, 60],
+    'called in vain since it was read' => [10, 71, 50, 110],
+    'called in vain, never seen' => [10, null, 50, 110],
+]);
+
+it('goes on to the next batch after the network renewed its session, but not once the word is taken back meanwhile', function (bool $takenBack, array $called) {
+    // PopAds' place taken by a network whose lists nothing shows, and which renews its session with every call.
+    $network = new class implements ReplacesBlockLists, TrafficNetworkConnector
+    {
+        /** @var list<string> */
+        public array $called = [];
+
+        public ?Closure $during = null;
+
+        public function verify(ConnectorSession $session): ConnectorAccount
+        {
+            return new ConnectorAccount('An account', 'USD');
+        }
+
+        public function blockLevels(): array
+        {
+            return [TrafficBlockLevel::Site];
+        }
+
+        public function listable(ConnectorSession $session, TrafficBlockLevel $level, array $refs): array
+        {
+            return [$refs, []];
+        }
+
+        public function replaceBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $refs): array
+        {
+            $this->called[] = $campaignId;
+            $session->put('session_token', 's'.count($this->called));
+            ($this->during)();
+
+            return [204, $refs];
+        }
+    };
+    $this->app->instance(PopAdsConnector::class, $network);
+    $connection = TrafficApiConnection::factory()->create(['may_replace_block_lists' => true])->fresh();
+    $network->during = fn () => TrafficApiConnection::query()->whereKey($connection->id)->update(['may_replace_block_lists' => ! $takenBack]);
+    [$first, $second] = collect(['1', '2'])->map(fn (string $id): TrafficCampaign => TrafficCampaign::factory()->create(['source_id' => $connection->source_id, 'external_id' => $id]))->all();
+
+    // A batch for each: one names the first campaign, one the second.
+    foreach ([[$first, '11'], [$second, '12']] as [$campaign, $site]) {
+        TrafficBlock::factory()->create(['source_id' => $connection->source_id, 'campaign_id' => $campaign->id, 'level' => TrafficBlockLevel::Site, 'ref' => $site, 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending]);
+    }
+
+    app(ApplyTrafficBlocksAction::class)->handle($connection);
+
+    expect($network->called)->toBe($called)
+        ->and($connection->fresh()->credentials['session_token'])->toBe('s'.count($called))
+        ->and(TrafficBlock::query()->where('ref', '12')->sole()->network_state)->toBe($takenBack ? TrafficBlockNetworkState::Pending : TrafficBlockNetworkState::Applied);
+})->with(['kept' => [false, ['1', '2']], 'taken back' => [true, ['1']]]);
 
 /** A network whose report takes one breakdown a call: the day by campaign, or a campaign's day by site. */
 function oneBreakdownNetwork(): ReadsSpend

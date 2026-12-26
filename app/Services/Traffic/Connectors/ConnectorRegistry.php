@@ -59,6 +59,7 @@ final class ConnectorRegistry
             // The version is the one each network's own help of the API is written for.
             TrafficConnector::Yeesshh => new AdKernelConnector($connector, 'https://login.yeesshh.com/advertiser', version: 6),
             TrafficConnector::EZmob => new AdKernelConnector($connector, 'https://adk.ezmob.com/advertiser', version: 4),
+            TrafficConnector::TrafficHunt => app(TrafficHuntConnector::class),
         };
     }
 
@@ -72,7 +73,15 @@ final class ConnectorRegistry
     {
         $network = $this->connector($connector);
 
-        return $network instanceof EditsBlockLists ? $network->blockLevels() : [];
+        return $network instanceof EditsBlockLists || $network instanceof ReplacesBlockLists ? $network->blockLevels() : [];
+    }
+
+    /** Whether a block replaces a list no call of the network's API shows: it takes the administrator's word first (TrafficApiConnection::$may_replace_block_lists). */
+    public function replacesListsUnread(TrafficConnector $connector): bool
+    {
+        $network = $this->connector($connector);
+
+        return $network instanceof ReplacesBlockLists && ! $network instanceof ReadsBlockLists;
     }
 
     /** @return list<TrafficCampaignDetail> what the network's API says of a campaign; nothing for a connector that reads none */

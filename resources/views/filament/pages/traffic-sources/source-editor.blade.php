@@ -20,7 +20,7 @@
         'blocking' => $network ? ['Blocking', $failing(['block_'])] : null,
     ]);
     $connected = $editor['connection'] !== null && $editor['connection']['status']->value !== 'disconnected';
-    $blocksByApi = $connected && ($editor['blocking']['byApi'] ?? false);
+    $blocksByApi = $editor['blocking']['connected'] ?? false;
     $presetName = $editor['preset']['name'] ?? null;
 @endphp
 <x-admin.ui.drawer id="rg-admin-traffic-source" editor :title="$editor['new'] ? 'New source' : ($s['name'] ?? 'Source')" :subtitle="implode(' · ', array_filter([$network ? 'Ad network' : 'Banner or link', $presetName !== null ? $presetName.' preset' : null, ucfirst((string) ($s['status'] ?? 'active'))]))" wire:key="source-editor-{{ $edit }}" x-on:dismiss="$wire.closeEditor()">
@@ -312,7 +312,7 @@
                     @endphp
                     {{-- What the source has blocked as saved, and where those blocks stand: the figures the rule and the report wrote. --}}
                     <div class="rg-admin-field" data-testid="traffic-source-blocking-status">
-                        <span class="rg-admin-label">Blocked now</span>
+                        <span class="rg-admin-label">Blocked or marked now</span>
                         <div class="rg-admin-traffic__kpis">
                             <div>
                                 <span class="rg-admin-traffic__tile-label">In force</span>
@@ -348,6 +348,10 @@
                         @if ($b['listsError'] !== null)
                             <x-admin.ui.inline-notice tone="warning" data-testid="traffic-source-block-lists-error">{{ $b['listsError'] }}</x-admin.ui.inline-notice>
                         @endif
+                        {{-- A list is written an hour after it was read: what its panel puts on it in between is lost, and is said to be. --}}
+                        @if ($b['connected'] && $b['inTurns'])
+                            <x-admin.ui.inline-notice data-testid="traffic-source-lists-in-turns">{{ $b['network'] }} takes one call an hour about each campaign’s list, so {{ site_name() }} reads the list and sends it back changed an hour later: a block or an unblock is there within about two hours.{{ $b['goesBy'] !== null ? ' What waits now goes by '.$b['goesBy']->format('H:i').' at the latest.' : '' }} What is put on that list in the {{ $b['network'] }} panel in those two hours can be lost: block it here instead, or look at the list after.</x-admin.ui.inline-notice>
+                        @endif
                         @if ($b['why'] !== [])
                             <x-admin.ui.inline-notice :tone="$b['auto'] ? 'warning' : 'info'" data-testid="traffic-source-blocking-why">
                                 {{ $b['auto'] ? 'The rule can’t block for this source by itself:' : 'The rule couldn’t block for this source by itself:' }}
@@ -382,7 +386,7 @@
                             <li><strong>Losing</strong>: ROI below {{ $percent($r['roi_below']) }}{{ $own('block_roi_below') }} once a {{ $noun }} has cost enough — {{ match (true) { $b['target'] !== null => $multiple.': its campaign’s own where it has one, else this source’s '.$b['target']['amount'].', so '.$b['target']['spend'], $b['campaignTargets'] > 0 => $multiple.' where its campaign has one, else '.$minimums, default => $minimums.', as neither this source nor its campaigns have a target price of an account' } }} — from {{ $r['grace_days'] }} {{ \Illuminate\Support\Str::plural('day', $r['grace_days']) }}{{ $own('block_grace_days') }} after its first click, so its accounts can arrive; {{ $b['worth']['known'] ? 'judged now that the worth stands on '.number_format($b['worth']['accounts']).' accounts' : 'and only once the worth is known: '.number_format($b['worth']['accounts']).' of the '.$b['worth']['needed'].' accounts it needs so far' }}.</li>
                             <li>It blocks only those with a click in the last 3 days, the most spent first, up to {{ number_format($b['cap']) }} a day; one you unblock stays unblocked for 30 days. {{ $b['own'] === [] ? 'These are the general thresholds, from Report → Worth blocking: give this source its own under Thresholds above.' : 'Those marked (this source’s) are its own, set under Thresholds above; the rest are the general ones from Report → Worth blocking.' }}</li>
                             <li>You block by hand in Report → Sites & zones: tick them, then Block, or Copy IDs.</li>
-                            <li>{{ $editor['connector'] !== null && ! $b['byApi'] ? 'The network’s API takes no blocks: stop the IDs in its own panel.' : 'With the API connected, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.' }}</li>
+                            <li>{{ match (true) { $editor['connector'] !== null && ! $b['byApi'] => 'The network’s API takes no blocks: stop the IDs in its own panel.', $b['unread'] => 'With the API connected and let to replace the network’s lists, below, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.', $b['inTurns'] => 'With the API connected, a block reaches the network within about two hours; otherwise copy the IDs into the network’s blacklist.', default => 'With the API connected, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.' } }}</li>
                         </ol>
                     </div>
                 @endif
@@ -396,6 +400,13 @@
                                 <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="syncNow">Sync now</x-admin.ui.button>
                                 <x-admin.ui.button size="sm" wire:click="disconnectApi">Disconnect</x-admin.ui.button>
                             </div>
+                        @endif
+                        {{-- Kept on the connection, and gone with it: applied at once, as Disconnect is. --}}
+                        @if ($connected && ($editor['blocking']['unread'] ?? false))
+                            @php
+                                $lists = $editor['blocking']['network'].'’s API doesn’t show what a campaign blocks, so each block and unblock sends the campaign a whole new list: the '.$editor['blocking']['levels'].' blocked or marked here, and nothing else. What you blocked in the '.$editor['blocking']['network'].' panel alone comes off the list, and a list of '.$editor['blocking']['levels'].' to allow becomes one to block.';
+                            @endphp
+                            <x-admin.ui.switch :label="'Let '.site_name().' replace '.$editor['blocking']['network'].'’s block lists'" id="rg-admin-source-replaces-lists" :checked="$replacesLists" :on-hint="$lists.' Connecting another account turns this off.'" :off-hint="'Until you turn this on, you block by hand. '.$lists" wire:model.live="replacesLists" data-testid="traffic-source-replaces-lists" />
                         @endif
                         @if ($editor['keyNotice'] !== null)
                             <x-admin.ui.inline-notice tone="warning">{{ $editor['keyNotice'] }}</x-admin.ui.inline-notice>

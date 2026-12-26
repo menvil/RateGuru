@@ -13,10 +13,13 @@ use App\Models\TrafficBlockEvent;
 use App\Models\TrafficBlockListing;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficSource;
+use App\Services\Traffic\Connectors\BlockListsRead;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorSession;
 use App\Services\Traffic\Connectors\ReadsBlockLists;
+use App\Services\Traffic\Connectors\ReplacesBlockLists;
 use App\Support\Traffic\Blocking\BlockStanding;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -45,7 +48,9 @@ use Illuminate\Support\Str;
  * what was taken off some lists only. A list that couldn't be read is left
  * out — the lists read are recorded all the same — and the first such
  * failure is thrown once they are. It is given the connector as a
- * ReadsBlockLists alone, so it can't write a list.
+ * ReadsBlockLists alone, so it can't write a list. A network that takes so
+ * few calls about a campaign's list that they are counted isn't called about
+ * one it was called about lately, whose list was seen then.
  */
 final class ReadTrafficBlockListsAction
 {
@@ -53,13 +58,18 @@ final class ReadTrafficBlockListsAction
     private const int REFS_A_LINE = 200;
 
     /**
+     * @param  int|null  $everyMinutes  how often a campaign's list may be called about, where the network says
+     *
      * @throws ConnectorException why the first list that couldn't be read wasn't, once every list read is recorded
      */
-    public function handle(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session): void
+    public function handle(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session, ?int $everyMinutes = null): void
     {
+        $now = CarbonImmutable::now();
         // RateGuru's campaign by its ID with the network.
         $campaigns = TrafficCampaign::query()->where('source_id', $sourceId)->where('status', '!=', TrafficCampaignStatus::Archived)->orderBy('id')
-            ->get(['id', 'external_id'])->mapWithKeys(fn (TrafficCampaign $campaign): array => [(string) $campaign->external_id => (int) $campaign->id])->all();
+            ->get(['id', 'external_id', 'block_list_called_at'])
+            ->reject(fn (TrafficCampaign $campaign): bool => $everyMinutes !== null && $campaign->blockListCallableAt($everyMinutes, $now)->isAfter($now))
+            ->mapWithKeys(fn (TrafficCampaign $campaign): array => [(string) $campaign->external_id => (int) $campaign->id])->all();
 
         if ($campaigns === []) {
             return;
@@ -68,36 +78,74 @@ final class ReadTrafficBlockListsAction
         $failure = null;
 
         foreach ($connector->blockLevels() as $level) {
-            // Where each block stands as its lists begin to be read: one changed since — sent, sent again or unblocked meanwhile by another
-            // sync whose lock ran out, or by an administrator — stands newer than the lists read, and the next read judges it.
-            $asRead = $this->asRead($sourceId, $level);
-            $result = $connector->blockLists($session, array_map('strval', array_keys($campaigns)), $level);
+            $result = $this->read($sourceId, $connector, $session, $level, $campaigns);
             $failure ??= $result->failure;
-            $byRef = fn (array $refs): array => array_fill_keys(array_map(fn (string $ref): string => mb_substr(trim($ref), 0, 120), $refs), true);
-            $read = [];
-            $named = [];
-
-            foreach ($result->lists as $externalId => $refs) {
-                if (! isset($campaigns[(string) $externalId])) {
-                    continue;
-                }
-
-                $read[$campaigns[(string) $externalId]] = $byRef($refs);
-
-                if (isset($result->named[$externalId])) {
-                    $named[$campaigns[(string) $externalId]] = $byRef($result->named[$externalId]);
-                }
-            }
-
-            if ($read !== []) {
-                $this->record($sourceId, $level, $read, $named, $asRead);
-            }
         }
 
         // A list that couldn't be read changed nothing, and cost the others nothing: the sync is told whose it was.
         if ($failure !== null) {
             throw $failure;
         }
+    }
+
+    /**
+     * Reads some campaigns' lists at a level and records what they hold.
+     *
+     * @param  array<array-key, int>  $campaigns  RateGuru's campaigns, by their IDs with the network
+     *
+     * @throws ConnectorException a key the network refused
+     */
+    public function read(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session, TrafficBlockLevel $level, array $campaigns): BlockListsRead
+    {
+        // Where each block stands as its lists begin to be read: one changed since — sent, sent again or unblocked meanwhile by another
+        // sync whose lock ran out, or by an administrator — stands newer than the lists read, and the next read judges it.
+        $asRead = $this->asRead($sourceId, $level);
+
+        $asked = array_map('strval', array_keys($campaigns));
+        $called = [];
+
+        try {
+            $result = $connector->blockLists($session, $asked, $level);
+            $called = $result->called;
+        } catch (ConnectorException $exception) {
+            // A key refused stops the reading at the campaign it was refused for.
+            $called = $exception->campaignId === null ? [] : array_slice($asked, 0, (int) array_search($exception->campaignId, $asked, true) + 1);
+
+            throw $exception;
+        } finally {
+            if ($connector instanceof ReplacesBlockLists) {
+                TrafficCampaign::query()->whereKey(array_map(fn (string $id): int => $campaigns[$id], $called))->toBase()->update(['block_list_called_at' => CarbonImmutable::now()]);
+            }
+        }
+
+        $byRef = fn (array $refs): array => array_fill_keys(array_map(fn (string $ref): string => mb_substr(trim($ref), 0, 120), $refs), true);
+        $read = [];
+        $named = [];
+
+        foreach ($result->lists as $externalId => $refs) {
+            if (! isset($campaigns[(string) $externalId])) {
+                continue;
+            }
+
+            $read[$campaigns[(string) $externalId]] = $byRef($refs);
+
+            if ($connector instanceof ReplacesBlockLists) {
+                TrafficCampaign::query()->whereKey($campaigns[(string) $externalId])->toBase()->update(['block_list_seen' => json_encode($refs, JSON_THROW_ON_ERROR), 'block_list_seen_at' => CarbonImmutable::now()]);
+                // What was sent there, and isn't there, didn't get there.
+                TrafficBlockListing::query()->where('campaign_id', $campaigns[(string) $externalId])->where('maybe_listed', true)
+                    ->whereDoesntHave('block', fn ($block) => $block->whereIn('ref', $refs))->update(['maybe_listed' => false]);
+            }
+
+            if (isset($result->named[$externalId])) {
+                $named[$campaigns[(string) $externalId]] = $byRef($result->named[$externalId]);
+            }
+        }
+
+        if ($read !== []) {
+            $this->record($sourceId, $level, $read, $named, $asRead);
+        }
+
+        return $result;
     }
 
     /**

@@ -61,12 +61,15 @@ final class ConnectTrafficApiAction
             $locked = $this->lockAdministrator($admin);
             $this->lockSource((int) $source->id);
             $connection = TrafficApiConnection::query()->where('source_id', $source->id)->first() ?? new TrafficApiConnection;
+            $label = mb_substr($account->label, 0, 120);
 
             $connection->forceFill([
                 'source_id' => $source->id,
                 'connector' => $source->connector,
                 'credentials' => $session->credentials(),
-                'account_label' => mb_substr($account->label, 0, 120),
+                'account_label' => $label,
+                // The administrator's word was for the lists of the account it was given for.
+                'may_replace_block_lists' => $connection->may_replace_block_lists === true && $connection->account_label === $label,
                 'status' => TrafficConnectionStatus::Connected,
                 'connected_at' => now(),
                 'next_sync_at' => now(),
@@ -89,8 +92,27 @@ final class ConnectTrafficApiAction
         DB::transaction(function () use ($admin, $source): void {
             $this->lockAdministrator($admin);
             $record = $this->lockSource((int) $source->id);
-            TrafficApiConnection::query()->where('source_id', $source->id)->update(['credentials' => null, 'status' => TrafficConnectionStatus::Disconnected, 'next_sync_at' => null]);
+            TrafficApiConnection::query()->where('source_id', $source->id)->update(['credentials' => null, 'status' => TrafficConnectionStatus::Disconnected, 'next_sync_at' => null, 'may_replace_block_lists' => false]);
             $record->forceFill(['block_auto' => false, 'lock_version' => $record->lock_version + 1])->save();
+        });
+    }
+
+    /**
+     * An administrator's word that RateGuru may replace the campaigns' block
+     * lists of a network that shows them to no call, or its taking back: kept
+     * on the connection, and gone with it.
+     *
+     * @throws CannotManageTrafficException
+     */
+    public function mayReplaceBlockLists(User $admin, TrafficSource $source, bool $may): void
+    {
+        DB::transaction(function () use ($admin, $source, $may): void {
+            $this->lockAdministrator($admin);
+            $changed = TrafficApiConnection::query()->where('source_id', $source->id)->where('status', '!=', TrafficConnectionStatus::Disconnected)->update(['may_replace_block_lists' => $may]);
+
+            if ($changed === 0) {
+                throw CannotManageTrafficException::because('Connect the network’s API first.');
+            }
         });
     }
 

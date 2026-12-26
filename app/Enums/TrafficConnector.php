@@ -47,6 +47,7 @@ enum TrafficConnector: string
     case Clickaine = 'clickaine';
     case Yeesshh = 'yeesshh';
     case EZmob = 'ezmob';
+    case TrafficHunt = 'traffichunt';
 
     public function label(): string
     {
@@ -89,6 +90,7 @@ enum TrafficConnector: string
             self::Clickaine => 'Clickaine',
             self::Yeesshh => 'Yeesshh',
             self::EZmob => 'EZmob',
+            self::TrafficHunt => 'TrafficHunt',
         };
     }
 }

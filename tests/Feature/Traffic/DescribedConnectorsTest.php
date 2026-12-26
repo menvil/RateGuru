@@ -10,9 +10,11 @@ use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Connectors\ConnectorSession;
 use App\Services\Traffic\Connectors\EditsBlockLists;
+use App\Services\Traffic\Connectors\ReadsBlockLists;
 use App\Services\Traffic\Connectors\ReadsCampaigns;
 use App\Services\Traffic\Connectors\ReadsImpressionsByCountry;
 use App\Services\Traffic\Connectors\ReadsSpend;
+use App\Services\Traffic\Connectors\ReplacesBlockLists;
 use App\Services\Traffic\Connectors\TrafficNetworkConnector;
 use App\Support\Observability\SensitiveDataRedactor;
 use App\Support\Traffic\Presets\PresetSchema;
@@ -42,11 +44,22 @@ it('has a class for the connector, which says what it blocks', function (Traffic
     $registry = app(ConnectorRegistry::class);
     $network = $registry->connector($connector);
     $levels = $registry->blockLevels($connector);
+    $blocks = $network instanceof EditsBlockLists || $network instanceof ReplacesBlockLists;
 
     expect($network)->toBeInstanceOf(TrafficNetworkConnector::class)
         ->and($connector->label())->not->toBe('')
-        ->and($levels)->toBe($network instanceof EditsBlockLists ? array_values(array_unique($levels, SORT_REGULAR)) : [])
-        ->and($levels === [])->toBe(! $network instanceof EditsBlockLists);
+        ->and($levels)->toBe($blocks ? array_values(array_unique($levels, SORT_REGULAR)) : [])
+        ->and($levels === [])->toBe(! $blocks)
+        // One way or the other, never both.
+        ->and($network instanceof EditsBlockLists && $network instanceof ReplacesBlockLists)->toBeFalse();
+})->with(TrafficConnector::cases());
+
+it('says how often a campaign’s list may be called about where it is written whole from what was last read, of one level, and nowhere else', function (TrafficConnector $connector) {
+    $network = app(ConnectorRegistry::class)->connector($connector);
+    $inTurns = $network instanceof ReplacesBlockLists && $network instanceof ReadsBlockLists;
+
+    expect(ConnectorDescription::of($connector)->blockListsEveryMinutes !== null)->toBe($inTurns)
+        ->and(! $inTurns || count($network->blockLevels()) === 1)->toBeTrue();
 })->with(TrafficConnector::cases());
 
 it('says what it reads of a campaign, and gives back nothing else', function (TrafficConnector $connector) {
@@ -107,6 +120,7 @@ it('reads nothing from a page that is no JSON', function (TrafficConnector $conn
         $network instanceof ReadsImpressionsByCountry ? fn () => $network->impressionsByCountry($session, '2026-11-16', ['555']) : null,
         $network instanceof ReadsCampaigns ? fn () => $network->campaigns($session, ['555']) : null,
         ...array_map(fn (TrafficBlockLevel $level): Closure => fn () => $network->applyBlockDelta($session, '555', $level, ['777'], []), $network instanceof EditsBlockLists ? $network->blockLevels() : []),
+        ...array_map(fn (TrafficBlockLevel $level): Closure => fn () => $network->replaceBlockList($session, '555', $level, ['777']), $network instanceof ReplacesBlockLists ? $network->blockLevels() : []),
     ]);
 
     foreach ($reads as $read) {

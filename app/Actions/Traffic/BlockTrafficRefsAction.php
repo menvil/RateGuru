@@ -70,7 +70,7 @@ final class BlockTrafficRefsAction
             }
 
             if ($viaApi && ! $this->canBlockViaApi($current, $level)) {
-                throw CannotManageTrafficException::because('This source’s API can’t block '.($level === TrafficBlockLevel::Zone ? 'zones' : 'sites').'. Mark them as blocked and add them to the network’s list by hand.');
+                throw CannotManageTrafficException::because('This source’s API can’t block '.($level === TrafficBlockLevel::Zone ? 'zones' : 'sites').'. Mark them here and add them to the network’s list by hand.');
             }
 
             $batch = (string) Str::ulid();
@@ -114,7 +114,7 @@ final class BlockTrafficRefsAction
                     'actor' => $locked === null ? TrafficActor::BlockRule : TrafficActor::User,
                     'actor_user_id' => $locked?->id,
                     'ok' => true,
-                    'note' => $viaApi ? 'Waiting to be added to the network’s list' : 'Marked as blocked; add the IDs to the network’s list',
+                    'note' => $viaApi ? 'Waiting to be added to the network’s list' : 'Only marked here; add the IDs to the network’s list',
                     'occurred_at' => now(),
                 ]);
             }
@@ -229,7 +229,7 @@ final class BlockTrafficRefsAction
     private function forgetMarks(array $blockIds): void
     {
         if ($blockIds !== []) {
-            TrafficBlockListing::query()->whereIn('block_id', $blockIds)->where('error', TrafficBlockListing::PENDING)->delete();
+            TrafficBlockListing::takeBackMarks($blockIds);
         }
     }
 
@@ -259,12 +259,12 @@ final class BlockTrafficRefsAction
             && $source->connector !== null && $this->registry->verified($source->connector);
     }
 
+    /** Whether a block of this level goes through the API now: connected, able to, and — where that replaces lists no call shows — let to by an administrator. */
     public function canBlockViaApi(TrafficSource $source, TrafficBlockLevel $level): bool
     {
-        if ($source->connector === null || ! TrafficApiConnection::query()->where('source_id', $source->id)->where('status', TrafficConnectionStatus::Connected)->exists()) {
-            return false;
-        }
+        $connection = $source->connector === null ? null : TrafficApiConnection::query()->where('source_id', $source->id)->where('status', TrafficConnectionStatus::Connected)->first();
 
-        return in_array($level, $this->registry->blockLevels($source->connector), true);
+        return $connection !== null && in_array($level, $this->registry->blockLevels($source->connector), true)
+            && ($connection->may_replace_block_lists || ! $this->registry->replacesListsUnread($source->connector));
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages\TrafficSources;
 
+use App\Actions\Traffic\BlockTrafficRefsAction;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\GeoEdition;
@@ -153,6 +154,9 @@ final class TrafficSourcesView
     /** @var array<int, string>|null each source's network, by the source, for this render */
     private ?array $networks = null;
 
+    /** @var array<int, array{block: CarbonImmutable|null, unblock: CarbonImmutable|null}>|null by when what waits for a source's network goes, for one whose campaigns' lists come up each in its turn, for this render */
+    private ?array $goesBy = null;
+
     public function __construct(
         private readonly TrafficReportQuery $reports,
         private readonly TrafficReachQuery $reach,
@@ -161,6 +165,7 @@ final class TrafficSourcesView
         private readonly TrafficBlocksQuery $blocks,
         private readonly TrafficPresetCatalog $presets,
         private readonly ConnectorRegistry $connectors,
+        private readonly BlockTrafficRefsAction $blocking,
     ) {}
 
     /** @return array{source: array<string, mixed>, rules: list<array<string, mixed>>} */
@@ -928,9 +933,11 @@ final class TrafficSourcesView
 
     /**
      * A blocked site's or zone's badge: where it stands with the network —
-     * on its way to the lists or off them; on some campaigns' lists only,
-     * naming those it isn't on and why; refused by every one; taken off them
-     * in the network's panel; a taking off that failed, which leaves it
+     * only marked here, for the administrator to block it in its panel; on
+     * its way to the lists or off them, and by when where they come up in
+     * turns; on some campaigns' lists only, naming those it isn't on and
+     * why; refused by every one; taken off them in the network's panel; a
+     * taking off that failed, which leaves it
      * blocked until it is unblocked again; blocked in the network's own
      * panel, not by RateGuru, on how many campaigns' lists, or still there
      * where an unblock failed — or blocked, still sending clicks or not.
@@ -964,9 +971,14 @@ final class TrafficSourcesView
             default => (string) $why($listing->error),
         };
 
+        $waits = in_array($block->network_state, [TrafficBlockNetworkState::Pending, TrafficBlockNetworkState::Removing], true);
+        $by = $waits && ($at = $this->goesBy((int) $block->source_id)[$block->network_state === TrafficBlockNetworkState::Removing ? 'unblock' : 'block']) !== null ? ': '.$network.' takes one call an hour about each campaign’s list, so by '.$at->format('H:i').' at the latest' : '';
+
         return match (true) {
-            $block->network_state === TrafficBlockNetworkState::Pending => ['label' => 'Blocking…', 'tone' => 'warning', 'tip' => $tip.' · waiting to be added to the network’s list'],
-            $block->network_state === TrafficBlockNetworkState::Removing => ['label' => 'Unblocking…', 'tone' => 'warning', 'tip' => 'Waiting to be taken off the network’s list'],
+            $block->network_state === TrafficBlockNetworkState::ByHand => ['label' => $still ? 'Marked · still sending' : 'Marked · block by hand', 'tone' => $still ? 'danger' : 'neutral',
+                'tip' => 'Marked '.$block->blocked_at->format('j M').$since.' · '.$network.' wasn’t told: Copy IDs and block it in the '.$network.' panel'],
+            $block->network_state === TrafficBlockNetworkState::Pending => ['label' => 'Blocking…', 'tone' => 'warning', 'tip' => $tip.' · waiting to be added to the network’s list'.$by],
+            $block->network_state === TrafficBlockNetworkState::Removing => ['label' => 'Unblocking…', 'tone' => 'warning', 'tip' => 'Waiting to be taken off the network’s list'.$by],
             $block->method === TrafficBlockMethod::Panel && $block->network_error !== null => ['label' => 'Blocked on '.$network.' · unblock failed', 'tone' => 'danger',
                 'tip' => 'Blocked in the '.$network.' panel, not by '.site_name().' · still on '.($on->isNotEmpty() ? $lists($on) : 'the network’s list').': '.$why($block->network_error).' Unblock it again to try again.'],
             $block->method === TrafficBlockMethod::Panel => ['label' => 'Blocked on '.$network, 'tone' => $still ? 'danger' : 'neutral',
@@ -980,7 +992,8 @@ final class TrafficSourcesView
                 'tip' => $tip.' · taken off '.$lists($off->where('error', TrafficBlockListing::TAKEN_OFF)->values()).' in the '.$network.' panel, not by '.site_name().'. Push again to put it back, or Unblock to let it go.'],
             $block->network_state === TrafficBlockNetworkState::Failed => ['label' => 'Not blocked on the network', 'tone' => 'danger',
                 'tip' => $tip.' · the network didn’t take it'.($off->isEmpty() ? ': '.$why($block->network_error) : ' · '.$off->map($notOn)->implode(' · '))],
-            $block->network_state === TrafficBlockNetworkState::Applied && $block->network_error !== null => ['label' => 'Blocked · unblock failed', 'tone' => 'danger',
+            // On every list it is for: what is left.
+            $block->network_error !== null => ['label' => 'Blocked · unblock failed', 'tone' => 'danger',
                 'tip' => 'Still on the network’s list: '.$why($block->network_error).' Unblock it again to try again.'],
             default => ['label' => $still ? 'Blocked · still sending' : 'Blocked', 'tone' => $still ? 'danger' : 'neutral', 'tip' => $tip],
         };
@@ -1013,13 +1026,86 @@ final class TrafficSourcesView
         return $blocks;
     }
 
-    /** A source's network as its own panel is named — "the PopAds panel" — read once a render. */
+    /** A source's network as its own panel is named — "the PopAds panel" — or the source, where RateGuru has no connector for it; read once a render. */
     private function networkName(int $sourceId): string
     {
-        $this->networks ??= TrafficSource::query()->whereNotNull('connector')->get(['id', 'connector'])
-            ->mapWithKeys(fn (TrafficSource $source): array => [(int) $source->id => (string) $source->connector?->label()])->all();
+        $this->networks ??= TrafficSource::query()->get(['id', 'name', 'connector'])
+            ->mapWithKeys(fn (TrafficSource $source): array => [(int) $source->id => $source->connector?->label() ?? (string) $source->name])->all();
 
         return $this->networks[$sourceId] ?? 'network’s';
+    }
+
+    /**
+     * By when, at the latest, what waits for a network that takes a call
+     * about a campaign's list in a while is through: a block at every running
+     * campaign, an unblock at those that ended with the site on their list
+     * too. Nothing for any other network. Read once a render, and only while
+     * something waits.
+     *
+     * @return array{block: CarbonImmutable|null, unblock: CarbonImmutable|null}
+     */
+    private function goesBy(int $sourceId): array
+    {
+        if ($this->goesBy === null) {
+            $now = CarbonImmutable::now();
+            $every = TrafficSource::query()->whereNotNull('connector')->whereRelation('apiConnection', 'status', TrafficConnectionStatus::Connected)->get(['id', 'connector'])
+                ->mapWithKeys(fn (TrafficSource $source): array => [(int) $source->id => ConnectorDescription::of($source->connector)->blockListsEveryMinutes])->filter();
+            // Lists that hold, or may, a site being let back in.
+            $holding = TrafficBlockListing::query()->whereRelation('block', 'network_state', TrafficBlockNetworkState::Removing)->where(fn ($list) => $list->where('listed', true)->orWhere('maybe_listed', true));
+            // The sync comes by every minute: the one after a campaign's turn takes it.
+            $latest = fn (Collection $campaigns, int $id): ?CarbonImmutable => $campaigns->map(fn (TrafficCampaign $campaign): CarbonImmutable => $campaign->blockListWritableAt((int) $every[$id], $now))->max()?->addMinute();
+            $this->goesBy = $every->isEmpty() ? [] : TrafficCampaign::query()->whereIn('source_id', $every->keys())
+                ->where(fn ($called) => $called->where('status', '!=', TrafficCampaignStatus::Archived)->orWhereIn('id', $holding->select('campaign_id')))
+                ->get(['id', 'source_id', 'status', 'block_list_called_at', 'block_list_seen_at'])->groupBy('source_id')
+                ->map(fn (Collection $campaigns, int $id): array => ['block' => $latest($campaigns->where('status', '!=', TrafficCampaignStatus::Archived), $id), 'unblock' => $latest($campaigns, $id)])->all();
+        }
+
+        return $this->goesBy[$sourceId] ?? ['block' => null, 'unblock' => null];
+    }
+
+    /**
+     * What Block does with the rows ticked, said before it is pressed: how
+     * many go to their network through its API, and how many are only marked
+     * here, for the administrator to block in its panel. Those marked
+     * already, which stay ticked for Copy IDs, it leaves as they are.
+     *
+     * @param  Collection<string, int>  $ticked  how many of each source's sites or zones, not blocked yet, by "source:level"
+     * @param  Collection<int, TrafficSource>  $sources
+     * @param  Collection<int, int>  $marked  how many of the ticked are marked already, by source
+     */
+    private function blockGoes(Collection $ticked, Collection $sources, Collection $marked): string
+    {
+        $counts = [];
+
+        foreach ($ticked as $key => $count) {
+            [$id, $level] = explode(':', $key);
+            $source = $sources->firstWhere('id', (int) $id);
+            $viaApi = $source !== null && $this->blocking->canBlockViaApi($source, TrafficBlockLevel::from($level));
+            $where = $viaApi
+                ? 'to '.$this->networkName((int) $id).' through its API'.(ConnectorDescription::of($source->connector)->blockListsEveryMinutes !== null ? ', within about two hours: change no blacklist in its panel until then' : '')
+                : $this->networkName((int) $id);
+            $counts[$viaApi ? 'api' : 'hand'][$where] = ($counts[$viaApi ? 'api' : 'hand'][$where] ?? 0) + $count;
+        }
+
+        return implode(' · ', [
+            ...array_map(fn (string $where, int $count): string => number_format($count).($count === 1 ? ' goes ' : ' go ').$where, array_keys($counts['api'] ?? []), $counts['api'] ?? []),
+            ...array_map(fn (string $network, int $count): string => number_format($count).($count === 1 ? ' is only marked here: block it' : ' are only marked here: block them').' in the '.$network.' panel', array_keys($counts['hand'] ?? []), $counts['hand'] ?? []),
+            ...$marked->map(fn (int $count, int $id): string => number_format($count).' marked already: Copy IDs for the '.$this->networkName($id).' panel')->values(),
+        ]);
+    }
+
+    /** Whether a source's network blocks through its API as things are, by hand only, or once an hour. */
+    private function blocksHow(TrafficSource $source): string
+    {
+        $connection = $source->apiConnection;
+
+        return match (true) {
+            $source->connector === null || $this->connectors->blockLevels($source->connector) === [] => 'Blocks by hand only',
+            $connection?->status !== TrafficConnectionStatus::Connected => 'Blocks by hand until the API is connected',
+            $this->connectors->replacesListsUnread($source->connector) && ! $connection->may_replace_block_lists => 'Blocks by hand until you let the API do it',
+            ConnectorDescription::of($source->connector)->blockListsEveryMinutes !== null => 'Blocks through the API, once an hour',
+            default => 'Blocks through the API',
+        };
     }
 
     /**
@@ -1073,6 +1159,7 @@ final class TrafficSourcesView
             'selectable' => collect($list['rows'])->filter(fn (array $row): bool => $page->segment === 'blocked' ? $row['blocked'] : ! $row['blocked'])->pluck('key')->values()->all(),
             'selected' => count($page->selected),
             'selectedBlocked' => $ticked->where('blocked', true)->count(),
+            'blockGoes' => $this->blockGoes($ticked->where('blocked', false)->countBy(fn (array $row): string => $row['source_id'].':'.$row['level']), $sources, $ticked->where('marked', true)->countBy('source_id')),
             'copyIds' => $ticked->pluck('ref')->implode("\n"),
             // What the cost filter is measured against: the cost of a step over every row past the clicks threshold, before the filter.
             'averageCost' => array_key_exists((string) $page->shareColumn, SiteZoneList::COSTS) ? SiteZoneList::averageCost($all->values()->all(), (string) $page->shareColumn) : null,
@@ -1088,7 +1175,7 @@ final class TrafficSourcesView
      * (places()); each with the impressions its network reported for it and
      * how many reached RateGuru, where the network reports them at its level.
      *
-     * @return list<array{key: string, ref: string, level: string, source: string, source_id: int, campaign: string|null, state: string, early: string|null, blocked: bool, flag: array<string, string>|null, figures: ReportFigures, reach: ReachFigures|null}>
+     * @return list<array{key: string, ref: string, level: string, source: string, source_id: int, campaign: string|null, state: string, early: string|null, blocked: bool, marked: bool, flag: array<string, string>|null, figures: ReportFigures, reach: ReachFigures|null}>
      */
     private function siteRows(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
     {
@@ -1115,6 +1202,7 @@ final class TrafficSourcesView
                 'state' => $state,
                 'early' => $state === 'early' && $block === null ? $this->earlyNote($judge, $row['source_id'], $row['campaign_id'], $row['figures']) : null,
                 'blocked' => $block !== null,
+                'marked' => $block?->network_state === TrafficBlockNetworkState::ByHand,
                 'flag' => $this->flag($judged, $block),
                 'figures' => $row['figures'],
                 'reach' => $reach[$row['key']] ?? null,
@@ -1146,6 +1234,7 @@ final class TrafficSourcesView
                     'state' => 'early',
                     'early' => null,
                     'blocked' => true,
+                    'marked' => $block->network_state === TrafficBlockNetworkState::ByHand,
                     'flag' => $this->flag(['state' => 'early', 'tip' => null, 'from' => null], $block),
                     'figures' => new ReportFigures,
                     'reach' => null,
@@ -1254,6 +1343,19 @@ final class TrafficSourcesView
         return $places;
     }
 
+    /**
+     * How many sites and zones of each source are only marked here, for the
+     * administrator to block in the network's panel, and how many are more
+     * than that.
+     *
+     * @return list<Collection<int, int>> the marked, then the others, by source
+     */
+    private function blockCounts(): array
+    {
+        return TrafficBlock::query()->toBase()->get(['source_id', 'network_state'])->partition('network_state', TrafficBlockNetworkState::ByHand->value)
+            ->map(fn (Collection $blocks): Collection => $blocks->countBy('source_id'))->all();
+    }
+
     /** How many sites and zones the block rule picks out on the filters, not blocked yet. */
     private function worthBlocking(TrafficReportFilter $filter, $sources): int
     {
@@ -1330,7 +1432,7 @@ final class TrafficSourcesView
             ->limit(self::CAMPAIGN_CAP)
             ->get();
         $since = TrafficCampaignStagePeriod::query()->whereIn('campaign_id', $shown->pluck('id'))->whereNull('ended_at')->pluck('started_at', 'campaign_id');
-        $blocked = TrafficBlock::query()->pluck('source_id')->countBy();
+        [$marked, $blocked] = $this->blockCounts();
         $toBlock = $this->toBlockByCampaign($filter);
         $connections = TrafficApiConnection::query()->get()->keyBy('source_id');
         $countries = Countries::all();
@@ -1397,6 +1499,7 @@ final class TrafficSourcesView
                         },
                     ])),
                     'blocked' => (int) ($blocked[$source->id] ?? 0),
+                    'marked' => (int) ($marked[$source->id] ?? 0),
                     'whitelist' => $campaign->whitelist_name,
                     'figures' => $figures[$campaign->id] ?? new ReportFigures,
                     'target' => $campaign->target_cpa ?? $source->target_cpa,
@@ -1849,7 +1952,8 @@ final class TrafficSourcesView
 
     /**
      * Sources, as the reference draws it: the ad networks, then the banners
-     * and links, each with its preset, key, API, blocks and age, how its
+     * and links, each with its preset, key, API and age, how a network's
+     * sites are blocked and how many are, how its
      * postbacks stand and where its spend comes from, and its clicks over
      * the last 30 days; then the unpaid channels RateGuru recognises by
      * itself, with how each is recognised.
@@ -1861,10 +1965,10 @@ final class TrafficSourcesView
         $sources->load('apiConnection');
         $month = TrafficReportFilter::lastDays(30, CarbonImmutable::now());
         $byGroup = collect($this->reports->level($month, TrafficDimension::Source))->keyBy(fn (array $group): string => $group['keys']['source_id'] !== null ? (string) $group['keys']['source_id'] : 'c:'.$group['keys']['channel']);
-        $blocked = TrafficBlock::query()->pluck('source_id')->countBy();
+        [$marked, $blocked] = $this->blockCounts();
         $rules = TrafficPostbackRule::query()->where('enabled', true)->get(['id', 'source_id', 'event']);
         $failed = TrafficPostback::query()->where('created_at', '>=', now()->subDays(7))->whereIn('status', [TrafficPostbackStatus::Pending, TrafficPostbackStatus::Failed])->where('attempts', '>', 0)->orderByDesc('id')->get(['id', 'source_id', 'rule_id', 'status', 'http_status', 'attempts', 'run_after', 'outcome']);
-        $row = function (TrafficSource $source) use ($byGroup, $blocked, $rules, $failed): array {
+        $row = function (TrafficSource $source) use ($byGroup, $marked, $blocked, $rules, $failed): array {
             $connection = $source->apiConnection;
             $enabled = $rules->where('source_id', $source->id)->pluck('id');
             $ruleCount = $enabled->count();
@@ -1882,9 +1986,14 @@ final class TrafficSourcesView
                     $connection !== null ? ($connection->status === TrafficConnectionStatus::Connected ? 'API connected' : 'API needs attention') : null,
                     $connection !== null && ($keyEnds = self::keyEnds($connection)) !== null ? 'API key '.$keyEnds : null,
                     'key '.$source->link_key,
-                    ($blocked[$source->id] ?? 0) > 0 ? $blocked[$source->id].' blocked' : null,
                     $source->type === TrafficSourceType::Placement && is_array($source->creatives) && $source->creatives !== [] ? count($source->creatives).' '.Str::plural('creative', count($source->creatives)) : null,
                     'since '.$source->created_at->format('j M Y'),
+                ])),
+                // A line of its own: the one above is cut to its width.
+                'blocks' => ! $source->isNetwork() ? null : implode(' · ', array_filter([
+                    $this->blocksHow($source),
+                    ($blocked[$source->id] ?? 0) > 0 ? $blocked[$source->id].' blocked' : null,
+                    ($marked[$source->id] ?? 0) > 0 ? $marked[$source->id].' marked' : null,
                 ])),
                 'postbacks' => match (true) {
                     $source->type === TrafficSourceType::Placement => ['icon' => 'minus', 'tone' => null, 'text' => 'No postbacks', 'sub' => 'A tracking link carries no click ID'],
@@ -2127,6 +2236,10 @@ final class TrafficSourcesView
         $level = $source->block_level === TrafficBlockLevel::Zone ? 'zones' : 'sites';
         // What the network's API blocks: nothing for one that only reads, or that RateGuru has no connector for.
         $blocks = $source->connector === null ? [] : $this->connectors->blockLevels($source->connector);
+        $connected = $blocks !== [] && $connection?->status === TrafficConnectionStatus::Connected;
+        // Whether a block would replace lists no call shows, which waits for the administrator's word.
+        $unread = $blocks !== [] && $this->connectors->replacesListsUnread($source->connector);
+        $let = ! $unread || $connection?->may_replace_block_lists === true;
         // The list by zone lists zone blocks and site blocks alike; by site, only site blocks.
         $listBy = match (true) {
             $counts['zones'] > 0 => 'zone',
@@ -2172,7 +2285,13 @@ final class TrafficSourcesView
             'campaignTargets' => TrafficCampaign::query()->where('source_id', $source->id)->where('target_cpa', '>', 0)->count(),
             'worth' => ['accounts' => $accounts, 'needed' => TrafficBlocksQuery::WORTH_KNOWN_AT, 'known' => $accounts >= TrafficBlocksQuery::WORTH_KNOWN_AT],
             'byApi' => $blocks !== [],
-            'connected' => $blocks !== [] && $connection?->status === TrafficConnectionStatus::Connected,
+            // Whether a block goes through the API as things are.
+            'connected' => $connected && $let,
+            'unread' => $unread,
+            'levels' => implode(' and ', array_map(fn (TrafficBlockLevel $level): string => $level->value.'s', $blocks)),
+            // Whether its campaigns' lists come up once an hour: so by the network's description, connected or not.
+            'inTurns' => $source->connector !== null && ConnectorDescription::of($source->connector)->blockListsEveryMinutes !== null,
+            'goesBy' => $connected && $counts['pending'] + $counts['removing'] > 0 ? $this->goesBy((int) $source->id)[$counts['removing'] > 0 ? 'unblock' : 'block'] : null,
             'listsError' => $connection === null || $connection->status === TrafficConnectionStatus::Disconnected ? null : $this->blockListsError($connection),
             // What keeps the rule from blocking for this source by itself, in the order it asks.
             'why' => array_values(array_filter([
@@ -2183,6 +2302,7 @@ final class TrafficSourcesView
                 $blocks !== [] && $connection?->status !== TrafficConnectionStatus::Connected
                     ? ($connection === null || $connection->status === TrafficConnectionStatus::Disconnected ? 'No API connected: connect it below.' : 'The API connection needs attention: reconnect it below.')
                     : null,
+                $connected && ! $let ? $api.' may not replace the network’s lists yet: let it below.' : null,
                 $blocks !== [] && ! $this->connectors->verified($source->connector) ? $api.' isn’t verified on a real account yet, so the rule doesn’t block through it.' : null,
                 $blocks !== [] && ! in_array($source->block_level, $blocks, true)
                     ? $api.' can’t block '.$level.': block by '.($level === 'zones' ? 'site' : 'zone').', or by hand.'
@@ -2270,7 +2390,7 @@ final class TrafficSourcesView
                     ['Link', 'link', false],
                     [($preset['postback']['url_template'] ?? '') === '' ? 'Postbacks: paste the address' : 'Postbacks', 'arrow-up-right', false],
                     $preset['connector'] !== null ? ['Spend via API', 'refresh-cw', true] : (collect($preset['link_params'])->contains('kind', 'cost') ? ['Cost in each click', 'link', false] : ['Spend: your rate', 'smartphone', false]),
-                    ($this->connectors->blockLevelsOfPreset($preset) ?? []) !== [] ? ['Blocking via API', 'ban', true] : ['Blocking by hand', 'ban', false],
+                    $this->blockingChip($preset),
                 ],
                 'note' => match (true) {
                     (bool) ($preset['custom'] ?? false) => 'Any network without a preset. Link, postbacks and reports work the same: you type in its tokens and postback address and check them with Check a link.',
@@ -2281,6 +2401,24 @@ final class TrafficSourcesView
             ])->values()->all(),
             ['key' => 'placement', 'name' => 'Banner or link', 'formats' => 'A placement bought at a fixed price', 'api' => false, 'custom' => false, 'chips' => [['Link', 'link', false], ['Fixed price', 'calendar', false]], 'note' => 'A banner, a partner site, a channel post or a newsletter: a tracking link and a price agreed up front. No click ID, so no postbacks.'],
         ];
+    }
+
+    /**
+     * Whether a preset's network blocks through its API, and on what terms, as its card says it.
+     *
+     * @param  array<string, mixed>  $preset
+     * @return array{0: string, 1: string, 2: bool}
+     */
+    private function blockingChip(array $preset): array
+    {
+        $connector = TrafficConnector::tryFrom((string) ($preset['connector'] ?? ''));
+
+        return match (true) {
+            $connector === null || $this->connectors->blockLevels($connector) === [] => ['Blocking by hand', 'ban', false],
+            $this->connectors->replacesListsUnread($connector) => ['Blocking via API, once you allow it', 'ban', true],
+            ConnectorDescription::of($connector)->blockListsEveryMinutes !== null => ['Blocking via API, once an hour', 'ban', true],
+            default => ['Blocking via API', 'ban', true],
+        };
     }
 
     /**

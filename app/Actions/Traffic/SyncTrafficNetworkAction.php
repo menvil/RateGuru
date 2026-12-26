@@ -21,12 +21,12 @@ use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Connectors\ConnectorSession;
-use App\Services\Traffic\Connectors\EditsBlockLists;
 use App\Services\Traffic\Connectors\NetworkCampaign;
 use App\Services\Traffic\Connectors\ReadsBlockLists;
 use App\Services\Traffic\Connectors\ReadsCampaigns;
 use App\Services\Traffic\Connectors\ReadsImpressionsByCountry;
 use App\Services\Traffic\Connectors\ReadsSpend;
+use App\Services\Traffic\Connectors\ReplacesBlockLists;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Traffic\Money\TrafficMoney;
 use Carbon\CarbonImmutable;
@@ -125,20 +125,34 @@ final class SyncTrafficNetworkAction
 
             // The campaigns' block lists, read and never written, every few hours: a call a campaign, and what they hold changes by hand.
             if ($connector instanceof ReadsBlockLists && ($connection->block_lists_read_at === null || $connection->block_lists_read_at->addHours(self::READ_LISTS_EVERY_HOURS)->lessThanOrEqualTo($now))) {
-                $failure = $this->readLists((int) $source->id, $connector, $session);
-                // Whose list couldn't be read, and why, for the source's Blocking pane — until a read goes through.
-                $connection->forceFill([
-                    'block_lists_read_at' => $now,
-                    'block_lists_error' => $failure?->failure->value,
-                    'block_lists_error_campaign' => $failure?->campaignId,
-                ]);
+                // Lists written from what was read of them are another run's while it changes them: read at the next turn, then.
+                $lock = $connector instanceof ReplacesBlockLists ? ReplaceCampaignBlockListAction::lock($connection) : null;
+
+                if ($lock === null || $lock->get()) {
+                    try {
+                        $failure = $this->readLists((int) $source->id, $connector, $session, ConnectorDescription::of($connection->connector)->blockListsEveryMinutes);
+                    } finally {
+                        $lock?->release();
+                    }
+
+                    // Whose list couldn't be read, and why, for the source's Blocking pane — until a read goes through.
+                    $connection->forceFill([
+                        'block_lists_read_at' => $now,
+                        'block_lists_error' => $failure?->failure->value,
+                        'block_lists_error_campaign' => $failure?->campaignId,
+                    ]);
+                }
             }
 
             // RateGuru's own blocks are for every running campaign: one that came since — its first click — or whose list was just read
             // without one, nothing refused there, is sent it.
-            if ($connector instanceof EditsBlockLists) {
-                // A campaign that missed one only because the network was slow or down is sent it again once a read of its list finds it isn't there.
-                $this->missing->handle((int) $source->id, $connector->blockLevels());
+            $unread = $this->registry->replacesListsUnread($connection->connector);
+
+            // The administrator's word as it is now: the turn may have begun before it was taken back.
+            if (! $unread || TrafficApiConnection::query()->whereKey($connection->id)->where('may_replace_block_lists', true)->exists()) {
+                // A campaign that missed one only because the network was slow or down is sent it again once a read of its list finds it isn't there,
+                // or at once where no call shows it.
+                $this->missing->handle((int) $source->id, $this->registry->blockLevels($connection->connector), $unread);
             }
 
             $this->settle($connection, $fence, fn (): array => [
@@ -432,10 +446,10 @@ final class SyncTrafficNetworkAction
      *
      * @throws ConnectorException
      */
-    private function readLists(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session): ?ConnectorException
+    private function readLists(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session, ?int $everyMinutes): ?ConnectorException
     {
         try {
-            $this->lists->handle($sourceId, $connector, $session);
+            $this->lists->handle($sourceId, $connector, $session, $everyMinutes);
         } catch (ConnectorException $exception) {
             if ($exception->failure->needsAttention()) {
                 throw $exception;

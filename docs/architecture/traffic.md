@@ -342,7 +342,9 @@ software several networks run on — checking its key, reading spend and campaig
 and editing block lists through the interfaces it implements: `EditsBlockLists`
 extends `ReadsBlockLists`, whose `blockLevels()` and `blockLists()` read
 campaigns' lists and never write one; the sync's read of the lists is given a
-`ReadsBlockLists` alone. `ConnectorRegistry` is the one place that names a
+`ReadsBlockLists` alone; `ReplacesBlockLists` is for a network that takes a list
+only whole and can't be asked for it just before ("Lists sent whole").
+`ConnectorRegistry` is the one place that names a
 connector's class. Everything else there is to know of a network's API is in
 its entry of `config/traffic_presets.php`, "connectors", read as a
 `ConnectorDescription`:
@@ -363,6 +365,8 @@ its entry of `config/traffic_presets.php`, "connectors", read as a
 - `sync_every_minutes` — how often it is asked, 5 where not said;
 - `days_a_turn` — how many days' spend it is asked for each time, for a network
   that gives few reports an hour ("Sync"); every day due where not said;
+- `block_lists_every_minutes` — how often it may be called about one campaign's
+  block list, for a network that counts such calls ("Lists sent whole");
 - `key_lives_days` — how long a key works, for a network whose keys end.
   Counted from when it was typed in (`connected_at`), since the network doesn't
   tell when it was made: the last day it can work, not the day it stops. From
@@ -406,7 +410,7 @@ What several networks need is shared, and a connector takes the parts it needs:
 - `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
   the network replaces it whole, takes an entry at a time or keeps it in a list
   campaigns point to: read first, only what changes sent, judged by the list
-  read back. A network that says a site is blocked only beside the site's
+  read back. Its reading alone is `ReadsCampaignBlockLists`. A network that says a site is blocked only beside the site's
   statistics gives back which sites it spoke of (`CampaignBlockList::$named`):
   of any other its answer says nothing, so a change of it is sent whatever the
   list read, and stands as the network took it.
@@ -922,8 +926,9 @@ gives one report of a type an hour for each campaign, and none by day. What
 every campaign cost is one report, so a turn asks for it once, for one day
 (`days_a_turn` 1), and comes every 65 minutes: today and yesterday are each
 read every other hour, every third while older days are read. A turn is two
-calls, whatever the number of campaigns; the token takes 1,150 an hour, 115 once
-the account is out of money.
+calls, whatever the number of campaigns, and one more a campaign when the block
+lists are read; the token takes 1,150 an hour, 115 once the account is out of
+money.
 
 The report by source is left alone. It comes a hundred sources a page, each
 page a report of its own, and leaves out those with fewer than ten visits unless
@@ -931,11 +936,18 @@ asked otherwise. The preset passes `{BV_BID}`, the bid each visit is charged by,
 and the day is shared out over the campaign's visits by it ("Spend"): what a
 source cost is right but where it has a bid of its own in BidVertiser's panel.
 
-Nothing is blocked. The list of blocked sources is replaced whole, so it has to
-be read first, and "targeting calls are limited to 1 call per hour per
-campaign": the write would wait an hour, and undo what was blocked in the panel
-meanwhile. The file doesn't say if a read counts, nor how the sources in the
-list are separated.
+Blocked sources, sites here, are a list replaced whole, and "targeting calls are
+limited to 1 call per hour per campaign". The file doesn't say if a read counts,
+so it is counted: a list is read, and written an hour later ("Lists sent
+whole"). A write is answered with the list as it then is, so none is read after
+it, and the next change within the two hours is written from that answer. Nor is
+it said how the sources of a list are separated: the file's other lists are by
+commas, while the panel's own box takes one a line. A list is taken for one by
+commas or not understood, and then never written over: the source's Blocking
+pane says whose couldn't be read. A campaign's white list is another list, which
+RateGuru neither reads nor changes. The campaign's own Auto Optimization adds to
+the same black list, so what it adds between the read and the write is lost
+until it adds it again.
 
 A refusal comes with HTTP 200 (`BDV_API.ERROR`), and by the file with a 403 for
 anything: a key is told from a limit by the words. The time zone of a day isn't
@@ -1161,11 +1173,22 @@ the sites of each that cost something. The report calls a site by its domain, an
 taken to be written alike, which the first compared day shows. `[SPOT_ID]`, the
 place on the site, is a visit's zone, and no figure goes by it.
 
-Nothing is blocked. `POST /campaigns/{id}/targets/spot` takes a list of spots and
-whether they are allowed or blocked; whether it adds to the list there is or
-replaces it isn't said, and no answer shows that list or that a campaign has one
-to allow. The file has a spot under two numbers (`id`, `tds_id`) without saying
-which one a link brings, and no call for sites.
+Spots are blocked, and sites by no call. `POST /campaigns/{id}/targets/spot` takes
+spots and whether they are to block or to allow (`accept`), is answered with
+nothing, and no call shows what a campaign has: its lists are replaced unread, to
+block, once an administrator lets RateGuru do it ("Lists sent whole"). The panel
+keeps a campaign's spots as one list with one `accept`, set as a whole, and has
+another call of its own that adds; so this one is taken to replace, which the
+file doesn't say. The panel blocks no spots on a campaign with a list to allow, on
+a flat deal, or of a format without them; the API tells none of the three. A spot
+has two numbers: the panel shows, and `[SPOT_ID]` is taken to bring, its
+`tds_id`; the call takes its `id`, asked for by the other (`POST
+/spots/collection`), as the panel does before it blocks. A spot that isn't known
+there is left out, or found by halves where it gets the rest refused; one that was
+known when it was blocked and no longer is fails the change instead, since left
+out of the list it would be let back in with nobody told. The list
+goes in the address, which a server takes some three hundred spots long: past
+that the block says the list is full (HTTP 414).
 
 No limit on calls is published. For twenty campaigns that all cost something a
 turn is 44 calls, 107 with three older days to read, a second apart; it is asked
@@ -1314,6 +1337,69 @@ No limit of calls is written: twenty campaigns take three calls a turn, six whil
 older days are read, and 40 more every six hours for the lists, two a second at
 most, every 15 minutes.
 
+### TrafficHunt
+
+Its nine Swagger files open without a login
+(`https://adv.traffichunt.com/apiv3/v3/swagger-ui.html`). They name the fields
+and leave out what most are of; the panel's own script, which calls the same
+addresses, is where the rest is from. The API answers only the addresses its
+manager put on a list.
+
+There is no key: `POST /auth/stat/login` takes the account's login and the MD5
+of its password. The sign-in puts the MD5 in the password's place in the
+connection's credentials before it calls anything, so the password itself is
+never stored. The MD5 is worth as much: whoever has it signs in as the owner, to
+the campaigns, the money and the profile, so it is kept as every secret is. Once
+the password is changed there, it is refused.
+
+A report's `revenue` is the network's, which is what the advertiser paid: the
+panel shows it as "Spend ($)", and works out the CPM and the CPC from it. `cost`
+and `paidCost` are of what publishers get out of it, the latter being what their
+own report asks for, and `requestsCost` isn't explained: taken for the spend,
+each would look right enough. A day is one report of every campaign of the
+account by ad space, asked for with the groupings the panel asks for together,
+since the file doesn't say which column a grouping fills. It comes whole, with
+no pages, and is held to its own total. `onHold`, a report the network holds
+back, is a network that can't answer yet: its rows are not read, and no day is
+passed over.
+
+An ad space is a site here: `aid` in the report, `[source_id]` in the link ("the
+AdSpace ID", by the panel's list of macros), `id` in what a campaign excludes.
+The panel's reports call by the same words, "Source ID", the feed that sold the
+ad space where one did, and the ad space its subsource: should the link bring
+the feed's number for such traffic, its clicks match no row, which the first
+compared day shows. A row that names a feed and no ad space is the campaign's
+own. A SubID is reported on too, and blocked only by saving the campaign whole,
+which is never done: it isn't read.
+
+The link names the campaign with `[camp_id]`: TrafficHunt's site calls it "a
+unique identifier for your ad campaign"
+(`https://www.traffichunt.com/how-to-use-macros-for-optimizing-your-traffichunt-ad-campaigns/`),
+and the panel's list of macros leaves it out. Should it come unfilled, the click
+counts as one of no campaign, which "Check a link" shows, and the campaign's ID is
+typed into its own link instead.
+
+To exclude an ad space takes it out of the campaign, and to let it go puts it
+back in, by the file's own words. On a campaign for all zones (`RON`) that is
+all there is to it: it buys every ad space it doesn't exclude. One for target
+zones (`PerSite`) buys the ad spaces it lists, and letting go of one it never
+listed, blocked there for another campaign's sake, would start to buy it: such a
+campaign is left alone both ways (`Unsupported`), and so is a block of
+RateGuru's on one switched to target zones since. `POST /campaign/{id}/exclude`
+isn't used: its `enabled` is described as the ad space being on in the campaign,
+and in the panel's script is its being on the blacklist.
+
+`[cpc]` brings a price with a comma in its example, `0,003`, which a click is
+read with as with a point. Days are taken for UTC ones: the panel has a
+campaign's hours in UTC, and the file's own examples of a period begin at
+midnight there. Dollars: the panel opens every account in them, invoices alone
+may be in euros, and a sign-in that names another currency is refused.
+
+Neither the life of a session nor a limit of calls is written. One is used for
+half an hour, or until a 401. For twenty campaigns a turn is 22 calls, 25 with
+three older days to read, 20 more when the blacklists are, and a sign-in every
+other turn, half a second apart, every 15 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
@@ -1352,7 +1438,8 @@ late or failed skips none. The same turn reads the campaigns' own details,
 only for campaigns RateGuru saw a click of, so a new campaign is named within
 minutes of its first click; and every six hours (`block_lists_read_at`) each
 running campaign's block list, read and never written
-(`ReadTrafficBlockListsAction`, "Blocking"). A list that can't be read — an
+(`ReadTrafficBlockListsAction`, "Blocking"), but for a campaign its network
+was called about too lately to be called again, whose list was seen then. A list that can't be read — an
 answer of a shape RateGuru doesn't know, the API down for that call — changes
 nothing and fails nothing but itself: the other campaigns' lists are read and
 recorded all the same (`BlockListsRead`), but for those after an API that is
@@ -1392,8 +1479,10 @@ leaves the cursor, and does not count as a failure of the connection.
 
 ## Blocking
 
-Sites and zones are blocked by hand — marked, their IDs copied for the network's
-list — or queued for the API and applied per campaign. A click the network
+Sites and zones are blocked by hand — marked here, their IDs copied for the
+network's list, and called marked, never blocked, on every screen — or queued for
+the API and applied per campaign. Sites & zones says which of the two becomes of
+the ticked rows before Block is pressed (`TrafficSourcesView::blockGoes()`). A click the network
 still sends an hour after a block is counted. `BlockJudge` calls a site bots,
 losing (judged only once 30 accounts are measured) or off to a weak start by
 its last 30 days, a pure function of the site's figures, its source's
@@ -1617,8 +1706,9 @@ taken for one blocked in the panel:
   traffic stopped, which is what the block is for. It was taken off there only
   once the network says so.
 
-RateGuru takes nothing off a list that it did not put there, but for a block
-an administrator unblocks: a `panel` block unblocked comes off the lists that
+RateGuru takes nothing off a list that it did not put there, but where it
+replaces lists it can't read ("Lists sent whole"), and for a block an
+administrator unblocks: a `panel` block unblocked comes off the lists that
 hold it, as any other. A PopAds list shared through `global` targeting is
 read for each campaign that shares it, and left alone when it would be left
 empty, as before. The log says what a read found (`found`) and what it saw
@@ -1629,7 +1719,79 @@ every list it was on — a block found in the panel gone, or RateGuru's own now
 does a site an administrator unblocked, "Taken off in the panel" in Logs →
 Blocks; or taken off some lists only (`partial`), "Taken off some lists in
 the panel", still blocked on the others. Every network's campaigns are read the
-same way, for whichever of the two it blocks: sites, zones or both.
+same way, for whichever of the two it blocks: sites, zones or both — but for one
+whose lists no call shows.
+
+### Lists sent whole
+
+A network that takes a campaign's list only whole, and can't be asked for it just
+before, is a `ReplacesBlockLists`: `ApplyTrafficBlocksAction` sends its campaigns
+through `ReplaceCampaignBlockListAction`, which makes the list out of what it is
+known to hold, with what is to go on and without what is to come off. A site or
+zone the network can't have on a list (`listable()`) is refused without being
+sent, and a change of nothing else sends nothing. There are two such kinds, told
+apart by whether the connector is a `ReadsBlockLists` too:
+
+- **no call shows the list** (ClickAdilla, Onclicka). A write puts RateGuru's list
+  in the place of whatever the panel has, a list to allow among it, so none is
+  written until an administrator says so: a switch in the source's Blocking pane,
+  `traffic_api_connections.may_replace_block_lists`, off to begin with and off
+  again once the API is disconnected or connected to another account, whose lists
+  the word wasn't given for. Until then `canBlockViaApi()` says no, and blocks are
+  marked by hand. It is asked for again before each campaign is called, so one
+  taken back meanwhile stops the rest. What the list is known to hold is what the
+  listings say (`wasSent()`): RateGuru's blocks, one whose sending may have gone
+  through among them. Blocks marked by hand go along with the first that is sent and
+  become RateGuru's own, since they are on the panel's list as far as the
+  administrator said, and would come off it. The answer that the call went
+  through is what a block stands on. No six-hourly read comes by, so nothing is
+  ever found blocked, or taken off, in the panel; and a block a campaign missed
+  only because the network was slow, down or busy waits for no read of the list,
+  but goes again at the next turn of the sync (`missingFromCampaigns()`): the same
+  list sent twice is the same list.
+- **a call shows it, once in a while** (BidVertiser: `block_lists_every_minutes`,
+  a read counted as a write is). The list is kept on the campaign as the network
+  last showed it (`traffic_campaigns.block_list_seen`, `block_list_seen_at`), by a
+  read or in its answer to a write, and a change is written from that and from
+  nothing else: what the panel has that RateGuru never recorded stays. Not from
+  one shown more than two such whiles ago, nor once a write was answered with
+  anything but a refusal or the list, since it may have gone through: that one is
+  read at the campaign's turn, and written at the next
+  (`TrafficCampaign::blockListWritableAt()`). So a change waits two whiles at most
+  while the network answers, and only what the panel's list was given in that time
+  can be lost, which the source's Blocking pane says.
+
+A list written from what was known before bears no other run beside it: each would
+send it without what the other added. `traffic:sync-networks` overlaps itself once
+a run is slower than its schedule's lock, so one run at a time has a connection's
+lists, from reading the blocks to writing where they stand
+(`ReplaceCampaignBlockListAction::lock()`, the cache's), and asks before each
+campaign whether it still has. The six-hourly read takes the same, or it could keep
+a list from before a change as the one shown last. Whoever can't have it leaves
+the blocks, or the read, for the next turn. Networks that are read, changed and
+read back take none.
+
+Before a list goes, each block it adds is written down as maybe on it
+(`traffic_block_listings.maybe_listed`), apart from why it isn't known to be and
+from being on its way there (`pending`): an answer clears it, and so does a refusal
+or a read of the list without it. So a lost answer, a run that dies, or an outcome
+that couldn't be written leaves a block an unblock still takes off there; one no
+listing says this of was never sent, and an unblock of it calls nobody.
+
+A network may take only so many calls a turn to say what it can have on a list
+(ClickAdilla's spots, forty): those it wasn't asked of are neither sent nor
+refused, and go again at the next turn of the sync.
+
+Where calls are counted, a source's campaigns come up each in its turn. A block
+goes to those whose turn it is and stays `pending`, or `removing`, for the
+others: a listing's `request_version` says which request of the block its
+campaign answered, so none is sent the same twice and a refusal isn't asked for
+again. A network slow, down, busy or asked too often leaves the block waiting for
+the campaign's next turn, its listing saying it may be on the list. The batch's
+line of the log is about the campaigns called, and says when others are still to
+come; and it isn't `ok` when the network's answer leaves out something it was sent
+with again, which it names. A list that can't be read, or a campaign the network
+doesn't know, is never written: the block says why there and is done with it.
 
 ## Adding a network
 

@@ -41,6 +41,11 @@ it('counts an unfilled placeholder, a non-string, an overlong value and a price 
     expect([$click->clickId, $click->campaign, $click->site, $click->zone, $click->cost])->toBe([null, null, null, null, null]);
 });
 
+it('reads a price written with a comma in place of its point', function () {
+    expect(ClickParameters::parse(['cost' => '0,003'], CAPTURE_LINK_PARAMS)->cost)->toBe('0.003')
+        ->and(ClickParameters::parse(['cost' => '1,000.5'], CAPTURE_LINK_PARAMS)->cost)->toBeNull();
+});
+
 it('takes a banner\'s creative from rg_cr', function () {
     expect(ClickParameters::parse(['rg_src' => 'banner', 'rg_cr' => 'main'], [])->creative)->toBe('main');
 });

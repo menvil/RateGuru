@@ -153,7 +153,7 @@
                             </span>
                             <span role="cell" class="rg-admin-traffic__perf-label">
                                 <span>Blocked · {{ $row['blocked'] }}</span>
-                                <span class="rg-admin-traffic__note">{{ $row['whitelist'] !== null ? 'Whitelist '.$row['whitelist'] : 'No whitelist' }}</span>
+                                <span class="rg-admin-traffic__note">{{ $row['marked'] > 0 ? $row['marked'].' marked · ' : '' }}{{ $row['whitelist'] !== null ? 'Whitelist '.$row['whitelist'] : 'No whitelist' }}</span>
                             </span>
                             <span role="cell" class="rg-admin-traffic__fig"><strong>{{ number_format($f->visits) }}</strong></span>
                             <span role="cell" class="rg-admin-traffic__fig"><strong>{{ $money($f->spend) }}</strong></span>

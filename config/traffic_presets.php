@@ -264,7 +264,7 @@ return [
             'link_key' => 'bdv',
             'formats' => ['Popunder', 'Direct', 'Push', 'Native'],
             'connector' => 'bidvertiser',
-            'network_api' => 'statistics by campaign',
+            'network_api' => 'statistics and source blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
@@ -291,7 +291,7 @@ return [
             'link_key' => 'adilla',
             'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video', 'Tab-direct link', 'Interstitial'],
             'connector' => 'clickadilla',
-            'network_api' => 'statistics by site',
+            'network_api' => 'statistics and spots to block',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
@@ -676,7 +676,7 @@ return [
             'link_key' => 'onclicka',
             'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video', 'Tab-direct link', 'Interstitial', 'Telegram Mini Apps'],
             'connector' => 'onclicka',
-            'network_api' => 'statistics by site',
+            'network_api' => 'statistics and spots to block',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
@@ -972,6 +972,36 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'The tokens of its links and its postback address, which TrafficHaus publishes nowhere: ask your account manager. Without a campaign token, end each campaign’s own link with &campaign= and its ID, since spend is read only for campaigns a click has named. Its API says what a campaign cost a day, never a site or a zone: the day is shared out evenly among the campaign’s clicks, so every site of a campaign shows the same cost per click. TrafficHaus holds landing pages to the US 2257 records law: ask what it wants of a site with users’ photos before you pay.',
+            'custom' => false,
+        ],
+
+        'traffichunt' => [
+            'name' => 'TrafficHunt',
+            'link_key' => 'hunt',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Banner', 'Native'],
+            'connector' => 'traffichunt',
+            'network_api' => 'statistics and ad spaces to exclude',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            // Not said of a report: the zone its panel has a campaign's hours in.
+            'reporting_timezone' => 'UTC',
+            // [cpc] is the price of a click, and on a popunder of the one impression that brought the visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[txn_id]', 'note' => 'Needed for postbacks'],
+                // Documented on TrafficHunt's site and left out of its panel's list of tokens: one it doesn't fill in counts as none.
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[camp_id]', 'note' => 'Needed for spend: if clicks come without it, type the campaign’s ID in its place'],
+                ['kind' => 'site', 'label' => 'Ad space ID', 'param' => 'site', 'token' => '[source_id]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[cpc]', 'note' => 'Popunders, and campaigns paid by the click'],
+            ],
+            'postback' => [
+                // The panel shows it with http://; the same address answers over https. What it answers isn't published.
+                'url_template' => 'https://ads.traffichunt.com/adx-dir-d/servlet/WebF_AdManager.AdActionManager?nid=…&txn_id={click_id}&dp={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account’s number in the postback address, in place of …: TrafficHunt shows the whole address on its Conversion Pixel page, the number after nid=. [camp_id] brings the campaign by TrafficHunt’s own site, though its panel’s list of tokens leaves it out: after the first clicks, look at one with Check a link, and only if no campaign shows, type each campaign’s ID into its own link in place of [camp_id], since spend is read only for campaigns a click has named. TrafficHunt adds up the values of all the postbacks of one click. With a second postback rule, tell them apart: add &conversion_type=registration to one address, and confirm, sale or custom in its place to the others. Its API answers only the addresses it was told of: before you connect it, ask your account manager to add this server’s IP address to the whitelist.',
             'custom' => false,
         ],
 
@@ -1281,7 +1311,7 @@ return [
         ],
         'bidvertiser' => [
             'name' => 'BidVertiser API',
-            'promise' => ':site only reads statistics and campaigns; it never changes bids, budgets or the sources a campaign blocks.',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks, once an hour at most; it never changes bids or budgets.',
             'verified' => false,
             'credentials' => [
                 ['key' => 'api_key', 'label' => 'API key', 'help' => 'BidVertiser → Manage Account → API'],
@@ -1291,13 +1321,15 @@ return [
             // One report of a type an hour, so one day a turn, and never two within the hour.
             'sync_every_minutes' => 65,
             'days_a_turn' => 1,
+            // "Limited to 1 call per hour per campaign", and a minute for the clocks.
+            'block_lists_every_minutes' => 61,
         ],
         'clickadilla' => [
             'name' => 'ClickAdilla API',
-            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'promise' => ':site only reads statistics and campaigns and, once you allow it, sets the spots a campaign blocks; it never changes bids or budgets.',
             'verified' => false,
             'credentials' => [
-                ['key' => 'api_token', 'label' => 'API token', 'help' => 'ClickAdilla → API in the menu → Create API key. Read-only access is enough. It is not the token of the postback address.'],
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'ClickAdilla → API in the menu → Create API key. Read-only access is enough to read; to block spots too, give it full access. It is not the token of the postback address.'],
             ],
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.
@@ -1444,10 +1476,10 @@ return [
         ],
         'onclicka' => [
             'name' => 'Onclicka API',
-            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'promise' => ':site only reads statistics and campaigns and, once you allow it, sets the spots a campaign blocks; it never changes bids or budgets.',
             'verified' => false,
             'credentials' => [
-                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Onclicka → API in the menu → Create API key. Read-only access is enough. It is not the token of the postback address.'],
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Onclicka → API in the menu → Create API key. Read-only access is enough to read; to block spots too, give it full access. It is not the token of the postback address.'],
             ],
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.
@@ -1549,6 +1581,19 @@ return [
             'reports_in' => 'America/Los_Angeles',
             // A call for each campaign's day.
             'sync_every_minutes' => 60,
+        ],
+        'traffichunt' => [
+            'name' => 'TrafficHunt API',
+            'promise' => ':site only reads statistics and campaigns and edits the ad spaces a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'login', 'label' => 'Login', 'help' => 'The one you sign in to adv.traffichunt.com with. Ask your account manager first to add this server’s IP address (IPv4, and IPv6 if it has one) to TrafficHunt’s whitelist: its API answers no other.'],
+                ['key' => 'password', 'label' => 'Password', 'help' => 'The account’s own, since TrafficHunt has no key for its API. Only its MD5 is kept, encrypted, but that opens the whole account as the password does: give the account a long password you use nowhere else.'],
+            ],
+            // Not documented: the zone its panel has a campaign's hours in.
+            'reports_in' => 'UTC',
+            // A call for each campaign, whose limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'trafficjunky' => [
             'name' => 'TrafficJunky API',
