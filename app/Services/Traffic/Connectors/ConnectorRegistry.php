@@ -51,6 +51,14 @@ final class ConnectorRegistry
             TrafficConnector::Galaksion => app(GalaksionConnector::class),
             TrafficConnector::PropellerAds => app(PropellerAdsConnector::class),
             TrafficConnector::Adcash => app(AdcashConnector::class),
+            TrafficConnector::ClickAdilla => new ClickAdillaConnector('https://core.clickadilla.com/api/v1'),
+            TrafficConnector::Onclicka => new ClickAdillaConnector('https://core.onclicka.com/api/v1'),
+            TrafficConnector::TwinRed => app(TwinRedConnector::class),
+            TrafficConnector::AdsCompass => app(AdsCompassConnector::class),
+            TrafficConnector::Clickaine => app(ClickaineConnector::class),
+            // The version is the one each network's own help of the API is written for.
+            TrafficConnector::Yeesshh => new AdKernelConnector($connector, 'https://login.yeesshh.com/advertiser', version: 6),
+            TrafficConnector::EZmob => new AdKernelConnector($connector, 'https://adk.ezmob.com/advertiser', version: 4),
         };
     }
 
