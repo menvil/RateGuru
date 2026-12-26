@@ -347,24 +347,32 @@ it('draws the open list again though the first try failed', function () {
     $older->forceFill(['created_at' => now()->subHour()])->save();
     $this->member->notify(new NoticeWhileThePageIsOpen('The newer one'));
     $page = openPageWithBell(route('feed'), unread: 2);
+    // Watched from before the list is first drawn: a drawing already on its way when the notice is read is lost too, or
+    // it would show the reading and leave nothing to draw again.
+    $page->script(<<<'JS'
+        () => {
+            const send = window.fetch;
+            window.fetch = async (address, ...rest) => {
+                const answer = await send(address, ...rest);
+                const asked = String(rest[0]?.body);
+                if (window.loses && asked.includes('notification-bell')) {
+                    // The last one lost is the first the reading brought about: it says the number of now.
+                    window.loses = ! asked.includes('"updates":{"unread":1}');
+                    throw new TypeError('Failed to fetch');
+                }
+
+                return answer;
+            };
+        }
+        JS);
     $unread = "[...document.querySelectorAll('[data-testid=\"notifications-dropdown\"] *')].filter((element) => element.hasAttribute('wire:click.prevent')).length";
     $page->click('[data-testid="notification-bell"] > button');
     waitForScript($page, $unread, 2);
 
-    $page->script("() => {
-        const send = window.fetch;
-        window.fetch = (address, ...rest) => {
-            if (window.lostOnce || ! String(rest[0]?.body).includes('notification-bell')) {
-                return send(address, ...rest);
-            }
-            window.lostOnce = true;
-
-            return Promise.reject(new TypeError('Failed to fetch'));
-        };
-    }");
-    // Read elsewhere: another number, and the newest one is the same.
+    $page->script('window.loses = true');
+    // Read elsewhere.
     $older->markAsRead();
-    waitForScript($page, 'window.lostOnce === true');
+    waitForScript($page, 'window.loses === false');
     waitForScript($page, $unread, 1);
 });
 
