@@ -197,6 +197,8 @@ spend has matched the network's own panel.
 | Galaksion | zone | name, format, countries, devices, bid, budget | zones |
 | PropellerAds | zone | name, countries, bid, budget | zones |
 | Adcash | zone | name, format, countries | zones |
+| ClickAdilla, Onclicka | site | name, format, bid, budget | nothing |
+| TwinRed | site | name, format, bid, budget | nothing |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -396,6 +398,24 @@ everywhere. What else to know of each:
   `[zone]` in its place no spend would find its clicks. Blocked zones go into a
   zone list Adcash makes by itself, "Client API…": leave it to RateGuru. A zone
   excluded in one country alone doesn't show as blocked here.
+- **ClickAdilla, Onclicka** — two brands of one platform, each with an account,
+  an API token and a postback token of its own. A read-only API token is enough.
+  Block a bad site in the panel: Statistics → Sites, choose the campaign, tick the
+  sites, **Add to black list**; spots, zones here, the same way under Spots. That
+  Onclicka's API works as ClickAdilla's does is likely, not certain: if Connect
+  says the network answered in a way RateGuru doesn't understand, tell the
+  developers. ClickAdilla lets only visitors confirmed as adults see explicit
+  content; Onclicka calls its traffic mainstream on one page and sells an adult
+  network's sites on another. Get the manager's word on the site before you pay
+  in.
+- **TwinRed** — to connect it takes the client ID and secret of an API key and the
+  number of your advertiser account. Its secret is shown once. Make a tracker for
+  each postback, under Manage Trackers, and enter its number as the postback's
+  goal ID. A click carries no price: a day is shared out evenly among the clicks
+  of a site, and without the API you type the spend in. Block a bad site in the
+  panel, a campaign's or the account's Traffic Sources. It may ask for the US
+  records of performers' ages (2257): ask what that means for members' photos
+  before you pay in.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

@@ -1147,6 +1147,50 @@ each campaign — with 3 more for older days, 20 more when the block lists are r
 and one for each hundred rows a day has beyond the first. A token takes 60 calls a
 minute: they are 1.1 seconds apart, and it is asked every 15 minutes.
 
+### ClickAdilla and Onclicka
+
+One software under two brands: both panels load the same script, and Onclicka's
+API host is an alias of ClickAdilla's servers. The API file (`docs/api.json`) is
+shown in the panel to those signed in and names ClickAdilla's address alone, so
+that Onclicka's answers the same is inferred, which its first key settles.
+`ClickAdillaConnector` serves both; the registry gives each its address.
+
+Statistics take one breakdown a call: a call for a day's campaigns, then one for
+the sites of each that cost something. The report calls a site by its domain, and
+`[DOMAIN]` in the link is the domain of the page that sent the click: the two are
+taken to be written alike, which the first compared day shows. `[SPOT_ID]`, the
+place on the site, is a visit's zone, and no figure goes by it.
+
+Nothing is blocked. `POST /campaigns/{id}/targets/spot` takes a list of spots and
+whether they are allowed or blocked; whether it adds to the list there is or
+replaces it isn't said, and no answer shows that list or that a campaign has one
+to allow. The file has a spot under two numbers (`id`, `tds_id`) without saying
+which one a link brings, and no call for sites.
+
+No limit on calls is published. For twenty campaigns that all cost something a
+turn is 44 calls, 107 with three older days to read, a second apart; it is asked
+every 15 minutes.
+
+### TwinRed
+
+Its API file, too, is shown to those signed in (`control.twinred.com/docs/api`).
+The report takes several dimensions at once and tells no total, so a day is two
+calls: by campaign and site, and by campaign alone to hold the sites to.
+
+It has four words for where a click came from: `source_id`, `source`,
+`source_site` and `domain`; the link has `{source}`, `{sourceName}`,
+`{sourceSite}` and `{domain}`. Whether `{source}` brings the first or the second
+isn't said — the first, going by how both name a campaign. So a site is
+`source_site`, which only `{sourceSite}` can bring, and `{source}` is a visit's
+zone, with no figure of its own. The API has nothing of the sites a campaign
+allows or blocks, so none is blocked.
+
+`{cost}` is explained in TwinRed's panel alone, so the link leaves it out: a
+site's spend is shared out evenly over its visits. The days are taken for UTC
+ones, as its panel's reports are. For twenty campaigns a turn is 5 calls, 11 with
+three older days to read, and one for a new session every hour, half a second
+apart; it is asked every 10 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,

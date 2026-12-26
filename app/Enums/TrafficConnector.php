@@ -40,6 +40,9 @@ enum TrafficConnector: string
     case Galaksion = 'galaksion';
     case PropellerAds = 'propellerads';
     case Adcash = 'adcash';
+    case ClickAdilla = 'clickadilla';
+    case Onclicka = 'onclicka';
+    case TwinRed = 'twinred';
 
     public function label(): string
     {
@@ -75,6 +78,9 @@ enum TrafficConnector: string
             self::Galaksion => 'Galaksion',
             self::PropellerAds => 'PropellerAds',
             self::Adcash => 'Adcash',
+            self::ClickAdilla => 'ClickAdilla',
+            self::Onclicka => 'Onclicka',
+            self::TwinRed => 'TwinRed',
         };
     }
 }

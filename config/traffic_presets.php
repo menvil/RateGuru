@@ -259,6 +259,36 @@ return [
             'custom' => false,
         ],
 
+        'clickadilla' => [
+            'name' => 'ClickAdilla',
+            'link_key' => 'adilla',
+            'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video', 'Tab-direct link', 'Interstitial'],
+            'connector' => 'clickadilla',
+            'network_api' => 'statistics by site',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // [PRICE] is for a thousand impressions, as popunders are sold, and for one click on a CPC campaign.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[CLICK_ID]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[CAMPAIGN_ID]', 'note' => ''],
+                // The site's domain: its statistics name a site by nothing else.
+                ['kind' => 'site', 'label' => 'Site', 'param' => 'site', 'token' => '[DOMAIN]', 'note' => 'Its domain'],
+                ['kind' => 'zone', 'label' => 'Spot ID', 'param' => 'zone', 'token' => '[SPOT_ID]', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '[POPUNDER_CREATIVE_ID]', 'note' => 'Popunders only: other formats have a token of their own'],
+                ['kind' => 'cost', 'label' => 'Bid', 'param' => 'cost', 'token' => '[PRICE]', 'note' => 'Your price for 1,000 impressions; on a CPC campaign, for one click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://tracking.clickadilla.com/in/postbacks/?token=…&campaign_id={param:campaign}&click_id={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your token in the postback address, in place of …: Tracking → Conversion tracking in ClickAdilla shows the whole address. The API token is another one. ClickAdilla tells several steps of a campaign apart by a number: with a second postback rule, add &conversion_id=1 to the address of the first and &conversion_id=2 to the second’s. Its rules let only visitors confirmed as adults see explicit content: ask your manager about a site with nudity before you pay.',
+            'custom' => false,
+        ],
+
         'clickadu' => [
             'name' => 'Clickadu',
             'link_key' => 'cadu',
@@ -553,6 +583,37 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'A goal ID for each postback, from the Goals tab in MyBid (set the goal’s value type to Dynamic so it takes the worth), and an API key. Take the longest life for the key, 6 months: with a shorter one MyBid stops answering before the site warns you.',
+            'custom' => false,
+        ],
+
+        'onclicka' => [
+            'name' => 'Onclicka',
+            'link_key' => 'onclicka',
+            'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video', 'Tab-direct link', 'Interstitial', 'Telegram Mini Apps'],
+            'connector' => 'onclicka',
+            'network_api' => 'statistics by site',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // [PRICE] is for a thousand impressions, as popunders are sold, and for one click on a CPC campaign.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[CLICK_ID]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[CAMPAIGN_ID]', 'note' => ''],
+                // The site's domain: its statistics name a site by nothing else.
+                ['kind' => 'site', 'label' => 'Site', 'param' => 'site', 'token' => '[DOMAIN]', 'note' => 'Its domain'],
+                // Left out of Onclicka's own list of tokens, but trackers' templates for it have it, as ClickAdilla's list does.
+                ['kind' => 'zone', 'label' => 'Spot ID', 'param' => 'zone', 'token' => '[SPOT_ID]', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '[POPUNDER_CREATIVE_ID]', 'note' => 'Popunders only: other formats have a token of their own'],
+                ['kind' => 'cost', 'label' => 'Bid', 'param' => 'cost', 'token' => '[PRICE]', 'note' => 'Your price for 1,000 impressions; on a CPC campaign, for one click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://tracking.onclicka.com/in/postbacks/?token=…&campaign_id={param:campaign}&click_id={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your token in the postback address, in place of …: Tracking → Conversion tracking in Onclicka shows the whole address, which should start like the one filled in here. The API token is another one. Onclicka tells several steps of a campaign apart by a number: with a second postback rule, add &conversion_id=1 to the address of the first and &conversion_id=2 to the second’s. It calls its traffic mainstream on one page and sells the sites of an adult network on another: get your manager’s word on an adult site in writing before you pay.',
             'custom' => false,
         ],
 
@@ -915,6 +976,37 @@ return [
             'custom' => false,
         ],
 
+        'twinred' => [
+            'name' => 'TwinRed',
+            'link_key' => 'twinred',
+            'formats' => ['Popunder', 'Interstitial', 'Banner', 'Pre-roll', 'Outstream video', 'Video slider'],
+            'connector' => 'twinred',
+            'network_api' => 'statistics by site',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            // Not published: the zone its panel shows reports in.
+            'reporting_timezone' => 'UTC',
+            // Sold by the thousand impressions, on some formats by the click. What {cost} brings TwinRed says only in its panel: no click brings a price.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{transactionId}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignId}', 'note' => ''],
+                // The statistics' `source_site`, by its name; whether {source} is their `source_id` or their `source` TwinRed doesn't say.
+                ['kind' => 'site', 'label' => 'Source site', 'param' => 'site', 'token' => '{sourceSite}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Source', 'param' => 'zone', 'token' => '{source}', 'note' => 'Spend comes by source site, never by this'],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{creativeId}', 'note' => ''],
+            ],
+            'postback' => [
+                // The number of a tracker, one for each event, is part of the address.
+                'url_template' => 'https://ad.twinrdengine.com/conversion/{goal_code}?id={click_id}&cv={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'A tracker for each postback, its number as the goal ID: make it under Manage Trackers in TwinRed with “Allow dynamic conversion value” ticked, or the value is ignored; the number stands after /conversion/ in its postback URL. And an API key. A click brings no price, so without the API type the spend in. TwinRed may ask for the US records of performers’ ages (2257): ask what that means for users’ photos before you pay.',
+            'custom' => false,
+        ],
+
         'youtarget' => [
             'name' => 'Youtarget',
             'link_key' => 'youtarget',
@@ -1073,6 +1165,17 @@ return [
             'sync_every_minutes' => 65,
             'days_a_turn' => 1,
         ],
+        'clickadilla' => [
+            'name' => 'ClickAdilla API',
+            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'ClickAdilla → API in the menu → Create API key. Read-only access is enough. It is not the token of the postback address.'],
+            ],
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
+        ],
         'clickadu' => [
             'name' => 'Clickadu API',
             'promise' => ':site only reads statistics and campaigns and edits the zones a campaign blocks; it never changes bids or budgets.',
@@ -1187,6 +1290,17 @@ return [
             'sync_every_minutes' => 15,
             // Six months of thirty days, the longest a key can be given; one is the shortest.
             'key_lives_days' => 180,
+        ],
+        'onclicka' => [
+            'name' => 'Onclicka API',
+            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Onclicka → API in the menu → Create API key. Read-only access is enough. It is not the token of the postback address.'],
+            ],
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'popads' => [
             'name' => 'PopAds API',
@@ -1318,6 +1432,20 @@ return [
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.
             'sync_every_minutes' => 15,
+        ],
+        'twinred' => [
+            'name' => 'TwinRed API',
+            'promise' => ':site only reads statistics and campaigns; it changes nothing there.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'client_id', 'label' => 'Client ID', 'help' => 'TwinRed → your profile menu → Manage API Keys (control.twinred.com/apikeys) → Generate new API key'],
+                ['key' => 'client_secret', 'label' => 'Client secret', 'help' => 'Shown once, when the key is made'],
+                ['key' => 'advertiser_id', 'label' => 'Advertiser ID', 'help' => 'The number of your advertiser account. If the panel doesn’t show it, ask your account manager.'],
+            ],
+            // Not documented: the zone its panel shows reports in.
+            'reports_in' => 'UTC',
+            // Two reports a day read, one list of campaigns; its limit isn't published.
+            'sync_every_minutes' => 10,
         ],
         'youtarget' => [
             'name' => 'Youtarget API',

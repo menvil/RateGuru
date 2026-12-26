@@ -51,6 +51,9 @@ final class ConnectorRegistry
             TrafficConnector::Galaksion => app(GalaksionConnector::class),
             TrafficConnector::PropellerAds => app(PropellerAdsConnector::class),
             TrafficConnector::Adcash => app(AdcashConnector::class),
+            TrafficConnector::ClickAdilla => new ClickAdillaConnector('https://core.clickadilla.com/api/v1'),
+            TrafficConnector::Onclicka => new ClickAdillaConnector('https://core.onclicka.com/api/v1'),
+            TrafficConnector::TwinRed => app(TwinRedConnector::class),
         };
     }
 
