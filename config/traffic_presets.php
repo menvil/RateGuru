@@ -169,6 +169,33 @@ return [
             'custom' => false,
         ],
 
+        'adscompass' => [
+            'name' => 'AdsCompass',
+            'link_key' => 'adsc',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Native', 'Banner', 'Video', 'Telegram Mini Apps'],
+            'connector' => 'adscompass',
+            'network_api' => 'statistics and source blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{CLICK_ID}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{CAMPAIGN_ID}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Source ID', 'param' => 'site', 'token' => '{SOURCE_ID}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{CREATIVE_ID}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{PRICE}', 'note' => 'Of the click on popunder and push, of the impression on the rest'],
+            ],
+            'postback' => [
+                'url_template' => 'https://clickco.net/sst?clickid={click_id}&price={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing, if the postback address on the Tracker page in AdsCompass, ready to copy there, is at clickco.net too: the panel fills its domain in, so take the one it shows. AdsCompass takes adult offers “with limits on how explicit the creative can be”, while its terms let it refuse pornography: ask your manager about a site with nudity before you pay.',
+            'custom' => false,
+        ],
+
         'adsterra' => [
             'name' => 'Adsterra',
             'link_key' => 'adst',
@@ -1131,6 +1158,18 @@ return [
                 ['key' => 'api_token', 'label' => 'API token', 'help' => 'AdOperator → Account → API. It is shown once, and stops working when you make another or reset the account’s password.'],
             ],
             'reports_in' => 'UTC',
+            'sync_every_minutes' => 15,
+        ],
+        'adscompass' => [
+            'name' => 'AdsCompass API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks, in a list it makes for each; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'AdsCompass → Settings → API keys → Create key, with a name and your account’s password. It is shown once.'],
+            ],
+            // Not documented: the panel counts its days so.
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
             'sync_every_minutes' => 15,
         ],
         'adsterra' => [

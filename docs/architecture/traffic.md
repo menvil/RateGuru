@@ -1191,6 +1191,53 @@ ones, as its panel's reports are. For twenty campaigns a turn is 5 calls, 11 wit
 three older days to read, and one for a new session every hour, half a second
 apart; it is asked every 10 minutes.
 
+### AdsCompass
+
+Its API file ("ADMY API v3", after the panel's maker) opens in the panel once
+signed in, and says little of what it names. The rest is from the script of the
+panel's own page (`https://platform.adscompass.com`), which shows the same
+fields: `balance` in a report is the spending and `price` the revenue of the
+conversions, which taken for the cost would look right enough; the kinds of
+lists; the numbers of formats, devices and ways of paying; the link's tokens, in
+the form of a creative. The postback's domain is filled in by the panel;
+`clickco.net` is the one a tracker's guide names
+(`https://cpvlab.pro/docs/integrations/adscompass-integration.html`).
+
+A day is a report of every campaign of the account, held to its own total, then
+one by source, a site here, for each campaign that cost something. A day is asked
+for as a start and an end the same. The file names no time zone of a report: the
+panel counts and writes its days in UTC, and so they are taken.
+
+What a campaign blocks is in lists it has, "optimization lists", each of them a
+text of a source a line written whole, and "smart" ones, which take and drop
+single sources. One setting, `optlist_source_id_type`, says whether all of them
+are to allow, which leaves the campaign alone (`Unsupported`), or to block; that
+it goes for the smart ones too is how the panel has it, with one switch over
+both. No call says which campaigns have a list. RateGuru reads them all and adds
+to a smart one of its own for each campaign ("tits.guru: blocked in campaign
+123"), made with its first block and never cleared by itself (`period_clean` 0, a
+smart list's other values being the days it is cleared after). It is given to the
+campaign by an edit of the fields that differ alone: the panel changes a price
+that way, so what isn't sent stays as it was. A source unblocked comes off
+whichever list holds it, a shared one for all its campaigns; the last one of a
+list written whole may be refused, and stays blocked. A list of its own taken
+from the campaign in the panel isn't put back: the next block makes another. A
+list made just before a call failed is left behind, with no campaign.
+
+The panel has a setting to send a campaign's creatives back to moderation when
+its filters change. Whether it is on, whose it is to switch, and whether a list
+given to a campaign counts for such a change is for a real account to show; that
+a source put on a list the campaign has already doesn't is only likely. The one
+edit a campaign gets is its own list, with its first block; every later one is on
+the list. A list of that name the campaign has already is taken for its own, so
+one made in the panel before the campaign starts spares it the edit.
+
+A POST reads there and a PUT changes; `PUT /campaigns/{id}/balance/…`, which
+moves money, is never called. Neither how a refusal looks nor the limit on calls
+is documented. For twenty campaigns that all cost something a turn is 43 calls,
+106 with three older days to read and 40 more when the block lists are, half a
+second apart, every 15 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,

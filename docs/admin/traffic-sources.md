@@ -199,6 +199,7 @@ spend has matched the network's own panel.
 | Adcash | zone | name, format, countries | zones |
 | ClickAdilla, Onclicka | site | name, format, bid, budget | nothing |
 | TwinRed | site | name, format, bid, budget | nothing |
+| AdsCompass | site | name, format, countries, devices, bid, budget | sites |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -416,6 +417,26 @@ everywhere. What else to know of each:
   panel, a campaign's or the account's Traffic Sources. It may ask for the US
   records of performers' ages (2257): ask what that means for members' photos
   before you pay in.
+- **AdsCompass** — its sources are sites here. With a campaign's first block
+  RateGuru makes a smart optimization list for it, named with the site's name
+  and the campaign's number, and gives it to the campaign beside the lists it
+  has: leave it there, and give it to no other campaign, which would block all
+  it holds. That changes the campaign, once, and may send its creatives back to
+  moderation: look at their state in the panel after a campaign's first block;
+  later blocks change the list alone. To spare a campaign that, make the list in
+  the panel before you start it: a smart one, named exactly so — "tits.guru:
+  blocked in campaign 12345", with your site's name and the campaign's number —
+  and cleared after 0 days, and choose it in the campaign as one to exclude.
+  **Unblock** takes a source off every list the campaign blocks by, one shared
+  with other campaigns included; the last source of a plain optimization list
+  may stay **Blocked · unblock failed** until you take the list off the campaign
+  in the panel. A CPA Goal rule of yours may put back on its list a source you
+  unblock here. A campaign whose lists are to allow is left as it is. Its days
+  are taken for UTC ones, as its panel counts them: compare the first closed day
+  with it. Take the postback address from the Tracker page of its panel, which
+  shows it ready to copy. It takes adult offers with limits on how explicit they
+  are, and its terms let it refuse pornography: get its manager's word before
+  you pay in.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

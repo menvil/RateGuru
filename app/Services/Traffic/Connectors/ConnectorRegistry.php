@@ -54,6 +54,7 @@ final class ConnectorRegistry
             TrafficConnector::ClickAdilla => new ClickAdillaConnector('https://core.clickadilla.com/api/v1'),
             TrafficConnector::Onclicka => new ClickAdillaConnector('https://core.onclicka.com/api/v1'),
             TrafficConnector::TwinRed => app(TwinRedConnector::class),
+            TrafficConnector::AdsCompass => app(AdsCompassConnector::class),
         };
     }
 
