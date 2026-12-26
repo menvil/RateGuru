@@ -810,7 +810,7 @@ trait EditsStudioPlan
      * the card's, kept on the server for this attempt
      * (StudioPlanTextSuggestionsCard::REPLACES_SESSION), never taken from the
      * browser — or, for the post written again in a language just chosen
-     * (StudioPlanTextSuggestionsCard::REWRITE_SESSION), when nobody changed
+     * (StudioPlanTextSuggestionsCard::rewritingFor()), when nobody changed
      * the discussion since its thread was taken in
      * (StudioPlanThreadQuery::untouched()); one changed is left as it is,
      * with Write the thread in its language, which asks first. Nothing goes on
