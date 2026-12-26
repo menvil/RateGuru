@@ -350,7 +350,10 @@ it('ticks sites across pages and blocks them by hand, then unblocks them from Bl
         ->call('selectMatching')
         ->assertSee('27 selected')
         ->call('blockSelected')
-        ->assertSet('selected', []);
+        // Only marked, they stay ticked: their IDs are still to be copied.
+        ->assertCount('selected', 27)
+        ->assertDispatched('rg-admin-toast', message: '27 only marked here: add them to the network’s list by hand — they are still ticked for Copy IDs.')
+        ->call('clearSelection');
 
     expect(TrafficBlock::query()->where('source_id', $this->source->id)->where('level', TrafficBlockLevel::Site)->count())->toBe(27);
 
@@ -609,6 +612,34 @@ it('says before Block is pressed how many of the ticked go through each network�
     expect(collect($page->call('load')->viewData('list')['rows'])->firstWhere('ref', '3')['flag'])->toMatchArray(['label' => 'Marked · still sending', 'tone' => 'danger']);
 });
 
+it('keeps ticked for Copy IDs what Block only marked, and offers to mark none of it again', function () {
+    $this->source->forceFill(['connector' => TrafficConnector::PopAds])->save();
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
+    $juicy = TrafficSource::factory()->create(['name' => 'JuicyAds', 'connector' => TrafficConnector::JuicyAds]);
+
+    foreach ([[$this->source, '1'], [$juicy, '2'], [$juicy, '3'], [$juicy, '4']] as [$source, $site]) {
+        siteClicks($source, $site, 1, 1);
+    }
+
+    $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site'])->test(TrafficSourcesPage::class)->call('load')
+        ->set('selected', [$this->source->id.':site:1', $juicy->id.':site:2', $juicy->id.':site:3'])
+        ->call('blockSelected')
+        ->assertDispatched('rg-admin-toast', message: '1 queued for the network. 2 only marked here: add them to the network’s list by hand — they are still ticked for Copy IDs.')
+        ->assertSet('selected', [$juicy->id.':site:2', $juicy->id.':site:3'])
+        ->assertSee('2 marked already: Copy IDs for the JuicyAds panel')
+        ->assertDontSee('only marked here')
+        ->assertDontSeeHtml('wire:click="blockSelected"');
+
+    expect($page->viewData('list')['copyIds'])->toBe("2\n3");
+
+    // One more ticked beside them: Block is for that one alone.
+    $page->call('toggleSelected', $juicy->id.':site:4')
+        ->assertSee('1 is only marked here: block it in the JuicyAds panel · 2 marked already: Copy IDs for the JuicyAds panel')
+        ->assertSeeHtmlInOrder(['wire:click="blockSelected"', 'Block 1']);
+    // And a marked one can be unticked.
+    $page->call('toggleSelected', $juicy->id.':site:2')->assertSet('selected', [$juicy->id.':site:3', $juicy->id.':site:4']);
+});
+
 it('says by when a block waiting for a campaign’s hour goes', function () {
     $this->source->forceFill(['connector' => TrafficConnector::BidVertiser])->save();
     TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'connector' => TrafficConnector::BidVertiser]);
@@ -623,10 +654,26 @@ it('says by when a block waiting for a campaign’s hour goes', function () {
     $new->forceFill(['status' => 'archived'])->save();
     expect($tip())->toEndWith('so by 12:42 at the latest');
 
+    // Let back in, a site comes off the ended campaign's list too, which has to be read first.
+    TrafficVisit::factory()->create(['source_id' => $this->source->id, 'site_ref' => 'abc2', 'arrived_at' => '2026-11-16 10:00:00', 'network_day' => '2026-11-16']);
+    $going = TrafficBlock::factory()->create(['source_id' => $this->source->id, 'level' => TrafficBlockLevel::Site, 'ref' => 'abc2', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Removing]);
+    TrafficBlockListing::factory()->create(['block_id' => $going->id, 'campaign_id' => $new->id, 'listed' => true]);
+    $tips = collect(Livewire::withQueryParams(['view' => 'sites', 'seg' => 'blocked'])->test(TrafficSourcesPage::class)->call('load')->viewData('list')['rows'])->mapWithKeys(fn (array $row): array => [$row['ref'] => $row['flag']['tip']]);
+
+    expect($tips['abc1'])->toEndWith('so by 12:42 at the latest')->and($tips['abc2'])->toEndWith('so by 13:02 at the latest');
+    $going->delete();
+
     Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $this->source->id])->test(TrafficSourcesPage::class)
         ->assertSeeHtmlInOrder(['data-testid="traffic-source-lists-in-turns"', 'a block or an unblock is there within about two hours. What waits now goes by 12:42 at the latest. What is put on that list in the BidVertiser panel in those two hours can be lost'])
-        ->assertSee('A block reaches the network within about two hours.')
+        ->assertSee('With the API connected, a block reaches the network within about two hours;')
         ->assertDontSee('traffic-source-replaces-lists');
+
+    // Said before there is a connection, too: it is the network's way.
+    TrafficApiConnection::query()->delete();
+    Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $this->source->id])->test(TrafficSourcesPage::class)
+        ->assertSee('With the API connected, a block reaches the network within about two hours;')
+        ->assertDontSee('within a minute')
+        ->assertDontSee('traffic-source-lists-in-turns');
 });
 
 it('keeps every site Select all ticks, past two thousand, through a change of search, threshold or segment', function () {

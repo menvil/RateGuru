@@ -135,7 +135,7 @@ final class BidVertiserConnector implements ReadsBlockLists, ReadsCampaigns, Rea
     /** Its sources are codes of letters and figures: what couldn't stand in a list of them came with a click made up. */
     public function listable(ConnectorSession $session, TrafficBlockLevel $level, array $refs): array
     {
-        return array_values(array_filter($refs, self::isSource(...)));
+        return [array_values(array_filter($refs, self::isSource(...))), []];
     }
 
     public function replaceBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $refs): array

@@ -470,11 +470,12 @@ final class TrafficSourcesPage extends Page
         $this->selected = [];
     }
 
-    /** Blocks the sites and zones ticked: through each network's API where it can, else marked by hand. */
+    /** Blocks the sites and zones ticked: through each network's API where it can, else marked by hand — those stay ticked, for Copy IDs. */
     public function blockSelected(): void
     {
         $byHand = 0;
         $queued = 0;
+        $marked = [];
 
         foreach ($this->selectedRefs() as ['source' => $source, 'level' => $level, 'refs' => $refs]) {
             $viaApi = app(BlockTrafficRefsAction::class)->canBlockViaApi($source, $level);
@@ -488,12 +489,17 @@ final class TrafficSourcesPage extends Page
                 return;
             }
 
-            $viaApi ? $queued += $changed : $byHand += $changed;
-            $this->untick($source, $level, $refs);
+            if ($viaApi) {
+                $queued += $changed;
+                $this->untick($source, $level, $refs);
+            } else {
+                $byHand += $changed;
+                $marked = [...$marked, ...array_map(fn (string $ref): string => $source->id.':'.$level->value.':'.$ref, $refs)];
+            }
         }
 
-        $this->selected = [];
-        $this->toast(trim(($queued > 0 ? $queued.' queued for the network. ' : '').($byHand > 0 ? $byHand.' only marked here: add them to the network’s list — Copy IDs gives them to you.' : '')) ?: 'Nothing to block: those are blocked already.');
+        $this->selected = $marked;
+        $this->toast(trim(($queued > 0 ? $queued.' queued for the network. ' : '').($byHand > 0 ? $byHand.' only marked here: add them to the network’s list by hand — they are still ticked for Copy IDs.' : '')) ?: 'Nothing to block: those are blocked already.');
     }
 
     /** Unblocks the sites and zones ticked. */
@@ -807,6 +813,8 @@ final class TrafficSourcesPage extends Page
         }
 
         $this->secrets = [];
+        // Another account's lists take the administrator's word anew.
+        $this->replacesLists = $source->apiConnection()->first()->may_replace_block_lists ?? false;
         $this->toast('Connected. Spend and campaigns are read within a minute.');
     }
 

@@ -25,9 +25,12 @@ trait ReadsCampaignBlockLists
         $this->refuseOtherLevels($level);
         $lists = [];
         $named = [];
+        $called = [];
         $failure = null;
 
         foreach ($campaignIds as $id) {
+            $called[] = $id;
+
             // A campaign the network doesn't know, or one listing what to allow, has no list of what it blocks.
             try {
                 $list = $this->campaignBlockList($session, $id, $level);
@@ -54,7 +57,7 @@ trait ReadsCampaignBlockLists
             }
         }
 
-        return new BlockListsRead($lists, $failure, $named);
+        return new BlockListsRead($lists, $failure, $named, $called);
     }
 
     /** Whether a call failed because the network doesn't know the campaign — deleted there, a typo, a forged click. */

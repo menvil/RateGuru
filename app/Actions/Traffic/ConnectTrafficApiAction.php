@@ -61,12 +61,15 @@ final class ConnectTrafficApiAction
             $locked = $this->lockAdministrator($admin);
             $this->lockSource((int) $source->id);
             $connection = TrafficApiConnection::query()->where('source_id', $source->id)->first() ?? new TrafficApiConnection;
+            $label = mb_substr($account->label, 0, 120);
 
             $connection->forceFill([
                 'source_id' => $source->id,
                 'connector' => $source->connector,
                 'credentials' => $session->credentials(),
-                'account_label' => mb_substr($account->label, 0, 120),
+                'account_label' => $label,
+                // The administrator's word was for the lists of the account it was given for.
+                'may_replace_block_lists' => $connection->may_replace_block_lists === true && $connection->account_label === $label,
                 'status' => TrafficConnectionStatus::Connected,
                 'connected_at' => now(),
                 'next_sync_at' => now(),

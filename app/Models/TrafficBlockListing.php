@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\TrafficConnectorFailure;
 use Carbon\CarbonImmutable;
 use Database\Factories\TrafficBlockListingFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $campaign_id
  * @property bool $listed
  * @property string|null $error
+ * @property bool $maybe_listed whether a list sent whole went there with it and nothing says what came of that: kept apart from why it isn't known to be on the list, or that it is to be sent there again (ReplaceCampaignBlockListAction)
  * @property int|null $request_version which request of its block the campaign answered, on a network whose campaigns are called apart (ApplyTrafficBlocksAction)
  * @property CarbonImmutable $checked_at
  */
@@ -55,6 +57,7 @@ class TrafficBlockListing extends Model
             'block_id' => 'integer',
             'campaign_id' => 'integer',
             'listed' => 'boolean',
+            'maybe_listed' => 'boolean',
             'request_version' => 'integer',
             'checked_at' => 'immutable_datetime',
         ];
@@ -69,7 +72,27 @@ class TrafficBlockListing extends Model
      */
     public function mayBeListed(): bool
     {
-        return $this->listed || TrafficConnectorFailure::tryFrom((string) $this->error)?->passes() === true;
+        return $this->wasSent() || TrafficConnectorFailure::tryFrom((string) $this->error)?->passes() === true;
+    }
+
+    /** On the campaign's list, or sent there whole with nothing known of what came of it: what a list no call shows is known to hold. */
+    public function wasSent(): bool
+    {
+        return $this->listed || $this->maybe_listed;
+    }
+
+    /**
+     * Takes back the marks that have blocks sent to the campaigns they are
+     * missing from (PENDING). A listing that says no more goes; one of a
+     * campaign that may have been sent the block already is kept for that.
+     *
+     * @param  list<int>  $blockIds
+     */
+    public static function takeBackMarks(array $blockIds): void
+    {
+        $marks = fn (): Builder => self::query()->whereIn('block_id', $blockIds)->where('error', self::PENDING);
+        $marks()->where('maybe_listed', false)->delete();
+        $marks()->update(['error' => null]);
     }
 
     /** @return BelongsTo<TrafficBlock, $this> */

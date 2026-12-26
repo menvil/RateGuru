@@ -1372,6 +1372,13 @@ compared day shows. A row that names a feed and no ad space is the campaign's
 own. A SubID is reported on too, and blocked only by saving the campaign whole,
 which is never done: it isn't read.
 
+The link names the campaign with `[camp_id]`: TrafficHunt's site calls it "a
+unique identifier for your ad campaign"
+(`https://www.traffichunt.com/how-to-use-macros-for-optimizing-your-traffichunt-ad-campaigns/`),
+and the panel's list of macros leaves it out. Should it come unfilled, the click
+counts as one of no campaign, which "Check a link" shows, and the campaign's ID is
+typed into its own link instead.
+
 To exclude an ad space takes it out of the campaign, and to let it go puts it
 back in, by the file's own words. On a campaign for all zones (`RON`) that is
 all there is to it: it buys every ad space it doesn't exclude. One for target
@@ -1729,10 +1736,12 @@ apart by whether the connector is a `ReadsBlockLists` too:
   in the place of whatever the panel has, a list to allow among it, so none is
   written until an administrator says so: a switch in the source's Blocking pane,
   `traffic_api_connections.may_replace_block_lists`, off to begin with and off
-  again once the API is disconnected. Until then `canBlockViaApi()` says no, and
-  blocks are marked by hand. What the list is known to hold is what the listings
-  say (`mayBeListed()`): RateGuru's blocks, one whose sending may have gone through
-  among them. Blocks marked by hand go along with the first that is sent and
+  again once the API is disconnected or connected to another account, whose lists
+  the word wasn't given for. Until then `canBlockViaApi()` says no, and blocks are
+  marked by hand. It is asked for again before each campaign is called, so one
+  taken back meanwhile stops the rest. What the list is known to hold is what the
+  listings say (`wasSent()`): RateGuru's blocks, one whose sending may have gone
+  through among them. Blocks marked by hand go along with the first that is sent and
   become RateGuru's own, since they are on the panel's list as far as the
   administrator said, and would come off it. The answer that the call went
   through is what a block stands on. No six-hourly read comes by, so nothing is
@@ -1745,10 +1754,33 @@ apart by whether the connector is a `ReadsBlockLists` too:
   last showed it (`traffic_campaigns.block_list_seen`, `block_list_seen_at`), by a
   read or in its answer to a write, and a change is written from that and from
   nothing else: what the panel has that RateGuru never recorded stays. Not from
-  one shown more than two such whiles ago: that one is read at the campaign's
-  turn, and written at the next (`TrafficCampaign::blockListWritableAt()`). So a
-  change waits two whiles at most, and only what the panel's list was given in
-  that time can be lost, which the source's Blocking pane says.
+  one shown more than two such whiles ago, nor once a write was answered with
+  anything but a refusal or the list, since it may have gone through: that one is
+  read at the campaign's turn, and written at the next
+  (`TrafficCampaign::blockListWritableAt()`). So a change waits two whiles at most
+  while the network answers, and only what the panel's list was given in that time
+  can be lost, which the source's Blocking pane says.
+
+A list written from what was known before bears no other run beside it: each would
+send it without what the other added. `traffic:sync-networks` overlaps itself once
+a run is slower than its schedule's lock, so one run at a time has a connection's
+lists, from reading the blocks to writing where they stand
+(`ReplaceCampaignBlockListAction::lock()`, the cache's), and asks before each
+campaign whether it still has. The six-hourly read takes the same, or it could keep
+a list from before a change as the one shown last. Whoever can't have it leaves
+the blocks, or the read, for the next turn. Networks that are read, changed and
+read back take none.
+
+Before a list goes, each block it adds is written down as maybe on it
+(`traffic_block_listings.maybe_listed`), apart from why it isn't known to be and
+from being on its way there (`pending`): an answer clears it, and so does a refusal
+or a read of the list without it. So a lost answer, a run that dies, or an outcome
+that couldn't be written leaves a block an unblock still takes off there; one no
+listing says this of was never sent, and an unblock of it calls nobody.
+
+A network may take only so many calls a turn to say what it can have on a list
+(ClickAdilla's spots, forty): those it wasn't asked of are neither sent nor
+refused, and go again at the next turn of the sync.
 
 Where calls are counted, a source's campaigns come up each in its turn. A block
 goes to those whose turn it is and stays `pending`, or `removing`, for the

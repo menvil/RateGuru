@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Traffic\BlockTrafficRefsAction;
+use App\Actions\Traffic\ReplaceCampaignBlockListAction;
 use App\Actions\Traffic\SyncTrafficNetworkAction;
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficBlockNetworkState;
@@ -215,6 +216,102 @@ it('keeps a block waiting when the network says it was asked too often, or is do
     'down' => [503, []],
 ]);
 
+it('takes a source off a list it went on, though the answer failed or what came of it was never written down, before its block goes', function (bool $answerFails) {
+    [$source, $campaign] = bidVertiserSource(['555']);
+    $campaign->forceFill(['block_list_seen' => ['panel1'], 'block_list_seen_at' => now()->subMinutes(61), 'block_list_called_at' => now()->subMinutes(61)])->save();
+    $lists = ['555' => ['panel1']];
+    $fails = true;
+    bidVertiserLists($lists, answering: function () use (&$fails, $answerFails) {
+        return $fails && $answerFails ? Http::response('', 504) : null;
+    });
+    TrafficBlockEvent::creating(function (TrafficBlockEvent $event) use (&$fails, $answerFails): void {
+        if ($fails && ! $answerFails && $event->kind === 'applied') {
+            throw new RuntimeException('The log is unavailable.');
+        }
+    });
+    $blocking = app(BlockTrafficRefsAction::class);
+    $blocking->block($this->admin, $source, TrafficBlockLevel::Site, ['abc1'], null, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+    $fails = false;
+    $block = TrafficBlock::query()->where('ref', 'abc1')->sole();
+
+    expect($lists)->toBe(['555' => ['panel1', 'abc1']])->and($block->network_state)->toBe(TrafficBlockNetworkState::Pending);
+
+    $blocking->unblock($this->admin, $block);
+
+    // Read again first, where no answer said what the list became.
+    foreach (range(1, 3) as $hour) {
+        $this->artisan('traffic:sync-networks')->assertSuccessful();
+        expect($block->fresh() === null)->toBe(! in_array('abc1', $lists['555'], true));
+        $this->travel(61)->minutes();
+    }
+
+    expect($lists)->toBe(['555' => ['panel1']])->and($block->fresh())->toBeNull();
+})->with(['the answer failed' => true, 'its outcome wasn’t written down' => false]);
+
+it('keeps a block on its way to a campaign that came since, though it may be there already, and takes it off there when it is unblocked', function () {
+    [$source, $first, $new] = bidVertiserSource(['555', '556']);
+
+    foreach ([[$first, ['abc1']], [$new, []]] as [$campaign, $seen]) {
+        $campaign->forceFill(['block_list_seen' => $seen, 'block_list_seen_at' => now()->subMinutes(61), 'block_list_called_at' => now()->subMinutes(61)])->save();
+    }
+
+    $block = TrafficBlock::factory()->create(['source_id' => $source->id, 'level' => TrafficBlockLevel::Site, 'ref' => 'abc1', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending, 'request_version' => 1]);
+    TrafficBlockListing::factory()->create(['block_id' => $block->id, 'campaign_id' => $first->id, 'listed' => true]);
+    TrafficBlockListing::factory()->create(['block_id' => $block->id, 'campaign_id' => $new->id, 'listed' => false, 'error' => TrafficBlockListing::PENDING]);
+    $lists = ['555' => ['abc1'], '556' => []];
+    $fails = true;
+    bidVertiserLists($lists, answering: function () use (&$fails) {
+        return $fails ? Http::response('', 504) : null;
+    });
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+    $fails = false;
+
+    expect($lists)->toBe(['555' => ['abc1'], '556' => ['abc1']])
+        ->and($block->listings()->where('campaign_id', $new->id)->sole())->listed->toBeFalse()->error->toBe(TrafficBlockListing::PENDING)->mayBeListed()->toBeTrue();
+
+    app(BlockTrafficRefsAction::class)->unblock($this->admin, $block->fresh());
+
+    foreach (range(1, 4) as $hour) {
+        $this->artisan('traffic:sync-networks')->assertSuccessful();
+        expect($block->fresh() === null)->toBe($lists === ['555' => [], '556' => []]);
+        $this->travel(61)->minutes();
+    }
+
+    expect($block->fresh())->toBeNull();
+});
+
+it('counts as called only the campaigns the network was called about before it had enough', function () {
+    $campaigns = bidVertiserSource(['555', '556', '557']);
+    $source = array_shift($campaigns);
+    $lists = array_fill_keys(['555', '556', '557'], []);
+    $answers = 0;
+    bidVertiserLists($lists, function () use (&$answers) {
+        return ++$answers === 2 ? Http::response(['BDV_API' => ['ERROR' => ['NOTE' => 'Token calls exceeded', 'ID' => 9]]]) : null;
+    });
+    app(SyncTrafficNetworkAction::class)->handle($source->apiConnection()->sole(), CarbonImmutable::now());
+
+    expect(array_map(fn (TrafficCampaign $campaign): array => [$campaign->fresh()->block_list_called_at !== null, $campaign->fresh()->block_list_seen], $campaigns))->toBe([[true, []], [true, null], [false, null]]);
+});
+
+it('reads no list while another run changes one, and reads them at the next turn', function () {
+    [$source, $campaign] = bidVertiserSource(['555']);
+    $connection = $source->apiConnection()->sole();
+    $lists = ['555' => ['panel1']];
+    bidVertiserLists($lists);
+    $another = ReplaceCampaignBlockListAction::lock($connection);
+    $another->get();
+    app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
+
+    expect($connection->fresh())->last_error->toBeNull()->last_synced_at->not->toBeNull()->block_lists_read_at->toBeNull()
+        ->and($campaign->fresh())->block_list_seen->toBeNull()->block_list_called_at->toBeNull();
+
+    $another->release();
+    app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+
+    expect($connection->fresh()->block_lists_read_at)->not->toBeNull()->and($campaign->fresh()->block_list_seen)->toBe(['panel1']);
+});
+
 it('never writes over a list it didn’t understand, nor one of a campaign the network doesn’t know', function (mixed $sources, TrafficConnectorFailure $failure) {
     [$source] = bidVertiserSource(['555']);
     Http::fake(['*' => Http::response(['BDV_API' => ['ACCOUNT ID' => '77', 'RESULTS' => ['CAMPAIGNS' => $sources]]])]);
@@ -291,13 +388,14 @@ function bidVertiserSource(array $campaigns): array
  * fails; a write is answered with the list as it then is.
  *
  * @param  array<string, list<string>>  $lists
- * @param  (Closure(): mixed)|null  $refusing  its answer in place of its own
+ * @param  (Closure(): mixed)|null  $refusing  its answer in place of its own, nothing done
+ * @param  (Closure(): mixed)|null  $answering  its answer in place of its own to a write that is done all the same
  */
-function bidVertiserLists(array &$lists, ?Closure $refusing = null): void
+function bidVertiserLists(array &$lists, ?Closure $refusing = null, ?Closure $answering = null): void
 {
     $called = [];
 
-    Http::fake(['my.bidvertiser.com/bdv/bidvertiser/api/adv/*' => function (Request $request) use (&$lists, &$called, $refusing) {
+    Http::fake(['my.bidvertiser.com/bdv/bidvertiser/api/adv/*' => function (Request $request) use (&$lists, &$called, $refusing, $answering) {
         if (preg_match('#/(\d+)/TARGETING/BLACKLIST/$#', $request->url(), $match) !== 1) {
             return Http::response(['BDV_API' => ['ACCOUNT ID' => '77', 'RESULTS' => ['CAMPAIGNS' => []]]]);
         }
@@ -320,7 +418,7 @@ function bidVertiserLists(array &$lists, ?Closure $refusing = null): void
 
         $lists[$id] = array_values(array_filter(explode(',', $request->data()['SOURCES'])));
 
-        return Http::response(['BDV_API' => ['ACCOUNT ID' => '77', 'ACTION' => 'UPDATE', 'RESULTS' => ['CAMPAIGNS' => ['ID' => $id, 'BLACKLIST' => ['SOURCES' => $lists[$id]]]]]]);
+        return ($answering === null ? null : $answering()) ?? Http::response(['BDV_API' => ['ACCOUNT ID' => '77', 'ACTION' => 'UPDATE', 'RESULTS' => ['CAMPAIGNS' => ['ID' => $id, 'BLACKLIST' => ['SOURCES' => $lists[$id]]]]]]);
     }]);
 }
 

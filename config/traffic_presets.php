@@ -990,18 +990,18 @@ return [
             'cost_unit' => 'click',
             'link_params' => [
                 ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[txn_id]', 'note' => 'Needed for postbacks'],
-                // TrafficHunt has no token for it.
-                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '', 'note' => 'Needed for spend: type the campaign’s ID into its own link'],
+                // Documented on TrafficHunt's site and left out of its panel's list of tokens: one it doesn't fill in counts as none.
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[camp_id]', 'note' => 'Needed for spend: if clicks come without it, type the campaign’s ID in its place'],
                 ['kind' => 'site', 'label' => 'Ad space ID', 'param' => 'site', 'token' => '[source_id]', 'note' => ''],
                 ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[cpc]', 'note' => 'Popunders, and campaigns paid by the click'],
             ],
             'postback' => [
-                // As the panel shows it, http and all. What it answers isn't published.
-                'url_template' => 'http://ads.traffichunt.com/adx-dir-d/servlet/WebF_AdManager.AdActionManager?nid=…&txn_id={click_id}&dp={value}',
+                // The panel shows it with http://; the same address answers over https. What it answers isn't published.
+                'url_template' => 'https://ads.traffichunt.com/adx-dir-d/servlet/WebF_AdManager.AdActionManager?nid=…&txn_id={click_id}&dp={value}',
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'Your account’s number in the postback address, in place of …: TrafficHunt shows the whole address on its Conversion Pixel page, the number after nid=. No token brings the campaign, so end each campaign’s own link with &campaign= and its ID: spend is read only for campaigns a click has named. TrafficHunt adds up the values of all the postbacks of one click. With a second postback rule, tell them apart: add &conversion_type=registration to one address, and confirm, sale or custom in its place to the others. Its API answers only the addresses it was told of: before you connect it, ask your account manager to add this server’s IP address to the whitelist.',
+            'fill' => 'Your account’s number in the postback address, in place of …: TrafficHunt shows the whole address on its Conversion Pixel page, the number after nid=. [camp_id] brings the campaign by TrafficHunt’s own site, though its panel’s list of tokens leaves it out: after the first clicks, look at one with Check a link, and only if no campaign shows, type each campaign’s ID into its own link in place of [camp_id], since spend is read only for campaigns a click has named. TrafficHunt adds up the values of all the postbacks of one click. With a second postback rule, tell them apart: add &conversion_type=registration to one address, and confirm, sale or custom in its place to the others. Its API answers only the addresses it was told of: before you connect it, ask your account manager to add this server’s IP address to the whitelist.',
             'custom' => false,
         ],
 

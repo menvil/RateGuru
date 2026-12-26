@@ -229,7 +229,7 @@ final class BlockTrafficRefsAction
     private function forgetMarks(array $blockIds): void
     {
         if ($blockIds !== []) {
-            TrafficBlockListing::query()->whereIn('block_id', $blockIds)->where('error', TrafficBlockListing::PENDING)->delete();
+            TrafficBlockListing::takeBackMarks($blockIds);
         }
     }
 

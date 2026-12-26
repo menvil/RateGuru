@@ -15,6 +15,7 @@ final readonly class BlockListsRead
     /**
      * @param  array<string, list<string>>  $lists
      * @param  array<string, list<string>>  $named  none for a campaign whose list was read whole
+     * @param  list<string>  $called  the campaigns the network was called about, whatever it answered: those after one that stopped the reading weren't
      */
-    public function __construct(public array $lists, public ?ConnectorException $failure = null, public array $named = []) {}
+    public function __construct(public array $lists, public ?ConnectorException $failure = null, public array $named = [], public array $called = []) {}
 }

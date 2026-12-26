@@ -17,6 +17,8 @@ use App\Models\User;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorSession;
 use App\Services\Traffic\Connectors\TrafficHuntConnector;
+use App\Support\Traffic\Capture\ClickParameters;
+use App\Support\Traffic\Links\TrackingLinkBuilder;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -45,6 +47,21 @@ afterEach(function () {
         'DELETE' => preg_match('#/v3/campaign/\d+/exclude/\d+/remove$#', $request->url()) === 1,
         default => false,
     });
+});
+
+it('names the campaign in its link with the token TrafficHunt’s site documents, one left unfilled counting as none, and tells it of conversions over https', function () {
+    $preset = config('traffic_presets.presets.traffichunt');
+    $link = TrackingLinkBuilder::forNetwork('https://rateguru.test/play/a-game', 'hunt', $preset['link_params']);
+    $campaign = function (string $value) use ($link, $preset): ?string {
+        parse_str((string) parse_url(str_replace('[camp_id]', $value, $link), PHP_URL_QUERY), $query);
+
+        return ClickParameters::parse($query, $preset['link_params'])->campaign;
+    };
+
+    expect($link)->toContain('&campaign=[camp_id]&')
+        ->and($campaign('9936'))->toBe('9936')
+        ->and($campaign('[camp_id]'))->toBeNull()
+        ->and($preset['postback']['url_template'])->toStartWith('https://ads.traffichunt.com/');
 });
 
 it('reads a turn: a day by campaign and ad space, what the campaigns say of themselves and whom they exclude', function () {

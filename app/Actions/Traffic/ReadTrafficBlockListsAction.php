@@ -101,11 +101,20 @@ final class ReadTrafficBlockListsAction
         // sync whose lock ran out, or by an administrator — stands newer than the lists read, and the next read judges it.
         $asRead = $this->asRead($sourceId, $level);
 
+        $asked = array_map('strval', array_keys($campaigns));
+        $called = [];
+
         try {
-            $result = $connector->blockLists($session, array_map('strval', array_keys($campaigns)), $level);
+            $result = $connector->blockLists($session, $asked, $level);
+            $called = $result->called;
+        } catch (ConnectorException $exception) {
+            // A key refused stops the reading at the campaign it was refused for.
+            $called = $exception->campaignId === null ? [] : array_slice($asked, 0, (int) array_search($exception->campaignId, $asked, true) + 1);
+
+            throw $exception;
         } finally {
             if ($connector instanceof ReplacesBlockLists) {
-                TrafficCampaign::query()->whereKey(array_values($campaigns))->toBase()->update(['block_list_called_at' => CarbonImmutable::now()]);
+                TrafficCampaign::query()->whereKey(array_map(fn (string $id): int => $campaigns[$id], $called))->toBase()->update(['block_list_called_at' => CarbonImmutable::now()]);
             }
         }
 
@@ -122,6 +131,9 @@ final class ReadTrafficBlockListsAction
 
             if ($connector instanceof ReplacesBlockLists) {
                 TrafficCampaign::query()->whereKey($campaigns[(string) $externalId])->toBase()->update(['block_list_seen' => json_encode($refs, JSON_THROW_ON_ERROR), 'block_list_seen_at' => CarbonImmutable::now()]);
+                // What was sent there, and isn't there, didn't get there.
+                TrafficBlockListing::query()->where('campaign_id', $campaigns[(string) $externalId])->where('maybe_listed', true)
+                    ->whereDoesntHave('block', fn ($block) => $block->whereIn('ref', $refs))->update(['maybe_listed' => false]);
             }
 
             if (isset($result->named[$externalId])) {

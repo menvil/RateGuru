@@ -46,6 +46,11 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, Replaces
     /** What a campaign's `price` is for, by its `pricing_model`: a thousand impressions, or a click. */
     private const array BID_MODELS = ['cpm' => 'cpm', 'cpc' => 'click'];
 
+    /** Calls that ask for spots by the numbers shown, a turn: each takes a second, in which no other network is spoken to. */
+    private const int MOST_LOOK_UPS = 40;
+
+    private int $lookUps = 0;
+
     /** @var array<array-key, string|null> the network's own number of each spot looked up, by the one it shows; null for one it doesn't know */
     private array $spots = [];
 
@@ -138,7 +143,9 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, Replaces
 
     public function listable(ConnectorSession $session, TrafficBlockLevel $level, array $refs): array
     {
-        return array_map('strval', array_keys($this->spots($session, $refs)));
+        $known = array_map('strval', array_keys($this->spots($session, $refs)));
+
+        return [$known, array_values(array_filter($this->numbers($refs), fn (string $ref): bool => ! array_key_exists($ref, $this->spots)))];
     }
 
     public function replaceBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $refs): array
@@ -148,12 +155,6 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, Replaces
         }
 
         $spots = $this->spots($session, $refs);
-
-        // One it knew when it was blocked, left out, would be let back in with nobody told.
-        if (count($spots) < count($refs)) {
-            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-        }
-
         // 0 denies the campaign these spots; 1, which is never sent, would leave it them alone.
         $list = implode('&', ['accept=0', ...array_map(fn (string $id): string => 'spot_ids[]='.$id, array_values($spots))]);
 
@@ -198,7 +199,9 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, Replaces
     /**
      * Asks for spots by the numbers shown. Whether one the network doesn't
      * know is left out or gets the rest refused isn't written: refused
-     * together, they are asked for by halves, until it is alone.
+     * together, they are asked for by halves, until it is alone — or the turn
+     * has made as many such calls as it may, and those not asked of are left
+     * unsaid.
      *
      * @param  non-empty-list<string>  $refs
      *
@@ -206,6 +209,10 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, Replaces
      */
     private function lookUp(ConnectorSession $session, array $refs): void
     {
+        if ($this->lookUps++ >= self::MOST_LOOK_UPS) {
+            return;
+        }
+
         try {
             $answer = $this->json($this->call(fn (PendingRequest $client): Response => $client->withToken((string) $session->get('api_token'))
                 ->post($this->base.'/spots/collection', ['tds_ids' => array_map(intval(...), $refs)])));
@@ -214,8 +221,12 @@ final class ClickAdillaConnector implements ReadsCampaigns, ReadsSpend, Replaces
                 throw $exception;
             }
 
-            foreach (count($refs) === 1 ? [] : array_chunk($refs, max(1, intdiv(count($refs) + 1, 2))) as $half) {
-                $this->lookUp($session, $half);
+            if (count($refs) > 1) {
+                foreach (array_chunk($refs, max(1, intdiv(count($refs) + 1, 2))) as $half) {
+                    $this->lookUp($session, $half);
+                }
+
+                return;
             }
 
             $answer = ['data' => []];

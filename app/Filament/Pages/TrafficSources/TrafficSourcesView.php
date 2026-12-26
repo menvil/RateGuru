@@ -154,7 +154,7 @@ final class TrafficSourcesView
     /** @var array<int, string>|null each source's network, by the source, for this render */
     private ?array $networks = null;
 
-    /** @var array<int, CarbonImmutable>|null by when what waits for a source's network goes, for one whose campaigns' lists come up each in its turn, for this render */
+    /** @var array<int, array{block: CarbonImmutable|null, unblock: CarbonImmutable|null}>|null by when what waits for a source's network goes, for one whose campaigns' lists come up each in its turn, for this render */
     private ?array $goesBy = null;
 
     public function __construct(
@@ -972,7 +972,7 @@ final class TrafficSourcesView
         };
 
         $waits = in_array($block->network_state, [TrafficBlockNetworkState::Pending, TrafficBlockNetworkState::Removing], true);
-        $by = $waits && ($at = $this->goesBy((int) $block->source_id)) !== null ? ': '.$network.' takes one call an hour about each campaign’s list, so by '.$at->format('H:i').' at the latest' : '';
+        $by = $waits && ($at = $this->goesBy((int) $block->source_id)[$block->network_state === TrafficBlockNetworkState::Removing ? 'unblock' : 'block']) !== null ? ': '.$network.' takes one call an hour about each campaign’s list, so by '.$at->format('H:i').' at the latest' : '';
 
         return match (true) {
             $block->network_state === TrafficBlockNetworkState::ByHand => ['label' => $still ? 'Marked · still sending' : 'Marked · block by hand', 'tone' => $still ? 'danger' : 'neutral',
@@ -1036,35 +1036,44 @@ final class TrafficSourcesView
     }
 
     /**
-     * By when, at the latest, a block or an unblock waiting for a network
-     * that takes a call about a campaign's list in a while goes to every
-     * running campaign; null for any other network. Read once a render, and
-     * only while something waits.
+     * By when, at the latest, what waits for a network that takes a call
+     * about a campaign's list in a while is through: a block at every running
+     * campaign, an unblock at those that ended with the site on their list
+     * too. Nothing for any other network. Read once a render, and only while
+     * something waits.
+     *
+     * @return array{block: CarbonImmutable|null, unblock: CarbonImmutable|null}
      */
-    private function goesBy(int $sourceId): ?CarbonImmutable
+    private function goesBy(int $sourceId): array
     {
         if ($this->goesBy === null) {
             $now = CarbonImmutable::now();
             $every = TrafficSource::query()->whereNotNull('connector')->whereRelation('apiConnection', 'status', TrafficConnectionStatus::Connected)->get(['id', 'connector'])
                 ->mapWithKeys(fn (TrafficSource $source): array => [(int) $source->id => ConnectorDescription::of($source->connector)->blockListsEveryMinutes])->filter();
+            // Lists that hold, or may, a site being let back in.
+            $holding = TrafficBlockListing::query()->whereRelation('block', 'network_state', TrafficBlockNetworkState::Removing)->where(fn ($list) => $list->where('listed', true)->orWhere('maybe_listed', true));
             // The sync comes by every minute: the one after a campaign's turn takes it.
-            $this->goesBy = $every->isEmpty() ? [] : TrafficCampaign::query()->whereIn('source_id', $every->keys())->where('status', '!=', TrafficCampaignStatus::Archived)
-                ->get(['id', 'source_id', 'block_list_called_at', 'block_list_seen_at'])->groupBy('source_id')
-                ->map(fn (Collection $campaigns, int $id): CarbonImmutable => $campaigns->map(fn (TrafficCampaign $campaign): CarbonImmutable => $campaign->blockListWritableAt((int) $every[$id], $now))->max()->addMinute())->all();
+            $latest = fn (Collection $campaigns, int $id): ?CarbonImmutable => $campaigns->map(fn (TrafficCampaign $campaign): CarbonImmutable => $campaign->blockListWritableAt((int) $every[$id], $now))->max()?->addMinute();
+            $this->goesBy = $every->isEmpty() ? [] : TrafficCampaign::query()->whereIn('source_id', $every->keys())
+                ->where(fn ($called) => $called->where('status', '!=', TrafficCampaignStatus::Archived)->orWhereIn('id', $holding->select('campaign_id')))
+                ->get(['id', 'source_id', 'status', 'block_list_called_at', 'block_list_seen_at'])->groupBy('source_id')
+                ->map(fn (Collection $campaigns, int $id): array => ['block' => $latest($campaigns->where('status', '!=', TrafficCampaignStatus::Archived), $id), 'unblock' => $latest($campaigns, $id)])->all();
         }
 
-        return $this->goesBy[$sourceId] ?? null;
+        return $this->goesBy[$sourceId] ?? ['block' => null, 'unblock' => null];
     }
 
     /**
      * What Block does with the rows ticked, said before it is pressed: how
      * many go to their network through its API, and how many are only marked
-     * here, for the administrator to block in its panel.
+     * here, for the administrator to block in its panel. Those marked
+     * already, which stay ticked for Copy IDs, it leaves as they are.
      *
-     * @param  Collection<string, int>  $ticked  how many of each source's sites or zones, by "source:level"
+     * @param  Collection<string, int>  $ticked  how many of each source's sites or zones, not blocked yet, by "source:level"
      * @param  Collection<int, TrafficSource>  $sources
+     * @param  Collection<int, int>  $marked  how many of the ticked are marked already, by source
      */
-    private function blockGoes(Collection $ticked, Collection $sources): string
+    private function blockGoes(Collection $ticked, Collection $sources, Collection $marked): string
     {
         $counts = [];
 
@@ -1081,6 +1090,7 @@ final class TrafficSourcesView
         return implode(' · ', [
             ...array_map(fn (string $where, int $count): string => number_format($count).($count === 1 ? ' goes ' : ' go ').$where, array_keys($counts['api'] ?? []), $counts['api'] ?? []),
             ...array_map(fn (string $network, int $count): string => number_format($count).($count === 1 ? ' is only marked here: block it' : ' are only marked here: block them').' in the '.$network.' panel', array_keys($counts['hand'] ?? []), $counts['hand'] ?? []),
+            ...$marked->map(fn (int $count, int $id): string => number_format($count).' marked already: Copy IDs for the '.$this->networkName($id).' panel')->values(),
         ]);
     }
 
@@ -1149,7 +1159,7 @@ final class TrafficSourcesView
             'selectable' => collect($list['rows'])->filter(fn (array $row): bool => $page->segment === 'blocked' ? $row['blocked'] : ! $row['blocked'])->pluck('key')->values()->all(),
             'selected' => count($page->selected),
             'selectedBlocked' => $ticked->where('blocked', true)->count(),
-            'blockGoes' => $this->blockGoes($ticked->where('blocked', false)->countBy(fn (array $row): string => $row['source_id'].':'.$row['level']), $sources),
+            'blockGoes' => $this->blockGoes($ticked->where('blocked', false)->countBy(fn (array $row): string => $row['source_id'].':'.$row['level']), $sources, $ticked->where('marked', true)->countBy('source_id')),
             'copyIds' => $ticked->pluck('ref')->implode("\n"),
             // What the cost filter is measured against: the cost of a step over every row past the clicks threshold, before the filter.
             'averageCost' => array_key_exists((string) $page->shareColumn, SiteZoneList::COSTS) ? SiteZoneList::averageCost($all->values()->all(), (string) $page->shareColumn) : null,
@@ -1165,7 +1175,7 @@ final class TrafficSourcesView
      * (places()); each with the impressions its network reported for it and
      * how many reached RateGuru, where the network reports them at its level.
      *
-     * @return list<array{key: string, ref: string, level: string, source: string, source_id: int, campaign: string|null, state: string, early: string|null, blocked: bool, flag: array<string, string>|null, figures: ReportFigures, reach: ReachFigures|null}>
+     * @return list<array{key: string, ref: string, level: string, source: string, source_id: int, campaign: string|null, state: string, early: string|null, blocked: bool, marked: bool, flag: array<string, string>|null, figures: ReportFigures, reach: ReachFigures|null}>
      */
     private function siteRows(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
     {
@@ -1192,6 +1202,7 @@ final class TrafficSourcesView
                 'state' => $state,
                 'early' => $state === 'early' && $block === null ? $this->earlyNote($judge, $row['source_id'], $row['campaign_id'], $row['figures']) : null,
                 'blocked' => $block !== null,
+                'marked' => $block?->network_state === TrafficBlockNetworkState::ByHand,
                 'flag' => $this->flag($judged, $block),
                 'figures' => $row['figures'],
                 'reach' => $reach[$row['key']] ?? null,
@@ -1223,6 +1234,7 @@ final class TrafficSourcesView
                     'state' => 'early',
                     'early' => null,
                     'blocked' => true,
+                    'marked' => $block->network_state === TrafficBlockNetworkState::ByHand,
                     'flag' => $this->flag(['state' => 'early', 'tip' => null, 'from' => null], $block),
                     'figures' => new ReportFigures,
                     'reach' => null,
@@ -2277,8 +2289,9 @@ final class TrafficSourcesView
             'connected' => $connected && $let,
             'unread' => $unread,
             'levels' => implode(' and ', array_map(fn (TrafficBlockLevel $level): string => $level->value.'s', $blocks)),
-            'inTurns' => $connected && ConnectorDescription::of($source->connector)->blockListsEveryMinutes !== null,
-            'goesBy' => $connected && $counts['pending'] + $counts['removing'] > 0 ? $this->goesBy((int) $source->id) : null,
+            // Whether its campaigns' lists come up once an hour: so by the network's description, connected or not.
+            'inTurns' => $source->connector !== null && ConnectorDescription::of($source->connector)->blockListsEveryMinutes !== null,
+            'goesBy' => $connected && $counts['pending'] + $counts['removing'] > 0 ? $this->goesBy((int) $source->id)[$counts['removing'] > 0 ? 'unblock' : 'block'] : null,
             'listsError' => $connection === null || $connection->status === TrafficConnectionStatus::Disconnected ? null : $this->blockListsError($connection),
             // What keeps the rule from blocking for this source by itself, in the order it asks.
             'why' => array_values(array_filter([

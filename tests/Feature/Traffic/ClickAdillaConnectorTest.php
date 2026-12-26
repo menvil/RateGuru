@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Traffic\ApplyTrafficBlocksAction;
 use App\Actions\Traffic\BlockTrafficRefsAction;
 use App\Actions\Traffic\ConnectTrafficApiAction;
 use App\Actions\Traffic\SyncTrafficNetworkAction;
@@ -201,6 +202,181 @@ it('stops replacing lists once the word is taken back or the API disconnected, a
         ->and(app(BlockTrafficRefsAction::class)->canBlockViaApi($source, TrafficBlockLevel::Zone))->toBeFalse();
 });
 
+it('keeps the word for the account it was given for: a new key of the same one keeps it, another account’s doesn’t', function () {
+    [$source] = clickAdillaSource(['50'], mayReplace: true);
+    $source->apiConnection()->update(['account_label' => 'ads@example.com']);
+    $email = 'ads@example.com';
+    Http::fake(['*/profile' => function () use (&$email) {
+        return Http::response(['data' => ['email' => $email]]);
+    }]);
+    $connect = fn (): bool => app(ConnectTrafficApiAction::class)->connect($this->admin, $source, ['api_token' => 't2'])->fresh()->may_replace_block_lists;
+
+    expect($connect())->toBeTrue();
+
+    $email = 'other@example.com';
+
+    expect($connect())->toBeFalse();
+
+    $email = 'ads@example.com';
+
+    // Back to the first, it has to be given again.
+    expect($connect())->toBeFalse();
+});
+
+it('replaces no further list once the word is taken back, even while a campaign is being called', function () {
+    [$source] = clickAdillaSource(['50', '51'], mayReplace: true);
+    $lists = ['50' => ['accept' => 0, 'spots' => []], '51' => ['accept' => 0, 'spots' => [9]]];
+    $taken = false;
+    clickAdillaSpots($lists, during: function (string $campaign) use ($source, &$taken): void {
+        if (! $taken) {
+            $taken = true;
+            app(ConnectTrafficApiAction::class)->mayReplaceBlockLists($this->admin, $source, false);
+        }
+    });
+    app(BlockTrafficRefsAction::class)->block($this->admin, $source, TrafficBlockLevel::Zone, ['11'], null, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[110], [9]])
+        ->and(TrafficBlock::query()->sole()->network_state)->toBe(TrafficBlockNetworkState::Pending)
+        ->and(TrafficBlockEvent::query()->where('kind', 'applied')->sole())->ok->toBeTrue()->note->toBe('1 of 1 campaigns · other campaigns’ turns are still to come');
+
+    app(ConnectTrafficApiAction::class)->mayReplaceBlockLists($this->admin, $source, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[110], [110]])->and(TrafficBlock::query()->sole()->network_state)->toBe(TrafficBlockNetworkState::Applied);
+});
+
+it('lets one run at a time change a connection’s lists, so neither drops what the other added', function () {
+    [$source, $connection] = clickAdillaSource(['50'], mayReplace: true);
+    $lists = ['50' => ['accept' => 0, 'spots' => []]];
+    $met = false;
+    // A second run comes while the first is slow to be answered, with one more to block.
+    clickAdillaSpots($lists, during: function () use ($source, $connection, &$met): void {
+        if (! $met) {
+            $met = true;
+            app(BlockTrafficRefsAction::class)->block($this->admin, $source, TrafficBlockLevel::Zone, ['12'], null, true);
+            app(ApplyTrafficBlocksAction::class)->handle($connection->fresh());
+        }
+    });
+    app(BlockTrafficRefsAction::class)->block($this->admin, $source, TrafficBlockLevel::Zone, ['11'], null, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect($lists['50']['spots'])->toBe([110])
+        ->and(TrafficBlock::query()->orderBy('id')->pluck('network_state', 'ref')->all())->toBe(['11' => TrafficBlockNetworkState::Applied, '12' => TrafficBlockNetworkState::Pending]);
+
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect($lists['50']['spots'])->toBe([110, 120])->and(TrafficBlock::query()->pluck('network_state')->unique()->all())->toBe([TrafficBlockNetworkState::Applied]);
+});
+
+it('takes a spot off the lists it went on though what came of it was never written down, and touches none for one that never went', function () {
+    [$source] = clickAdillaSource(['50', '51'], mayReplace: true);
+    $lists = ['50' => ['accept' => 0, 'spots' => [9]], '51' => ['accept' => 0, 'spots' => [9]]];
+    clickAdillaSpots($lists);
+    $blocking = app(BlockTrafficRefsAction::class);
+    $block = function (string $spot) use ($blocking, $source): TrafficBlock {
+        $blocking->block($this->admin, $source, TrafficBlockLevel::Zone, [$spot], null, true);
+
+        return TrafficBlock::query()->where('ref', $spot)->sole();
+    };
+
+    // Unblocked before it went: nothing to take off, and the lists the panel has stay.
+    $blocking->unblock($this->admin, $block('10'));
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[9], [9]])->and(TrafficBlock::query()->count())->toBe(0);
+
+    $fails = true;
+    TrafficBlockEvent::creating(function (TrafficBlockEvent $event) use (&$fails): void {
+        if ($fails && $event->kind === 'applied') {
+            throw new RuntimeException('The log is unavailable.');
+        }
+    });
+    $sent = $block('11');
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[110], [110]])->and($sent->fresh()->network_state)->toBe(TrafficBlockNetworkState::Pending);
+
+    $fails = false;
+    $blocking->unblock($this->admin, $sent);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[], []])->and($sent->fresh())->toBeNull();
+});
+
+it('takes a spot off a list it went on though the answer failed, before its block goes', function () {
+    [$source] = clickAdillaSource(['50', '51'], mayReplace: true);
+    $lists = ['50' => ['accept' => 0, 'spots' => []], '51' => ['accept' => 0, 'spots' => []]];
+    $slow = '51';
+    $lands = true;
+    clickAdillaSpots($lists, slow: $slow, lands: $lands);
+    app(BlockTrafficRefsAction::class)->block($this->admin, $source, TrafficBlockLevel::Zone, ['11'], null, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+    $block = TrafficBlock::query()->sole();
+
+    expect(array_column($lists, 'spots'))->toBe([[110], [110]])->and($block->network_state)->toBe(TrafficBlockNetworkState::Partial);
+
+    // Down for the unblock too, and this time in earnest: the block stays as long as the spot does.
+    $lands = false;
+    app(BlockTrafficRefsAction::class)->unblock($this->admin, $block);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[], [110]])->and($block->fresh())->not->toBeNull();
+
+    $slow = '';
+    app(BlockTrafficRefsAction::class)->unblock($this->admin, $block->fresh());
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[], []])->and($block->fresh())->toBeNull();
+});
+
+it('still knows a spot may be on a list it is to be sent to again, and takes it off there', function () {
+    [$source, $connection] = clickAdillaSource(['50', '51'], mayReplace: true);
+    $lists = ['50' => ['accept' => 0, 'spots' => []], '51' => ['accept' => 0, 'spots' => []]];
+    $slow = '51';
+    $lands = true;
+    clickAdillaSpots($lists, slow: $slow, lands: $lands);
+    app(BlockTrafficRefsAction::class)->block($this->admin, $source, TrafficBlockLevel::Zone, ['11'], null, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+    app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+    $block = TrafficBlock::query()->sole();
+
+    // On its way to the second campaign again, when it is unblocked.
+    expect($block->network_state)->toBe(TrafficBlockNetworkState::Pending)->and($block->listings()->pluck('error')->all())->toBe([null, 'pending']);
+
+    $slow = '';
+    app(BlockTrafficRefsAction::class)->unblock($this->admin, $block);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(array_column($lists, 'spots'))->toBe([[], []])->and($block->fresh())->toBeNull();
+});
+
+it('asks for only so many spots a turn, takes none for unknown it didn’t ask of, and gets through them all turn by turn', function () {
+    [$source, $connection] = clickAdillaSource(['50', '51'], mayReplace: true);
+    $lists = ['50' => ['accept' => 0, 'spots' => []], '51' => ['accept' => 0, 'spots' => []]];
+    $unknown = range(1003, 1200, 7);
+    clickAdillaSpots($lists, $unknown, refusesTogether: true);
+    app(BlockTrafficRefsAction::class)->block($this->admin, $source, TrafficBlockLevel::Zone, array_map('strval', range(1001, 1200)), null, true);
+    $known = array_values(array_diff(range(1001, 1200), $unknown));
+    $asked = fn (): int => Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/spots/collection'))->count();
+    $turns = 0;
+
+    do {
+        $before = $asked();
+        $this->artisan('traffic:sync-networks')->assertSuccessful();
+        $rejected = TrafficBlock::query()->where('network_error', 'rejected')->pluck('ref')->map(fn (string $ref): int => (int) $ref)->all();
+
+        expect($asked() - $before)->toBeLessThanOrEqual(40)->and(array_diff($rejected, $unknown))->toBe([]);
+
+        app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+    } while (++$turns < 20 && TrafficBlock::query()->where('network_state', TrafficBlockNetworkState::Pending)->exists());
+
+    expect($turns)->toBeGreaterThan(1)->toBeLessThan(10)
+        ->and($rejected)->toEqualCanonicalizing($unknown)
+        ->and($lists['50']['spots'])->toEqualCanonicalizing(array_map(fn (int $spot): int => $spot * 10, $known))
+        ->and($lists['51']['spots'])->toEqualCanonicalizing($lists['50']['spots']);
+});
+
 it('leaves out a spot the network doesn’t know, whichever way it says so, and changes no list for such spots alone', function (bool $refusesTogether) {
     [$source] = clickAdillaSource(['50'], mayReplace: true);
     $lists = ['50' => ['accept' => 0, 'spots' => [9]]];
@@ -216,7 +392,7 @@ it('leaves out a spot the network doesn’t know, whichever way it says so, and 
     $this->artisan('traffic:sync-networks')->assertSuccessful();
 
     expect($lists['50']['spots'])->toBe([110, 120, 130])
-        ->and(TrafficBlock::query()->where('network_state', TrafficBlockNetworkState::Applied)->pluck('ref')->all())->toBe(['11', '12', '13']);
+        ->and(TrafficBlock::query()->where('network_state', TrafficBlockNetworkState::Applied)->orderBy('id')->pluck('ref')->all())->toBe(['11', '12', '13']);
 })->with(['it leaves it out' => false, 'it refuses the rest with it' => true]);
 
 it('never takes a spot for let back in in the panel, and sends one the network was slow to take again by itself', function () {
@@ -245,7 +421,7 @@ it('never takes a spot for let back in in the panel, and sends one the network w
     app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
     $this->artisan('traffic:sync-networks')->assertSuccessful();
 
-    expect(TrafficBlock::query()->pluck('network_state', 'ref')->all())->toBe(['11' => TrafficBlockNetworkState::Applied, '12' => TrafficBlockNetworkState::Applied])
+    expect(TrafficBlock::query()->orderBy('id')->pluck('network_state', 'ref')->all())->toBe(['11' => TrafficBlockNetworkState::Applied, '12' => TrafficBlockNetworkState::Applied])
         ->and($lists['51']['spots'])->toEqualCanonicalizing([110, 120])->and($lists['52']['spots'])->toEqualCanonicalizing([110, 120])
         // Nothing was missing there.
         ->and($lists['50']['spots'])->toBe([9])
@@ -360,10 +536,12 @@ function clickAdillaSource(array $campaigns, bool $mayReplace = false): array
  * @param  array<string, array{accept: int, spots: list<int>}>  $lists
  * @param  list<int>  $unknown  the numbers shown of no spot
  * @param  string  $slow  the campaign the network is down for
+ * @param  bool  $lands  whether what it is sent while down for it takes effect all the same
+ * @param  (Closure(string): void)|null  $during  what happens while a campaign is being called
  */
-function clickAdillaSpots(array &$lists, array &$unknown = [], bool $refusesTogether = false, string &$slow = ''): void
+function clickAdillaSpots(array &$lists, array &$unknown = [], bool $refusesTogether = false, string &$slow = '', bool &$lands = false, ?Closure $during = null): void
 {
-    Http::fake(['core.clickadilla.com/api/v1/*' => function (Request $request) use (&$lists, &$unknown, $refusesTogether, &$slow) {
+    Http::fake(['core.clickadilla.com/api/v1/*' => function (Request $request) use (&$lists, &$unknown, $refusesTogether, &$slow, &$lands, $during) {
         parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $asked);
 
         if (str_contains($request->url(), '/spots/collection')) {
@@ -378,12 +556,14 @@ function clickAdillaSpots(array &$lists, array &$unknown = [], bool $refusesToge
             return Http::response(str_ends_with($request->url(), '/profile') ? ['data' => ['email' => 'ads@example.com']] : ['data' => [], 'meta' => ['current_page' => 1, 'last_page' => 1]]);
         }
 
-        if ($match[1] === $slow) {
-            return Http::response('', 503);
+        if ($during !== null) {
+            $during($match[1]);
         }
 
-        $lists[$match[1]] = ['accept' => (int) $asked['accept'], 'spots' => array_map(intval(...), $asked['spot_ids'] ?? [])];
+        if ($match[1] !== $slow || $lands) {
+            $lists[$match[1]] = ['accept' => (int) $asked['accept'], 'spots' => array_map(intval(...), $asked['spot_ids'] ?? [])];
+        }
 
-        return Http::response('', 204);
+        return Http::response('', $match[1] === $slow ? 503 : 204);
     }]);
 }

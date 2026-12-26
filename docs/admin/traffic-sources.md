@@ -96,7 +96,8 @@ the source's API connected the block is queued and reaches the network within a 
 without it the block is only marked here, and the IDs go into the network's
 blacklist by hand. Beside the button the page says which it will be, before you
 press it: "3 go to PopAds through its API · 2 are only marked here: block them in
-the JuicyAds panel". Sources and Add source say of each network whether it blocks
+the JuicyAds panel". Those only marked stay ticked, so **Copy IDs** gives them to
+you; **Clear** unticks them. Sources and Add source say of each network whether it blocks
 through its API, by hand only, or once an hour. **Unblock** works the same way: a block marked here goes at
 once; one on the network's list — or that may be, its block having failed
 only because the network was slow or down — shows **Unblocking…** until the
@@ -429,7 +430,8 @@ What else to know of each:
   list of spots to allow becomes one to block: while a campaign of the source has
   one, leave the switch off. RateGuru never sees what you change there later, and the next block
   undoes it. The switch is off until you turn it on, and off again once you
-  disconnect the API. Check it on a small campaign first (below). Sites are blocked
+  disconnect the API or connect another account; a new token of the same account
+  keeps it. Check it on a small campaign first (below). Sites are blocked
   by hand: Statistics → Sites, choose the campaign, tick the
   sites, **Add to black list**; spots too while the switch is off, under Spots. That
   Onclicka's API works as ClickAdilla's does is likely, not certain: if Connect
@@ -499,8 +501,11 @@ What else to know of each:
   password's MD5 alone, encrypted. That opens the whole account, its money
   included, as the password does, and a short password can be worked out from
   it: give the account a long one used nowhere else, and after changing it enter
-  the new one with **Reconnect**. No token brings the campaign: end each
-  campaign's own link with `&campaign=` and its ID, or its spend is never read.
+  the new one with **Reconnect**. The preset's link names the campaign with
+  `[camp_id]`, which TrafficHunt's site documents and its panel's list of tokens
+  leaves out. After the first clicks, paste one into Campaigns → Check a link:
+  only if it shows no campaign, type each campaign's ID into its own link in place
+  of `[camp_id]`, or its spend is never read.
   Its ad spaces are sites here. Set a campaign's traffic zones to **All Zones**
   to block from here. One on **Target Zones** buys the ad spaces ticked in it
   and is left as it is: TrafficHunt puts an ad space you unblock into the

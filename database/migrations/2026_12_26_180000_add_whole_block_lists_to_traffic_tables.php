@@ -15,9 +15,11 @@ return new class extends Migration
         // connection and gone with it; a campaign's list as its network last
         // showed it, which a change is written from, when that was and when it
         // was last called about it, for a network that takes a call an hour;
-        // and which request of a block a campaign answered, since its
-        // campaigns' turns come apart. Added in place on every engine, waited
-        // for briefly, never behind a long write.
+        // which request of a block a campaign answered, since its campaigns'
+        // turns come apart; and whether a campaign was sent a block with
+        // nothing known of what came of it, whatever else is said of it there.
+        // Added in place on every engine, waited for briefly, never behind a
+        // long write.
         if (DB::getDriverName() === 'pgsql') {
             DB::statement("set local lock_timeout = '5s'");
         }
@@ -34,13 +36,14 @@ return new class extends Migration
 
         Schema::table('traffic_block_listings', function (Blueprint $table) {
             $table->unsignedInteger('request_version')->nullable();
+            $table->boolean('maybe_listed')->default(false);
         });
     }
 
     public function down(): void
     {
         Schema::table('traffic_block_listings', function (Blueprint $table) {
-            $table->dropColumn('request_version');
+            $table->dropColumn(['request_version', 'maybe_listed']);
         });
 
         Schema::table('traffic_campaigns', function (Blueprint $table) {

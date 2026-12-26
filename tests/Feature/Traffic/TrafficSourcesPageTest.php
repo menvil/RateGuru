@@ -1264,6 +1264,15 @@ it('says in Sources and Add source whether a network blocks through its API, by 
         ]);
 });
 
+it('lists banners and links beside the networks, with nothing said of blocking for them', function () {
+    $banner = TrafficSource::factory()->placement()->create(['name' => 'Partner banner']);
+    TrafficSource::factory()->create(['name' => 'PopAds main', 'connector' => TrafficConnector::PopAds]);
+    $page = Livewire::withQueryParams(['tab' => 'sources'])->test(TrafficSourcesPage::class)->call('load')->assertSee('Partner banner')->assertSee('Blocks by hand until the API is connected');
+
+    expect(collect($page->viewData('placementRows'))->sole())->toMatchArray(['id' => $banner->id, 'blocks' => null])
+        ->and(substr_count($page->html(), 'Blocks '))->toBe(1);
+});
+
 it('says on Blocking what the rule would need, as a note, while the source doesn’t ask it to block', function () {
     config(['traffic_presets.connectors.popads.verified' => false]);
     $source = TrafficSource::factory()->create(['connector' => TrafficConnector::PopAds, 'block_level' => TrafficBlockLevel::Site, 'block_auto' => false]);
