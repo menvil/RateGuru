@@ -35,6 +35,14 @@ as they always did.
 - both with `Access-Control-Allow-Origin: *`: a page of the site reads a
   picture's bytes to share it, and a browser runs a page's script and draws with
   its font from another host only where that host lets it;
+- both with `Timing-Allow-Origin` naming the target's own sites, `https://` and
+  each of its `public_hostnames`. A browser tells a page how long a file of
+  another host took (connecting, the host's answer, whether it had the file
+  already) only where that host lets it. The site's pages measure their largest
+  picture so (`docs/architecture/traffic.md`, Presence). Where a cloud store
+  answers the media name instead, as R2 does for a custom domain, Nginx is not
+  asked: the header comes from a Response Header Transform Rule of the
+  Cloudflare zone, made by hand;
 - anything else — 404. No application, no other file;
 - no password, on staging too: a browser does not ask for one for a file that a
   page of another host loads. On staging the files say `X-Robots-Tag: noindex`.

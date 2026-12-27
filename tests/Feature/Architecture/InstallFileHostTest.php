@@ -194,6 +194,8 @@ it('serves the public media alone, open to every page and to no search engine on
         ->toContain('location ^~ /media/ {')
         ->toContain('add_header Cache-Control "public, max-age=604800";')
         ->toContain('add_header Access-Control-Allow-Origin "*";')
+        // The site's pages may see how long a picture took to come.
+        ->toContain('add_header Timing-Allow-Origin "https://rateguru.staging.myprojects.pp.ua";')
         ->toContain('add_header X-Robots-Tag "noindex";')
         ->toContain('default_type image/avif;')
         ->not->toContain('auth_basic')
@@ -217,6 +219,7 @@ it('serves the built scripts, styles and fonts alone, for good and to every page
         ->toContain('location ^~ /build/assets/ {')
         ->toContain('add_header Cache-Control "public, max-age=31536000, immutable";')
         ->toContain('add_header Access-Control-Allow-Origin "*";')
+        ->toContain('add_header Timing-Allow-Origin "https://rateguru.staging.myprojects.pp.ua";')
         ->toContain('add_header X-Robots-Tag "noindex";')
         ->toContain('gzip_types text/css text/javascript application/javascript')
         ->not->toContain('/media/')
@@ -239,8 +242,8 @@ it('serves the built scripts, styles and fonts alone, for good and to every page
         ->and(is_dir($host['fs'].'/var/lib/rateguru-static-host'))->toBeTrue();
 });
 
-it('lets search engines list a production target’s pictures', function () {
-    $registry = buildMutatedRegistry('.targets["tits-guru"].media_hostname = "media.tits.guru"');
+it('lets search engines list a production target’s pictures, and lets every site of it time them', function () {
+    $registry = buildMutatedRegistry('.targets["tits-guru"].media_hostname = "media.tits.guru" | .targets["tits-guru"].public_hostnames += ["www.tits.guru"]');
     $host = fileHost(['registry' => $registry]);
 
     try {
@@ -252,6 +255,7 @@ it('lets search engines list a production target’s pictures', function () {
             ->and((string) file_get_contents($host['fs'].'/etc/nginx/sites-available/rateguru-tits-guru-media'))
             ->toContain('server_name media.tits.guru;')
             ->toContain('root /home/www/rateguru/production/tits-guru/current/public/storage;')
+            ->toContain('add_header Timing-Allow-Origin "https://tits.guru, https://www.tits.guru";')
             ->not->toContain('X-Robots-Tag');
     } finally {
         @unlink($registry);
