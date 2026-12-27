@@ -131,8 +131,6 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // a count and a clock of its own, once the page it replaced has reported what
 // it had; what happens on it is never put on the page before.
 var rgPresence = null;
-// The page measured before a move, for the input that made it (rgSpeedInteraction).
-var rgPresenceBefore = null;
 // BotD judges the browser, not the page: loaded once a window, its verdict goes with each page measured after it.
 var rgPresenceBotd = null;
 var rgPresenceBotdLoading = false;
@@ -451,8 +449,8 @@ function rgSpeedObserve(type, options, each) {
     } catch (e) {}
 }
 
-// The page each interaction began on, by its first event, kept for the events after it — the keyup of a key held
-// across a move is the page's its keydown was on — or none, for one on a page that is not measured.
+// Whether each interaction began on the page measured now, by its first event, kept for the events after it: the keyup
+// of a key held across a move is not the next page's.
 var rgSpeedOwners = {};
 
 function rgSpeedTarget(element) {
@@ -475,17 +473,15 @@ function rgSpeedUses(state) {
     return state.firstUse === null ? 0 : (state.lastUse - state.firstUse) / 7 + 1;
 }
 
-// An interaction goes to the page it began on: the click that moved to the next page is the page before's, which then
-// reports it, its own report having gone as the move began; one on a page that is not measured is no one's.
+// An interaction counts for the page measured now, from its start on. The click that made a move counts for neither
+// page: its entry comes once the page before has sent its last report, and is not the next page's.
 function rgSpeedInteraction(entry) {
     if (!entry.interactionId) {
         return;
     }
 
     if (!(entry.interactionId in rgSpeedOwners)) {
-        rgSpeedOwners[entry.interactionId] = [rgPresence, rgPresenceBefore].filter(function (page) {
-            return page && entry.startTime >= page.since && entry.startTime < page.until;
-        })[0] || null;
+        rgSpeedOwners[entry.interactionId] = rgPresence && entry.startTime >= rgPresence.since ? rgPresence : null;
     }
 
     var state = rgSpeedOwners[entry.interactionId];
@@ -521,11 +517,6 @@ function rgSpeedInteraction(entry) {
 
     // The ten longest, enough for a page used five hundred times.
     state.longest = state.longest.filter(function (other) { return other.id !== one.id; }).concat([one]).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 10);
-
-    // Only with the page's own token: without one, the server would put it on the visit the browser is on by then.
-    if (state !== rgPresence && state.arrival) {
-        rgPresenceReport(state, false);
-    }
 }
 
 // Chrome's INP of the page: its longest interaction, but for one in fifty — a page used a hundred times leaves its
@@ -667,8 +658,6 @@ function rgPresenceStart() {
     // A page a move replaced reports what it had and is done; its timers find it is no longer the page measured.
     if (rgPresence) {
         rgPresenceReport(rgPresence, false);
-        rgPresence.until = performance.now();
-        rgPresenceBefore = rgPresence;
         rgPresence = null;
     }
 
@@ -687,8 +676,6 @@ function rgPresenceStart() {
         start: start,
         // Input on screen from here on is this page's.
         since: first ? 0 : performance.now(),
-        // Until a move takes the visitor to the next page.
-        until: Infinity,
         lcpSent: 0,
         inpSent: 0,
         longest: [],

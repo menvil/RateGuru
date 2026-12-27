@@ -2020,13 +2020,13 @@ interactions but for one in fifty, the uses counted by
 processing (across the press's events drawn in the same frame, a `pointerup`
 and its `click`) and presentation, its kind (`pointer` or `key`), and its
 target read as the entry comes — the tag and the nearest `data-testid`, never
-text. An interaction goes to the page it began on: the click that made a
-`wire:navigate` move is the page before's, which reports it once its entry
-comes — only with that page's own token, which says which visit it is — and
-every later event of an interaction (the `keyup` of a key held across a move)
-goes where its first did; one on a page that is not measured is no one's. A
-first hide is taken from the browser's `visibility-state` history where it
-keeps one. It reports as
+text. An interaction counts for the page measured when it began, from that
+page's start on, and every later event of it (the `keyup` of a key held
+across a move) goes where its first did. The click that made a
+`wire:navigate` move counts for neither page: its entry comes once the page
+before has sent its last report, and a late report of that page could land on
+a newer visit. A first hide is taken from the browser's `visibility-state`
+history where it keeps one. It reports as
 `signal=presence` on `/visit/signal` 3 s after first visible, 0.5 s after the
 first input, at 15 s, and on hide or `pagehide` (by `sendBeacon` with
 `_token`, or the ordinary request when the browser will not queue the
