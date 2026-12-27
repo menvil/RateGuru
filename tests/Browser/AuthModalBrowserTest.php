@@ -372,13 +372,11 @@ it('emails the reset link from the email step as well, before Continue, once the
     Notification::assertNothingSent();
 
     // An address with no account is refused under the field, in place: the page under the dialog stays.
-    $page->script('window.__rgSameDocument = "yes"');
     $page->type('[data-testid="modal-email-first-email"]', 'nobody@rateguru.test');
     $refusal = "document.querySelector('[data-testid=\"modal-email-step\"] [data-server-error]')?.textContent.trim()";
 
     pressAndStayOnThePage($page, SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]', $refusal.' === "We can\'t find an account with that email address."')
         ->assertVisible('[data-testid="modal-email-step"]')
-        ->assertScript('window.__rgSameDocument', 'yes')
         ->assertScript('document.activeElement.id', 'modal-email-first');
 
     // Put right, the words go, and the link goes to the address with an account.
