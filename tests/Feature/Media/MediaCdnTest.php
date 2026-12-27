@@ -4,6 +4,7 @@ use App\Actions\Media\ChooseMediaStoreAction;
 use App\Actions\Media\SaveMediaStoreAction;
 use App\Actions\Settings\SaveProjectSettingsAction;
 use App\Enums\MediaStoreProvider;
+use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
 use App\Exceptions\Media\CannotManageMediaStoreException;
 use App\Filament\Pages\ProjectSettingsPage;
@@ -22,6 +23,7 @@ use App\Services\Media\MediaVariantWriter;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\SiteOrigin;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
@@ -147,6 +149,37 @@ it('asks Cloudflare again later when it did not forget what is gone already', fu
     $this->cloudflareSays = ['success' => true];
     app()->call([$job, 'handle']);
     expect(forgottenAddresses())->not->toBe([])->each->toStartWith('https://media.example.com/');
+});
+
+it('has Cloudflare forget a picture put back, whose address a look while it was hidden left answering "not found"', function () {
+    $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
+    $open = array_map(fn (string $path): string => "https://media.example.com/{$path}", [$asset->path, $asset->variants->sole()->path]);
+    $media = app(MediaLifecycleService::class);
+    expect($media->withdraw($asset))->toBeTrue();
+    Post::query()->where('image_asset_id', $asset->id)->update(['status' => PostStatus::Published]);
+    $purges = fn (): Collection => Http::recorded(fn (HttpRequest $request): bool => str_contains($request->url(), 'purge_cache'));
+    $before = $purges()->count();
+
+    expect($media->reinstate($asset))->toBeTrue()
+        ->and($purges()->count())->toBeGreaterThan($before)
+        ->and(array_filter($purges()->last()[0]['files'], is_string(...)))->toContain(...$open);
+});
+
+it('puts a picture back though Cloudflare does not forget it now, and asks again in the background', function () {
+    Exceptions::fake();
+    $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
+    $open = $asset->path;
+    $media = app(MediaLifecycleService::class);
+    expect($media->withdraw($asset))->toBeTrue();
+    Post::query()->where('image_asset_id', $asset->id)->update(['status' => PostStatus::Published]);
+    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'try again later']]];
+    Queue::fake();
+
+    expect($media->reinstate($asset))->toBeTrue()
+        ->and($asset->fresh())->visibility->toBe(MediaVisibility::Public)->path->toBe($open)
+        ->and($this->cloud->files)->toHaveKey("rg-media/{$open}");
+    Queue::assertPushed(ForgetMediaAddressesJob::class, fn (ForgetMediaAddressesJob $job): bool => in_array($open, $job->paths, true));
+    Exceptions::assertReported(fn (RuntimeException $exception): bool => str_contains($exception->getMessage(), 'try again later'));
 });
 
 it('forgets fifty addresses at a time, each once', function () {

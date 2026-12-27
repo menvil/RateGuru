@@ -52,6 +52,7 @@ final class MediaLifecycleService
         private readonly MediaStorage $storage,
         private readonly MediaDisks $disks,
         private readonly MediaRemover $remover,
+        private readonly MediaCdn $cdn,
     ) {}
 
     /**
@@ -358,9 +359,11 @@ final class MediaLifecycleService
      * it belongs to (RestorePostAction). The reverse of withdraw(), in the same
      * order: copies first, then moves the rows in one transaction, the asset
      * made public, then deletes the private copies; a failure before the rows
-     * move takes the public copies back and leaves everything as it was. Left
-     * as it is when nothing may show it, when it was never withdrawn, or when
-     * the purge holds its lock.
+     * move takes the public copies back and leaves everything as it was. The
+     * CDN forgets its addresses as well: one opened while it was hidden would
+     * go on answering "not found" from its cache. Left as it is when nothing
+     * may show it, when it was never withdrawn, or when the purge holds its
+     * lock.
      *
      * @return bool whether it is on the public disk now
      */
@@ -418,6 +421,13 @@ final class MediaLifecycleService
                 $this->takeBack($copied, $lock);
 
                 throw $exception;
+            }
+
+            // Asked again in the background until it does; the picture is back all the same.
+            $unforgotten = $this->cdn->forgetOrLater(array_map(fn (array $move): string => $move[1]->path, $moves));
+
+            if ($unforgotten !== null) {
+                report($unforgotten);
             }
 
             try {

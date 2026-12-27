@@ -334,7 +334,10 @@ answering at the media address from Cloudflare's cache, for up to the week its
 `Cache-Control` gives. So whatever hides, erases or purges a picture then asks
 Cloudflare to forget its addresses (`MediaCdn`), and is not done until it has:
 hiding is tried again by its job and the daily sweep, erasing by
-`media:finish-erasures`. Each address is named twice, since Cloudflare keeps
+`media:finish-erasures`. A hidden picture put back has its addresses forgotten
+too: one opened while it was hidden would go on answering "not found" from the
+cache. That is asked again in the background, and the picture is back without
+waiting for it. Each address is named twice, since Cloudflare keeps
 apart what a page of the site read of a picture to share it. The zone and a
 token that may do nothing but that are part of the R2 connection. The site
 keeps its media there only with them, and while it does neither they nor the
