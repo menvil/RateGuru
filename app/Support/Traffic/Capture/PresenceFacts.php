@@ -45,7 +45,9 @@ final readonly class PresenceFacts
     /**
      * Facts that go together, each set from one report: the one whose first
      * fact is the larger, since the largest paint only comes later and the
-     * slowest response only grows — whichever order the reports came in.
+     * slowest response only grows — whichever order the reports came in. Past
+     * fifty uses a page's INP may come down again (it leaves out one in
+     * fifty); the larger it reported is kept, one interaction above at most.
      *
      * @var array<string, list<string>>
      */

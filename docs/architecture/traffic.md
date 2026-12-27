@@ -2017,11 +2017,12 @@ the page's start; and on every page measured, its INP as Chrome counts it
 (`event` entries from 16 ms, by `interactionId`: the longest of the page's
 interactions but for one in fifty, the uses counted by
 `performance.interactionCount` or from the ids): its duration, input delay,
-processing and presentation, its kind (`pointer` or `key`), and its target
-read as the entry comes — the tag and the nearest `data-testid`, never text.
-An interaction goes to the page it began on: the click that made a
+processing (across the press's events drawn in the same frame, a `pointerup`
+and its `click`) and presentation, its kind (`pointer` or `key`), and its
+target read as the entry comes — the tag and the nearest `data-testid`, never
+text. An interaction goes to the page it began on: the click that made a
 `wire:navigate` move is the page before's, which reports it once its entry
-comes. It reports as
+comes; one on a page that is not measured is no one's. It reports as
 `signal=presence` on `/visit/signal` 3 s after first visible, 0.5 s after the
 first input, at 15 s, and on hide or `pagehide` (by `sendBeacon` with
 `_token`, or the ordinary request when the browser will not queue the

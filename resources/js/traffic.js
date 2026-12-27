@@ -451,10 +451,10 @@ function rgSpeedUses(state) {
 }
 
 // An interaction goes to the page it began on: the click that moved to the next page is the page before's, which then
-// reports it, its own report having gone as the move began.
+// reports it, its own report having gone as the move began; one on a page that is not measured is no one's.
 function rgSpeedInteraction(entry) {
     var state = [rgPresence, rgPresenceBefore].filter(function (page) {
-        return page && entry.startTime >= page.since;
+        return page && entry.startTime >= page.since && entry.startTime < page.until;
     })[0];
 
     if (!state || !entry.interactionId) {
@@ -464,23 +464,30 @@ function rgSpeedInteraction(entry) {
     state.firstUse = state.firstUse === null ? entry.interactionId : Math.min(state.firstUse, entry.interactionId);
     state.lastUse = Math.max(state.lastUse || 0, entry.interactionId);
 
-    if (state.longest.some(function (one) { return one.id === entry.interactionId && one.ms >= entry.duration; })) {
+    var known = state.longest.filter(function (one) { return one.id === entry.interactionId; })[0] || null;
+    var shown = entry.startTime + entry.duration;
+    // The events of one press drawn in the same frame — a pointerup and its click — share its handlers' time.
+    var sameFrame = known !== null && Math.abs(known.shown - shown) <= 8;
+
+    if (known !== null && entry.duration <= known.ms && !sameFrame) {
         return;
     }
 
+    var longer = known === null || entry.duration > known.ms;
     var one = {
         id: entry.interactionId,
-        ms: Math.round(entry.duration),
-        wait: Math.max(0, Math.round(entry.processingStart - entry.startTime)),
-        run: Math.max(0, Math.round(entry.processingEnd - entry.processingStart)),
-        draw: Math.max(0, Math.round(entry.startTime + entry.duration - entry.processingEnd)),
+        ms: longer ? Math.round(entry.duration) : known.ms,
+        start: longer ? entry.startTime : known.start,
+        shown: longer ? shown : known.shown,
+        handlersFrom: sameFrame ? Math.min(known.handlersFrom, entry.processingStart) : entry.processingStart,
+        handlersTo: sameFrame ? Math.max(known.handlersTo, entry.processingEnd) : entry.processingEnd,
         // Read now: what it was on may be gone from the page by the report.
-        target: rgSpeedTarget(entry.target),
-        kind: entry.name.indexOf('key') === 0 ? 'key' : 'pointer',
+        target: (longer ? rgSpeedTarget(entry.target) : '') || (known ? known.target : ''),
+        kind: longer ? (entry.name.indexOf('key') === 0 ? 'key' : 'pointer') : known.kind,
     };
 
     // The ten longest, enough for a page used five hundred times.
-    state.longest = state.longest.filter(function (known) { return known.id !== one.id; }).concat([one]).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 10);
+    state.longest = state.longest.filter(function (other) { return other.id !== one.id; }).concat([one]).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 10);
 
     if (state !== rgPresence) {
         rgPresenceReport(state, false);
@@ -551,7 +558,14 @@ function rgSpeedFields(state) {
     var slowest = rgSpeedSlowest(state);
 
     if (slowest) {
-        Object.assign(fields, { inp: slowest.ms, inpwait: slowest.wait, inprun: slowest.run, inpdraw: slowest.draw, inpel: slowest.target, inpkind: slowest.kind });
+        Object.assign(fields, {
+            inp: slowest.ms,
+            inpwait: Math.max(0, Math.round(slowest.handlersFrom - slowest.start)),
+            inprun: Math.max(0, Math.round(slowest.handlersTo - slowest.handlersFrom)),
+            inpdraw: Math.max(0, Math.round(slowest.shown - slowest.handlersTo)),
+            inpel: slowest.target,
+            inpkind: slowest.kind,
+        });
     }
 
     if (!state.first) {
@@ -619,6 +633,7 @@ function rgPresenceStart() {
     // A page a move replaced reports what it had and is done; its timers find it is no longer the page measured.
     if (rgPresence) {
         rgPresenceReport(rgPresence, false);
+        rgPresence.until = performance.now();
         rgPresenceBefore = rgPresence;
         rgPresence = null;
     }
@@ -638,6 +653,8 @@ function rgPresenceStart() {
         start: start,
         // Input on screen from here on is this page's.
         since: first ? 0 : performance.now(),
+        // Until a move takes the visitor to the next page.
+        until: Infinity,
         longest: [],
         firstUse: null,
         lastUse: null,
