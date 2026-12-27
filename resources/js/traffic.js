@@ -131,6 +131,8 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // a count and a clock of its own, once the page it replaced has reported what
 // it had; what happens on it is never put on the page before.
 var rgPresence = null;
+// The page measured before a move, for the input that made it (rgSpeedInteraction).
+var rgPresenceBefore = null;
 // BotD judges the browser, not the page: loaded once a window, its verdict goes with each page measured after it.
 var rgPresenceBotd = null;
 var rgPresenceBotdLoading = false;
@@ -244,8 +246,8 @@ function rgPresenceReport(state, leaving) {
     // Visible time alone moves on by itself: a report only for something new, rounded so a page left on screen isn't one.
     var key = JSON.stringify(Object.assign({}, fields, { visms: Math.floor((fields.visms || 0) / 10000) }));
     // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict,
-    // the largest paint, and a slower response to input than the last one sent.
-    var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined, fields.lcp !== undefined, fields.inp || 0].join();
+    // and a later largest paint or a slower response to input than the last one sent.
+    var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined, fields.lcp || 0, fields.inp || 0].join();
 
     // The first page's load time goes out once whatever the cap: a slow page can use its eight reports before it loads.
     var loadFirst = fields.tload !== undefined && !state.loadSent;
@@ -398,6 +400,24 @@ function rgPresenceLoadMs(state) {
 var rgSpeedLargest = null;
 var rgSpeedObserving = false;
 
+// When the page was first hidden. A paint after it says how long until the visitor came back to it — a popunder
+// loads behind the window — not how fast it came, and Chrome leaves it out too.
+var rgSpeedHidden = document.visibilityState === 'hidden' && !document.prerendering ? 0 : Infinity;
+
+try {
+    (performance.getEntriesByType ? performance.getEntriesByType('visibility-state') : []).forEach(function (entry) {
+        if (entry.name === 'hidden' && entry.startTime > rgPresenceActivation()) {
+            rgSpeedHidden = Math.min(rgSpeedHidden, entry.startTime);
+        }
+    });
+} catch (e) {}
+
+document.addEventListener('visibilitychange', function (event) {
+    if (document.visibilityState === 'hidden' && !document.prerendering) {
+        rgSpeedHidden = Math.min(rgSpeedHidden, event.timeStamp);
+    }
+}, true);
+
 function rgSpeedObserve(type, options, each) {
     try {
         if (!window.PerformanceObserver || (PerformanceObserver.supportedEntryTypes || []).indexOf(type) === -1) {
@@ -420,15 +440,36 @@ function rgSpeedTarget(element) {
     return (element.tagName.toLowerCase() + (named ? ' ' + named.getAttribute('data-testid') : '')).slice(0, 64);
 }
 
-function rgSpeedInteraction(entry) {
-    var state = rgPresence;
+// How many times the page was used: the browser's count where it gives one, else from the interactions' ids, which it
+// numbers seven apart.
+function rgSpeedUses(state) {
+    if (typeof performance.interactionCount === 'number') {
+        return performance.interactionCount - state.usesBefore;
+    }
 
-    // An input on the page before a move is that page's, which has reported what it had.
-    if (!state || !entry.interactionId || entry.startTime < state.since || (state.slowest && state.slowest.ms >= entry.duration)) {
+    return state.firstUse === null ? 0 : (state.lastUse - state.firstUse) / 7 + 1;
+}
+
+// An interaction goes to the page it began on: the click that moved to the next page is the page before's, which then
+// reports it, its own report having gone as the move began.
+function rgSpeedInteraction(entry) {
+    var state = [rgPresence, rgPresenceBefore].filter(function (page) {
+        return page && entry.startTime >= page.since;
+    })[0];
+
+    if (!state || !entry.interactionId) {
         return;
     }
 
-    state.slowest = {
+    state.firstUse = state.firstUse === null ? entry.interactionId : Math.min(state.firstUse, entry.interactionId);
+    state.lastUse = Math.max(state.lastUse || 0, entry.interactionId);
+
+    if (state.longest.some(function (one) { return one.id === entry.interactionId && one.ms >= entry.duration; })) {
+        return;
+    }
+
+    var one = {
+        id: entry.interactionId,
         ms: Math.round(entry.duration),
         wait: Math.max(0, Math.round(entry.processingStart - entry.startTime)),
         run: Math.max(0, Math.round(entry.processingEnd - entry.processingStart)),
@@ -437,6 +478,19 @@ function rgSpeedInteraction(entry) {
         target: rgSpeedTarget(entry.target),
         kind: entry.name.indexOf('key') === 0 ? 'key' : 'pointer',
     };
+
+    // The ten longest, enough for a page used five hundred times.
+    state.longest = state.longest.filter(function (known) { return known.id !== one.id; }).concat([one]).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 10);
+
+    if (state !== rgPresence) {
+        rgPresenceReport(state, false);
+    }
+}
+
+// Chrome's INP of the page: its longest interaction, but for one in fifty — a page used a hundred times leaves its
+// two longest out.
+function rgSpeedSlowest(state) {
+    return state.longest.length === 0 ? null : state.longest[Math.min(state.longest.length - 1, Math.floor(rgSpeedUses(state) / 50))];
 }
 
 // Once a window. The browser keeps what came before the script for these (buffered): the paints, a slow first input.
@@ -447,10 +501,17 @@ function rgSpeedListen() {
 
     rgSpeedObserving = true;
     rgSpeedObserve('largest-contentful-paint', null, function (entry) {
-        rgSpeedLargest = entry;
+        if (entry.startTime >= rgSpeedHidden) {
+            return;
+        }
+
+        // Read now: Livewire may take the element away before the report.
+        var tag = entry.element && entry.element.tagName ? entry.element.tagName.toLowerCase() : '';
+
+        rgSpeedLargest = { at: entry.startTime, url: entry.url || '', kind: tag === 'img' || tag === 'image' ? 'image' : (tag === 'video' ? 'video' : (entry.url ? 'background' : 'text')) };
     });
-    // The slowest only: anything quicker than 40 ms would not be.
-    rgSpeedObserve('event', { durationThreshold: 40 }, rgSpeedInteraction);
+    // The shortest the browser reports, so that the count of uses holds what one does.
+    rgSpeedObserve('event', { durationThreshold: 16 }, rgSpeedInteraction);
 }
 
 function rgSpeedFrom(url) {
@@ -487,7 +548,7 @@ function rgSpeedFields(state) {
         return Math.max(0, Math.round(time - state.start));
     };
     var fields = {};
-    var slowest = state.slowest;
+    var slowest = rgSpeedSlowest(state);
 
     if (slowest) {
         Object.assign(fields, { inp: slowest.ms, inpwait: slowest.wait, inprun: slowest.run, inpdraw: slowest.draw, inpel: slowest.target, inpkind: slowest.kind });
@@ -505,7 +566,7 @@ function rgSpeedFields(state) {
         fields.ttfb = since(navigation.responseStart);
     }
 
-    if (paint) {
+    if (paint && paint.startTime < rgSpeedHidden) {
         fields.fcp = since(paint.startTime);
     }
 
@@ -513,10 +574,8 @@ function rgSpeedFields(state) {
         return fields;
     }
 
-    var tag = largest.element ? largest.element.tagName.toLowerCase() : '';
-
-    fields.lcp = since(largest.startTime);
-    fields.lcpel = tag === 'img' || tag === 'image' ? 'image' : (tag === 'video' ? 'video' : (largest.url ? 'background' : 'text'));
+    fields.lcp = since(largest.at);
+    fields.lcpel = largest.kind;
 
     var file = largest.url ? performance.getEntriesByName(largest.url, 'resource')[0] : null;
 
@@ -560,6 +619,7 @@ function rgPresenceStart() {
     // A page a move replaced reports what it had and is done; its timers find it is no longer the page measured.
     if (rgPresence) {
         rgPresenceReport(rgPresence, false);
+        rgPresenceBefore = rgPresence;
         rgPresence = null;
     }
 
@@ -578,7 +638,10 @@ function rgPresenceStart() {
         start: start,
         // Input on screen from here on is this page's.
         since: first ? 0 : performance.now(),
-        slowest: null,
+        longest: [],
+        firstUse: null,
+        lastUse: null,
+        usesBefore: typeof performance.interactionCount === 'number' ? performance.interactionCount : 0,
         arrival: arrival ? arrival.content : null,
         vis0: visible,
         firstVisible: visible ? performance.now() : null,

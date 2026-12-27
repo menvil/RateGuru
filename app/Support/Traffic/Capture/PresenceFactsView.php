@@ -37,7 +37,7 @@ final class PresenceFactsView
             return [];
         }
 
-        $int = fn (string $key): ?int => is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
+        $int = fn (string $key): ?int => self::int($presence, $key);
         $text = fn (string $key): ?string => is_string($presence[$key] ?? null) && $presence[$key] !== '' ? $presence[$key] : null;
         $yes = fn (string $key): bool => ($presence[$key] ?? false) === true;
         $size = fn (?int $width, ?int $height): ?string => $width === null || $height === null ? null : number_format($width).' × '.number_format($height);
@@ -93,23 +93,22 @@ final class PresenceFactsView
      */
     private static function largestPaint(array $presence): ?string
     {
-        $int = fn (string $key): ?int => is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
 
-        if (($at = $int('lcp_ms')) === null) {
+        if (($at = self::int($presence, 'lcp_ms')) === null) {
             return null;
         }
 
         $what = self::LARGEST_PAINTS[(string) ($presence['lcp_element'] ?? '')] ?? null;
         $from = self::HOSTS[(string) ($presence['lcp_from'] ?? '')] ?? null;
-        $start = $int('lcp_load_start_ms');
-        $end = $int('lcp_load_end_ms');
+        $start = self::int($presence, 'lcp_load_start_ms');
+        $end = self::int($presence, 'lcp_load_end_ms');
 
         return implode(' · ', array_filter([
             self::seconds($at),
             $what === null ? null : $what.($from === null ? '' : ' '.$from),
             $start === null || $end === null ? null : 'its file '.number_format($start / 1000, 1).'–'.self::seconds($end),
-            ($connect = $int('lcp_connect_ms')) === null ? null : 'connecting '.number_format($connect).' ms',
-            ($wait = $int('lcp_wait_ms')) === null ? null : 'the host’s answer '.number_format($wait).' ms',
+            ($connect = self::int($presence, 'lcp_connect_ms')) === null ? null : 'connecting '.number_format($connect).' ms',
+            ($wait = self::int($presence, 'lcp_wait_ms')) === null ? null : 'the host’s answer '.number_format($wait).' ms',
             ($presence['lcp_cache'] ?? null) === 'browser' ? 'from the browser’s cache' : null,
         ]));
     }
@@ -121,9 +120,8 @@ final class PresenceFactsView
      */
     private static function slowestResponse(array $presence): ?string
     {
-        $int = fn (string $key): ?int => is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
 
-        if (($ms = $int('inp_ms')) === null) {
+        if (($ms = self::int($presence, 'inp_ms')) === null) {
             return null;
         }
 
@@ -133,10 +131,16 @@ final class PresenceFactsView
         return implode(' · ', array_filter([
             number_format($ms).' ms',
             $kind.$target,
-            ($wait = $int('inp_wait_ms')) === null ? null : 'waiting '.number_format($wait).' ms',
-            ($run = $int('inp_run_ms')) === null ? null : 'handlers '.number_format($run).' ms',
-            ($draw = $int('inp_draw_ms')) === null ? null : 'drawing '.number_format($draw).' ms',
+            ($wait = self::int($presence, 'inp_wait_ms')) === null ? null : 'waiting '.number_format($wait).' ms',
+            ($run = self::int($presence, 'inp_run_ms')) === null ? null : 'handlers '.number_format($run).' ms',
+            ($draw = self::int($presence, 'inp_draw_ms')) === null ? null : 'drawing '.number_format($draw).' ms',
         ]));
+    }
+
+    /** @param  array<string, mixed>  $presence */
+    private static function int(array $presence, string $key): ?int
+    {
+        return is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
     }
 
     private static function seconds(?int $milliseconds): ?string

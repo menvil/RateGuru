@@ -204,13 +204,13 @@ it('draws a game\'s pair with its AVIF copies first, and fetches the next pair o
         ->and(AdultContent::shown(request()))->toBeTrue();
 });
 
-it('fetches the first pair before anything else on the page, and a later pair as the browser would', function () {
+it('fetches the pair on screen before anything else on the page, whichever pair the page opens on', function () {
     $rounds = liveGame(publishableGameDraft(2))->read()->rounds;
     $pair = fn (int $index): DOMXPath => livewireDom(view('livewire.games.steps.game', ['data' => ['round' => GamePlayView::roundOf($rounds, [], $index, null, 'en'), 'options' => []], 'shown' => [], 'texts' => []])->render());
     $priorities = fn (DOMXPath $dom): array => array_map(fn (DOMElement $img): ?string => $img->hasAttribute('fetchpriority') ? $img->getAttribute('fetchpriority') : null, iterator_to_array($dom->query("//*[starts-with(@data-testid, 'game-option-')]//img")));
 
     expect($priorities($pair(0)))->toBe(['high', 'high'])
-        ->and($priorities($pair(1)))->toBe([null, null]);
+        ->and($priorities($pair(1)))->toBe(['high', 'high']);
 });
 
 it('fetches the next pair as the editor has it, where a picture was chosen and not saved yet', function () {

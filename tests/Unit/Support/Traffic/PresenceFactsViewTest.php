@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Traffic\Capture\PresenceFacts;
 use App\Support\Traffic\Capture\PresenceFactsView;
 
 /**
@@ -64,4 +65,16 @@ it('reads how fast the page came: its first byte and paints, what its largest wa
             ['Largest paint', '1.2 s · text · from the browser’s cache'],
             ['Slowest response to input', '48 ms · a key'],
         ]);
+});
+
+it('reads every kind of largest paint and every host a report may name', function () {
+    $read = fn (array $facts): string => PresenceFactsView::lines(['lcp_ms' => 900, ...$facts], humanLike: true)[2][1];
+
+    foreach (PresenceFacts::LARGEST_PAINTS as $kind) {
+        expect($read(['lcp_element' => $kind]))->toMatch('/^0\.9 s · \S/');
+    }
+
+    foreach (PresenceFacts::HOSTS as $host) {
+        expect($read(['lcp_element' => 'image', 'lcp_from' => $host]))->toMatch('/^0\.9 s · a picture from /');
+    }
 });
