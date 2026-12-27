@@ -118,7 +118,8 @@ document.addEventListener('livewire:navigated', rgTrafficPageIn);
 // touch points, cores and memory, whether WebDriver or another automation
 // tool drives it (BotD, loaded only here and told not to call home), whether
 // the page is inside another site's frame, and whether its graphics are drawn
-// by software — a class, never the renderer's name. No address, no canvas or
+// by software — a class, never the renderer's name; and how fast the page came
+// and answered input (rgSpeedFields). No address, no canvas or
 // audio print, nothing stored in the browser. It reports 3 seconds after the
 // page is first on screen, half a second after the first input, after 15
 // seconds whatever happened, and when the page is hidden or left — only when
@@ -226,7 +227,7 @@ function rgPresenceFields(state) {
         unt: state.untrusted,
         hin: state.hiddenInput ? 1 : 0,
         botd: state.botd || '',
-    });
+    }, rgSpeedFields(state));
 
     Object.keys(fields).forEach(function (name) {
         if (fields[name] === '' || fields[name] === null || fields[name] === undefined) {
@@ -238,22 +239,29 @@ function rgPresenceFields(state) {
 }
 
 function rgPresenceReport(state, leaving) {
+    // What the browser has measured of the page's input and not handed over yet: a move may come before it would.
+    rgSpeedTakeWaiting();
     state.browser = state.browser || rgPresenceBrowser();
     var fields = rgPresenceFields(state);
     // Visible time alone moves on by itself: a report only for something new, rounded so a page left on screen isn't one.
     var key = JSON.stringify(Object.assign({}, fields, { visms: Math.floor((fields.visms || 0) / 10000) }));
     // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict.
     var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
+    // And a later largest paint, or a slower response to input, than any sent: a response that comes down past fifty uses
+    // is no news.
+    var slower = (fields.lcp || 0) > state.lcpSent || (fields.inp || 0) > state.inpSent;
 
     // The first page's load time goes out once whatever the cap: a slow page can use its eight reports before it loads.
     var loadFirst = fields.tload !== undefined && !state.loadSent;
 
-    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || (state.reports >= 8 && !loadFirst)) {
+    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts && !slower) || (state.reports >= 8 && !loadFirst)) {
         return;
     }
 
     state.lastKey = key;
     state.lastFirsts = firsts;
+    state.lcpSent = Math.max(state.lcpSent, fields.lcp || 0);
+    state.inpSent = Math.max(state.inpSent, fields.inp || 0);
     state.loadSent = state.loadSent || fields.tload !== undefined;
     state.reports++;
 
@@ -387,6 +395,274 @@ function rgPresenceLoadMs(state) {
     return entry && entry.loadEventEnd > 0 ? Math.max(0, Math.round(entry.loadEventEnd - state.start)) : '';
 }
 
+// How fast the page came to its visitor, counted as Chrome counts it for PageSpeed. The window's first page only: the
+// first byte, the first paint and the largest one — what it was, which host its file came from, when that file began
+// and finished loading and, where the host lets the browser say (Timing-Allow-Origin), how long connecting and the
+// host's answer took and whether the browser had the file already. Every page measured: its slowest response to a
+// touch, click or key, on which element (its tag and the data-testid the site gave it, never its text), and the three
+// parts of it — waiting for the page's other work, its handlers, drawing what they changed.
+var rgSpeedLargest = null;
+var rgSpeedObserving = false;
+
+// When the page was first hidden. A paint after it says how long until the visitor came back to it — a popunder
+// loads behind the window — not how fast it came, and Chrome leaves it out too.
+// From the browser's history of it where it keeps one — the page may have been hidden and shown again before this
+// script ran — else from whether it is hidden now. A page still prerendering has been hidden from no one yet.
+var rgSpeedHidden = (function () {
+    var history = [];
+
+    try {
+        history = performance.getEntriesByType ? performance.getEntriesByType('visibility-state') : [];
+    } catch (e) {}
+
+    if (document.prerendering) {
+        return Infinity;
+    }
+
+    if (history.length === 0) {
+        return document.visibilityState === 'hidden' ? 0 : Infinity;
+    }
+
+    var activation = rgPresenceActivation();
+
+    return history.reduce(function (first, entry) {
+        var after = activation > 0 ? entry.startTime > activation : entry.startTime >= 0;
+
+        return entry.name === 'hidden' && after ? Math.min(first, entry.startTime) : first;
+    }, Infinity);
+})();
+
+document.addEventListener('visibilitychange', function (event) {
+    if (document.visibilityState === 'hidden' && !document.prerendering) {
+        rgSpeedHidden = Math.min(rgSpeedHidden, event.timeStamp);
+    }
+}, true);
+
+// Each list in the order its entries began: an interaction's first event decides where it goes.
+function rgSpeedObserve(type, options, each) {
+    try {
+        if (!window.PerformanceObserver || (PerformanceObserver.supportedEntryTypes || []).indexOf(type) === -1) {
+            return null;
+        }
+
+        var observer = new PerformanceObserver(function (list) {
+            list.getEntries().sort(function (a, b) { return a.startTime - b.startTime; }).forEach(each);
+        });
+
+        observer.observe(Object.assign({ type: type, buffered: true }, options || {}));
+
+        return observer;
+    } catch (e) {
+        return null;
+    }
+}
+
+// The interactions observed, for a report to take what the browser has of them and has not handed over yet.
+var rgSpeedEvents = null;
+
+function rgSpeedTakeWaiting() {
+    try {
+        if (rgSpeedEvents) {
+            rgSpeedEvents.takeRecords().sort(function (a, b) { return a.startTime - b.startTime; }).forEach(rgSpeedInteraction);
+        }
+    } catch (e) {}
+}
+
+// Which page each interaction began on, by its first event — the number of the page measured then, or 0 — kept for the
+// events after it: the keyup of a key held across a move is not the next page's. The last hundred, in the order seen.
+var rgSpeedOwners = {};
+var rgSpeedOwnersSeen = [];
+var rgSpeedPages = 0;
+
+function rgSpeedTarget(element) {
+    if (!element || !element.tagName) {
+        return '';
+    }
+
+    var named = element.closest ? element.closest('[data-testid]') : null;
+
+    return (element.tagName.toLowerCase() + (named ? ' ' + named.getAttribute('data-testid') : '')).slice(0, 64);
+}
+
+// How many times the page was used: the browser's count where it gives one, else from the interactions' ids, which it
+// numbers seven apart.
+function rgSpeedUses(state) {
+    if (typeof performance.interactionCount === 'number') {
+        return performance.interactionCount - state.usesBefore;
+    }
+
+    return state.firstUse === null ? 0 : (state.lastUse - state.firstUse) / 7 + 1;
+}
+
+// An interaction counts for the page measured now, from its start on. The click that made a move counts for neither
+// page: its entry comes once the page before has sent its last report, and is not the next page's.
+function rgSpeedInteraction(entry) {
+    if (!entry.interactionId) {
+        return;
+    }
+
+    if (!(entry.interactionId in rgSpeedOwners)) {
+        rgSpeedOwners[entry.interactionId] = rgPresence && entry.startTime >= rgPresence.since ? rgPresence.number : 0;
+        rgSpeedOwnersSeen.push(entry.interactionId);
+
+        if (rgSpeedOwnersSeen.length > 100) {
+            delete rgSpeedOwners[rgSpeedOwnersSeen.shift()];
+        }
+    }
+
+    var state = rgPresence && rgPresence.number === rgSpeedOwners[entry.interactionId] ? rgPresence : null;
+
+    if (!state) {
+        return;
+    }
+
+    state.firstUse = state.firstUse === null ? entry.interactionId : Math.min(state.firstUse, entry.interactionId);
+    state.lastUse = Math.max(state.lastUse || 0, entry.interactionId);
+
+    var known = state.longest.filter(function (one) { return one.id === entry.interactionId; })[0] || null;
+    var shown = entry.startTime + entry.duration;
+    // The events of one press drawn in the same frame — a pointerup and its click — share its handlers' time.
+    var sameFrame = known !== null && Math.abs(known.shown - shown) <= 8;
+
+    if (known !== null && entry.duration <= known.ms && !sameFrame) {
+        return;
+    }
+
+    var longer = known === null || entry.duration > known.ms;
+    var one = {
+        id: entry.interactionId,
+        ms: longer ? Math.round(entry.duration) : known.ms,
+        start: longer ? entry.startTime : known.start,
+        shown: longer ? shown : known.shown,
+        handlersFrom: sameFrame ? Math.min(known.handlersFrom, entry.processingStart) : entry.processingStart,
+        handlersTo: sameFrame ? Math.max(known.handlersTo, entry.processingEnd) : entry.processingEnd,
+        // Read now: what it was on may be gone from the page by the report.
+        target: (longer ? rgSpeedTarget(entry.target) : '') || (known ? known.target : ''),
+        kind: longer ? (entry.name.indexOf('key') === 0 ? 'key' : 'pointer') : known.kind,
+    };
+
+    // The ten longest, enough for a page used five hundred times.
+    state.longest = state.longest.filter(function (other) { return other.id !== one.id; }).concat([one]).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 10);
+}
+
+// Chrome's INP of the page: its longest interaction, but for one in fifty — a page used a hundred times leaves its
+// two longest out.
+function rgSpeedSlowest(state) {
+    return state.longest.length === 0 ? null : state.longest[Math.min(state.longest.length - 1, Math.floor(rgSpeedUses(state) / 50))];
+}
+
+// Once a window. The browser keeps what came before the script for these (buffered): the paints, a slow first input.
+function rgSpeedListen() {
+    if (rgSpeedObserving) {
+        return;
+    }
+
+    rgSpeedObserving = true;
+    rgSpeedObserve('largest-contentful-paint', null, function (entry) {
+        if (entry.startTime >= rgSpeedHidden) {
+            return;
+        }
+
+        // Read now: Livewire may take the element away before the report.
+        var tag = entry.element && entry.element.tagName ? entry.element.tagName.toLowerCase() : '';
+
+        rgSpeedLargest = { at: entry.startTime, url: entry.url || '', kind: tag === 'img' || tag === 'image' ? 'image' : (tag === 'video' ? 'video' : (entry.url ? 'background' : 'text')) };
+    });
+    // The shortest the browser reports, so that the count of uses holds what one does.
+    rgSpeedEvents = rgSpeedObserve('event', { durationThreshold: 16 }, rgSpeedInteraction);
+}
+
+function rgSpeedFrom(url) {
+    var meta = document.querySelector('meta[name="rg-presence"]');
+    var host = '';
+
+    try {
+        host = new URL(url, location.href).host;
+    } catch (e) {
+        return 'other';
+    }
+
+    var hostOf = function (address) {
+        try {
+            return address ? new URL(address).host : null;
+        } catch (e) {
+            return null;
+        }
+    };
+
+    if (host === location.host) {
+        return 'site';
+    }
+
+    if (meta && host === hostOf(meta.getAttribute('data-media'))) {
+        return 'media';
+    }
+
+    return meta && host === hostOf(meta.getAttribute('data-static')) ? 'static' : 'other';
+}
+
+function rgSpeedFields(state) {
+    var since = function (time) {
+        return Math.max(0, Math.round(time - state.start));
+    };
+    var fields = {};
+    var slowest = rgSpeedSlowest(state);
+
+    if (slowest) {
+        Object.assign(fields, {
+            inp: slowest.ms,
+            inpwait: Math.max(0, Math.round(slowest.handlersFrom - slowest.start)),
+            inprun: Math.max(0, Math.round(slowest.handlersTo - slowest.handlersFrom)),
+            inpdraw: Math.max(0, Math.round(slowest.shown - slowest.handlersTo)),
+            inpel: slowest.target,
+            inpkind: slowest.kind,
+        });
+    }
+
+    if (!state.first) {
+        return fields;
+    }
+
+    var navigation = rgPresenceNavigation();
+    var paint = performance.getEntriesByName ? performance.getEntriesByName('first-contentful-paint')[0] : null;
+    var largest = rgSpeedLargest;
+
+    if (navigation && navigation.responseStart > 0) {
+        fields.ttfb = since(navigation.responseStart);
+    }
+
+    if (paint && paint.startTime < rgSpeedHidden) {
+        fields.fcp = since(paint.startTime);
+    }
+
+    if (!largest) {
+        return fields;
+    }
+
+    fields.lcp = since(largest.at);
+    fields.lcpel = largest.kind;
+
+    var file = largest.url ? performance.getEntriesByName(largest.url, 'resource')[0] : null;
+
+    if (largest.url) {
+        fields.lcpfrom = rgSpeedFrom(largest.url);
+    }
+
+    if (file) {
+        fields.lcps = since(file.startTime);
+        fields.lcpe = since(file.responseEnd);
+
+        // Zero but for a host that lets the browser say.
+        if (file.responseStart > 0) {
+            fields.lcpconn = Math.max(0, Math.round(file.connectEnd - file.domainLookupStart));
+            fields.lcpwait = Math.max(0, Math.round(file.responseStart - file.requestStart));
+            fields.lcpcache = file.transferSize === 0 && file.decodedBodySize > 0 ? 'browser' : 'network';
+        }
+    }
+
+    return fields;
+}
+
 function rgPresenceStart() {
     if (document.prerendering) {
         return;
@@ -416,6 +692,7 @@ function rgPresenceStart() {
     }
 
     rgPresenceListen();
+    rgSpeedListen();
 
     var arrival = document.querySelector('meta[name="rg-arrival"]');
     var visible = document.visibilityState === 'visible';
@@ -423,6 +700,15 @@ function rgPresenceStart() {
         page: page,
         first: first,
         start: start,
+        // Input on screen from here on is this page's.
+        since: first ? 0 : performance.now(),
+        number: ++rgSpeedPages,
+        lcpSent: 0,
+        inpSent: 0,
+        longest: [],
+        firstUse: null,
+        lastUse: null,
+        usesBefore: typeof performance.interactionCount === 'number' ? performance.interactionCount : 0,
         arrival: arrival ? arrival.content : null,
         vis0: visible,
         firstVisible: visible ? performance.now() : null,

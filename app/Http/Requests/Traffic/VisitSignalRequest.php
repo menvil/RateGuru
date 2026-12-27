@@ -19,6 +19,8 @@ final class VisitSignalRequest extends FormRequest
     public const array PRESENCE_FIELDS = [
         'vis0', 'tvis', 'tload', 'visms', 'tin', 'inkind', 'ins', 'unt', 'hin', 'wd', 'auto', 'botd', 'frm', 'gl',
         'tz', 'tzo', 'langs', 'plat', 'sw', 'sh', 'ww', 'wh', 'ow', 'oh', 'dpr', 'mtp', 'hc', 'dm', 'plg',
+        'ttfb', 'fcp', 'lcp', 'lcpel', 'lcpfrom', 'lcps', 'lcpe', 'lcpconn', 'lcpwait', 'lcpcache',
+        'inp', 'inpwait', 'inprun', 'inpdraw', 'inpel', 'inpkind',
     ];
 
     public function authorize(): bool

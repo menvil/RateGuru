@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\Traffic\Capture\PresenceFacts;
 use App\Support\Traffic\Capture\PresenceFactsView;
 
 /**
@@ -44,4 +45,36 @@ it('gives no lines for a visit whose page never reported, and a time zone west o
             ['Time zone', 'America/New_York (UTC−5)'],
             ['BotD', 'No bot found'],
         ]);
+});
+
+it('reads how fast the page came: its first byte and paints, what its largest was and where from, and its slowest response to input', function () {
+    $speed = [
+        'ttfb_ms' => 1600, 'fcp_ms' => 2500, 'lcp_ms' => 2900, 'lcp_element' => 'image', 'lcp_from' => 'media',
+        'lcp_load_start_ms' => 1900, 'lcp_load_end_ms' => 2700, 'lcp_connect_ms' => 300, 'lcp_wait_ms' => 50, 'lcp_cache' => 'network',
+        'inp_ms' => 320, 'inp_wait_ms' => 200, 'inp_run_ms' => 80, 'inp_draw_ms' => 40, 'inp_target' => 'img game-option-0', 'inp_kind' => 'pointer',
+    ];
+
+    expect(array_slice(PresenceFactsView::lines($speed, humanLike: true), 2))->toBe([
+        ['First byte', '1.6 s'],
+        ['First paint', '2.5 s'],
+        ['Largest paint', '2.9 s · a picture from the media host · its file 1.9–2.7 s · connecting 300 ms · the host’s answer 50 ms'],
+        ['Slowest response to input', '320 ms · a touch or click on img game-option-0 · waiting 200 ms · handlers 80 ms · drawing 40 ms'],
+    ])
+        // Text, from a host that does not let the browser say more; a key, on an element the page no longer had.
+        ->and(array_slice(PresenceFactsView::lines(['lcp_ms' => 1200, 'lcp_element' => 'text', 'inp_ms' => 48, 'inp_kind' => 'key', 'lcp_cache' => 'browser'], humanLike: true), 2))->toBe([
+            ['Largest paint', '1.2 s · text · from the browser’s cache'],
+            ['Slowest response to input', '48 ms · a key'],
+        ]);
+});
+
+it('reads every kind of largest paint and every host a report may name', function () {
+    $read = fn (array $facts): string => PresenceFactsView::lines(['lcp_ms' => 900, ...$facts], humanLike: true)[2][1];
+
+    foreach (PresenceFacts::LARGEST_PAINTS as $kind) {
+        expect($read(['lcp_element' => $kind]))->toMatch('/^0\.9 s · \S/');
+    }
+
+    foreach (PresenceFacts::HOSTS as $host) {
+        expect($read(['lcp_element' => 'image', 'lcp_from' => $host]))->toMatch('/^0\.9 s · a picture from /');
+    }
 });

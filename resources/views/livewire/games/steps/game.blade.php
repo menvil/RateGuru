@@ -65,7 +65,9 @@
                 data-testid="game-option-{{ $position }}"
             >
                 @if ($option['image'])
-                    <x-games.picture class="rg-game__image" :image="$option['image']" :alt="$option['label']" decoding="async" />
+                    {{-- The pair on screen is the largest thing on the page, whichever pair the page opens on: fetched
+                         before the font and the scripts. The next one is fetched out of sight, last. --}}
+                    <x-games.picture class="rg-game__image" :image="$option['image']" :alt="$option['label']" decoding="async" fetchpriority="high" />
                 @else
                     <span class="rg-game__image rg-game__image--missing">{{ __('games.play.image_missing') }}</span>
                 @endif

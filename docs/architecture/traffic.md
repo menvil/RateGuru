@@ -2000,12 +2000,39 @@ once a few browser facts (time zone and offset, languages, platform, screen
 and window — inner and outer — pixel ratio, touch points, cores, memory, plugins, webdriver,
 automation marks, a frame, the WebGL class `hw`/`software`/`none` — never the
 renderer string — and BotD's verdict; BotD 2.0.0 is bundled as a lazy chunk
-and loaded with `monitoring: false`, so it calls no one). It reports as
+and loaded with `monitoring: false`, so it calls no one), and its speed as
+Chrome counts it for PageSpeed (`rgSpeedFields()`): on the window's first page
+the first byte (`responseStart`), the first contentful paint and the largest
+(`largest-contentful-paint`, buffered), both only from before the page was
+first hidden, as Chrome counts them — a popunder painted behind the window
+says only how long until it was seen — its element read as the entry comes
+(`image`, `video`,
+`background`, `text`), the host of its file (`site`, `media`, `static` or
+`other`, against the `data-media` and `data-static` hosts the meta carries),
+the file's `startTime` and `responseEnd`, and, only where the host sends
+`Timing-Allow-Origin` (`responseStart > 0`), its connection time
+(`connectEnd − domainLookupStart`), the host's answer (`responseStart −
+requestStart`) and whether the browser had it (`transferSize` 0) — all from
+the page's start; and on every page measured, its INP as Chrome counts it
+(`event` entries from 16 ms, by `interactionId`: the longest of the page's
+interactions but for one in fifty, the uses counted by
+`performance.interactionCount` or from the ids): its duration, input delay,
+processing (across the press's events drawn in the same frame, a `pointerup`
+and its `click`) and presentation, its kind (`pointer` or `key`), and its
+target read as the entry comes — the tag and the nearest `data-testid`, never
+text. An interaction counts for the page measured when it began, from that
+page's start on, and every later event of it (the `keyup` of a key held
+across a move) goes where its first did. The click that made a
+`wire:navigate` move counts for neither page: its entry comes once the page
+before has sent its last report, and a late report of that page could land on
+a newer visit. A first hide is taken from the browser's `visibility-state`
+history where it keeps one. It reports as
 `signal=presence` on `/visit/signal` 3 s after first visible, 0.5 s after the
 first input, at 15 s, and on hide or `pagehide` (by `sendBeacon` with
 `_token`, or the ordinary request when the browser will not queue the
 beacon), only when something changed, and past four reports only for
-something first seen (on screen, first input, BotD's verdict), eight at most;
+something first seen (on screen, first input, BotD's verdict) or a later
+largest paint or slower interaction than any sent, eight at most;
 no timer reports while the tab is hidden but the 15 s one. A page a
 `wire:navigate` move brings in is measured on its own — its own token, count
 and timers, its times counted from its own start — once the page it replaced
@@ -2032,7 +2059,9 @@ address's country — `DateTimeZone::listIdentifiers(PER_COUNTRY)`, an equal
 offset accepted — touch, screen by outer window size so page zoom never
 counts, software graphics, platform vs User-Agent, hidden input, and scripted
 input only where no trusted input came); and the facts on `traffic_visit_details.presence`,
-a later report merged over the first (`PresenceFacts::over()`). A crawler's
+a later report merged over the first (`PresenceFacts::over()`: the largest
+paint and the slowest interaction each whole, from the report with the larger,
+whatever order the reports came in). A crawler's
 report is no one's. These columns are not events (`TrafficEvent`) and send no
 postback; the report columns and a block reason built on them come later.
 
