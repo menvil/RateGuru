@@ -2022,13 +2022,17 @@ and its `click`) and presentation, its kind (`pointer` or `key`), and its
 target read as the entry comes — the tag and the nearest `data-testid`, never
 text. An interaction goes to the page it began on: the click that made a
 `wire:navigate` move is the page before's, which reports it once its entry
-comes; one on a page that is not measured is no one's. It reports as
+comes — only with that page's own token, which says which visit it is — and
+every later event of an interaction (the `keyup` of a key held across a move)
+goes where its first did; one on a page that is not measured is no one's. A
+first hide is taken from the browser's `visibility-state` history where it
+keeps one. It reports as
 `signal=presence` on `/visit/signal` 3 s after first visible, 0.5 s after the
 first input, at 15 s, and on hide or `pagehide` (by `sendBeacon` with
 `_token`, or the ordinary request when the browser will not queue the
 beacon), only when something changed, and past four reports only for
 something first seen (on screen, first input, BotD's verdict) or a later
-largest paint or slower interaction than the last one sent, eight at most;
+largest paint or slower interaction than any sent, eight at most;
 no timer reports while the tab is hidden but the 15 s one. A page a
 `wire:navigate` move brings in is measured on its own — its own token, count
 and timers, its times counted from its own start — once the page it replaced

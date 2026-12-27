@@ -950,10 +950,12 @@ settings of your browser: its time zone, languages, operating system, screen,
 window and pixel size, number of touch points, processor cores and memory,
 how many plugins it lists, whether its graphics are drawn by a graphics card,
 whether it is inside another site's page, and whether automation software
-controls it. We keep this with the visit — the details for 90 days — and use
-it only to tell real visits from automated ones and to stop paying for fake
-traffic. It is never shared or sold, and never used to recognise you on other
-sites." Nothing goes to another company: the check runs in the site's own
+controls it. It also times how fast the page came and how quickly it answered
+a tap, click or key, noting which part of the page that was (never what you
+typed). We keep this with the visit — the details for 90 days — and use it
+only to tell real visits from automated ones, to stop paying for fake traffic,
+and to make the site faster. It is never shared or sold, and never used to
+recognise you on other sites." Nothing goes to another company: the check runs in the site's own
 script and reports to the site. Those settings together could help tell one
 browser from another, which is why the sentence names them all rather than
 promising there is no fingerprint.

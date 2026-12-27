@@ -245,19 +245,23 @@ function rgPresenceReport(state, leaving) {
     var fields = rgPresenceFields(state);
     // Visible time alone moves on by itself: a report only for something new, rounded so a page left on screen isn't one.
     var key = JSON.stringify(Object.assign({}, fields, { visms: Math.floor((fields.visms || 0) / 10000) }));
-    // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict,
-    // and a later largest paint or a slower response to input than the last one sent.
-    var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined, fields.lcp || 0, fields.inp || 0].join();
+    // What a report must carry whatever went before: the page first on screen, its load, the first input, BotD's verdict.
+    var firsts = [fields.tvis !== undefined, fields.tload !== undefined, fields.tin !== undefined || fields.ins > 0, fields.botd !== undefined].join();
+    // And a later largest paint, or a slower response to input, than any sent: a response that comes down past fifty uses
+    // is no news.
+    var slower = (fields.lcp || 0) > state.lcpSent || (fields.inp || 0) > state.inpSent;
 
     // The first page's load time goes out once whatever the cap: a slow page can use its eight reports before it loads.
     var loadFirst = fields.tload !== undefined && !state.loadSent;
 
-    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts) || (state.reports >= 8 && !loadFirst)) {
+    if (key === state.lastKey || (state.reports >= 4 && firsts === state.lastFirsts && !slower) || (state.reports >= 8 && !loadFirst)) {
         return;
     }
 
     state.lastKey = key;
     state.lastFirsts = firsts;
+    state.lcpSent = Math.max(state.lcpSent, fields.lcp || 0);
+    state.inpSent = Math.max(state.inpSent, fields.inp || 0);
     state.loadSent = state.loadSent || fields.tload !== undefined;
     state.reports++;
 
@@ -402,15 +406,31 @@ var rgSpeedObserving = false;
 
 // When the page was first hidden. A paint after it says how long until the visitor came back to it — a popunder
 // loads behind the window — not how fast it came, and Chrome leaves it out too.
-var rgSpeedHidden = document.visibilityState === 'hidden' && !document.prerendering ? 0 : Infinity;
+// From the browser's history of it where it keeps one — the page may have been hidden and shown again before this
+// script ran — else from whether it is hidden now. A page still prerendering has been hidden from no one yet.
+var rgSpeedHidden = (function () {
+    var history = [];
 
-try {
-    (performance.getEntriesByType ? performance.getEntriesByType('visibility-state') : []).forEach(function (entry) {
-        if (entry.name === 'hidden' && entry.startTime > rgPresenceActivation()) {
-            rgSpeedHidden = Math.min(rgSpeedHidden, entry.startTime);
-        }
-    });
-} catch (e) {}
+    try {
+        history = performance.getEntriesByType ? performance.getEntriesByType('visibility-state') : [];
+    } catch (e) {}
+
+    if (document.prerendering) {
+        return Infinity;
+    }
+
+    if (history.length === 0) {
+        return document.visibilityState === 'hidden' ? 0 : Infinity;
+    }
+
+    var activation = rgPresenceActivation();
+
+    return history.reduce(function (first, entry) {
+        var after = activation > 0 ? entry.startTime > activation : entry.startTime >= 0;
+
+        return entry.name === 'hidden' && after ? Math.min(first, entry.startTime) : first;
+    }, Infinity);
+})();
 
 document.addEventListener('visibilitychange', function (event) {
     if (document.visibilityState === 'hidden' && !document.prerendering) {
@@ -418,6 +438,7 @@ document.addEventListener('visibilitychange', function (event) {
     }
 }, true);
 
+// Each list in the order its entries began: an interaction's first event decides where it goes.
 function rgSpeedObserve(type, options, each) {
     try {
         if (!window.PerformanceObserver || (PerformanceObserver.supportedEntryTypes || []).indexOf(type) === -1) {
@@ -425,10 +446,14 @@ function rgSpeedObserve(type, options, each) {
         }
 
         new PerformanceObserver(function (list) {
-            list.getEntries().forEach(each);
+            list.getEntries().sort(function (a, b) { return a.startTime - b.startTime; }).forEach(each);
         }).observe(Object.assign({ type: type, buffered: true }, options || {}));
     } catch (e) {}
 }
+
+// The page each interaction began on, by its first event, kept for the events after it — the keyup of a key held
+// across a move is the page's its keydown was on — or none, for one on a page that is not measured.
+var rgSpeedOwners = {};
 
 function rgSpeedTarget(element) {
     if (!element || !element.tagName) {
@@ -453,11 +478,19 @@ function rgSpeedUses(state) {
 // An interaction goes to the page it began on: the click that moved to the next page is the page before's, which then
 // reports it, its own report having gone as the move began; one on a page that is not measured is no one's.
 function rgSpeedInteraction(entry) {
-    var state = [rgPresence, rgPresenceBefore].filter(function (page) {
-        return page && entry.startTime >= page.since && entry.startTime < page.until;
-    })[0];
+    if (!entry.interactionId) {
+        return;
+    }
 
-    if (!state || !entry.interactionId) {
+    if (!(entry.interactionId in rgSpeedOwners)) {
+        rgSpeedOwners[entry.interactionId] = [rgPresence, rgPresenceBefore].filter(function (page) {
+            return page && entry.startTime >= page.since && entry.startTime < page.until;
+        })[0] || null;
+    }
+
+    var state = rgSpeedOwners[entry.interactionId];
+
+    if (!state) {
         return;
     }
 
@@ -489,7 +522,8 @@ function rgSpeedInteraction(entry) {
     // The ten longest, enough for a page used five hundred times.
     state.longest = state.longest.filter(function (other) { return other.id !== one.id; }).concat([one]).sort(function (a, b) { return b.ms - a.ms; }).slice(0, 10);
 
-    if (state !== rgPresence) {
+    // Only with the page's own token: without one, the server would put it on the visit the browser is on by then.
+    if (state !== rgPresence && state.arrival) {
         rgPresenceReport(state, false);
     }
 }
@@ -655,6 +689,8 @@ function rgPresenceStart() {
         since: first ? 0 : performance.now(),
         // Until a move takes the visitor to the next page.
         until: Infinity,
+        lcpSent: 0,
+        inpSent: 0,
         longest: [],
         firstUse: null,
         lastUse: null,
