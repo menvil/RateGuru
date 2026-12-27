@@ -52,6 +52,7 @@ final class MediaLifecycleService
         private readonly MediaStorage $storage,
         private readonly MediaDisks $disks,
         private readonly MediaRemover $remover,
+        private readonly MediaCdn $cdn,
     ) {}
 
     /**
@@ -358,9 +359,11 @@ final class MediaLifecycleService
      * it belongs to (RestorePostAction). The reverse of withdraw(), in the same
      * order: copies first, then moves the rows in one transaction, the asset
      * made public, then deletes the private copies; a failure before the rows
-     * move takes the public copies back and leaves everything as it was. Left
-     * as it is when nothing may show it, when it was never withdrawn, or when
-     * the purge holds its lock.
+     * move takes the public copies back and leaves everything as it was. The
+     * CDN is asked to forget its addresses as well, in the background: one
+     * opened while it was hidden would go on answering "not found" from its
+     * cache. Left as it is when nothing may show it, when it was never
+     * withdrawn, or when the purge holds its lock.
      *
      * @return bool whether it is on the public disk now
      */
@@ -368,6 +371,8 @@ final class MediaLifecycleService
     {
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
         $lock = $this->purgeLock($asset->id);
+        /** @var list<string> $reinstated the public paths the rows name once they have moved */
+        $reinstated = [];
 
         if (! $lock->get()) {
             return false;
@@ -420,6 +425,8 @@ final class MediaLifecycleService
                 throw $exception;
             }
 
+            $reinstated = array_column(array_column($moves, 1), 'path');
+
             try {
                 $this->remover->remove(array_column($moves, 0));
             } catch (Throwable $exception) {
@@ -430,6 +437,23 @@ final class MediaLifecycleService
             return true;
         } finally {
             $lock->release();
+            $this->forgetReinstated($reinstated);
+        }
+    }
+
+    /**
+     * Has the CDN forget the addresses of files put back on the public disk:
+     * one opened while they were hidden would go on answering "not found" from
+     * its cache. In the background, behind what the worker has queued already,
+     * and nothing waits for it: the files are back all the same, and a picture
+     * waiting to be hidden does not wait on Cloudflare for one put back.
+     *
+     * @param  list<string>  $paths
+     */
+    private function forgetReinstated(array $paths): void
+    {
+        if ($paths !== []) {
+            rescue(fn () => $this->cdn->forgetLater($paths));
         }
     }
 
