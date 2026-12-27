@@ -198,6 +198,11 @@ it('serves the public media alone, open to every page and to no search engine on
         ->toContain('add_header Timing-Allow-Origin "https://rateguru.staging.myprojects.pp.ua";')
         ->toContain('add_header X-Robots-Tag "noindex";')
         ->toContain('default_type image/avif;')
+        // Nginx gives a location with an add_header of its own none of the ones
+        // above; most pictures are AVIF.
+        ->and(preg_match('/location ~ \\\\\.avif\$ \{(.*?)\n        \}/s', $site, $avif))->toBe(1)
+        ->and($avif[1])->not->toContain('add_header')
+        ->and($site)
         ->not->toContain('auth_basic')
         ->not->toContain('fastcgi')
         ->not->toContain('default_server');

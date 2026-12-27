@@ -39,10 +39,19 @@ as they always did.
   each of its `public_hostnames`. A browser tells a page how long a file of
   another host took (connecting, the host's answer, whether it had the file
   already) only where that host lets it. The site's pages measure their largest
-  picture so (`docs/architecture/traffic.md`, Presence). Where a cloud store
-  answers the media name instead, as R2 does for a custom domain, Nginx is not
-  asked: the header comes from a Response Header Transform Rule of the
-  Cloudflare zone, made by hand;
+  picture so (`docs/architecture/traffic.md`, Presence). Where something else
+  answers the name, Nginx is not asked, and the header is set there by hand: for
+  R2's custom domain, or a name Cloudflare caches, a Response Header Transform
+  Rule of the zone; for a Bunny pull zone, an Edge Rule of its own. Nothing
+  checks those, so after making one, or moving the name:
+
+  ```bash
+  curl -sI https://<name>/<a file it serves> | grep -i timing-allow-origin
+  ```
+
+  Without the header the site works as before, and only those speed facts stay
+  empty. A browser keeps a file's headers with the file, so one it kept from
+  before has none until its cache time is over;
 - anything else — 404. No application, no other file;
 - no password, on staging too: a browser does not ask for one for a file that a
   page of another host loads. On staging the files say `X-Robots-Tag: noindex`.
