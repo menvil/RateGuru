@@ -170,21 +170,26 @@ it('has Cloudflare forget a picture put back, whose address a look while it was 
         ->and(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain(...$open);
 });
 
-it('puts a picture back though Cloudflare does not forget it now, and asks again in the background', function () {
-    Exceptions::fake();
+it('puts a picture back without waiting on Cloudflare, which is asked in the background, and again there until it forgets', function () {
     $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
     $open = $asset->path;
     $media = app(MediaLifecycleService::class);
     expect($media->withdraw($asset))->toBeTrue();
     Post::query()->where('image_asset_id', $asset->id)->update(['status' => PostStatus::Published]);
-    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'try again later']]];
+    $before = cloudflarePurges()->count();
     Queue::fake();
 
     expect($media->reinstate($asset))->toBeTrue()
         ->and($asset->fresh())->visibility->toBe(MediaVisibility::Public)->path->toBe($open)
-        ->and($this->cloud->files)->toHaveKey("rg-media/{$open}");
-    Queue::assertPushed(ForgetMediaAddressesJob::class, fn (ForgetMediaAddressesJob $job): bool => in_array($open, $job->paths, true));
-    Exceptions::assertReported(fn (RuntimeException $exception): bool => str_contains($exception->getMessage(), 'try again later'));
+        ->and($this->cloud->files)->toHaveKey("rg-media/{$open}")
+        ->and(cloudflarePurges())->toHaveCount($before);
+    $job = Queue::pushed(ForgetMediaAddressesJob::class)->sole(fn (ForgetMediaAddressesJob $job): bool => in_array($open, $job->paths, true));
+
+    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'try again later']]];
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'did not forget');
+    $this->cloudflareSays = ['success' => true];
+    app()->call([$job, 'handle']);
+    expect(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain("https://media.example.com/{$open}");
 });
 
 it('forgets fifty addresses at a time, each once', function () {

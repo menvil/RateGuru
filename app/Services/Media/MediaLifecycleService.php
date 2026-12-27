@@ -360,10 +360,10 @@ final class MediaLifecycleService
      * order: copies first, then moves the rows in one transaction, the asset
      * made public, then deletes the private copies; a failure before the rows
      * move takes the public copies back and leaves everything as it was. The
-     * CDN forgets its addresses as well: one opened while it was hidden would
-     * go on answering "not found" from its cache. Left as it is when nothing
-     * may show it, when it was never withdrawn, or when the purge holds its
-     * lock.
+     * CDN is asked to forget its addresses as well, in the background: one
+     * opened while it was hidden would go on answering "not found" from its
+     * cache. Left as it is when nothing may show it, when it was never
+     * withdrawn, or when the purge holds its lock.
      *
      * @return bool whether it is on the public disk now
      */
@@ -437,7 +437,6 @@ final class MediaLifecycleService
             return true;
         } finally {
             $lock->release();
-            // Out of the lock, which the purge and the sizes wait for: Cloudflare may take its time.
             $this->forgetReinstated($reinstated);
         }
     }
@@ -445,25 +444,16 @@ final class MediaLifecycleService
     /**
      * Has the CDN forget the addresses of files put back on the public disk:
      * one opened while they were hidden would go on answering "not found" from
-     * its cache. Asked again in the background when it does not answer, and
-     * nothing waits for it: the files are back all the same.
+     * its cache. In the background, behind what the worker has queued already,
+     * and nothing waits for it: the files are back all the same, and a picture
+     * waiting to be hidden does not wait on Cloudflare for one put back.
      *
      * @param  list<string>  $paths
      */
     private function forgetReinstated(array $paths): void
     {
-        if ($paths === []) {
-            return;
-        }
-
-        try {
-            $unforgotten = $this->cdn->forgetOrLater($paths);
-        } catch (Throwable $exception) {
-            $unforgotten = $exception;
-        }
-
-        if ($unforgotten !== null) {
-            report($unforgotten);
+        if ($paths !== []) {
+            rescue(fn () => $this->cdn->forgetLater($paths));
         }
     }
 

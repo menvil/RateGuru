@@ -84,14 +84,27 @@ final readonly class MediaCdn
 
             return null;
         } catch (Throwable $exception) {
-            // Of the address of now: by then it may be another, and this one still has them.
-            $at = $this->settings->current()->mediaUrl();
-
-            foreach (array_chunk(array_values(array_unique($paths)), self::AT_ONCE) as $some) {
-                rescue(fn () => ForgetMediaAddressesJob::dispatch($some, $at));
-            }
+            $this->forgetLater($paths);
 
             return $exception;
+        }
+    }
+
+    /**
+     * The same, asked in the background only, and again there until it does:
+     * for files nothing waits on, so that what the worker has next — another
+     * picture to hide — does not wait on Cloudflare either. A batch the queue
+     * does not take is reported.
+     *
+     * @param  list<string>  $paths
+     */
+    public function forgetLater(array $paths): void
+    {
+        // Of the address of now: by then it may be another, and this one still has them.
+        $at = $this->settings->current()->mediaUrl();
+
+        foreach (array_chunk(array_values(array_unique($paths)), self::AT_ONCE) as $some) {
+            rescue(fn () => ForgetMediaAddressesJob::dispatch($some, $at));
         }
     }
 
