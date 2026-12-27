@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Requests\Auth\EmailSignInRequest;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -296,7 +297,7 @@ it('emails the link to the address on screen from the steps of the sign-in dialo
 
     expect($sent('auth-modal-login-forgot-password'))->toBe(['modal-password-link', ''])
         // The email step has it too, under the field, before Continue.
-        ->and($sent('modal-email-first-forgot-password'))->toBe(['modal-password-link', ''])
+        ->and($sent('modal-email-first-forgot-password'))->toBe(['modal-password-link', EmailSignInRequest::STEP_FIELD])
         ->and($xpath->query('.//form[@data-email-first-panel="email"]//button[@data-testid="modal-email-first-forgot-password"]', $modal)->length)->toBe(1)
         ->and($sent('modal-email-first-set-password'))->toBe(['modal-password-link', '_auth_set_password'])
         ->and($form->getAttribute('action'))->toBe(route('password.email'))
@@ -328,6 +329,18 @@ it('emails the link from the standalone pages too, and leads back to them with a
         ->and($login->query('//*[@data-testid="auth-switch-to-register"]')->length)->toBe(0)
         ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)
         ->and($forgot->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'));
+});
+
+it('brings a reset link refused from the email step back on that step, under the field, and not on the password step', function () {
+    $this->from('/login')
+        ->post(route('password.email'), ['email' => 'nobody@rateguru.test', EmailSignInRequest::STEP_FIELD => '1'])
+        ->assertRedirect('/login');
+    $login = new DOMXPath(pageDocument($this->get('/login')->assertOk()->getContent()));
+
+    expect($login->evaluate('string(//*[@data-testid="page-email-first"]/@data-email-first-step)'))->toBe('email')
+        // The screen starts from the address that was refused.
+        ->and($login->evaluate('string(//*[@data-testid="page-email-first"]/@x-data)'))->toContain('nobody@rateguru.test')
+        ->and(trim($login->evaluate('string(//form[@data-email-first-panel="email"]//*[@data-server-error])')))->toBe(trans('passwords.user'));
 });
 
 it('does not open because some other form on the page has errors', function () {

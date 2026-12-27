@@ -25,7 +25,6 @@
     $idPrefix = ($isModal ? 'modal' : 'page').'-login';
     $testId = $isModal ? 'auth-modal-login' : 'login';
     $bag = ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default');
-    $forgotClasses = 'cursor-pointer rounded-md text-sm text-rg-muted underline hover:text-rg-text2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
 @endphp
 
 <form method="POST" action="{{ route('login') }}" data-testid="{{ $testId }}-form" data-submit-once {{ $attributes }}>
@@ -68,14 +67,7 @@
         </label>
 
         {{-- The screen's email is the one the link goes to (password-link-form, in email-first). --}}
-        <button
-            type="submit"
-            form="{{ $isModal ? 'modal' : 'page' }}-password-link"
-            class="{{ $forgotClasses }}"
-            data-testid="{{ $testId }}-forgot-password"
-        >
-            {{ __('auth.login.forgot_password') }}
-        </button>
+        <x-auth.forgot-password-button :form="($isModal ? 'modal' : 'page').'-password-link'" data-testid="{{ $testId }}-forgot-password" />
     </div>
 
     <x-primary-button class="mt-6 w-full" data-testid="{{ $testId }}-submit">
