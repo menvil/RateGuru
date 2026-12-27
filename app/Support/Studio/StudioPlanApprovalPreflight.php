@@ -7,7 +7,6 @@ use App\Data\Studio\StudioDiscussionNodeData;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
-use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
@@ -64,11 +63,14 @@ use Illuminate\Validation\ValidationException;
  *   Each problem is said once, as its own code (`invalid_votes`).
  *
  * A boost has no post of its own to check: instead, the post it comments on
- * is still there and still published; it starts no earlier than that post;
- * it writes at least one comment; each reply to a comment already under the
- * post answers one the post still shows, and — once the start is a date —
- * comes no earlier than it; and it prepares no vote on the post or for a
- * rating question, which a boost does not cast.
+ * is still there and still published; it starts no earlier than that post,
+ * so none of its comments and votes comes before it; it writes at least one
+ * comment or casts at least one vote; each reply to a comment already under
+ * the post answers one the post still shows, and — once the start is a date —
+ * comes no earlier than it. Its votes on the post and for its rating
+ * questions are held to the same checks as a publication's — its author the
+ * target post's — and besides cast by no Persona that already voted on the
+ * post, or answered that question, on the site (`vote_already_cast`).
  */
 final class StudioPlanApprovalPreflight
 {
@@ -111,7 +113,11 @@ final class StudioPlanApprovalPreflight
      * never refuses it: another plan still writes on its post — a boost of it
      * not settled, or the publication that made it while it runs — and a
      * Persona of its discussion already commented on the post, or is to in
-     * another plan, so it would comment there again. None for a publication.
+     * another plan, so it would comment there again. A reply by a Persona in
+     * the branch of the comment on the post it wrote itself is no such
+     * comment (StudioBoostThread::answersOwnBranch()): it is warned of only
+     * while another plan still has that Persona write there. None for a
+     * publication.
      *
      * @return list<StudioPlanApprovalWarning>
      */
@@ -124,16 +130,23 @@ final class StudioPlanApprovalPreflight
         }
 
         $warnings = [];
-        $thread = StudioBoostThread::of($post);
+        // However old, the comments the plan's replies answer are read: a reply in its writer's own branch is known as one.
+        $thread = StudioBoostThread::forPlan($post, $plan);
 
         if (StudioBoostThread::openPlansOf((int) $post->id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, null, (int) $plan->getKey()) !== []) {
             $warnings[] = StudioPlanApprovalWarning::PostHasOpenPlan;
         }
 
-        $writers = StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->distinct()->pluck('persona_user_id')
-            ->map(fn (mixed $id): int => (int) $id)->all();
+        $taking = $thread->personasTakingPart((int) $plan->getKey());
+        $scheduled = $thread->personasScheduled((int) $plan->getKey());
+        $again = StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->get(['id', 'parent_id', 'persona_user_id', 'reply_to_comment_id'])
+            ->contains(fn (StudioDiscussionNode $node): bool => in_array(
+                (int) $node->persona_user_id,
+                $node->parent_id === null && $thread->answersOwnBranch((int) $node->persona_user_id, $node->reply_to_comment_id !== null ? (int) $node->reply_to_comment_id : null) ? $scheduled : $taking,
+                true,
+            ));
 
-        if (array_intersect($writers, $thread->personasTakingPart((int) $plan->getKey())) !== []) {
+        if ($again) {
             $warnings[] = StudioPlanApprovalWarning::PersonaAlreadyCommented;
         }
 
@@ -274,7 +287,8 @@ final class StudioPlanApprovalPreflight
 
     /**
      * What stands in the way of a boost's post: gone for good, or no longer
-     * one that takes comments; a start before it; and nothing to write.
+     * one that takes comments; a start before it; and nothing to write — no
+     * comment and no vote.
      *
      * @return list<StudioPlanApprovalProblem>
      */
@@ -293,7 +307,8 @@ final class StudioPlanApprovalPreflight
             $problems[] = StudioPlanApprovalProblem::StartBeforePost;
         }
 
-        if (! StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->exists()) {
+        if (! StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->exists()
+            && ! StudioPlanVote::query()->where('studio_plan_id', $plan->getKey())->exists()) {
             $problems[] = StudioPlanApprovalProblem::BoostEmpty;
         }
 
@@ -399,12 +414,6 @@ final class StudioPlanApprovalPreflight
     private function voteProblems(StudioPlan $plan): array
     {
         $problems = array_values($this->voteRules->readinessProblems($plan));
-
-        // A boost casts votes on its own comments only: none on the post, nor for a rating question.
-        if ($plan->isBoost() && StudioPlanVote::query()->where('studio_plan_id', $plan->getKey())
-            ->whereIn('type', [StudioActionType::VotePost->value, StudioActionType::VoteRating->value])->exists()) {
-            $problems[] = StudioPlanApprovalProblem::VoteShapeInvalid;
-        }
 
         return array_values(array_filter(
             StudioPlanApprovalProblem::cases(),

@@ -6,27 +6,27 @@ return [
     'fallback_greeting' => '您好！',
     'error_greeting' => '出错了！',
     'rights_reserved' => '保留所有权利。',
-    'action_fallback' => '如果您无法点击“:action”按钮，请将下方链接复制并粘贴到浏览器中打开：',
+    'action_fallback' => '如果“:action”按钮无法使用，请将此链接复制到浏览器中打开：',
 
     'verify' => [
         'subject' => '确认您的电子邮箱地址',
         'line' => '请确认您的电子邮箱地址，以完成账号设置。',
         'action' => '确认电子邮箱地址',
-        'expires' => ':days 天内未确认的账号将被删除。',
-        'ignore' => '如果您并未创建账号，则无需进行任何操作。',
+        'expires' => '注册后 :days 天内未确认的账号将被删除。',
+        'ignore' => '如果您没有创建账号，则无需进行任何操作。',
     ],
 
     'reset' => [
         'subject' => '重置您的密码',
-        'line' => '您收到此邮件，是因为我们收到了您账号的密码重置请求。',
+        'line' => '我们收到了重置您账号密码的请求。',
         'action' => '重置密码',
         'expire' => '此密码重置链接将在 :count 分钟后失效。',
-        'ignore' => '如果您并未请求重置密码，则无需进行任何操作。',
+        'ignore' => '如果这不是您本人的操作，则无需进行任何操作。',
     ],
 
     'contact' => [
-        'subject' => '新的联系消息：:subject',
-        'heading' => '新的联系消息',
+        'subject' => '新的网站留言：:subject',
+        'heading' => '新的网站留言',
         'name' => '姓名',
         'email' => '电子邮箱',
         'message_subject' => '主题',
@@ -34,8 +34,8 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => '你在 :site 的奖品已准备好',
-        'line' => '干得好：你完成了「:challenge」。这是你的奖品：',
+        'subject' => '您在 :site 的奖品已准备好',
+        'line' => '干得好：您完成了“:challenge”。这是您的奖品：',
         'action' => '查看奖品',
     ],
     'email_changed' => [
@@ -58,5 +58,11 @@ return [
             'line' => '一个 :provider 账号已与您的 :site 账号取消关联，此后无法再使用它登录。',
             'not_you' => '如果这不是您本人的操作，请登录并检查您的已关联账号和密码。',
         ],
+    ],
+    'set_password' => [
+        'subject' => '设置您的密码',
+        'line' => '您请求为您的账号设置密码。设置完成后，您也可以使用电子邮箱和密码登录。',
+        'action' => '设置密码',
+        'expire' => '此链接将在 :count 分钟后失效。',
     ],
 ];

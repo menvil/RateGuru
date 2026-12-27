@@ -21,8 +21,10 @@ use App\Support\AbuseGuards\RateLimitKey;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -64,6 +66,19 @@ function approvedDiscussion($test, ?string $publishAt = null): array
     approveStudioPlan($test->admin, $plan);
 
     return studioActionsByNode($plan, $saved);
+}
+
+/** @return ArrayObject<int, int> the comments a post's author is told of from now on, in the order they are told */
+function commentsTold(): ArrayObject
+{
+    $told = new ArrayObject;
+    Event::listen(NotificationSent::class, function (NotificationSent $sent) use ($told): void {
+        if ($sent->notification instanceof PostCommentedNotification) {
+            $told->append((int) $sent->notification->comment->id);
+        }
+    });
+
+    return $told;
 }
 
 /**
@@ -277,7 +292,7 @@ it('publishes the other Personas\' comments on a post whose author was sanctione
         ->and(StudioPlan::query()->findOrFail($actions['post']->studio_plan_id)->status)->toBe(StudioPlanStatus::Completed);
 });
 
-it('publishes the post\'s author\'s own comments under its post, telling it only of the others\'', function () {
+it('publishes the post\'s author\'s own comments under its post, telling it only of the others\', as replies to its own', function () {
     [$plan, $saved] = approvableStudioPlanWithDiscussion([
         'author_user_id' => $this->commenter->id,
         'publication_mode' => StudioPlanPublicationMode::AtDate,
@@ -293,8 +308,9 @@ it('publishes the post\'s author\'s own comments under its post, telling it only
     expect(Comment::query()->where('user_id', $this->commenter->id)->count())->toBe(3)
         ->and(Comment::query()->count())->toBe(6)
         ->and(writtenComment($actions['c1'])->post_id)->toBe($actions['post']->fresh()->result_id)
-        // The replies by the other Persona, never its own comments.
-        ->and($this->commenter->notifications()->where('type', PostCommentedNotification::class)->count())->toBe(3)
+        // The replies by the other Persona, never its own comments: told in the background, of each reply once.
+        ->and($this->commenter->notifications()->where('type', PostCommentedNotification::class)->count())->toBe(0)
+        ->and(DB::table('jobs')->where('payload', 'like', '%TellOfReplyJob%')->count())->toBe(Comment::query()->whereNotNull('parent_id')->count())
         ->and(StudioPlan::query()->findOrFail($plan->id)->status)->toBe(StudioPlanStatus::Completed);
 });
 
@@ -302,6 +318,7 @@ it('tells the post\'s author of each comment once, with the real time, and nobod
     Carbon::setTestNow('2026-10-20 10:00:00');
     $actions = approvedDiscussion($this, '2025-06-10 10:00:00');
     $author = User::query()->findOrFail($actions['post']->actor_user_id);
+    $told = commentsTold();
     runStudioRound();
     runStudioRound();
     runStudioRound();
@@ -311,17 +328,21 @@ it('tells the post\'s author of each comment once, with the real time, and nobod
         runStudioActionJob($action->id);
     }
 
-    $told = $author->notifications()->where('type', PostCommentedNotification::class)->get();
+    // One notice, not read yet, of all of them.
+    $notice = $author->notifications()->where('type', PostCommentedNotification::class)->sole();
 
-    expect($told)->toHaveCount(6)
-        ->and($told->pluck('data.comment_id')->sort()->values()->all())->toBe(Comment::query()->orderBy('id')->pluck('id')->all())
-        ->and($told->first()->created_at->toDateTimeString())->toBe('2026-10-20 10:00:00')
+    expect(collect($told->getArrayCopy())->sort()->values()->all())->toBe(Comment::query()->orderBy('id')->pluck('id')->all())
+        ->and($told)->toHaveCount(6)
+        ->and($notice->data['comment_id'])->toBe(last($told->getArrayCopy()))
+        ->and($notice->data['others'])->toHaveCount(1)
+        ->and($notice->created_at->toDateTimeString())->toBe('2026-10-20 10:00:00')
         ->and(Comment::query()->count())->toBe(6)
         ->and(StudioAction::query()->where('attempts', '!=', 1)->exists())->toBeFalse();
 });
 
 it('takes a comment back whole when a write of its run fails, telling nobody, the action failed and the rest published', function () {
     $actions = approvedDiscussion($this, '2025-06-10 10:00:00');
+    $told = commentsTold();
     runStudioRound();
     $post = Post::query()->sole();
     Comment::created(function (Comment $comment): void {
@@ -337,7 +358,7 @@ it('takes a comment back whole when a write of its run fails, telling nobody, th
         ->and($actions['c5']->fresh()->status)->toBe(StudioActionStatus::Pending)
         ->and(Comment::query()->where('body', 'Where is this?')->exists())->toBeFalse()
         ->and($post->fresh()->comments_count)->toBe(4)
-        ->and(User::query()->findOrFail($post->user_id)->notifications()->where('type', PostCommentedNotification::class)->count())->toBe(4)
+        ->and($told)->toHaveCount(4)
         // A failure waits for an administrator, and keeps the plan Running.
         ->and(StudioPlan::query()->findOrFail($actions['post']->studio_plan_id)->status)->toBe(StudioPlanStatus::Running);
 });

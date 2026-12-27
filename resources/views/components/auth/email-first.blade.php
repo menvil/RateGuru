@@ -12,6 +12,10 @@
     Both forms are drawn with the page, hidden until their step: a failed
     submission comes back on its own step (its marker field names it), with
     what was typed and its errors.
+
+    "Forgot your password?" and "Set a password" email the link to that same
+    email at once (password-link-form). `email` is an address to start with,
+    behind the screen that says where a link went.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Enums\SocialProvider')
@@ -23,6 +27,7 @@
     'surface' => 'page',
     'returnTo' => null,
     'active' => true,
+    'email' => null,
 ])
 
 @php
@@ -42,7 +47,7 @@
         AuthModalMode::Register => 'register',
         default => 'email',
     };
-    $email = $failed !== null || $emailStepFailed ? (string) old('email', '') : '';
+    $email = $failed !== null || $emailStepFailed ? (string) old('email', '') : (string) $email;
     $setPasswordClasses = 'cursor-pointer rounded-sm font-semibold text-rg-accent2 underline hover:text-rg-text focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
     $messages = [
         'failed' => __('auth.email_first.failed'),
@@ -113,21 +118,23 @@
     </div>
 
     <div class="space-y-3 text-sm text-rg-text2" x-show="step === 'provider'" style="display: none" data-email-first-panel="provider" data-testid="{{ $prefix }}-email-first-provider">
-        <template x-for="provider in providers" x-bind:key="provider.value">
-            <p x-text="providerLine(provider)"></p>
-        </template>
+        {{-- The step has no field: its words take the focus, to be read out, and a text shows no ring as a link would. --}}
+        <div class="space-y-3 focus:outline-none" tabindex="-1" data-auth-initial-focus data-testid="{{ $prefix }}-email-first-provider-lines">
+            <template x-for="provider in providers" x-bind:key="provider.value">
+                <p x-text="providerLine(provider)"></p>
+            </template>
+        </div>
         <p>
-            @if ($isModal)
-                <button
-                    type="button"
-                    class="{{ $setPasswordClasses }}"
-                    x-on:click="$dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
-                    data-auth-initial-focus
-                    data-testid="{{ $prefix }}-email-first-set-password"
-                >{{ __('auth.social.unavailable_set_password') }}</button>
-            @else
-                <a class="{{ $setPasswordClasses }}" href="{{ route('password.request') }}" data-auth-initial-focus data-testid="{{ $prefix }}-email-first-set-password">{{ __('auth.social.unavailable_set_password') }}</a>
-            @endif
+            <button
+                type="submit"
+                form="{{ $prefix }}-password-link"
+                name="{{ AuthSurfaceContext::SET_FIELD }}"
+                value="1"
+                class="{{ $setPasswordClasses }}"
+                data-testid="{{ $prefix }}-email-first-set-password"
+            >{{ __('auth.social.unavailable_set_password') }}</button>
         </p>
     </div>
+
+    <x-auth.password-link-form :id="$prefix.'-password-link'" :surface="$surface" :return-to="$returnTo" :email="$email" x-on:submit="$el.elements.email.value = email" />
 </div>

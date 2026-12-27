@@ -9,16 +9,20 @@ use Illuminate\Support\Facades\Http;
 use SensitiveParameter;
 
 /**
- * Asks Cloudflare whether a sign-up's Turnstile token is good. The token is
- * single-use and proves the challenge was solved for this site and this
- * action, so both are compared with what Cloudflare reports.
+ * Asks Cloudflare whether a form's Turnstile token is good: a sign-up's, or a
+ * message's to the administration. The token is single-use and proves the
+ * challenge was solved for this site and this form, so both are compared with
+ * what Cloudflare reports.
  */
 final class TurnstileVerifier
 {
     /** The form field the widget writes its token to. */
     public const string FIELD = 'cf-turnstile-response';
 
+    /** The sign-up forms. */
     public const string ACTION = 'register';
+
+    public const string CONTACT_ACTION = 'contact';
 
     private const string VERIFY_URL = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
@@ -33,7 +37,7 @@ final class TurnstileVerifier
         return filled(config('services.turnstile.site_key')) && filled(config('services.turnstile.secret_key'));
     }
 
-    public function verify(#[SensitiveParameter] mixed $token, string $hostname): TurnstileOutcome
+    public function verify(#[SensitiveParameter] mixed $token, string $hostname, string $action = self::ACTION): TurnstileOutcome
     {
         if (! is_string($token) || $token === '' || strlen($token) > self::TOKEN_LIMIT) {
             return TurnstileOutcome::Rejected;
@@ -61,7 +65,7 @@ final class TurnstileVerifier
         }
 
         if (($body['success'] ?? false) === true) {
-            return $this->isForThisForm($body, $hostname)
+            return $this->isForThisForm($body, $hostname, $action)
                 ? TurnstileOutcome::Passed
                 : TurnstileOutcome::Rejected;
         }
@@ -76,13 +80,13 @@ final class TurnstileVerifier
      *
      * @param  array<array-key, mixed>  $body
      */
-    private function isForThisForm(array $body, string $hostname): bool
+    private function isForThisForm(array $body, string $hostname, string $action): bool
     {
         if (($body['metadata']['result_with_testing_key'] ?? false) === true) {
-            return ! app()->isProduction() && ($body['action'] ?? self::ACTION) === self::ACTION;
+            return ! app()->isProduction() && ($body['action'] ?? $action) === $action;
         }
 
-        return ($body['action'] ?? null) === self::ACTION && ($body['hostname'] ?? null) === $hostname;
+        return ($body['action'] ?? null) === $action && ($body['hostname'] ?? null) === $hostname;
     }
 
     /** @param  array<array-key, mixed>  $errors */

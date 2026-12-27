@@ -6,27 +6,27 @@ return [
     'fallback_greeting' => 'Hei!',
     'error_greeting' => 'Oi da!',
     'rights_reserved' => 'Alle rettigheter forbeholdt.',
-    'action_fallback' => 'Hvis du har problemer med å klikke på knappen «:action», kopierer du URL-en nedenfor og limer den inn i nettleseren din:',
+    'action_fallback' => 'Hvis knappen «:action» ikke virker, kan du kopiere denne lenken inn i nettleseren:',
 
     'verify' => [
         'subject' => 'Bekreft e-postadressen din',
         'line' => 'Bekreft e-postadressen din for å fullføre oppsettet av kontoen.',
         'action' => 'Bekreft e-postadressen',
-        'expires' => 'En konto som ikke er bekreftet innen :days dager, blir slettet.',
+        'expires' => 'En konto som ikke er bekreftet innen :days dager etter registreringen, blir slettet.',
         'ignore' => 'Hvis du ikke har opprettet en konto, trenger du ikke gjøre noe.',
     ],
 
     'reset' => [
         'subject' => 'Tilbakestill passordet ditt',
-        'line' => 'Du mottar denne e-posten fordi vi har fått en forespørsel om å tilbakestille passordet for kontoen din.',
+        'line' => 'Vi har fått en forespørsel om å tilbakestille passordet for kontoen din.',
         'action' => 'Tilbakestill passord',
         'expire' => 'Denne lenken for tilbakestilling av passord utløper om :count minutter.',
-        'ignore' => 'Hvis du ikke har bedt om å tilbakestille passordet, trenger du ikke gjøre noe.',
+        'ignore' => 'Hvis dette ikke var deg, trenger du ikke gjøre noe.',
     ],
 
     'contact' => [
-        'subject' => 'Ny kontaktmelding: :subject',
-        'heading' => 'Ny kontaktmelding',
+        'subject' => 'Ny melding via kontaktskjemaet: :subject',
+        'heading' => 'Ny melding via kontaktskjemaet',
         'name' => 'Navn',
         'email' => 'E-post',
         'message_subject' => 'Emne',
@@ -58,5 +58,11 @@ return [
             'line' => 'En :provider-konto ble koblet fra :site-kontoen din. Den kan ikke lenger brukes til å logge inn.',
             'not_you' => 'Hvis dette ikke var deg, logger du inn og kontrollerer de tilkoblede kontoene og passordet ditt.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Angi et passord for kontoen din',
+        'line' => 'Du har bedt om å få angi et passord for kontoen din. Etter det kan du også logge inn med e-postadressen og passordet ditt.',
+        'action' => 'Angi et passord',
+        'expire' => 'Denne lenken utløper om :count minutter.',
     ],
 ];

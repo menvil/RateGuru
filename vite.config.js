@@ -11,6 +11,11 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    experimental: {
+        // A script names the ones it loads later by where it was itself loaded from: the site, or the static address
+        // (docs/architecture/static-files.md).
+        renderBuiltUrl: (filename, { hostType }) => (hostType === 'js' ? { relative: true } : undefined),
+    },
     server: {
         watch: {
             ignored: ['**/storage/framework/views/**'],

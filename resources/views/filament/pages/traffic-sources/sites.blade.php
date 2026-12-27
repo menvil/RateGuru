@@ -22,7 +22,7 @@
         'profit' => ['Profitable', 'var(--rg-admin-status-success-fg)', 'Enough data and value above spend'],
         'watch' => ['Below the line', 'var(--rg-admin-status-warning-dot)', 'Enough data, losing a little, not yet bad enough to block — or losing, but still within the days the rule waits after a first click'],
         'early' => ['Too early', 'var(--rg-admin-border-strong)', 'Not enough spend or clicks to judge the money; bots and a weak start still show'],
-        'blocked' => ['Blocked', 'var(--rg-admin-text-secondary)', 'Blocked already; tick them to unblock'],
+        'blocked' => ['Blocked', 'var(--rg-admin-text-secondary)', 'Blocked already, or marked here to block by hand; tick them to unblock'],
     ];
     $quality = $listColumns === 'quality';
     $sorts = $quality ? [
@@ -145,7 +145,11 @@
                 {{-- To every campaign each is for, through the network's API: one on some lists only, refused, taken off in the panel, or still sending. --}}
                 <x-admin.ui.button size="sm" variant="ghost" icon="refresh-cw" wire:click="pushSelected" title="Send them to the network’s lists again, to every campaign">Push again</x-admin.ui.button>
             @else
-                <x-admin.ui.button size="sm" variant="danger" icon="ban" wire:click="blockSelected">Block {{ number_format($list['selected']) }}</x-admin.ui.button>
+                {{-- Where Block sends them, before it is pressed: to the network through its API, or nowhere but this page. --}}
+                <span class="rg-admin-traffic__note" data-testid="traffic-block-goes">{{ $list['blockGoes'] }}</span>
+                @if ($list['selected'] > $list['selectedBlocked'])
+                    <x-admin.ui.button size="sm" variant="danger" icon="ban" wire:click="blockSelected">Block {{ number_format($list['selected'] - $list['selectedBlocked']) }}</x-admin.ui.button>
+                @endif
             @endif
             {{-- Says Copied only once the clipboard took the IDs: the write can be refused, and there is no clipboard outside a secure page. --}}
             <x-admin.ui.button size="sm" icon="copy" :data-copy="$list['copyIds']" x-on:click="async () => { try { await navigator.clipboard.writeText($el.dataset.copy); copied = true; setTimeout(() => copied = false, 1500) } catch { $dispatch('rg-admin-toast', { message: 'The browser refused the clipboard, so nothing was copied.', tone: 'error' }) } }"><span x-text="copied ? 'Copied' : 'Copy IDs'">Copy IDs</span></x-admin.ui.button>
@@ -185,7 +189,7 @@
                 @php($tickable = $segment === 'blocked' ? $row['blocked'] : ! $row['blocked'])
                 <div @class(['rg-admin-traffic__perf-row', 'rg-admin-traffic__perf-row--blocked' => $row['blocked'], 'rg-admin-traffic__perf-row--ticked' => isset($tickedKeys[$row['key']])]) role="row" wire:key="site-{{ md5($row['key']) }}" data-testid="traffic-site-row">
                     <span class="rg-admin-traffic__perf-name" role="gridcell">
-                        <input type="checkbox" class="rg-admin-traffic__tick" aria-label="Tick {{ $row['level'] }} {{ $row['ref'] }}" @checked(isset($tickedKeys[$row['key']])) @disabled(! $tickable) wire:click="toggleSelected(@js($row['key']))" />
+                        <input type="checkbox" class="rg-admin-traffic__tick" aria-label="Tick {{ $row['level'] }} {{ $row['ref'] }}" @checked(isset($tickedKeys[$row['key']])) @disabled(! $tickable && ! isset($tickedKeys[$row['key']])) wire:click="toggleSelected(@js($row['key']))" />
                         <span class="rg-admin-traffic__perf-label">
                             <span class="rg-admin-traffic__perf-title rg-admin-traffic__mono">{{ $row['level'] }} {{ $row['ref'] }}</span>
                             <span class="rg-admin-traffic__note">{{ implode(' · ', array_filter([$row['site'] !== null ? 'site '.$row['site'] : null, $row['source'], $row['campaign'], $row['early']])) }}</span>

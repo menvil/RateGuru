@@ -266,7 +266,8 @@ function targetOpsRegistryWithDisabledTarget(string $scratchDir): string
             | .scheduler.name = "rateguru-disabled-test-scheduler"
             | .nginx.site_name = "rateguru-disabled-test"
             | .nginx.internal_hostname = "disabled-test.internal"
-            | .public_hostnames = ["disabled-test.example"])
+            | .public_hostnames = ["disabled-test.example"]
+            | del(.media_hostname, .static_hostname))
         JQ;
 
     $command = sprintf(

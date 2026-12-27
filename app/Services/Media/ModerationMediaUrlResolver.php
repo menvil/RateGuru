@@ -16,6 +16,7 @@ final readonly class ModerationMediaUrlResolver implements MediaUrlResolver
 {
     public function __construct(
         private MediaUrlResolver $public,
+        private MediaDisks $disks,
     ) {}
 
     public function publicUrl(MediaLocation $location, MediaVisibility $visibility): string
@@ -40,12 +41,12 @@ final readonly class ModerationMediaUrlResolver implements MediaUrlResolver
      */
     private function visibilityOf(MediaLocation $location, ?MediaVisibility $visibility): ?MediaVisibility
     {
-        return $location->disk === (string) config('media.disks.public') ? MediaVisibility::Public : $visibility;
+        return $this->disks->isPublic($location->disk) ? MediaVisibility::Public : $visibility;
     }
 
     private function withdrawnUrl(MediaLocation $location): ?string
     {
-        return $location->disk === (string) config('media.disks.private') && str_starts_with($location->path, MediaLifecycleService::WITHDRAWN_DIRECTORY.'/')
+        return $this->disks->isPrivate($location->disk) && str_starts_with($location->path, MediaLifecycleService::WITHDRAWN_DIRECTORY.'/')
             ? route('moderation.withdrawn-media', ['path' => $location->path])
             : null;
     }

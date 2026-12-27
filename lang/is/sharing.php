@@ -2,7 +2,7 @@
 
 return [
     'share' => 'Deila',
-    'copy_link' => 'Afrita hlekk',
+    'copy_link' => 'Afrita tengil',
     'copied' => 'Afritað',
     'native' => 'Deila',
     'facebook' => 'Facebook',

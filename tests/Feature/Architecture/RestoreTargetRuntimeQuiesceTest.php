@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -228,7 +229,7 @@ it('holds this target cron entry outside cron.d for the restore and restores it 
         // A running schedule:run is interrupted and waited out — never by
         // stopping the global cron daemon.
         expect(File::get($scratch.'/php.log'))->toContain('artisan schedule:interrupt');
-        expect(File::get($scratch.'/pgrep.log'))->toContain('artisan schedule:run');
+        expect(File::get($scratch.'/pgrep.log'))->toContain("artisan'? schedule:(run|finish)")->not->toContain('kill ');
         expect($result['output'])->not->toContain('systemctl stop cron');
     } finally {
         removeScratchDir($scratch);
@@ -449,6 +450,54 @@ it('refuses to restore when the scheduler cannot be observed', function (array $
     'a broken pgrep' => [['RGTEST_PGREP_EXIT' => '2'], 'cannot observe'],
     'no pgrep at all' => [['RATEGURU_RESTORE_PGREP_BIN' => '/definitely/not/pgrep'], 'is unavailable'],
 ]);
+
+it('ends a background task of the schedule that outlives the wait, and only then takes the backup', function () {
+    $scratch = restoreScratchDir();
+
+    try {
+        restoreTargetFixture($scratch);
+
+        $result = restoreTargetApply($scratch, ['RGTEST_BACKGROUND_TASK' => 'yes']);
+
+        expect($result['exit'])->toBe(0, $result['output'])
+            ->and($result['output'])->toContain('a background task of the schedule is still running after the wait — ending it');
+        // What the shell runs, and not the shell: it then says schedule:finish, which gives the lock back. One that is saying it already is left to it.
+        expect((string) file_get_contents($scratch.'/pgrep.log'))->toContain("kill -TERM 5001\n");
+        expect(mb_strpos($result['output'], 'ending it'))->toBeLessThan(mb_strpos($result['output'], 'emergency pre-restore backup created'));
+    } finally {
+        removeScratchDir($scratch);
+    }
+});
+
+it('refuses to restore while a background task will not end, or cannot be told from one that is finishing', function (string $task, bool $isEnded) {
+    $scratch = restoreScratchDir();
+
+    try {
+        restoreTargetFixture($scratch);
+
+        $result = restoreTargetApply($scratch, ['RGTEST_BACKGROUND_TASK' => $task]);
+        expect(str_contains((string) file_get_contents($scratch.'/pgrep.log'), 'kill '))->toBe($isEnded);
+
+        expect($result['exit'])->not->toBe(0)
+            ->and($result['output'])->toContain('is still running after the interrupt budget — refusing to swap data underneath a writer')
+            ->and(fakePostgresDatabases($scratch))->toBe(['parity_db'])
+            ->and(is_file(restoreTargetStorage($scratch).'/app/live-marker.txt'))->toBeTrue()
+            ->and(restoreTargetSchedulerPresent($scratch))->toBeTrue();
+    } finally {
+        removeScratchDir($scratch);
+    }
+})->with(['will not end' => ['stubborn', true], 'cannot be told' => ['unknown', false]]);
+
+it('looks for a background task by the shell Laravel starts it in', function () {
+    // As the framework builds it now: another shape would run on unseen under a restore.
+    $event = app(Schedule::class)->command('push:send')->runInBackground();
+    preg_match('/^SCHEDULER_PROCESSES="(.+)"$/m', (string) file_get_contents(base_path('infrastructure/scripts/restore-target')), $processes);
+    preg_match('/^BACKGROUND_TASKS="(.+)"$/m', (string) file_get_contents(base_path('infrastructure/scripts/restore-target')), $tasks);
+
+    expect($event->buildCommand())->toMatch('~'.$processes[1].'~')->toMatch('~'.$tasks[1].'~')
+        ->and('/usr/bin/php8.5 artisan schedule:run')->toMatch('~'.$processes[1].'~')->not->toMatch('~'.$tasks[1].'~')
+        ->and('/usr/bin/php8.5 artisan queue:work redis --queue=site')->not->toMatch('~'.$processes[1].'~');
+});
 
 // =============================================================================
 // Supervisor status observation

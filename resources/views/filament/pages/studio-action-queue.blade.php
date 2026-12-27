@@ -3,7 +3,7 @@
      * Content Studio's Action queue (StudioActionQueue). The header band with
      * what waits, runs, is held and failed, and the executor's switch; one
      * card: the search over the publication, the action's id and its persona,
-     * State, Kind and Publication, read on the server; the table and its
+     * State, Kind, Plan kind and Publication, read on the server; the table and its
      * pages. Each row opens its details in place. Header and rows share one
      * grid; where the card is narrower than the grid, it scrolls sideways and
      * every column stays (TBL-01).
@@ -66,9 +66,10 @@
                 />
                 <x-admin.ui.filter-dropdown label="State" id="rg-admin-studio-queue-status" :options="$statuses" :value="$status" wire:model.live="status" />
                 <x-admin.ui.filter-dropdown label="Kind" id="rg-admin-studio-queue-type" :options="$types" :value="$type" wire:model.live="type" />
+                <x-admin.ui.filter-dropdown label="Plan kind" id="rg-admin-studio-queue-plan-kind" :options="$planKinds" :value="$planKind" wire:model.live="planKind" />
                 <x-admin.ui.filter-dropdown label="Publication" id="rg-admin-studio-queue-plan" :options="$publications" :value="$plan" wire:model.live="plan" />
                 <x-admin.ui.button size="sm" :trailing-icon="$oldest ? 'arrow-up' : 'arrow-down'" wire:click="toggleOrder">Planned: {{ $oldest ? 'earliest first' : 'latest first' }}</x-admin.ui.button>
-                @foreach ([['State', $statusName, 'status'], ['Kind', $typeName, 'type'], ['Publication', $planName, 'plan']] as [$label, $name, $property])
+                @foreach ([['State', $statusName, 'status'], ['Kind', $typeName, 'type'], ['Plan kind', $planKindName, 'planKind'], ['Publication', $planName, 'plan']] as [$label, $name, $property])
                     @if ($name !== null)
                         <span class="rg-admin-filter-chip">
                             {{ $label }}: {{ $name }}

@@ -201,6 +201,45 @@ final readonly class GameVersionSnapshot
     }
 
     /**
+     * The main set's rounds that show one of these posts, counted from 1 as
+     * the editor counts them; a Duel's own rounds are not among them.
+     *
+     * @param  list<int>  $postIds
+     * @return list<int>
+     */
+    public function roundsShowing(array $postIds): array
+    {
+        $rounds = [];
+
+        foreach ($this->rounds as $index => $round) {
+            if ($round->shows($postIds)) {
+                $rounds[] = $index + 1;
+            }
+        }
+
+        return $rounds;
+    }
+
+    /**
+     * The first of the Duel's sets that shows one of these posts, by its id;
+     * null when none does.
+     *
+     * @param  list<int>  $postIds
+     */
+    public function duelSetShowing(array $postIds): ?int
+    {
+        foreach ($this->duel->sets ?? [] as $set) {
+            foreach ($set->rounds as $round) {
+                if ($round->shows($postIds)) {
+                    return SnapshotDuelSet::idOf($set->key);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The uploaded pictures the version shows — cover, uploaded options,
      * profiles' share images, a Duel's sets' included — which the version
      * keeps alive. A post's picture is the post's.

@@ -2,6 +2,7 @@
 
 namespace App\Support\Settings;
 
+use App\Enums\MediaStoreProvider;
 use App\Enums\SocialProvider;
 use App\Support\Languages\LanguageRankingSettings;
 use App\Support\Translations\TranslatableField;
@@ -186,6 +187,34 @@ class ResolvedProjectSettings
         $profile = $this->data['content_studio_profile'] ?? null;
 
         return is_string($profile) && trim($profile) !== '' ? trim($profile) : null;
+    }
+
+    /**
+     * The address pictures and video are served from, as
+     * `https://media.example.com`; null for the disk's own.
+     */
+    public function mediaUrl(): ?string
+    {
+        return $this->address('media_url');
+    }
+
+    /** The address the pages' scripts, styles and fonts are served from, as `https://static.example.com`; null for the site's own. */
+    public function staticUrl(): ?string
+    {
+        return $this->address('static_url');
+    }
+
+    private function address(string $setting): ?string
+    {
+        $url = $this->data[$setting] ?? null;
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /** Where the site keeps its pictures and video; null while it has never chosen (App\Services\Media\MediaDisks). */
+    public function mediaStore(): ?MediaStoreProvider
+    {
+        return MediaStoreProvider::tryFrom((string) ($this->data['media_store'] ?? ''));
     }
 
     /**

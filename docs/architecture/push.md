@@ -61,7 +61,9 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
   project's content, with the same AI translation, Generate missing and
   "English changed". Edit source there opens the kind's card on Messages.
 - **Shipped translated.** The standard texts arrive in every installed
-  language (`config/push_messages.php`). This is the one piece of project
+  language (`config/push_messages.php`). They address the reader
+  politely, as the rest of the site does (`lang/README.md`, "How the texts
+  speak"). This is the one piece of project
   content the repository ships translated, on purpose: a push reaches people
   in their own language before anyone has opened Translation Center.
   `RepositoryProjectContentLanguageTest` holds every shipped language to the
@@ -77,8 +79,9 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
     to that field before (`lent_locales`).
   - **The project's own changes are never overwritten**, including a
     translation it removed.
-  - **A release that changes a shipped English text** changes it for new
-    installations only; a project keeps its own.
+  - **A release that changes a shipped text** changes it for new
+    installations only, unless a migration of that release brings it to
+    every row that still reads as shipped before; a project keeps its own.
 - **Adding a kind once pushes are live.** The backfill writes the new kind's
   row before the release's `current` switches, and the release running then
   reads the rows as `PushKind`. A kind is therefore added in two releases:
@@ -222,9 +225,15 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
 guest-viewing check: notifications can always be turned off — while the mode
 is Off, or Test for someone who isn't an administrator, nobody new subscribes
 there, but a device that has notifications on still chooses, rests or turns
-them off. It is linked from
-the user menu and the sidebar wherever notifications are offered
-(`PushSetting::offeredTo`, read from the cache, so a page costs no query).
+them off. The sidebar links to it for a guest, wherever notifications are
+offered (`PushSetting::offeredTo`, read from the cache, so a page costs no
+query).
+
+A member has the same choices where they edit their profile
+(`/profile#notifications`), under what their bell tells
+(`docs/architecture/notifications.md`, "Choices"); no menu has an entry of its
+own. While pushes are not offered, nothing of this device is shown there
+unless it has them on.
 
 The browser says which subscription is its own, and the page shows that
 device's choices:

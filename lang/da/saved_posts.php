@@ -12,4 +12,5 @@ return [
     'login_required' => 'Log ind for at gemme opslag.',
     'feature_disabled' => 'Funktionen til gemte opslag er slået fra.',
     'post_unavailable' => 'Dette opslag er ikke tilgængeligt.',
+    'no_connection' => 'Ingen forbindelse. Prøv igen.',
 ];

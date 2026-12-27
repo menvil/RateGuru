@@ -218,7 +218,8 @@ final class ProfilePage extends Component
             $this->tab === 'saved' && $this->isOwner => $this->savedPosts?->getCollection() ?? new Collection,
             default => new Collection,
         };
-        $ratingGroups = $ratingConfiguration->activeGroups();
+        // The questions are drawn on the cards alone: a tab without any — activity, medals, an empty list — reads none.
+        $ratingGroups = $cards->isEmpty() ? new Collection : $ratingConfiguration->activeGroups();
 
         // A profile below the bar — new, empty, or of an account that isn't active — stays out of search results; one
         // worth a result says who it is about, on its first page (ProfileStructuredData).

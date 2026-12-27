@@ -1,6 +1,7 @@
 {{--
     Sources, as the reference draws it: the ad networks, then the banners
-    and links — each with its preset, key, API, blocks and age, how its
+    and links — each with its preset, key, API and age, how a network's
+    sites are blocked and how many are, how its
     postbacks stand, where its spend comes from and its clicks over 30 days,
     opening its editor or its report — then the unpaid channels RateGuru
     recognises by itself; how a visit gets its source, how a postback works;
@@ -37,6 +38,9 @@
                     <span class="rg-admin-traffic__perf-label">
                         <span class="rg-admin-traffic__source-title"><button type="button" class="rg-admin-traffic__text-button rg-admin-traffic__perf-title" wire:click="openEditor('{{ $row['id'] }}')">{{ $row['name'] }}</button> <x-admin.ui.badge :tone="$row['status'] === 'active' ? 'success' : 'neutral'">{{ ucfirst($row['status']) }}</x-admin.ui.badge></span>
                         <span class="rg-admin-traffic__note">{{ $row['sub'] }}</span>
+                        @if ($row['blocks'] !== null)
+                            <span class="rg-admin-traffic__note">{{ $row['blocks'] }}</span>
+                        @endif
                     </span>
                     <span class="rg-admin-traffic__perf-label">
                         <span @class(['rg-admin-traffic__method-name', 'rg-admin-traffic__bad' => $row['postbacks']['tone'] === 'bad'])><x-admin.ui.icon :name="$row['postbacks']['icon']" :size="12" /><span>{{ $row['postbacks']['text'] }}</span></span>

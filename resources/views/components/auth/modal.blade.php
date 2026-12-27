@@ -7,10 +7,11 @@
     and knows nothing else about it. Login and registration are one screen
     of this dialog — the email first, then what it needs (x-auth.email-first)
     — named by the state it is in: Log in, or Create account once the email
-    turns out to have no account. The reset-link request is its other screen,
-    switched to by its own links — not tabs, and not a second dialog. /login,
-    /register and /forgot-password are the same screens on a page of their
-    own.
+    turns out to have no account. The reset-link request is its other screen:
+    the dialog comes back on it once a link is sent to the address typed, and
+    the notice of a switched-off provider switches to it — not tabs, and not
+    a second dialog. /login, /register and /forgot-password are the same
+    screens on a page of their own.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthModalState')
@@ -31,14 +32,15 @@
     $titles = [
         AuthModalMode::Login->value => __('auth.login.title'),
         AuthModalMode::Register->value => __('auth.register.title'),
-        AuthModalMode::ForgotPassword->value => __('auth.forgot_password.title'),
+        AuthModalMode::ForgotPassword->value => $state->resetLinkSetsPassword ? __('profile.password.set_title') : __('auth.forgot_password.title'),
     ];
 @endphp
 
 <div
-    x-data="rgAuthModal({ open: @js($state->open), mode: @js($state->mode->value) })"
+    x-data="rgAuthModal({ open: @js($state->open), mode: @js($state->mode->value), carried: @js((string) $state->resetLinkSentTo) })"
     x-on:open-auth-modal.window="show($event.detail)"
     x-on:auth-email-step="stepped($event.detail.step)"
+    x-on:auth-password-link-sent.window="show({ mode: 'forgot-password', sent: $event.detail })"
     data-auth-modal
     data-auth-modal-open="{{ $state->open ? 'true' : 'false' }}"
     data-auth-modal-mode="{{ $state->mode->value }}"
@@ -49,6 +51,7 @@
             @foreach (AuthModalMode::cases() as $mode)
                 <span
                     x-show="mode === '{{ $mode->value }}'"
+                    data-auth-title="{{ $mode->value }}"
                     data-testid="auth-modal-title-{{ $mode->value }}"
                     @style(['display: none' => $state->mode !== $mode])
                 >{{ $titles[$mode->value] }}</span>
@@ -73,6 +76,7 @@
                 :return-to="$returnTo"
                 :active="$signingIn"
                 :notice="$signingIn ? $state->notice : null"
+                :email="$state->resetLinkSentTo"
             />
         </div>
         <div
@@ -87,6 +91,10 @@
                 :return-to="$returnTo"
                 :active="$state->isActive(AuthModalMode::ForgotPassword)"
                 :notice="$state->isActive(AuthModalMode::ForgotPassword) ? $state->notice : null"
+                :reset-link-sent-to="$state->resetLinkSentTo"
+                :reset-link-sent-again="$state->resetLinkSentAgain"
+                :reset-link-wait="$state->resetLinkWait"
+                :reset-link-sets-password="$state->resetLinkSetsPassword"
             />
         </div>
     </x-ui.modal>

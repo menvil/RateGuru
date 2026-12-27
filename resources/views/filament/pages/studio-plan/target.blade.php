@@ -1,8 +1,10 @@
 {{--
     Comments for a published post (a boost): the post they are for, over
-    every step — its picture, title, author, when it was published, whether
-    a member or Content Studio published it, how many comments it shows and a
-    link to it — how far the analysis of its media has got, with Run
+    every step, slim — its picture, title, author, when it was published,
+    whether a member or Content Studio published it, how many comments it
+    shows and a link to it; its votes and answers are on the Post step's
+    Post tab (studio-plan.target-post), never twice — how far the analysis of
+    its media has got, with Run
     analysis again once it failed or stopped, and the language the comments
     are written in, saved with the draft. While the analysis runs the page
     is read again every few seconds, so its end — done or failed — shows by

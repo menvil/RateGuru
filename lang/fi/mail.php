@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Hei!',
     'error_greeting' => 'Hups!',
     'rights_reserved' => 'Kaikki oikeudet pidätetään.',
-    'action_fallback' => 'Jos painike ”:action” ei toimi, kopioi alla oleva URL-osoite ja liitä se selaimeesi:',
+    'action_fallback' => 'Jos painike ”:action” ei toimi, kopioi tämä linkki selaimeesi:',
 
     'verify' => [
         'subject' => 'Vahvista sähköpostiosoitteesi',
         'line' => 'Vahvista sähköpostiosoitteesi, niin tilisi käyttöönotto viimeistellään.',
         'action' => 'Vahvista sähköpostiosoite',
-        'expires' => 'Tili, jota ei vahvisteta :days päivän kuluessa, poistetaan.',
+        'expires' => 'Tili, jota ei vahvisteta :days päivän kuluessa rekisteröitymisestä, poistetaan.',
         'ignore' => 'Jos et luonut tiliä, sinun ei tarvitse tehdä mitään.',
     ],
 
     'reset' => [
         'subject' => 'Palauta salasanasi',
-        'line' => 'Saat tämän viestin, koska saimme tiliäsi koskevan salasanan palautuspyynnön.',
+        'line' => 'Saimme pyynnön tilisi salasanan palauttamisesta.',
         'action' => 'Palauta salasana',
         'expire' => 'Tämä salasanan palautuslinkki vanhenee :count minuutin kuluttua.',
-        'ignore' => 'Jos et pyytänyt salasanan palautusta, sinun ei tarvitse tehdä mitään.',
+        'ignore' => 'Jos et tehnyt tätä itse, sinun ei tarvitse tehdä mitään.',
     ],
 
     'contact' => [
@@ -58,5 +58,11 @@ return [
             'line' => ':provider-tilin yhteys :site-tiliisi poistettiin. Sillä ei voi enää kirjautua sisään.',
             'not_you' => 'Jos et tehnyt tätä itse, kirjaudu sisään ja tarkista yhdistetyt tilisi ja salasanasi.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Aseta salasanasi',
+        'line' => 'Olet pyytänyt salasanan asettamista tilillesi. Kun salasana on asetettu, voit kirjautua myös sähköpostiosoitteella ja salasanalla.',
+        'action' => 'Aseta salasana',
+        'expire' => 'Tämä linkki vanhenee :count minuutin kuluttua.',
     ],
 ];

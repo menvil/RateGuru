@@ -11,7 +11,7 @@ return [
     'whatsapp' => 'WhatsApp',
     'reddit' => 'Reddit',
     'pinterest' => 'Pinterest',
-    'email' => 'Email',
+    'email' => 'Имейл',
     'share_this_post' => 'Сподели поста',
     'share_via' => 'Сподели чрез',
     'share_unavailable' => 'Споделянето не е достъпно',

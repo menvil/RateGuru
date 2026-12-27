@@ -12,6 +12,7 @@ use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Support\Studio\BuildStudioPostVotesData;
 use App\Support\Studio\StudioPlanValidationRules;
+use App\Support\Studio\StudioVoteSpread;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -223,16 +224,18 @@ it('lets one Persona vote on the post and answer each question, once each', func
     expect(array_count_values(array_column($votes, 'persona')))->toEqualCanonicalizing(array_fill_keys($voters, 3));
 });
 
-it('spreads the voters from the first moment to the last, one after another', function (int $count, array $offsets) {
+it('spreads the voters from the first moment to the last, one after another, as the spread lays them', function (int $count, array $ends) {
     $votes = builtPostVotes(buildPostVotes($this->plan, ['voterCount' => 6, 'up' => $count, 'firstSeconds' => 300, 'spreadSeconds' => 3600]));
+    $offsets = array_column($votes, 'offset');
 
-    expect(array_column($votes, 'offset'))->toBe($offsets);
+    expect($offsets)->toBe(array_map(fn (int $at): int => 300 + $at, StudioVoteSpread::moments($count, 3600, BuildStudioPostVotesData::spreadSalt($this->plan))))
+        ->and($offsets === [] ? [] : [$offsets[0], end($offsets)])->toBe($ends);
 })->with([
     'none' => [0, []],
-    'one, at the first moment' => [1, [300]],
+    'one, at the first moment' => [1, [300, 300]],
     'two, at the first and the last' => [2, [300, 3900]],
-    'five, evenly' => [5, [300, 1200, 2100, 3000, 3900]],
-    'three, rounded down' => [3, [300, 2100, 3900]],
+    'five' => [5, [300, 3900]],
+    'three' => [3, [300, 3900]],
 ]);
 
 it('brings each voter\'s votes in one visit: on the post first, then the answers in the questions\' order, a little apart', function () {
@@ -268,7 +271,9 @@ it('brings a vote given a moment of its own then, the rest keeping their places 
     $spread = builtPostVotes(buildPostVotes($this->plan, $settings));
     $moved = builtPostVotes(buildPostVotes($this->plan, [...$settings, 'postMoments' => [$spread[1]['persona'] => 7200]]));
 
-    expect(array_column($spread, 'offset'))->toBe([300, 2100, 3900])
+    $middle = 300 + StudioVoteSpread::moments(3, 3600, BuildStudioPostVotesData::spreadSalt($this->plan))[1];
+
+    expect(array_column($spread, 'offset'))->toBe([300, $middle, 3900])
         // The same Personas, the one moved now last in time, the others where they were.
         ->and(array_map(fn (array $vote): array => [$vote['persona'], $vote['offset']], $moved))
         ->toBe([[$spread[0]['persona'], 300], [$spread[2]['persona'], 3900], [$spread[1]['persona'], 7200]]);

@@ -6,6 +6,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Support\Media\PostImagePresenter;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -48,6 +49,9 @@ it('shares the original when the detail size was not generated or its file is go
 it('never lazy-loads the variants', function () {
     $post = postWithVariants([MediaVariantName::PostDetail1920->value => [1920, 1280]]);
     $post = Post::query()->with('imageAsset')->findOrFail($post->id);
+
+    // The settings, as every page reads them before its first picture: where the pictures are served from is among them.
+    app(ProjectSettingsManager::class)->current();
 
     DB::enableQueryLog();
     $url = sharedPictureOf($post);

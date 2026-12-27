@@ -3,10 +3,10 @@
 return [
     'accepted' => 'Laukam „:attribute” jābūt pieņemtam.',
     'required' => 'Lauks „:attribute” ir obligāts.',
-    'string' => 'Laukam „:attribute” jābūt teksta virknei.',
+    'string' => 'Laukam „:attribute” jābūt tekstam.',
     'max' => [
-        'array' => 'Laukā „:attribute” nedrīkst būt vairāk par :max elementiem.',
-        'file' => 'Lauka „:attribute” fails nedrīkst būt lielāks par :max kilobaitiem.',
+        'array' => 'Laukā „:attribute” izvēlieties ne vairāk kā :max.',
+        'file' => 'Lauka „:attribute” fails nedrīkst būt lielāks par :max KB.',
         'string' => 'Lauks „:attribute” nedrīkst būt garāks par :max rakstzīmēm.',
     ],
     'min' => [
@@ -16,7 +16,7 @@ return [
     'unique' => 'Lauka „:attribute” vērtība jau ir aizņemta.',
     'email' => 'Laukā „:attribute” jābūt derīgai e-pasta adresei.',
     'confirmed' => 'Lauka „:attribute” apstiprinājums nesakrīt.',
-    'array' => 'Laukam „:attribute” jābūt masīvam.',
+    'array' => 'Laukam „:attribute” jābūt sarakstam.',
     'boolean' => 'Lauka „:attribute” vērtībai jābūt „jā” vai „nē”.',
     'current_password' => 'Parole nav pareiza.',
     'dimensions' => 'Lauka „:attribute” attēlam ir nederīgi izmēri.',
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Lauka „:attribute” formāts nav derīgs.',
     'regex' => 'Lauka „:attribute” formāts nav derīgs.',
     'uploaded' => 'Lauka „:attribute” augšupielāde neizdevās.',
-    'url' => 'Laukā „:attribute” jābūt derīgam URL.',
+    'url' => 'Laukā „:attribute” jābūt derīgai saitei.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -45,13 +45,31 @@ return [
         'message' => 'ziņa',
         'name' => 'vārds',
         'password' => 'parole',
-        'profile_website_url' => 'tīmekļa vietne',
+        'profile_website_url' => 'vietne',
         'reason' => 'iemesls',
-        'sourceUrl' => 'avota URL',
+        'sourceUrl' => 'avota saite',
         'subject' => 'temats',
         'tagIds' => 'birkas',
         'title' => 'virsraksts',
-        'url' => 'URL',
+        'url' => 'saite',
         'username' => 'lietotājvārds',
+        'authorAnswers' => 'atbilde',
+        'avatar' => 'profila attēls',
+        'importedImageUrl' => 'saite',
+        'tag' => 'birka',
+        'video' => 'video',
+    ],
+    'file' => 'Laukā „:attribute” jābūt failam.',
+    'mimetypes' => 'Laukā „:attribute” jābūt šāda tipa failam: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Paroles nesakrīt.',
+        ],
+        'email' => [
+            'unique' => 'Konts ar šo e-pasta adresi jau pastāv.',
+        ],
+        'username' => [
+            'unique' => 'Šis lietotājvārds jau ir aizņemts.',
+        ],
     ],
 ];

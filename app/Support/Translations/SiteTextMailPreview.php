@@ -20,13 +20,13 @@ use Illuminate\Support\Traits\Localizable;
  * button or a subject where it stands, not as a line alone.
  *
  * Each line of lang/{locale}/mail.php belongs to one email (verifying an
- * address, resetting a password, a contact message, a changed address, a
- * linked or unlinked account); the lines every email shares — the greeting,
- * the sign-off, the footer — are shown in the password one. The email is built
- * by the very code that sends it, for a sample reader who exists nowhere, and
- * is never sent: a new member who has not confirmed their address for the
- * address email and the greeting such a reader gets, one who has for the
- * rest, so each line is drawn where it is read. A line no email shows — one
+ * address, resetting a password, setting a first one, a contact message, a
+ * changed address, a linked or unlinked account); the lines every email
+ * shares — the greeting, the sign-off, the footer — are shown in the password
+ * reset one. The email is built by the very code that sends it, for a sample
+ * reader who exists nowhere, and is never sent: a new member who has not
+ * confirmed their address for the address email and the greeting such a reader
+ * gets, one who has for the rest, so each line is drawn where it is read. A line no email shows — one
  * kept for an error notice, or one nothing reads any more — is drawn in none.
  *
  * The line is marked by giving the translator, for this one rendering, the
@@ -116,7 +116,7 @@ final class SiteTextMailPreview
     private function build(string $key): array
     {
         $unconfirmed = str_starts_with($key, 'mail.verify.') || $key === 'mail.fallback_greeting';
-        $reader = self::reader($unconfirmed);
+        $reader = self::reader($unconfirmed, withPassword: ! str_starts_with($key, 'mail.set_password.'));
 
         if (str_starts_with($key, 'mail.contact.')) {
             $mail = new ContactMessageMail('Alex Morgan', 'alex@example.com', 'A question about my account', "Hello,\nI would like to change my username.");
@@ -139,12 +139,13 @@ final class SiteTextMailPreview
 
     /**
      * Who the sample email is to: a new member, with their address confirmed
-     * or not — unconfirmed, the address email says when such an account goes.
+     * or not — unconfirmed, the address email says when such an account goes —
+     * and with a password or none yet, which is another password email.
      * A model never saved; nothing is written for it.
      */
-    private static function reader(bool $unconfirmed): User
+    private static function reader(bool $unconfirmed, bool $withPassword): User
     {
-        return (new User)->forceFill([
+        $reader = (new User)->forceFill([
             'id' => 0,
             'name' => 'Alex',
             'username' => 'alex',
@@ -153,5 +154,8 @@ final class SiteTextMailPreview
             'email_verified_at' => $unconfirmed ? null : now(),
             'created_at' => now(),
         ]);
+
+        // Set past the cast, which would hash it: the email asks only whether there is one.
+        return $reader->setRawAttributes([...$reader->getAttributes(), 'password' => $withPassword ? 'preview' : null]);
     }
 }

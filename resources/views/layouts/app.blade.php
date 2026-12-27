@@ -4,10 +4,29 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        {{-- Pictures come from a host of their own: its connection opens while the page is still being read. --}}
+        @if (($mediaUrl = $projectSettings->mediaUrl()) !== null)
+            <link rel="preconnect" href="{{ $mediaUrl }}">
+        @endif
+        {{-- And so do its scripts, styles and fonts. --}}
+        @if (($builtFilesHost = app(\App\Support\Assets\BuiltFiles::class)->host()) !== null)
+            <link rel="preconnect" href="{{ $builtFilesHost }}" crossorigin>
+        @endif
         @auth
             {{-- The zone Engagement counts the member's days in; the page sends their browser's when it differs (resources/js/timezone.js). --}}
             <meta name="rg-timezone" content="{{ auth()->user()->timezone ?? '' }}">
+            {{-- What the page connects with to hear of a new notice as it happens (resources/js/live-updates.js), while that is switched on. --}}
+            @if ($liveUpdates = app(\App\Support\LiveUpdates\LiveUpdates::class)->pageFor(auth()->user()))
+                <meta name="rg-live-updates" content="{{ json_encode($liveUpdates) }}">
+            @endif
         @endauth
+        {{-- What the page says of a request that failed (resources/js/failed-requests.js); while debugging, Livewire shows the failure itself. --}}
+        <meta name="rg-failed-request" content="{{ json_encode(array_filter([
+            'expired' => __('ui.errors.expired_confirm'),
+            'limited' => __('ui.rate_limit.default'),
+            'unavailable' => __('ui.errors.unavailable_description'),
+            'failed' => config('app.debug') ? null : __('ui.errors.failed_toast'),
+        ])) }}">
         @include('layouts.partials.google-sign-in')
         @if ($trafficArrival = app(\App\Support\Traffic\Capture\TrafficArrival::class)->pending())
             <meta name="rg-arrival" content="{{ $trafficArrival }}">
@@ -47,9 +66,9 @@
             $pushAsking = \App\Models\PushSetting::askingFor(auth()->user());
             $appInstalling = \App\Models\PushSetting::installingFor(auth()->user());
         @endphp
-        {{-- What only some pages run: the offers' and the Notifications page's push.js, a game's rounds
+        {{-- What only some pages run: the offers' and the notification settings' push.js, a game's rounds
              (page-scripts). In the head, so a page wire:navigate brings in has them before Alpine draws it. --}}
-        @if ($pushAsking !== null || $appInstalling !== null || request()->routeIs('push.settings'))
+        @if ($pushAsking !== null || $appInstalling !== null || request()->routeIs('push.settings', 'profile.edit'))
             @vite('resources/js/push.js')
         @endif
         @stack('page-scripts')
@@ -174,12 +193,16 @@
                             {{-- Its list is asked for when it is opened, not on every page (NotificationBell::$listShown). --}}
                             <livewire:notifications.notification-bell :list-shown="false" />
 
-                            {{-- Below the desktop width the drawer also holds it; from there on only here. The theme is in the account menu. --}}
+                            {{-- Below the desktop width the drawer also holds both; from there on only here, where a guest has them too. --}}
                             @if (app(\App\Support\Locale\LocaleManager::class)->offersChoice())
                                 <div class="hidden lg:block" data-header-fit="3" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
                                     <x-locale-switcher />
                                 </div>
                             @endif
+
+                            <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
+                                <livewire:theme.theme-switcher />
+                            </div>
 
                             <div
                                 x-data="{ userMenuOpen: false }"
@@ -221,13 +244,6 @@
                                     class="absolute inset-e-0 z-50 mt-2 w-52 ltr:origin-top-right rtl:origin-top-left rounded-rgCard border border-rg-border bg-rg-card p-1 text-sm text-rg-text shadow-rgPopover ring-1 ring-rg-borderSoft"
                                     style="display: none;"
                                 >
-                                    <div class="hidden items-center justify-between gap-2 px-3 py-2 lg:flex">
-                                        <p class="text-xs font-medium text-rg-muted">{{ __('ui.theme') }}</p>
-                                        <livewire:theme.theme-switcher layout="compact" />
-                                    </div>
-
-                                    <div class="my-1 hidden border-t border-rg-border lg:block"></div>
-
                                     <a
                                         href="{{ $profileHref }}"
                                         data-testid="header-profile-link"
@@ -253,16 +269,6 @@
                                         class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
                                     >
                                         {{ __('saved_posts.saved_posts') }}
-                                    </a>
-                                    @endif
-
-                                    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
-                                    <a
-                                        href="{{ route('push.settings') }}"
-                                        data-testid="nav-push-settings"
-                                        class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
-                                    >
-                                        {{ __('push.menu') }}
                                     </a>
                                     @endif
 

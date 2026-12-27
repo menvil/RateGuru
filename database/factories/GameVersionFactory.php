@@ -34,7 +34,8 @@ class GameVersionFactory extends Factory
             'snapshot' => fn (array $attributes): array => self::snapshotFor((int) $attributes['game_id'], (int) $attributes['flow_id']),
             'snapshot_schema' => GameVersionSnapshot::SCHEMA,
             'round_count' => 1,
-            'scored_round_count' => 1,
+            // As Publish writes it: the rounds of the snapshot that score.
+            'scored_round_count' => fn (array $attributes): int => count(array_filter($attributes['snapshot']['rounds'] ?? [], fn (array $round): bool => (bool) ($round['scored'] ?? false))),
             'max_score' => 1,
             'published_by_user_id' => User::factory()->admin(),
             'published_at' => now(),

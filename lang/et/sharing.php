@@ -15,8 +15,8 @@ return [
     'share_this_post' => 'Jaga seda postitust',
     'share_via' => 'Jaga teenuses',
     'share_unavailable' => 'Jagamine pole saadaval',
-    'copy_failed' => 'Automaatne kopeerimine ebaõnnestus. Vali tekst ja kopeeri see käsitsi.',
-    'picture_copied' => 'Pilt on kopeeritud. Ava :provider ja kleebi see.',
+    'copy_failed' => 'Automaatne kopeerimine ebaõnnestus. Valige link ja kopeerige see käsitsi.',
+    'picture_copied' => 'Pilt on kopeeritud. Avage :provider ja kleepige see sinna.',
     'open_provider' => 'Ava :provider',
-    'post_fallback_description' => 'Vaata ja hinda seda postitust saidil :siteName.',
+    'post_fallback_description' => 'Vaadake ja hinnake seda postitust saidil :siteName.',
 ];

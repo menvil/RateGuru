@@ -46,6 +46,14 @@ it('marks a subject line in the subject, and gives the line back as it was', fun
         ->and(app()->getLocale())->toBe('en');
 });
 
+it('draws the letter about a first password for its own lines, and the reset one for the rest', function () {
+    $subject = fn (string $key): string => implode('', app(SiteTextMailPreview::class)->render(siteText($key, 'uk'), 'uk')['subject']);
+
+    expect($subject('mail.set_password.line'))->toBe(trans('mail.set_password.subject', [], 'uk'))
+        ->and($subject('mail.reset.line'))->toBe(trans('mail.reset.subject', [], 'uk'))
+        ->and($subject('mail.salutation'))->toBe(trans('mail.reset.subject', [], 'uk'));
+});
+
 it('draws each line of mail text in the email that reads it', function () {
     $missing = [];
 

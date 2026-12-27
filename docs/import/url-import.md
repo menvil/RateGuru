@@ -88,8 +88,8 @@ Relative image URLs are resolved against the page URL.
 When a social provider blocks the request, an `ImportPreview` with
 `unsupportedReason` is returned. The UI shows:
 
-> This URL cannot be imported automatically. Download the image and upload it
-> manually.
+> The file cannot be downloaded from this link automatically. Download the
+> image and upload it yourself.
 
 No exception is thrown to the user — it is a graceful degradation.
 

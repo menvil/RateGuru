@@ -6,10 +6,11 @@ use App\Actions\Auth\VerifyEmailAction;
 use App\Actions\Locale\ChangeLocaleAction;
 use App\Actions\Posts\SavePostAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Actions\Users\SetNoticeChoiceAction;
 use App\Actions\Users\UpdateContentModePreferenceAction;
-use App\Actions\Users\UpdateNotificationPreferencesAction;
 use App\Actions\Users\UpdateThemePreferenceAction;
 use App\Enums\FeedContentMode;
+use App\Enums\NoticeKind;
 use App\Enums\ThemePreference;
 use App\Enums\UserStatus;
 use App\Exceptions\SavedPosts\CannotSavePostException;
@@ -166,16 +167,18 @@ it('never persists theme, content mode or notification preferences to a tombston
     $fresh = $stale->fresh();
     $themeBefore = $fresh->theme_preference;
     $modeBefore = $fresh->content_mode;
-    $notifyBefore = (bool) $fresh->notify_followed_author_posts;
+    $noticesBefore = collect(NoticeKind::cases())->mapWithKeys(fn (NoticeKind $kind): array => [$kind->value => $fresh->wantsNotice($kind)])->all();
 
     app(UpdateThemePreferenceAction::class)->handle($stale, ThemePreference::Dark);
     app(UpdateContentModePreferenceAction::class)->handle($stale, FeedContentMode::Sfw);
-    app(UpdateNotificationPreferencesAction::class)->handle($stale, ! $notifyBefore);
+    foreach (NoticeKind::cases() as $kind) {
+        expect(app(SetNoticeChoiceAction::class)->handle($stale, $kind, ! $noticesBefore[$kind->value]))->toBeFalse();
+    }
 
     $after = $stale->fresh();
     expect($after->theme_preference)->toBe($themeBefore)
         ->and($after->content_mode)->toBe($modeBefore)
-        ->and((bool) $after->notify_followed_author_posts)->toBe($notifyBefore);
+        ->and(collect(NoticeKind::cases())->mapWithKeys(fn (NoticeKind $kind): array => [$kind->value => $after->wantsNotice($kind)])->all())->toBe($noticesBefore);
 });
 
 it('still persists preferences for living sanctioned accounts', function (string $state) {

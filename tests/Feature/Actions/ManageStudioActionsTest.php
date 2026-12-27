@@ -21,10 +21,11 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 
 /**
- * What an administrator does in the Action queue: Retry a failed action,
- * Resume a held one, Cancel one not yet run with its branch, Stop what is
- * left of a plan, and switch the executor — each asked again on the locked
- * rows, refused with its reason, and never taking back anything written.
+ * What an administrator does in the Action queue: Retry a failed action —
+ * never a vote another plan was given since and is still to cast — Resume a
+ * held one, Cancel one not yet run with its branch, Stop what is left of a
+ * plan, and switch the executor — each asked again on the locked rows,
+ * refused with its reason, and never taking back anything written.
  */
 beforeEach(function () {
     config(['queue.default' => 'database']);
@@ -112,6 +113,70 @@ it('retries nothing whose parent is not done: it would only wait, or be cancelle
 
     expect(managementRefusal(fn () => app(RetryStudioActionAction::class)->handle($this->admin, $actions['c1']->id)))->toBe(['parent_not_done', null])
         ->and($actions['c1']->fresh()->status)->toBe(StudioActionStatus::Failed);
+});
+
+it('retries no vote another plan of its post was approved since to cast with its Persona on the same target, until that vote is cancelled or done', function (Closure $target, Closure $release) {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $post = memberPublishedPost();
+    $vote = $target($post, User::factory()->persona()->create());
+    $failed = leftAs(StudioAction::query()->where('studio_plan_id', approvedBoostOf($this->admin, $post, [$vote])->id)->sole(), StudioActionStatus::Failed, StudioActionFailure::UnexpectedFailure);
+    // A vote failed holds nothing: a boost approved afterwards may give its Persona the same vote.
+    $rival = StudioAction::query()->where('studio_plan_id', approvedBoostOf($this->admin, $post, [$vote])->id)->sole();
+
+    expect(managementRefusal(fn () => app(RetryStudioActionAction::class)->handle($this->admin, $failed->id)))->toBe(['vote_already_scheduled', null])
+        ->and($failed->fresh())->status->toBe(StudioActionStatus::Failed)->attempts->toBe(1);
+
+    $release($this, $rival);
+    app(RetryStudioActionAction::class)->handle($this->admin, $failed->id);
+
+    expect($failed->fresh()->status)->toBe(StudioActionStatus::Pending);
+
+    // Cast once whichever way the other went: the same vote found there already, or cast now.
+    runStudioRound();
+
+    expect($failed->fresh()->status)->toBe(StudioActionStatus::Done);
+})->with([
+    'on the post' => [fn (Post $post, User $voter): array => ['type' => 'vote_post', 'personaUserId' => $voter->id, 'voteType' => 'up', 'offsetSeconds' => 600]],
+    'on a rating question' => [fn (Post $post, User $voter): array => ['type' => 'vote_rating', 'personaUserId' => $voter->id, 'ratingOptionId' => votableRatingQuestion()[1][0]->id, 'offsetSeconds' => 600]],
+    'on a comment already under it' => [fn (Post $post, User $voter): array => ['type' => 'vote_comment', 'personaUserId' => $voter->id, 'voteType' => 'up', 'commentId' => postedComment($post, '2026-12-01 00:05:00')->id, 'offsetSeconds' => 600]],
+])->with([
+    'cancelled' => [fn ($test, StudioAction $rival) => app(CancelStudioActionAction::class)->handle($test->admin, $rival->id)],
+    'done' => [fn ($test, StudioAction $rival) => runStudioRound()],
+]);
+
+it('retries a vote another plan of its post still has cast there only by another Persona, or by the same one elsewhere', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $post = memberPublishedPost();
+    $posted = postedComment($post, '2026-12-01 00:05:00');
+    [$voter, $other] = User::factory()->persona()->count(2)->create()->all();
+    $failed = leftAs(StudioAction::query()->where('studio_plan_id', approvedBoostOf($this->admin, $post, [
+        ['type' => 'vote_post', 'personaUserId' => $voter->id, 'voteType' => 'up', 'offsetSeconds' => 600],
+    ])->id)->sole(), StudioActionStatus::Failed, StudioActionFailure::UnexpectedFailure);
+    approvedBoostOf($this->admin, $post, [
+        ['type' => 'vote_post', 'personaUserId' => $other->id, 'voteType' => 'up', 'offsetSeconds' => 600],
+        ['type' => 'vote_comment', 'personaUserId' => $voter->id, 'voteType' => 'up', 'commentId' => $posted->id, 'offsetSeconds' => 600],
+    ]);
+
+    app(RetryStudioActionAction::class)->handle($this->admin, $failed->id);
+
+    expect($failed->fresh()->status)->toBe(StudioActionStatus::Pending);
+});
+
+it('retries no vote of a publication a boost of its post was approved since to cast with the same Persona there', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    ['plan' => $plan, 'votes' => $votes, 'voters' => $voters] = approvableStudioPlanWithVotes();
+    approveStudioPlan($this->admin, $plan);
+    $failed = leftAs(studioVoteActions($plan, $votes)['postUp'], StudioActionStatus::Failed, StudioActionFailure::UnexpectedFailure);
+    // The post is published; its votes are a minute and more away.
+    runStudioRound();
+    $boost = approvedBoostOf($this->admin, Post::query()->sole(), [['type' => 'vote_post', 'personaUserId' => $voters['up']->id, 'voteType' => 'up', 'offsetSeconds' => 600]]);
+
+    expect(managementRefusal(fn () => app(RetryStudioActionAction::class)->handle($this->admin, $failed->id)))->toBe(['vote_already_scheduled', null]);
+
+    app(CancelStudioActionAction::class)->handle($this->admin, StudioAction::query()->where('studio_plan_id', $boost->id)->sole()->id);
+    app(RetryStudioActionAction::class)->handle($this->admin, $failed->id);
+
+    expect($failed->fresh()->status)->toBe(StudioActionStatus::Pending);
 });
 
 it('cancels an action not yet run with every action of its branch still waiting, settles the plan, and a job delivered afterwards runs nothing', function () {

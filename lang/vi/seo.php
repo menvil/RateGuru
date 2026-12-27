@@ -5,8 +5,8 @@ return [
         'page_title' => 'Trang :page',
     ],
     'sfw_feed' => [
-        'title' => 'An toàn nơi công sở',
-        'description' => 'Các bài đăng trên :site an toàn nơi công sở.',
+        'title' => 'Bài đăng SFW',
+        'description' => 'Bài đăng SFW trên :site: không có ảnh và video nhạy cảm.',
     ],
     'post' => [
         'description' => ':title — xem và đánh giá bài đăng này trên :site.',

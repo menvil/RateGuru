@@ -112,7 +112,7 @@ it('removes a notification that won the race once anonymization runs', function 
 it('produces the same happy-path payload as before through the safe notifier', function () {
     $author = User::factory()->create();
     $post = Post::factory()->published()->for($author)->create();
-    $commenter = User::factory()->create(['username' => 'fresh_commenter']);
+    $commenter = User::factory()->create(['username' => 'fresh_commenter', 'display_name' => 'Fresh Commenter']);
 
     app(AddCommentAction::class)->handle($commenter, $post, 'A perfectly fine comment');
 
@@ -124,8 +124,8 @@ it('produces the same happy-path payload as before through the safe notifier', f
         // The identity is carried as a parameter now, not baked into a
         // sentence — but it must still be the FRESH one, which is the point of
         // this test.
-        ->and($notification->data['message_params'])->toBe(['username' => 'fresh_commenter'])
-        ->and(NotificationMessage::for($notification))->toBe('@fresh_commenter commented on your post')
+        ->and($notification->data['message_params'])->toBe(['name' => 'Fresh Commenter'])
+        ->and(NotificationMessage::for($notification))->toBe('Fresh Commenter commented on your post')
         ->and($notification->data['url'])->not->toBeEmpty();
 });
 
@@ -152,7 +152,7 @@ it('sends no follower notification with old author identity after the author tom
 });
 
 it('sends follower notifications with the fresh author identity on the happy path', function () {
-    $author = User::factory()->create(['username' => 'live_author']);
+    $author = User::factory()->create(['username' => 'live_author', 'display_name' => 'Live Author']);
     $post = Post::factory()->published()->for($author)->create();
 
     $follower = User::factory()->create(['notify_followed_author_posts' => true]);
@@ -164,8 +164,8 @@ it('sends follower notifications with the fresh author identity on the happy pat
     expect($notification->notifiable_id)->toBe($follower->id)
         ->and($notification->data['author_id'])->toBe($author->id)
         ->and($notification->data['author_username'])->toBe('live_author')
-        ->and($notification->data['message_params'])->toBe(['username' => 'live_author', 'title' => $post->title])
-        ->and(NotificationMessage::for($notification))->toBe('@live_author posted '.$post->title);
+        ->and($notification->data['message_params'])->toBe(['name' => 'Live Author', 'title' => $post->title])
+        ->and(NotificationMessage::for($notification))->toBe('Live Author posted '.$post->title);
 });
 
 it('keeps identity-bearing notifications out of direct notify() call sites', function () {

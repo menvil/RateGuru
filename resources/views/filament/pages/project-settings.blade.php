@@ -27,6 +27,7 @@
         str_starts_with($key, 'data.sign_in_providers.') => 'providers',
         str_starts_with($key, 'data.language_ranking.') => 'languages',
         str_starts_with($key, 'data.guest_votes.') => 'guest_votes',
+        $key === 'data.media_url' => 'media',
         default => 'defaults',
     })->unique()->values()->all();
 @endphp
@@ -102,6 +103,9 @@
                 @break
             @case('guest_votes')
                 @include('filament.pages.project-settings.guest-votes')
+                @break
+            @case('media')
+                @include('filament.pages.project-settings.media')
                 @break
             @default
                 @include('filament.pages.project-settings.pages')

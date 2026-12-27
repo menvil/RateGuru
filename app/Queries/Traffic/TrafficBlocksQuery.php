@@ -149,12 +149,15 @@ final class TrafficBlocksQuery
      * once a read of its own list finds it isn't there
      * (ReadTrafficBlockListsAction): once a read of the lists, never in a
      * loop, and never while that list can't be read — the add may have
-     * landed. One query, in the order the blocks and campaigns came.
+     * landed. Where no call shows the lists, it is sent it again without
+     * waiting: the list goes whole, and sent twice is the same list. One
+     * query, in the order the blocks and campaigns came.
      *
      * @param  list<TrafficBlockLevel>  $levels  the levels the source's API blocks
+     * @param  bool  $unread  whether no call of the network's API shows the campaigns' lists
      * @return array<int, list<int>> the campaigns, by the block
      */
-    public function missingFromCampaigns(int $sourceId, array $levels): array
+    public function missingFromCampaigns(int $sourceId, array $levels, bool $unread = false): array
     {
         if ($levels === []) {
             return [];
@@ -173,7 +176,9 @@ final class TrafficBlocksQuery
             ->whereIn('traffic_blocks.method', [TrafficBlockMethod::Api->value, TrafficBlockMethod::Auto->value])
             ->whereIn('traffic_blocks.network_state', [TrafficBlockNetworkState::Applied->value, TrafficBlockNetworkState::Partial->value, TrafficBlockNetworkState::Failed->value])
             ->where(fn (Builder $lacking): Builder => $lacking->whereNull('standing.id')
-                ->orWhere(fn (Builder $nothing): Builder => $nothing->where('standing.listed', false)->whereNull('standing.error')))
+                ->orWhere(fn (Builder $nothing): Builder => $nothing->where('standing.listed', false)->whereNull('standing.error'))
+                ->when($unread, fn (Builder $query): Builder => $query->orWhere(fn (Builder $slow): Builder => $slow->where('standing.listed', false)
+                    ->whereIn('standing.error', array_filter(TrafficConnectorFailure::cases(), fn (TrafficConnectorFailure $failure): bool => $failure->passes())))))
             ->where(fn (Builder $known): Builder => $known->whereHas('listings')->orWhere('traffic_blocks.network_error', BlockStanding::NO_CAMPAIGN))
             ->whereDoesntHave('listings', fn (Builder $stuck): Builder => $stuck->where('listed', true)->whereNotNull('error'))
             ->orderBy('traffic_blocks.id')

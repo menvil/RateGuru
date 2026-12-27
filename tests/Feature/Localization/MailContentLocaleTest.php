@@ -62,6 +62,20 @@ it('renders the password reset email with no untranslated keys', function (strin
         ->and($mail['subject'])->not->toBe('Reset Password');
 })->with(representativeLocales());
 
+it('renders the letter about a first password with no untranslated keys', function (string $locale) {
+    app()->setLocale($locale);
+    $user = User::factory()->withoutPassword()->create(['locale' => $locale, 'name' => 'Reader']);
+
+    $mail = renderedMail(new ResetPassword('a-token'), $user);
+
+    expect($mail['subject'])->toBe(trans('mail.set_password.subject', [], $locale))
+        ->and($mail['subject'].$mail['body'])->not->toContain('mail.set_password');
+
+    if ($locale !== 'en') {
+        expect($mail['subject'])->not->toBe(trans('mail.set_password.subject', [], 'en'));
+    }
+})->with(supportedLocales());
+
 it('writes the lines around the message in the recipient language too', function (string $locale) {
     // The button fallback under the action and the footer come from the
     // notification layout, not the message — before it was ours they were the

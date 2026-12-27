@@ -55,3 +55,17 @@ it('pluralizes english and bulgarian days-left for singular and plural counts', 
     'en' => ['en', '1 day left', '21 days left'],
     'bg' => ['bg', '1 ден', '21 дни'],
 ]);
+
+it('says within how many days a post can be restored in the form the number takes after "within"', function (string $locale, int $days, string $within) {
+    App::setLocale($locale);
+
+    foreach (['ui.post.delete_confirm_description', 'ui.recently_deleted.description'] as $line) {
+        expect(trans_choice($line, $days, ['days' => $days]))->toContain($within);
+    }
+})->with([
+    'one in English' => ['en', 1, 'for 1 day'],
+    'the days a post is kept, in English' => ['en', 21, 'for 21 days'],
+    'the days a post is kept, in Russian' => ['ru', 21, 'течение 21 дня'],
+    'two in Russian' => ['ru', 22, 'течение 22 дней'],
+    'eleven in Russian' => ['ru', 11, 'течение 11 дней'],
+]);

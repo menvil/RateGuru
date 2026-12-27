@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'reset' => 'Tvoje heslo bylo obnoveno.',
-    'sent' => 'Odkaz pro obnovení hesla jsme ti poslali e-mailem.',
-    'throttled' => 'Před dalším pokusem prosím chvíli počkej.',
-    'token' => 'Tento token pro obnovení hesla je neplatný.',
-    'user' => 'Uživatele s touto e-mailovou adresou se nepodařilo najít.',
+    'reset' => 'Vaše heslo bylo obnoveno.',
+    'sent' => 'Odkaz pro obnovení hesla jsme vám poslali e-mailem.',
+    'throttled' => 'Chvíli prosím počkejte a zkuste to znovu.',
+    'token' => 'Tento odkaz pro obnovení hesla už není platný.',
+    'user' => 'Účet s touto e-mailovou adresou se nepodařilo najít.',
 ];

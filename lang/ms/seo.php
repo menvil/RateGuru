@@ -5,8 +5,8 @@ return [
         'page_title' => 'Halaman :page',
     ],
     'sfw_feed' => [
-        'title' => 'Selamat untuk kerja',
-        'description' => 'Siaran di :site yang selamat untuk kerja.',
+        'title' => 'Siaran SFW',
+        'description' => 'Siaran SFW di :site: tanpa gambar dan video eksplisit.',
     ],
     'post' => [
         'description' => ':title — lihat dan nilai siaran ini di :site.',

@@ -62,6 +62,8 @@ enum StudioPlanApprovalProblem: string
     case VoteTimingInvalid = 'vote_timing_invalid';
     case VoteDateOutOfRange = 'vote_date_out_of_range';
     case VoteOptionUnavailable = 'vote_option_unavailable';
+    case VoteAlreadyCast = 'vote_already_cast';
+    case VoteAlreadyScheduled = 'vote_already_scheduled';
 
     public function rejection(): StudioPlanApprovalRejection
     {
@@ -82,7 +84,7 @@ enum StudioPlanApprovalProblem: string
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
             self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange,
-            self::VoteOptionUnavailable => StudioPlanApprovalRejection::InvalidVotes,
+            self::VoteOptionUnavailable, self::VoteAlreadyCast, self::VoteAlreadyScheduled => StudioPlanApprovalRejection::InvalidVotes,
         };
     }
 
@@ -107,7 +109,7 @@ enum StudioPlanApprovalProblem: string
             self::DiscussionReplyTargetUnavailable, self::DiscussionReplyTooEarly => 'discussion',
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
-            self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable => 'votes',
+            self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable, self::VoteAlreadyCast, self::VoteAlreadyScheduled => 'votes',
         };
     }
 
@@ -138,7 +140,7 @@ enum StudioPlanApprovalProblem: string
             self::TargetPostMissing => 'The post these comments are for was deleted for good. Delete this draft.',
             self::TargetPostUnavailable => 'The post these comments are for is no longer published: it was hidden, rejected or deleted. Delete this draft.',
             self::StartBeforePost => 'The comments would start before the post was published. Choose a later start.',
-            self::BoostEmpty => 'Write at least one comment.',
+            self::BoostEmpty => 'Write at least one comment, or prepare a vote on the post.',
             self::PublishAtMissing => 'Choose the publication date.',
             self::PublishAtOutOfRange => 'Choose a publication date from 1970 to 2038.',
             self::DiscussionTooLarge => 'Keep the discussion to '.StudioDiscussionValidationRules::MOST_NODES.' comments and replies or fewer.',
@@ -159,10 +161,12 @@ enum StudioPlanApprovalProblem: string
             self::VoteOwnContent => 'A persona votes on its own post or its own comment. Choose another one.',
             self::VoteRepeated => 'A persona votes on the post, a comment or a rating question twice. Keep one of its votes.',
             self::VoteDirectionInvalid => 'A vote on the post or a comment goes neither up nor down. Choose its way.',
-            self::VoteCommentMissing => 'A vote is on a comment this plan does not publish. Reload the plan.',
+            self::VoteCommentMissing => 'A vote is on a comment this plan does not publish, or on one the post no longer shows. Take the vote away, or reload the plan.',
             self::VoteTimingInvalid => 'A vote comes before the post or the comment it is on, or more than 30 days after the post. Fix its time.',
             self::VoteDateOutOfRange => 'A vote would come after 2038, past the latest date a post may carry. Bring it closer to the post.',
             self::VoteOptionUnavailable => 'A rating vote chooses an option that is archived, gone or not its question’s own, or a question that is not active. Choose another option.',
+            self::VoteAlreadyCast => 'A persona votes on the post or on a comment under it, or answers one of its rating questions, as it already did on the site. Choose another one.',
+            self::VoteAlreadyScheduled => 'A persona votes on the post or on a comment under it, or answers one of its rating questions, as another approved or running plan of this post already has it do. Choose another one.',
         };
     }
 }

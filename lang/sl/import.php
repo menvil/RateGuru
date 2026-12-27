@@ -1,28 +1,28 @@
 <?php
 
 return [
-    'from_url' => 'Uvozi z URL-ja',
-    'paste_url' => 'Prilepi URL …',
+    'from_url' => 'Uvozi s povezave',
+    'paste_url' => 'Prilepite povezavo …',
     'import' => 'Uvozi',
     'preview' => 'Predogled',
     'use_this' => 'Uporabi to',
     'cancel' => 'Prekliči',
     'loading' => 'Nalaganje …',
 
-    'unsupported_reason_download_and_upload' => 'Tega URL-ja ni mogoče samodejno uvoziti. Prenesi sliko in jo naloži ročno.',
+    'unsupported_reason_download_and_upload' => 'Datoteke s te povezave ni mogoče samodejno prenesti. Prenesite sliko in jo naložite ročno.',
 
     'errors' => [
-        'invalid_url' => 'Vnesi veljaven URL.',
-        'unsafe_url' => 'Pridobivanje s tega URL-ja ni varno.',
+        'invalid_url' => 'Vnesite veljavno povezavo.',
+        'unsafe_url' => 'Prenos datoteke s te povezave ni varen.',
         'domain_blocked' => 'Povezave s tega spletnega mesta niso podprte. Prenesite datoteko in jo naložite s svoje naprave.',
-        'timeout' => 'Zahteva je potekla. Poskusi znova.',
+        'timeout' => 'Stran se ni pravočasno odzvala. Poskusite znova.',
         'too_large' => 'Ta slika je prevelika za uvoz.',
-        'unsupported' => 'Tega URL-ja ni mogoče samodejno uvoziti.',
-        'provider_blocked' => 'Ponudnik je blokiral zahtevo.',
-        'feature_disabled' => 'Uvoz z URL-ja je trenutno izklopljen.',
-        'fetch_failed' => 'Tega URL-ja ni bilo mogoče pridobiti. Poskusi znova.',
-        'site_refusing' => 'Stran trenutno ne izda te datoteke. Prenesite jo in jo naložite s svoje naprave.',
+        'unsupported' => 'Datoteke s te povezave ni mogoče samodejno prenesti.',
+        'provider_blocked' => 'Ta stran je blokirala prenos.',
+        'feature_disabled' => 'Uvoz s povezave je trenutno izklopljen.',
+        'fetch_failed' => 'Datoteke s te povezave ni bilo mogoče prenesti. Poskusite znova.',
+        'site_refusing' => 'Stran ne dovoli samodejnega prenosa te datoteke. Prenesite jo in jo naložite s svoje naprave.',
     ],
 
-    'manual_upload_hint' => 'Prenesi sliko in jo naloži ročno.',
+    'manual_upload_hint' => 'Prenesite sliko in jo naložite ročno.',
 ];

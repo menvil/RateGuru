@@ -8,6 +8,7 @@ use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficConnectionStatus;
 use App\Enums\TrafficConnectorFailure;
 use App\Enums\TrafficDevice;
+use App\Enums\TrafficLinkParam;
 use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSpendOrigin;
 use App\Models\TrafficApiConnection;
@@ -16,15 +17,18 @@ use App\Models\TrafficCampaignPrice;
 use App\Models\TrafficSource;
 use App\Models\TrafficSpendDay;
 use App\Models\TrafficVisit;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Connectors\ConnectorSession;
-use App\Services\Traffic\Connectors\EditsBlockLists;
 use App\Services\Traffic\Connectors\NetworkCampaign;
 use App\Services\Traffic\Connectors\ReadsBlockLists;
 use App\Services\Traffic\Connectors\ReadsCampaigns;
 use App\Services\Traffic\Connectors\ReadsImpressionsByCountry;
 use App\Services\Traffic\Connectors\ReadsSpend;
+use App\Services\Traffic\Connectors\ReplacesBlockLists;
+use App\Services\Traffic\TrafficPresetCatalog;
+use App\Support\Traffic\Money\TrafficMoney;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\DB;
@@ -36,15 +40,18 @@ use Throwable;
  * yesterday closed once its figures came complete and six hours of the next
  * day have passed, then a few older days back to 30 before it was connected;
  * the campaigns' own details each turn, so a campaign that has just had its
- * first click is named within minutes; and every six hours each campaign's
+ * first click is named within minutes — details that can't be read costing
+ * only themselves; and every six hours each campaign's
  * block list, read and never written (ReadTrafficBlockListsAction), so what
  * was blocked or unblocked in the network's own panel shows — a list that
  * can't be read failing nothing but itself, short of a refused key, and
  * kept on the connection, with the campaign whose list it was, until a read
  * goes through; then RateGuru's own blocks queued for the running campaigns
  * they are missing from (QueueMissingTrafficBlocksAction), a campaign that
- * came since among them, for the next apply to send. A turn comes every
- * five minutes. Only campaigns RateGuru saw a click of are read and kept: a
+ * came since among them, for the next apply to send. A turn comes as often
+ * as the network's description says — every five minutes, less often where
+ * its limits are by the hour — and, for one that gives few reports an hour,
+ * reads fewer of those days, each in its turn. Only campaigns RateGuru saw a click of are read and kept: a
  * network account can hold campaigns sent elsewhere. A failure waits longer
  * each time; a refused key, an account not in dollars or five failures
  * running need the administrator. A connection reconnected or disconnected
@@ -53,9 +60,10 @@ use Throwable;
  */
 final class SyncTrafficNetworkAction
 {
-    private const int EVERY_MINUTES = 5;
-
     private const int CLOSE_AFTER_HOURS = 6;
+
+    /** Clicks a day has to have before a network that names no spend for it is doubted: a paused campaign's stray ones are nothing to pay for. */
+    private const int CLICKS_TO_PAY_FOR = 20;
 
     private const int BACKFILL_PER_RUN = 3;
 
@@ -70,6 +78,7 @@ final class SyncTrafficNetworkAction
         private readonly RecordTrafficCampaignEventAction $history,
         private readonly ReadTrafficBlockListsAction $lists,
         private readonly QueueMissingTrafficBlocksAction $missing,
+        private readonly TrafficPresetCatalog $presets,
     ) {}
 
     public function handle(TrafficApiConnection $connection, CarbonImmutable $now): void
@@ -94,43 +103,66 @@ final class SyncTrafficNetworkAction
         try {
             $connector = $this->registry->connector($connection->connector);
             $campaigns = TrafficCampaign::query()->where('source_id', $source->id)->pluck('id', 'external_id')->all();
+            $missed = null;
 
             if ($connector instanceof ReadsSpend) {
-                $this->spend($connector, $session, $connection, $source, array_map('strval', array_keys($campaigns)), $campaigns, $now);
+                $missed = $this->spend($connector, $session, $connection, $source, array_map('strval', array_keys($campaigns)), $campaigns, $now);
             }
 
             if ($connector instanceof ReadsCampaigns) {
                 // Details only for the campaigns still running: an archived one has nothing to sync.
                 $running = TrafficCampaign::query()->where('source_id', $source->id)->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('external_id')->map(fn ($id): string => (string) $id)->all();
-                $this->campaigns($connector->campaigns($session, $running), $source, $now);
-                $connection->campaigns_synced_at = $now;
+                $details = $this->readCampaigns($connector, $session, $running, $connection);
+
+                if ($details instanceof ConnectorException) {
+                    // Said rather than a day's missing spend: kept on the connection, it is what keeps it from being reported at every turn.
+                    $missed = $details->failure;
+                } else {
+                    $this->campaigns($details, $source, $now);
+                    $connection->campaigns_synced_at = $now;
+                }
             }
 
             // The campaigns' block lists, read and never written, every few hours: a call a campaign, and what they hold changes by hand.
             if ($connector instanceof ReadsBlockLists && ($connection->block_lists_read_at === null || $connection->block_lists_read_at->addHours(self::READ_LISTS_EVERY_HOURS)->lessThanOrEqualTo($now))) {
-                $failure = $this->readLists((int) $source->id, $connector, $session);
-                // Whose list couldn't be read, and why, for the source's Blocking pane — until a read goes through.
-                $connection->forceFill([
-                    'block_lists_read_at' => $now,
-                    'block_lists_error' => $failure?->failure->value,
-                    'block_lists_error_campaign' => $failure?->campaignId,
-                ]);
+                // Lists written from what was read of them are another run's while it changes them: read at the next turn, then.
+                $lock = $connector instanceof ReplacesBlockLists ? ReplaceCampaignBlockListAction::lock($connection) : null;
+
+                if ($lock === null || $lock->get()) {
+                    try {
+                        $failure = $this->readLists((int) $source->id, $connector, $session, ConnectorDescription::of($connection->connector)->blockListsEveryMinutes);
+                    } finally {
+                        $lock?->release();
+                    }
+
+                    // Whose list couldn't be read, and why, for the source's Blocking pane — until a read goes through.
+                    $connection->forceFill([
+                        'block_lists_read_at' => $now,
+                        'block_lists_error' => $failure?->failure->value,
+                        'block_lists_error_campaign' => $failure?->campaignId,
+                    ]);
+                }
             }
 
             // RateGuru's own blocks are for every running campaign: one that came since — its first click — or whose list was just read
             // without one, nothing refused there, is sent it.
-            if ($connector instanceof EditsBlockLists) {
-                // A campaign that missed one only because the network was slow or down is sent it again once a read of its list finds it isn't there.
-                $this->missing->handle((int) $source->id, $connector->blockLevels());
+            $unread = $this->registry->replacesListsUnread($connection->connector);
+
+            // The administrator's word as it is now: the turn may have begun before it was taken back.
+            if (! $unread || TrafficApiConnection::query()->whereKey($connection->id)->where('may_replace_block_lists', true)->exists()) {
+                // A campaign that missed one only because the network was slow or down is sent it again once a read of its list finds it isn't there,
+                // or at once where no call shows it.
+                $this->missing->handle((int) $source->id, $this->registry->blockLevels($connection->connector), $unread);
             }
 
             $this->settle($connection, $fence, fn (): array => [
                 'credentials' => $session->changed() ? $session->credentials() : $connection->credentials,
                 'status' => TrafficConnectionStatus::Connected,
                 'last_synced_at' => $now,
-                'next_sync_at' => $now->addMinutes(self::EVERY_MINUTES),
+                'next_sync_at' => $now->addMinutes(ConnectorDescription::of($connection->connector)->syncEveryMinutes),
                 'failures' => 0,
-                'last_error' => null,
+                // What this turn went without — a day's spend, the campaigns' details — is said on the connection, which goes on as it was.
+                'last_error' => $missed?->value,
             ]);
         } catch (ConnectorException $exception) {
             if ($session->changed()) {
@@ -148,30 +180,51 @@ final class SyncTrafficNetworkAction
     /**
      * @param  list<string>  $networkIds
      * @param  array<string, int>  $campaigns  by the network's ID
+     * @return TrafficConnectorFailure|null why yesterday can't be closed yet, where the network said nothing was wrong
      */
-    private function spend(ReadsSpend $connector, ConnectorSession $session, TrafficApiConnection $connection, TrafficSource $source, array $networkIds, array $campaigns, CarbonImmutable $now): void
+    private function spend(ReadsSpend $connector, ConnectorSession $session, TrafficApiConnection $connection, TrafficSource $source, array $networkIds, array $campaigns, CarbonImmutable $now): ?TrafficConnectorFailure
     {
         $local = $now->setTimezone($source->reporting_timezone);
         $today = $local->toDateString();
         $yesterday = $local->subDay();
-        $days = [$today, $yesterday->toDateString()];
+        $older = [];
         $firstVisit = TrafficVisit::query()->where('source_id', $source->id)->min('network_day');
         $cursor = $connection->backfill_cursor;
 
-        // Reading back stops at yesterday, which every turn reads anyway: every older day is read, the one before yesterday too.
-        for ($n = 0; $cursor !== null && $n < self::BACKFILL_PER_RUN && $cursor < $yesterday->toDateString(); $n++) {
+        $network = ConnectorDescription::of($connection->connector);
+        $mostOlder = $network->daysATurn === null ? self::BACKFILL_PER_RUN : 1;
+
+        // Reading back stops at yesterday, which is read anyway: every older day is read, the one before yesterday too.
+        for ($n = 0; $cursor !== null && $n < self::BACKFILL_PER_RUN && count($older) < $mostOlder && $cursor < $yesterday->toDateString(); $n++) {
             if ($firstVisit === null || $cursor >= (string) $firstVisit) {
-                $days[] = $cursor;
+                $older[] = $cursor;
             }
 
             $cursor = CarbonImmutable::parse($cursor)->addDay()->toDateString();
         }
 
-        $complete = [];
+        $days = [$today, $yesterday->toDateString(), ...$older];
 
-        foreach (array_unique($days) as $day) {
+        // A network that gives few reports an hour is asked for some of the days, the next turn for the ones after them.
+        if ($network->daysATurn !== null && $network->daysATurn < count($days)) {
+            $from = $connection->day_turn % count($days);
+            $days = array_slice([...$days, ...$days], $from, $network->daysATurn);
+            $cursor = $older === [] || in_array($older[0], $days, true) ? $cursor : $older[0];
+        }
+
+        $complete = [];
+        $costs = [];
+        $sitesAlike = $this->namesSitesAlike($source);
+
+        foreach ($days as $day) {
             $report = $connector->spendForDay($session, $day, $networkIds);
             $complete[$day] = $report->complete;
+
+            // A day further back than the network's reports go, or one it says cost something and names no row of: what is known of it stands.
+            if (! $report->told || ($report->rows === [] && ! $report->complete)) {
+                continue;
+            }
+
             $rows = [];
 
             foreach ($report->rows as $row) {
@@ -182,20 +235,85 @@ final class SyncTrafficNetworkAction
                 $rows[] = ['campaign_id' => $row['campaign'] === '' ? null : $campaigns[$row['campaign']], 'site_ref' => $row['site'], 'zone_ref' => $row['zone'], 'amount' => $row['amount'], 'clicks' => $row['clicks'], 'impressions' => $row['impressions']];
             }
 
+            $costs[$day] = array_any($rows, fn (array $row): bool => (float) $row['amount'] > 0);
+            $rows = $sitesAlike ? $rows : self::withoutSites($rows);
             DB::transaction(fn () => $this->slices->handle((int) $source->id, $day, TrafficSpendOrigin::Api, $rows));
         }
 
+        // Every day asked for was answered: the next turn goes on from here. Kept small, whatever number of days it is shared among.
+        $connection->day_turn = ($connection->day_turn + count($days)) % 60;
         $closable = $now->greaterThanOrEqualTo($yesterday->addDay()->startOfDay()->addHours(self::CLOSE_AFTER_HOURS));
 
-        if ($closable && ($complete[$yesterday->toDateString()] ?? false)) {
+        // A yesterday this turn didn't read stands as it was left.
+        if (isset($costs[$yesterday->toDateString()])) {
+            $connection->unpaid_day = $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString()) ? $yesterday->toDateString() : null;
+        }
+
+        $unpaid = $connection->unpaid_day === $yesterday->toDateString();
+
+        if ($closable && ! $unpaid && ($complete[$yesterday->toDateString()] ?? false)) {
             $connection->spend_closed_through = max((string) $connection->spend_closed_through, $yesterday->toDateString());
         }
 
         $connection->backfill_cursor = $cursor !== null && $cursor >= $yesterday->toDateString() ? null : $cursor;
 
         if ($connector instanceof ReadsImpressionsByCountry) {
-            $this->countries($connector, $session, $connection, $source, array_values(array_unique($days)), $networkIds, $campaigns, $yesterday->toDateString());
+            $this->countries($connector, $session, $connection, $source, $days, $networkIds, $campaigns, $yesterday->toDateString());
         }
+
+        return $unpaid ? TrafficConnectorFailure::NoSpend : null;
+    }
+
+    /**
+     * Whether a day the network names no spend for had clicks it must have
+     * been paid for. A connector not yet checked on a real account may have
+     * asked for the day in a way the network takes for another: its nothing
+     * is doubted, and said so, where a checked one's is taken.
+     */
+    private function hadClicksToPayFor(TrafficSource $source, string $day): bool
+    {
+        return $source->connector !== null && ! $this->registry->verified($source->connector)
+            && TrafficVisit::query()->where('source_id', $source->id)->where('network_day', $day)->whereNotNull('campaign_id')->count() >= self::CLICKS_TO_PAY_FOR;
+    }
+
+    /**
+     * Whether a click of the source names its site as the network's report
+     * does: by the token the source's preset has for it. The links of one
+     * made before that token changed, or without it, bring another name or
+     * none, and no click would match a site of the report.
+     */
+    private function namesSitesAlike(TrafficSource $source): bool
+    {
+        $preset = $this->presets->find($source->preset_key);
+        $token = fn (mixed $params): ?string => collect(is_array($params) ? $params : [])->firstWhere('kind', TrafficLinkParam::Site->value)['token'] ?? null;
+
+        return $preset === null || $token($source->link_params) === $token($preset['link_params'] ?? []);
+    }
+
+    /**
+     * The figures by campaign and zone alone, which a click names the same
+     * whatever it calls its site.
+     *
+     * @param  list<array{campaign_id: int|null, site_ref: string, zone_ref: string, amount: string, clicks: int|null, impressions: int|null}>  $rows
+     * @return list<array{campaign_id: int|null, site_ref: string, zone_ref: string, amount: string, clicks: int|null, impressions: int|null}>
+     */
+    private static function withoutSites(array $rows): array
+    {
+        $sum = fn (?int $a, ?int $b): ?int => $a === null && $b === null ? null : (int) $a + (int) $b;
+        $merged = [];
+
+        foreach ($rows as $row) {
+            $key = $row['campaign_id'].'|'.$row['zone_ref'];
+            $same = $merged[$key] ?? null;
+            $merged[$key] = $same === null ? [...$row, 'site_ref' => ''] : [
+                ...$same,
+                'amount' => TrafficMoney::stored(TrafficMoney::of($same['amount'])->plus(TrafficMoney::of($row['amount']))),
+                'clicks' => $sum($same['clicks'], $row['clicks']),
+                'impressions' => $sum($same['impressions'], $row['impressions']),
+            ];
+        }
+
+        return array_values($merged);
     }
 
     /**
@@ -264,7 +382,7 @@ final class SyncTrafficNetworkAction
                     'bid_model' => $details->bidModel ?? $campaign->bid_model,
                     'bid_mobile' => $details->bidMobile ?? $campaign->bid_mobile,
                     'bid_desktop' => $details->bidDesktop ?? $campaign->bid_desktop,
-                    'daily_budget' => $details->dailyBudget ?? $campaign->daily_budget,
+                    'daily_budget' => $details->dailyBudget === null ? $campaign->daily_budget : (TrafficMoney::of($details->dailyBudget)->isPositive() ? $details->dailyBudget : null),
                     'synced_at' => $now,
                 ])->save();
 
@@ -280,9 +398,38 @@ final class SyncTrafficNetworkAction
                 }
 
                 if ((string) $before[3] !== (string) $campaign->daily_budget) {
-                    $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Budget, 'Daily budget changed in the network to '.$campaign->daily_budget, TrafficActor::NetworkApi);
+                    $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Budget, $campaign->daily_budget === null ? 'Daily budget taken off in the network' : 'Daily budget changed in the network to '.$campaign->daily_budget, TrafficActor::NetworkApi);
                 }
             });
+        }
+    }
+
+    /**
+     * The campaigns' own details, read beside the spend the turn is for: an
+     * answer the site doesn't understand, or a refusal of one, costs only
+     * them — the spend is kept, the blocks still go — and is reported once,
+     * not at every turn. A refused key is the connection's to answer for, and
+     * a network slow, down or busy is asked nothing more this turn.
+     *
+     * @param  list<string>  $campaignIds
+     * @return list<NetworkCampaign>|ConnectorException the details, or why they couldn't be read
+     *
+     * @throws ConnectorException
+     */
+    private function readCampaigns(ReadsCampaigns $connector, ConnectorSession $session, array $campaignIds, TrafficApiConnection $connection): array|ConnectorException
+    {
+        try {
+            return $connector->campaigns($session, $campaignIds);
+        } catch (ConnectorException $exception) {
+            if ($exception->failure->needsAttention() || $exception->failure->passes()) {
+                throw $exception;
+            }
+
+            if ($connection->last_error !== $exception->failure->value) {
+                report($exception);
+            }
+
+            return $exception;
         }
     }
 
@@ -299,10 +446,10 @@ final class SyncTrafficNetworkAction
      *
      * @throws ConnectorException
      */
-    private function readLists(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session): ?ConnectorException
+    private function readLists(int $sourceId, ReadsBlockLists $connector, ConnectorSession $session, ?int $everyMinutes): ?ConnectorException
     {
         try {
-            $this->lists->handle($sourceId, $connector, $session);
+            $this->lists->handle($sourceId, $connector, $session, $everyMinutes);
         } catch (ConnectorException $exception) {
             if ($exception->failure->needsAttention()) {
                 throw $exception;
@@ -325,7 +472,8 @@ final class SyncTrafficNetworkAction
                 'failures' => $failures,
                 'last_error' => $exception->failure->value,
                 'status' => $exception->failure->needsAttention() || $failures >= self::FAILURES ? TrafficConnectionStatus::NeedsAttention : TrafficConnectionStatus::Connected,
-                'next_sync_at' => $now->addMinutes((int) min(360, 15 * 2 ** ($failures - 1))),
+                // Never sooner than the network is asked when all goes well.
+                'next_sync_at' => $now->addMinutes((int) max(ConnectorDescription::of($current->connector)->syncEveryMinutes, min(360, 15 * 2 ** ($failures - 1)))),
             ];
         });
     }

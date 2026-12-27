@@ -61,6 +61,7 @@ it('applies a batch downloaded from Suggestions to lang/', function () {
     $batch = app(BatchSiteTextSuggestionsAction::class)->create($admin);
     $path = lang_path('batch.json');
     file_put_contents($path, app(SiteTextBatchFile::class)->json($batch));
+    $hot = preg_quote(scratchLine('bg', 'ui.nav.hot'), '/');
     $before = file_get_contents(lang_path('bg/ui.php'));
 
     $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
@@ -71,7 +72,7 @@ it('applies a batch downloaded from Suggestions to lang/', function () {
     expect(scratchLine('bg', 'ui.nav.hot'))->toBe('Актуални')
         ->and(scratchLine('uk', 'ui.voting.votes_count'))->toBe(':count голос|:count голоси|:count голосів!')
         // The one string, nothing else: the "hot" of nav, not the other groups' "hot".
-        ->and(file_get_contents(lang_path('bg/ui.php')))->toBe(preg_replace("/('nav' => \\[.*?'hot' => )'Популярни'/su", "$1'Актуални'", $before, 1));
+        ->and(file_get_contents(lang_path('bg/ui.php')))->toBe(preg_replace("/('nav' => \\[.*?'hot' => )'{$hot}'/su", "$1'Актуални'", $before, 1));
 });
 
 it('leaves a line that reads the new text already, and reports one changed since without touching it', function () {

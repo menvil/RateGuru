@@ -251,13 +251,15 @@ it('installs the monitor\'s access once, from main, behind the production approv
     expect(array_values(array_unique($secrets[1])))->toBe(['BOOTSTRAP_SSH_KEY', 'BOOTSTRAP_KNOWN_HOSTS']);
 });
 
-it('leaves the health check to an operator: no workflow runs on a schedule or starts it', function () {
+it('leaves the health check to an operator: no workflow starts it, and one alone runs on a schedule', function () {
     foreach (glob(base_path('.github/workflows/*.yml')) ?: [] as $path) {
         $workflow = Yaml::parse(File::get($path));
         $triggers = array_keys((array) ($workflow['on'] ?? $workflow[true] ?? []));
         $name = basename($path);
 
-        expect(in_array('schedule', $triggers, true))->toBeFalse("{$name} runs on a schedule");
+        // The watch over a media copy, which reaches no host and holds a key that
+        // only lists names (WatchMediaCopyTest).
+        expect(in_array('schedule', $triggers, true))->toBe($name === 'watch-media-copy.yml', "{$name} runs on a schedule, or no longer does");
         expect(File::get($path))->not->toContain('check-tits-guru-inbound-mail-health.yml/dispatches');
     }
 });

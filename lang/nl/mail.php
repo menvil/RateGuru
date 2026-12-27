@@ -6,27 +6,27 @@ return [
     'fallback_greeting' => 'Hallo!',
     'error_greeting' => 'Oeps!',
     'rights_reserved' => 'Alle rechten voorbehouden.',
-    'action_fallback' => 'Lukt het niet om op de knop “:action” te klikken? Kopieer dan de onderstaande URL en plak deze in je webbrowser:',
+    'action_fallback' => 'Werkt de knop “:action” niet? Kopieer dan deze link naar uw browser:',
 
     'verify' => [
-        'subject' => 'Bevestig je e-mailadres',
-        'line' => 'Bevestig je e-mailadres om het instellen van je account af te ronden.',
+        'subject' => 'Bevestig uw e-mailadres',
+        'line' => 'Bevestig uw e-mailadres om het instellen van uw account af te ronden.',
         'action' => 'E-mailadres bevestigen',
-        'expires' => 'Een account dat niet binnen :days dagen is bevestigd, wordt verwijderd.',
-        'ignore' => 'Heb je geen account aangemaakt? Dan hoef je verder niets te doen.',
+        'expires' => 'Een account dat niet binnen :days dagen na de registratie is bevestigd, wordt verwijderd.',
+        'ignore' => 'Hebt u geen account aangemaakt? Dan hoeft u niets te doen.',
     ],
 
     'reset' => [
-        'subject' => 'Stel je wachtwoord opnieuw in',
-        'line' => 'Je ontvangt deze e-mail omdat we een verzoek hebben ontvangen om het wachtwoord van je account opnieuw in te stellen.',
+        'subject' => 'Stel uw wachtwoord opnieuw in',
+        'line' => 'We hebben een verzoek ontvangen om het wachtwoord van uw account opnieuw in te stellen.',
         'action' => 'Wachtwoord opnieuw instellen',
-        'expire' => 'Deze link om je wachtwoord opnieuw in te stellen verloopt over :count minuten.',
-        'ignore' => 'Heb je niet gevraagd om je wachtwoord opnieuw in te stellen? Dan hoef je verder niets te doen.',
+        'expire' => 'Deze link om uw wachtwoord opnieuw in te stellen verloopt over :count minuten.',
+        'ignore' => 'Was u dit niet? Dan hoeft u niets te doen.',
     ],
 
     'contact' => [
-        'subject' => 'Nieuw contactbericht: :subject',
-        'heading' => 'Nieuw contactbericht',
+        'subject' => 'Nieuw bericht via het contactformulier: :subject',
+        'heading' => 'Nieuw bericht via het contactformulier',
         'name' => 'Naam',
         'email' => 'E-mail',
         'message_subject' => 'Onderwerp',
@@ -34,29 +34,35 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Je prijs van :site staat klaar',
-        'line' => 'Goed gedaan: je hebt :challenge voltooid. Hier is je prijs:',
-        'action' => 'Bekijk je prijs',
+        'subject' => 'Uw prijs van :site staat klaar',
+        'line' => 'Goed gedaan: u hebt :challenge voltooid. Hier is uw prijs:',
+        'action' => 'Prijs bekijken',
     ],
     'email_changed' => [
-        'subject' => 'Je e-mailadres bij :site is gewijzigd',
-        'line' => 'Het e-mailadres van je :site-account is gewijzigd in :email.',
-        'not_you' => 'Was jij dit niet? Log dan in en zet het meteen terug. Kun je niet inloggen, schrijf ons dan: :contact',
-        'action' => 'Open je profiel',
+        'subject' => 'Uw e-mailadres bij :site is gewijzigd',
+        'line' => 'Het e-mailadres van uw :site-account is gewijzigd in :email.',
+        'not_you' => 'Was u dit niet? Log dan in en zet het oude adres meteen terug. Kunt u niet inloggen, schrijf ons dan: :contact',
+        'action' => 'Profiel openen',
     ],
 
     'social' => [
         'account' => ':provider-account: :email',
         'action' => 'Gekoppelde accounts bekijken',
         'connected' => [
-            'subject' => ':provider is gekoppeld aan je account',
-            'line' => 'Er is een :provider-account gekoppeld aan je :site-account. Je kunt het nu gebruiken om in te loggen.',
-            'not_you' => 'Was jij dit niet? Open dan je profiel en ontkoppel het meteen.',
+            'subject' => ':provider is gekoppeld aan uw account',
+            'line' => 'Er is een :provider-account gekoppeld aan uw :site-account. U kunt het nu gebruiken om in te loggen.',
+            'not_you' => 'Was u dit niet? Open dan uw profiel en ontkoppel het meteen.',
         ],
         'disconnected' => [
-            'subject' => ':provider is ontkoppeld van je account',
-            'line' => 'Er is een :provider-account ontkoppeld van je :site-account. Je kunt het niet meer gebruiken om in te loggen.',
-            'not_you' => 'Was jij dit niet? Log dan in en controleer je gekoppelde accounts en je wachtwoord.',
+            'subject' => ':provider is ontkoppeld van uw account',
+            'line' => 'Er is een :provider-account ontkoppeld van uw :site-account. U kunt het niet meer gebruiken om in te loggen.',
+            'not_you' => 'Was u dit niet? Log dan in en controleer uw gekoppelde accounts en uw wachtwoord.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Stel uw wachtwoord in',
+        'line' => 'U hebt gevraagd om een wachtwoord voor uw account in te stellen. Daarna kunt u ook inloggen met uw e-mailadres en wachtwoord.',
+        'action' => 'Wachtwoord instellen',
+        'expire' => 'Deze link verloopt over :count minuten.',
     ],
 ];

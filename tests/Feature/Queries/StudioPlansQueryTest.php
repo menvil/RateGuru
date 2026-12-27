@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanStatus;
 use App\Models\Post;
 use App\Models\StudioPlan;
@@ -9,13 +10,13 @@ use Illuminate\Support\Carbon;
 
 /**
  * Publications & plans: every plan, the most recently saved first, narrowed
- * by state and photo, searched literally over the title, the id and the
+ * by state, kind and photo, searched literally over the title, the id and the
  * author's username and names — never a deleted author's — and an order that
  * keeps every plan in its place across pages.
  */
-function studioPlansPage(string $search = '', ?StudioPlanStatus $status = null, ?bool $withImage = null, int $page = 1): array
+function studioPlansPage(string $search = '', ?StudioPlanStatus $status = null, ?bool $withImage = null, int $page = 1, ?StudioPlanKind $kind = null): array
 {
-    return app(StudioPlansQuery::class)->paginate($search, $status, $withImage, $page)->pluck('id')->all();
+    return app(StudioPlansQuery::class)->paginate($search, $status, $withImage, $page, $kind)->pluck('id')->all();
 }
 
 afterEach(function () {
@@ -42,6 +43,17 @@ it('narrows by state and by whether there is a photo', function () {
         ->and(studioPlansPage(withImage: true))->toEqualCanonicalizing([$withImage->id, $approved->id])
         ->and(studioPlansPage(withImage: false))->toBe([$withoutImage->id])
         ->and(studioPlansPage(status: StudioPlanStatus::Draft, withImage: true))->toBe([$withImage->id]);
+});
+
+it('narrows by kind: a new post, or comments for a post already published', function () {
+    $publication = StudioPlan::factory()->create();
+    $boost = StudioPlan::factory()->boosting(Post::factory()->published()->create())->create();
+    $approvedBoost = StudioPlan::factory()->boosting(Post::factory()->published()->create())->status(StudioPlanStatus::Approved)->create();
+
+    expect(studioPlansPage(kind: StudioPlanKind::Publication))->toBe([$publication->id])
+        ->and(studioPlansPage(kind: StudioPlanKind::Boost))->toEqualCanonicalizing([$boost->id, $approvedBoost->id])
+        ->and(studioPlansPage(status: StudioPlanStatus::Draft, kind: StudioPlanKind::Boost))->toBe([$boost->id])
+        ->and(studioPlansPage())->toHaveCount(3);
 });
 
 it('searches the title, the id and the author, literally and in any case', function () {

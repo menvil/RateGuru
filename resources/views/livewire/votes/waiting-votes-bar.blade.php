@@ -98,7 +98,7 @@
                     <p class="leading-relaxed">{{ trans_choice('ui.waiting_votes.confirm_text', $count, ['count' => $count, 'email' => $email]) }}</p>
 
                     <x-slot:footer>
-                        <form method="POST" action="{{ route('verification.send') }}">
+                        <form method="POST" action="{{ route('verification.send') }}" data-submit-once>
                             @csrf
                             <x-ui.button type="submit" variant="secondary" data-testid="waiting-votes-resend">{{ __('auth.verify_email.resend') }}</x-ui.button>
                         </form>

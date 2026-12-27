@@ -37,7 +37,7 @@
         </p>
         <p class="mt-2 text-xs text-rg-muted">{{ __('engagement.journey.streak_hint') }}</p>
         @if ($streakActs !== [])
-            <p class="mt-1 text-xs text-rg-muted" data-testid="journey-streak-counts">{{ __('engagement.journey.streak_counts', ['acts' => implode(', ', $streakActs)]) }}</p>
+            <p class="mt-1 text-xs text-rg-muted" data-testid="journey-streak-counts">{{ __('engagement.journey.streak_counts', ['acts' => \App\Support\Locale\LanguageRules::listed($streakActs)]) }}</p>
         @endif
     </section>
 

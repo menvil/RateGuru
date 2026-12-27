@@ -176,7 +176,7 @@ it('rejects replies to unsaved parent comments', function () {
     $parent = Comment::factory()->for($post)->make();
 
     expect(fn () => app(AddCommentAction::class)->handle($user, $post, 'Reply body', $parent))
-        ->toThrow(CannotCommentException::class, 'Reply target is unavailable.');
+        ->toThrow(CannotCommentException::class, 'The comment you are replying to is no longer available.');
 
     $this->assertDatabaseMissing('comments', [
         'body' => 'Reply body',

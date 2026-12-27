@@ -7,6 +7,10 @@
                     <p data-testid="moderation-error" role="alert" class="px-3 py-1.5 text-xs text-rg-danger">{{ $error }}</p>
                 @endif
 
+                @if ($stopsGames !== null)
+                    @include('livewire.moderation.partials.stops-games', ['class' => 'px-3 py-1.5'])
+                @endif
+
                 @if ($this->adminPostUrl)
                     <a
                         href="{{ $this->adminPostUrl }}"
@@ -98,6 +102,10 @@
                 <p data-testid="moderation-error" class="mt-2 text-xs text-rg-danger">
                     {{ $error }}
                 </p>
+            @endif
+
+            @if ($stopsGames !== null)
+                @include('livewire.moderation.partials.stops-games', ['class' => 'mt-2'])
             @endif
 
             @if ($success)

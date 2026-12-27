@@ -17,7 +17,7 @@ it('renders rating options for guests without a proactive sign in message', func
         'groupKey' => 'type',
     ])
         ->assertSee($option->label)
-        ->assertDontSee('Sign in to vote.')
+        ->assertDontSee('Log in to vote.')
         ->assertSee('wire:click="vote('.$option->id.')"', false);
 });
 
@@ -34,5 +34,5 @@ it('renders unselected options for authenticated users without a vote', function
         ])
         ->assertSee('data-testid="rating-option-'.$post->id.'-'.$option->id.'"', false)
         ->assertSee('aria-pressed="false"', false)
-        ->assertDontSee('Sign in to vote.');
+        ->assertDontSee('Log in to vote.');
 });

@@ -1,14 +1,13 @@
 <?php
 
 use App\Actions\Profile\UpdateUserProfileAction;
-use App\Enums\MediaVariantName;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\User;
-use App\Services\Media\MediaVariantPathGenerator;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 beforeEach(function () {
     Storage::fake('public');
@@ -83,10 +82,6 @@ it('does not dispatch variant generation when an outer transaction wrapping the 
                 $avatar,
             );
 
-            // The full, persisted asset — not just its path — so the
-            // expected variant path below is derived from the exact same
-            // data MediaVariantPathGenerator would actually use, rather than
-            // a synthetic stand-in with a guessed extension.
             $masterAsset = $user->fresh()->avatarAsset;
 
             throw new RuntimeException('Simulated outer rollback.');
@@ -97,11 +92,6 @@ it('does not dispatch variant generation when an outer transaction wrapping the 
 
     expect($masterAsset)->not->toBeNull();
 
-    $expectedVariantPath = app(MediaVariantPathGenerator::class)->generate(
-        $masterAsset,
-        MediaVariantName::Avatar128,
-        $masterAsset->extension,
-    );
-
-    Storage::disk('public')->assertMissing($expectedVariantPath);
+    // A variant goes in a directory named after its master.
+    expect(Storage::disk('public')->allFiles(Str::beforeLast($masterAsset->path, '.')))->toBe([]);
 });

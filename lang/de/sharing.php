@@ -15,8 +15,8 @@ return [
     'share_this_post' => 'Diesen Beitrag teilen',
     'share_via' => 'Teilen über',
     'share_unavailable' => 'Teilen nicht verfügbar',
-    'copy_failed' => 'Automatisches Kopieren nicht möglich. Bitte markiere den Link und kopiere ihn manuell.',
-    'picture_copied' => 'Bild kopiert. Öffne :provider und füge es ein.',
+    'copy_failed' => 'Automatisches Kopieren nicht möglich. Bitte markieren Sie den Link und kopieren Sie ihn selbst.',
+    'picture_copied' => 'Bild kopiert. Öffnen Sie :provider und fügen Sie es ein.',
     'open_provider' => ':provider öffnen',
-    'post_fallback_description' => 'Sieh dir diesen Beitrag auf :siteName an und bewerte ihn.',
+    'post_fallback_description' => 'Sehen und bewerten Sie diesen Beitrag auf :siteName.',
 ];

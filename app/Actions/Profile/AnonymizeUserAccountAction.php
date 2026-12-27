@@ -99,6 +99,8 @@ final class AnonymizeUserAccountAction
                 'content_mode' => null,
                 'scale_country' => null,
                 'notify_followed_author_posts' => false,
+                'notices_off' => null,
+                'activity_told_until' => null,
                 'rating_activity_visibility' => ProfileActivityVisibility::Private,
                 // A preference, gone with the account (docs/legal/data-inventory.md).
                 'show_level' => true,
@@ -179,7 +181,7 @@ final class AnonymizeUserAccountAction
             $locked->notifications()->delete();
 
             // Other users' notification payloads snapshot the pre-deletion
-            // name/username ("@ivan commented on your post") — a real
+            // name/username ("Ivan commented on your post") — a real
             // identity leak once the account is anonymized. Notifications
             // are private inbox state, not community contribution or
             // moderation evidence, so the ones referencing this user are
@@ -188,11 +190,13 @@ final class AnonymizeUserAccountAction
             // deletion reads the notifications that name this person rather
             // than every notification there is; the strict comparison below
             // still decides.
-            DatabaseNotification::query()
+            $namingThem = fn () => DatabaseNotification::query()
                 ->where(fn ($naming) => $naming
                     ->where('data->author_id', $locked->id)
-                    ->orWhere('data->actor_id', $locked->id))
-                ->chunkById(200, function ($notifications) use ($locked): void {
+                    ->orWhere('data->actor_id', $locked->id));
+
+            $namingThem()
+                ->chunkById(200, function ($notifications) use ($locked, $namingThem): void {
                     $leaking = $notifications->filter(function (DatabaseNotification $notification) use ($locked): bool {
                         $data = (array) $notification->data;
 
@@ -201,7 +205,9 @@ final class AnonymizeUserAccountAction
                     });
 
                     if ($leaking->isNotEmpty()) {
-                        DatabaseNotification::query()->whereKey($leaking->modelKeys())->delete();
+                        // Asked again who it names: an unread notice of many people keeps its id as another of
+                        // them takes the first place (LifecycleSafeDatabaseNotifier::sendTogether()).
+                        $namingThem()->whereKey($leaking->modelKeys())->delete();
                     }
                 });
 

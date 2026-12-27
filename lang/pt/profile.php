@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Este usuário ainda não fez nenhuma publicação.',
     'no_activity' => 'Nenhuma atividade ainda',
     'activity_private' => 'A atividade deste usuário é privada.',
-    'rating_activity_visibility' => 'Visibilidade da atividade de avaliações',
-    'visibility_private' => 'Privada (só você)',
-    'visibility_public' => 'Pública',
+    'rating_activity_visibility' => 'Quem pode ver minhas avaliações',
+    'visibility_private' => 'Só eu',
+    'visibility_public' => 'Todos',
     'joined' => 'Membro desde',
     'public_posts' => 'Publicações',
     'stats' => 'Estatísticas',
@@ -34,10 +34,10 @@ return [
     'information' => [
         'title' => 'Informações do perfil',
         'description' => 'Atualize as informações de perfil e o endereço de e-mail da sua conta.',
-        'email_unverified' => 'Seu endereço de e-mail não foi verificado.',
+        'email_unverified' => 'Seu endereço de e-mail ainda não foi confirmado.',
         'email_changed_meanwhile' => 'Seu endereço de e-mail foi alterado em outra aba ou sessão. Recarregue a página para vê-lo antes de salvar.',
-        'resend_verification' => 'Clique aqui para reenviar o e-mail de verificação.',
-        'verification_sent' => 'Um novo link de verificação foi enviado para o seu endereço de e-mail.',
+        'resend_verification' => 'Reenviar o e-mail de confirmação.',
+        'verification_sent' => 'Um novo link de confirmação foi enviado para o seu endereço de e-mail.',
     ],
 
     'password' => [
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Excluir conta',
-        'description' => 'Depois que sua conta for excluída, todos os seus recursos e dados serão excluídos permanentemente. Antes de excluir sua conta, baixe todos os dados ou informações que deseja manter.',
+        'description' => 'Seu perfil será excluído permanentemente. Suas publicações, comentários e votos continuarão no site sem o seu nome. Para remover também suas publicações e comentários, exclua-os antes.',
         'action' => 'Excluir conta',
-        'confirm_title' => 'Tem certeza de que deseja excluir sua conta?',
-        'confirm_with_password' => 'Depois que sua conta for excluída, todos os seus recursos e dados serão excluídos permanentemente. Digite sua senha para confirmar que deseja excluir sua conta permanentemente.',
-        'confirm_with_email' => 'Depois que sua conta for excluída, todos os seus recursos e dados serão excluídos permanentemente. Sua conta não tem senha, então digite seu endereço de e-mail (:email) para confirmar.',
+        'confirm_title' => 'Excluir sua conta?',
+        'confirm_with_password' => 'Seu perfil será excluído permanentemente. Suas publicações, comentários e votos continuarão no site sem o seu nome. Digite sua senha para confirmar.',
+        'confirm_with_email' => 'Seu perfil será excluído permanentemente. Suas publicações, comentários e votos continuarão no site sem o seu nome. Sua conta não tem senha, então digite seu endereço de e-mail (:email) para confirmar.',
         'email_mismatch' => 'Este não é o endereço de e-mail da sua conta.',
     ],
 

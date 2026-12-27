@@ -496,7 +496,10 @@ The target now has infrastructure and nothing else. What remains, in order:
    authorization and the production GitHub credentials;
 2. the production mail gateway and the backup/offsite/retention policy;
 3. TLS and the real public routing ([`public-site.md`](public-site.md));
-4. the first real production deploy, rollback and operations acceptance.
+4. the first real production deploy, rollback and operations acceptance;
+5. the keys of its watcher: once the target is `active`, the watch on GitHub
+   looks for its backups by itself and fails until it has them
+   ([`media-restore.md`](media-restore.md), "Setting the watch up").
 
 Until those land, the target has no secrets, no data and no public presence —
 which is exactly what a freshly provisioned target should be.

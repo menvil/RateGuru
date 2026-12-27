@@ -13,8 +13,22 @@ use App\Models\GameVersion;
  */
 final class GameFormat
 {
+    /**
+     * A live game nobody can be given is Stopped, not Live: a post its
+     * versions show has left the site.
+     *
+     * @return array{label: string, tone: string, dot: bool}
+     */
+    public static function status(GameStatus $status, bool $stopped = false): array
+    {
+        return match (true) {
+            $status === GameStatus::Live && $stopped => ['label' => 'Stopped', 'tone' => 'danger', 'dot' => true],
+            default => self::ownStatus($status),
+        };
+    }
+
     /** @return array{label: string, tone: string, dot: bool} */
-    public static function status(GameStatus $status): array
+    private static function ownStatus(GameStatus $status): array
     {
         return match ($status) {
             GameStatus::Draft => ['label' => $status->label(), 'tone' => 'outline', 'dot' => false],

@@ -8,7 +8,6 @@ use App\Models\Comment;
 use App\Models\Post;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Database\Eloquent\Relations\Relation;
 
 final class CommentListQuery implements RawSqlPersistenceBoundary
 {
@@ -16,48 +15,86 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     public const MOST_ROOTS = 200;
 
     /**
+     * The replies a thread shows under its comment before "Show more replies":
+     * its first ones, in the order replies are read in. A long thread keeps
+     * the rest until its own button asks for them, so opening a post draws
+     * a few replies of each thread rather than every one of them.
+     */
+    public const FIRST_REPLIES = 3;
+
+    /**
      * The thread's top-level comments in the chosen order — with the viewer's language first, when given: comments
      * in it and the viewer's own, whatever language they were read as, ahead of the rest (each group in the order).
      *
+     * Each comes with the first FIRST_REPLIES of its replies (`replies`), every one of them for a thread asked for
+     * whole ($wholeThreads, ids of top-level comments), and any reply among $keptReplies besides — the viewer's own
+     * just posted, or the one a link points at, which would otherwise be past the first few. How many replies each
+     * has in all is `visible_replies_count`, counted in the same read as its replies; each loaded reply carries
+     * its place among them (`reply_position`, from 1), which is where the thread's "Show more replies" goes.
+     *
+     * @param  list<int>  $wholeThreads
+     * @param  list<int>  $keptReplies
      * @return Collection<int, Comment>
      */
-    public function get(int $postId, string $sort, int $limit, ?string $viewerLanguage = null, ?int $viewerId = null): Collection
-    {
-        $query = $this->renderableTopLevelForPost($postId)
-            ->with([
-                'user.avatarAsset.variants',
-                'replies' => static function (Relation $relation): void {
-                    // The replies relation carries Comment's own SoftDeletes
-                    // scope, so author-deleted replies are already excluded;
-                    // the status filter drops moderator-hidden ones. Only
-                    // surviving public replies ever load.
-                    $relation->getQuery()
-                        ->where('status', CommentStatus::Visible)
-                        ->with('user.avatarAsset.variants')
-                        ->withAuthorLevels()
-                        ->oldest()
-                        ->orderBy('id');
-                },
-            ])
-            ->withAuthorLevels();
-
-        if ($viewerLanguage !== null) {
-            $query->orderByRaw('CASE WHEN comments.language = ? OR comments.user_id = ? THEN 0 ELSE 1 END', [$viewerLanguage, $viewerId ?? 0]);
-        }
-
-        match ($sort) {
-            'top' => $query->orderByRaw('(upvotes_count - downvotes_count) DESC'),
-            'hot' => $query->orderByRaw('(upvotes_count + downvotes_count) DESC'),
-            default => null,
-        };
-
-        return $query
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            // However many a caller asks for, a page of a thread is bounded:
-            // each root loads its replies with it.
+    public function get(
+        int $postId,
+        string $sort,
+        int $limit,
+        ?string $viewerLanguage = null,
+        ?int $viewerId = null,
+        array $wholeThreads = [],
+        array $keptReplies = [],
+    ): Collection {
+        $roots = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
+            ->with('user.avatarAsset.variants')
+            ->withAuthorLevels()
+            // However many a caller asks for, a page of a thread is bounded,
+            // and so are the replies each root brings with it.
             ->limit(min(max(1, $limit), self::MOST_ROOTS))
             ->get();
+
+        $this->loadReplies($roots, $wholeThreads, $keptReplies);
+
+        return $roots;
+    }
+
+    /**
+     * Where a top-level comment comes in the list get() draws in the same order, from 1: how many a page must list
+     * to show it. Null for one the list cannot show — not a renderable top-level comment of the post, or further
+     * down than the most one request lists (MOST_ROOTS). Reads ids alone, of MOST_ROOTS roots at most.
+     */
+    public function placeOf(int $postId, int $rootId, string $sort, ?string $viewerLanguage = null, ?int $viewerId = null): ?int
+    {
+        $ids = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
+            ->limit(self::MOST_ROOTS)
+            // The ids as read, with no model made for each: every "Show more replies" asks.
+            ->toBase()
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $index = array_search($rootId, $ids, true);
+
+        return $index === false ? null : $index + 1;
+    }
+
+    /**
+     * One thread whole, alone: a renderable top-level comment of the post, its replies counted as get() counts them,
+     * with every reply, read as get() reads them, so each carries its `reply_position` as it would there. What its
+     * "Show more replies" brings, without the rest of the page. Null for one that is not a renderable top-level
+     * comment of the post.
+     */
+    public function wholeThread(int $postId, int $rootId): ?Comment
+    {
+        $root = $this->renderableTopLevelForPost($postId)
+            ->whereKey($rootId)
+            ->first();
+
+        if ($root !== null) {
+            $this->loadReplies(new Collection([$root]), [$root->id], []);
+        }
+
+        return $root;
     }
 
     /**
@@ -133,5 +170,82 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
                         $reply->where('status', CommentStatus::Visible);
                     });
             });
+    }
+
+    /**
+     * The order the list is drawn in: the viewer's language first when given, then the sort, the newest first
+     * among equals.
+     *
+     * @param  Builder<Comment>  $query
+     * @return Builder<Comment>
+     */
+    private function inOrder(Builder $query, string $sort, ?string $viewerLanguage, ?int $viewerId): Builder
+    {
+        if ($viewerLanguage !== null) {
+            $query->orderByRaw('CASE WHEN comments.language = ? OR comments.user_id = ? THEN 0 ELSE 1 END', [$viewerLanguage, $viewerId ?? 0]);
+        }
+
+        match ($sort) {
+            'top' => $query->orderByRaw('(upvotes_count - downvotes_count) DESC'),
+            'hot' => $query->orderByRaw('(upvotes_count + downvotes_count) DESC'),
+            default => null,
+        };
+
+        return $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
+    }
+
+    /**
+     * The roots' replies in one query, whatever the number of roots: each
+     * numbered within its thread, oldest first, and counted with it
+     * (`visible_replies_count` on its root), and kept while it is among
+     * its thread's first few, its thread is asked for whole, or it is one
+     * asked for by id. Only surviving public replies are read — the
+     * SoftDeletes scope drops author-deleted ones, the status filter
+     * moderator-hidden ones — so the numbers count what the thread shows.
+     *
+     * @param  Collection<int, Comment>  $roots
+     * @param  list<int>  $wholeThreads
+     * @param  list<int>  $keptReplies
+     */
+    private function loadReplies(Collection $roots, array $wholeThreads, array $keptReplies): void
+    {
+        if ($roots->isEmpty()) {
+            return;
+        }
+
+        $numbered = Comment::query()
+            ->select('comments.*')
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY comments.parent_id ORDER BY comments.created_at, comments.id) AS reply_position')
+            ->selectRaw('COUNT(*) OVER (PARTITION BY comments.parent_id) AS thread_replies')
+            ->whereIn('parent_id', $roots->modelKeys())
+            ->where('status', CommentStatus::Visible);
+
+        $replies = Comment::query()
+            ->fromSub($numbered, 'comments')
+            ->where(static function (Builder $shown) use ($wholeThreads, $keptReplies): void {
+                $shown->where('reply_position', '<=', self::FIRST_REPLIES)
+                    ->orWhereIn('parent_id', $wholeThreads)
+                    ->orWhereIn('id', $keptReplies);
+            })
+            ->with('user.avatarAsset.variants')
+            ->withAuthorLevels()
+            ->oldest()
+            ->orderBy('id')
+            ->get()
+            ->groupBy('parent_id');
+
+        foreach ($roots as $root) {
+            $shown = $replies->get($root->id) ?? new Collection;
+            $root->setRelation('replies', $shown);
+            // Counted in the read the replies come from, so the count and the list never disagree: a reply hidden
+            // between two reads would leave a "Show 1 more reply" with nothing behind it. A thread with replies
+            // brings its first few, each carrying the count; one with none brings none.
+            $root->setRawAttributes([
+                ...$root->getAttributes(),
+                'visible_replies_count' => (int) ($shown->first()?->getAttribute('thread_replies') ?? 0),
+            ], sync: true);
+        }
     }
 }

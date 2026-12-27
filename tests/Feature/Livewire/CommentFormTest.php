@@ -32,7 +32,7 @@ it('does not let a guest create a comment via the submit action', function () {
         ->call('submit')
         ->assertOk()
         ->assertHasErrors('body')
-        ->assertSee('You must be signed in to comment.')
+        ->assertSee('Log in to comment.')
         ->assertNotDispatched('comment-created');
 
     $this->assertDatabaseCount('comments', 0);
@@ -120,7 +120,7 @@ it('renders comment validation error on empty submit', function () {
         ->set('body', '')
         ->call('submit')
         ->assertSee('data-testid="comment-body-error"', false)
-        ->assertSee('Comment body is required.');
+        ->assertSee('Write a comment first.');
 
     $this->assertDatabaseCount('comments', 0);
 });

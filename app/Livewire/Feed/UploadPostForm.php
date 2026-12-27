@@ -23,12 +23,15 @@ use App\Models\RatingGroup;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
+use App\Services\Media\Exceptions\ErasedImageException;
+use App\Services\Media\Exceptions\ErasedVideoException;
 use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Media\UploadRefusals;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\ViewerRatingScales;
@@ -388,10 +391,13 @@ final class UploadPostForm extends Component
                     default => __('ui.upload.success_pending'),
                 });
 
-                // Its original is stored now; the temporary upload would only
-                // wait a day for Livewire's clean-up, up to 100 MB at a time.
-                if ($this->video instanceof TemporaryUploadedFile) {
-                    $this->video->delete();
+                // The upload is stored now; the temporary one would only wait a
+                // day for Livewire's clean-up: up to 100 MB of a video, and of
+                // a picture the original, with where it was taken still in it.
+                foreach ([$this->video, $this->image] as $upload) {
+                    if ($upload instanceof TemporaryUploadedFile) {
+                        $upload->delete();
+                    }
                 }
 
                 // The link's picture is the post's own now: its copy goes too.
@@ -403,6 +409,9 @@ final class UploadPostForm extends Component
                 $this->tagSearch = '';
             } catch (RateLimitExceededException $e) {
                 $this->submitError = $e->getMessage();
+            } catch (ErasedImageException|ErasedVideoException) {
+                // Said as it is, and never reported: nothing is wrong with the file or the site.
+                $this->submitError = __('ui.upload.error_erased');
             } catch (ImageIngestException $e) {
                 report($e);
                 $this->submitError = __('ui.upload.error_invalid_image');
@@ -483,7 +492,7 @@ final class UploadPostForm extends Component
     /** What the picture's own rules say of a linked picture — its type, size and dimensions — or null when it passes. */
     private function pictureRefusal(TemporaryUploadedFile $picture): ?string
     {
-        $validator = Validator::make(['image' => $picture], ['image' => Arr::except($this->rules()['image'], [0])], [], ['image' => __('ui.upload.image')]);
+        $validator = Validator::make(['image' => $picture], ['image' => Arr::except($this->rules()['image'], [0])], UploadRefusals::ofImage('image'), ['image' => __('ui.upload.image')]);
 
         return $validator->fails() ? $validator->errors()->first('image') : null;
     }
@@ -597,6 +606,18 @@ final class UploadPostForm extends Component
             'authorAnswers' => ['array'],
             'authorAnswers.*' => [Rule::in($this->authorAnswerChoices($ratingGroups))],
         ];
+    }
+
+    /** @return array<string, string> */
+    protected function messages(): array
+    {
+        return [...UploadRefusals::ofImage('image'), ...UploadRefusals::ofVideo('video')];
+    }
+
+    /** @return array<string, string> one tag or answer among several, named as one */
+    protected function validationAttributes(): array
+    {
+        return ['tagIds.*' => __('validation.attributes.tag'), 'authorAnswers.*' => __('validation.attributes.authorAnswers')];
     }
 
     /**

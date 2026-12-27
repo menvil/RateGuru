@@ -20,6 +20,7 @@ use App\Models\TrafficPostbackRule;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Traffic\Presets\SourceDefaults;
 use Illuminate\Validation\ValidationException;
@@ -34,7 +35,7 @@ function presetDraft(string $key, array $taken = []): array
     $catalog = app(TrafficPresetCatalog::class);
     $preset = $catalog->find($key);
 
-    return SourceDefaults::forPreset($key, $preset, $catalog->connector($preset['connector'] ?? null) !== null, $taken);
+    return SourceDefaults::forPreset($key, $preset, app(ConnectorRegistry::class)->blockLevelsOfPreset($preset), $taken);
 }
 
 /** A saved source's draft, as its editor holds it. */

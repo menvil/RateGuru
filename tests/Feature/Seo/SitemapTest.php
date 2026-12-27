@@ -5,9 +5,11 @@ use App\Enums\MediaVariantName;
 use App\Enums\UserStatus;
 use App\Models\Game;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Seo\SitemapQuery;
 use App\Support\Media\PostImagePresenter;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -57,6 +59,18 @@ it('lists published posts with their pictures, and never a post that is not publ
         ->not->toContain(route('posts.show', $deleted))
         ->and($xml)->toContain('xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"')
         ->toContain('<image:image><image:loc>');
+});
+
+it('lists a post’s picture at the site’s media address from the moment it is saved, not when the kept file runs out', function () {
+    $settings = ProjectSettings::factory()->create();
+    postWithVariants([MediaVariantName::PostDetail1920->value => [1920, 1280]]);
+
+    expect($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent())->not->toContain('https://media.example.test/');
+
+    $settings->update(['media_url' => 'https://media.example.test']);
+    app(ProjectSettingsManager::class)->flush();
+
+    expect($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent())->toContain('<image:loc>https://media.example.test/');
 });
 
 it('lists a profile worth a result, and leaves out the new, the untrusted, the inactive and those with nothing published', function () {

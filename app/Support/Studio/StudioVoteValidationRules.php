@@ -5,11 +5,13 @@ namespace App\Support\Studio;
 use App\Data\Studio\StudioDiscussionData;
 use App\Data\Studio\StudioVoteData;
 use App\Data\Studio\StudioVotesData;
+use App\Enums\CommentStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\UserStatus;
 use App\Enums\VoteType;
+use App\Models\Comment;
 use App\Models\RatingOption;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
@@ -40,9 +42,14 @@ use Illuminate\Validation\ValidationException;
  * - validatedAgainst(), on the plan, its discussion and the users as they
  *   are now: a vote named by its id is this plan's; every Persona is still
  *   one and not deleted — a Limited, Shadowbanned or Banned one still may
- *   be, as in the discussion; nobody votes on the plan's post as its author,
- *   nor on a comment it writes itself; a comment voted on is this plan's and
- *   comes no later than the vote; an option newly chosen is an active option
+ *   be, as in the discussion; nobody votes on the plan's post as its author
+ *   (StudioPlan::postAuthorId(): a boost's is its target post's), nor on a
+ *   comment it writes itself; a comment voted on is this plan's and
+ *   comes no later than the vote — or, for a boost, one already under its
+ *   post, a member's or a Persona's: one the post still shows, never its
+ *   voter's own, and — once the start is a date — no later than the vote
+ *   either (a start of `now` is the approval, later than any comment there
+ *   is); an option newly chosen is an active option
  *   of an active rating question (RatingConfigurationManager), its question
  *   the option's own; a Persona votes on each target once, whichever way
  *   (StudioPlanVote::targetKeyFor()); and on a plan with a date, no vote
@@ -50,11 +57,19 @@ use Illuminate\Validation\ValidationException;
  *
  * An option chosen earlier and archived, deactivated or deleted since stays
  * as it was chosen: a save that keeps the vote as it is keeps it, and nothing
- * ever puts another option in its place.
+ * ever puts another option in its place. So does a vote on a comment already
+ * under the post that was hidden or deleted since: kept as it is, it is kept,
+ * until the votes are to be cast.
  *
  * What the votes need before they may be cast is asked apart, by
  * readinessErrors(): every Persona Active and able to vote, every option
- * still one to vote for — on top of everything a Draft is held to. The same
+ * still one to vote for, every comment already under the post still one the
+ * post shows, and — for a boost's Draft — no Persona voting on its post, on
+ * one of its comments, or answering one of its questions, that already did
+ * so on the site (StudioBoostCastVotes, `vote_already_cast`), nor one that
+ * another approved or running plan of the post already has vote on that
+ * same target (`vote_already_scheduled`) — on top of
+ * everything a Draft is held to. The same
  * pass says each problem as a stable code too (readinessProblems()), which is
  * what an approval refuses the plan for, and by the vote it stands in the way
  * of (readinessByVote()), which is what the vote editors mark.
@@ -106,8 +121,17 @@ final class StudioVoteValidationRules
                 Rule::enum(VoteType::class),
             ],
             'votes.*.discussionNodeId' => [
+                // A vote on a comment already under the post names that one instead (commentId).
+                'exclude_unless:votes.*.commentId,null',
                 'required_if:votes.*.type,'.StudioActionType::VoteComment->value,
                 'prohibited_unless:votes.*.type,'.StudioActionType::VoteComment->value,
+                'nullable',
+                'integer:strict',
+                'min:1',
+            ],
+            'votes.*.commentId' => [
+                'prohibited_unless:votes.*.type,'.StudioActionType::VoteComment->value,
+                'prohibits:votes.*.discussionNodeId',
                 'nullable',
                 'integer:strict',
                 'min:1',
@@ -149,6 +173,9 @@ final class StudioVoteValidationRules
             'votes.*.voteType.*' => 'Choose up or down.',
             'votes.*.discussionNodeId.prohibited_unless' => 'Only a vote on a comment names a comment.',
             'votes.*.discussionNodeId.*' => 'Choose the comment it votes on.',
+            'votes.*.commentId.prohibited_unless' => 'Only a vote on a comment names a comment.',
+            'votes.*.commentId.prohibits' => 'A vote is on a comment of this plan or on one already under the post, not both.',
+            'votes.*.commentId.*' => 'Choose the comment it votes on.',
             'votes.*.ratingGroupId.prohibited_unless' => 'Only a rating vote names a rating question.',
             'votes.*.ratingGroupId.*' => 'Choose a rating question.',
             'votes.*.ratingOptionId.prohibited_unless' => 'Only a rating vote names a rating option.',
@@ -381,6 +408,21 @@ final class StudioVoteValidationRules
         )));
         $options = $optionIds !== [] ? RatingOption::query()->whereKey($optionIds)->get()->keyBy('id') : new Collection;
         $active = $optionIds !== [] ? $this->ratingConfiguration->allActiveOptionIds($this->ratingConfiguration->freshActiveGroups()) : [];
+        $postedIds = array_values(array_unique(array_filter(array_map(
+            fn (StudioVoteData $vote): ?int => $vote->actionType() === StudioActionType::VoteComment ? $vote->commentId : null,
+            $data->votes,
+        ))));
+        $posted = $postedIds !== []
+            ? Comment::withTrashed()->whereKey($postedIds)->get(['id', 'post_id', 'user_id', 'status', 'deleted_at', 'created_at'])->keyBy('id')
+            : new Collection;
+        // A boost's start once it is a date: no vote on a comment already there comes before that comment.
+        $start = $plan->publication_mode === StudioPlanPublicationMode::AtDate ? $plan->publish_at?->utc() : null;
+        $authorId = $plan->postAuthorId();
+        // Asked of a Draft about to be cast only: once it runs, the votes on the site are its own.
+        $cast = $ready && $plan->isDraft() ? StudioBoostCastVotes::of($plan) : ['post' => [], 'ratings' => [], 'comments' => []];
+        // And the votes another approved or running plan of the post is still to cast there, by the same Personas.
+        $scheduled = $ready && $plan->isDraft() ? StudioBoostCastVotes::scheduled($plan) : ['post' => [], 'ratings' => [], 'comments' => []];
+        $elsewhere = 'Another approved or running plan of this post already has this persona ';
         $problems = [];
         $targets = [];
         $resolved = [];
@@ -411,12 +453,29 @@ final class StudioVoteValidationRules
             }
 
             if ($type === StudioActionType::VotePost || $type === StudioActionType::VoteRating) {
-                if ($plan->author_user_id !== null && $vote->personaUserId === $plan->author_user_id) {
+                if ($authorId !== null && $vote->personaUserId === $authorId) {
                     $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteOwnContent, 'The post’s own author cannot vote on it. Choose another persona.');
                 }
             }
 
-            if ($type === StudioActionType::VoteComment) {
+            // A boost's post on the site: a Persona that voted on it, or answered this question, already did.
+            if ($type === StudioActionType::VotePost && in_array($vote->personaUserId, $cast['post'], true)) {
+                $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already voted on the post on the site. Choose another one.');
+            }
+
+            if ($type === StudioActionType::VotePost && in_array($vote->personaUserId, $scheduled['post'], true)) {
+                $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyScheduled, $elsewhere.'vote on the post. Choose another one.');
+            }
+
+            if ($type === StudioActionType::VoteComment && $vote->commentId !== null && in_array($vote->personaUserId, $scheduled['comments'][$vote->commentId] ?? [], true)) {
+                $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyScheduled, $elsewhere.'vote on this comment. Choose another one.');
+            }
+
+            if ($type === StudioActionType::VoteComment && $vote->commentId !== null) {
+                foreach (self::postedProblems($vote, $plan, $posted->get($vote->commentId), $saved->get($vote->id ?? 0), $start, $cast['comments'], $ready) as [$name, $problem, $message]) {
+                    $fail($field($name), $problem, $message);
+                }
+            } elseif ($type === StudioActionType::VoteComment) {
                 $node = $vote->discussionNodeId !== null ? $nodes->get($vote->discussionNodeId) : null;
 
                 if ($node === null) {
@@ -438,6 +497,14 @@ final class StudioVoteValidationRules
                 if ($problem !== null) {
                     $fail($field($problem[0]), StudioPlanApprovalProblem::VoteOptionUnavailable, $problem[1]);
                 }
+
+                if ($groupId !== null && in_array($vote->personaUserId, $cast['ratings'][$groupId] ?? [], true)) {
+                    $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already answered this rating question on the site. Choose another one.');
+                }
+
+                if ($groupId !== null && in_array($vote->personaUserId, $scheduled['ratings'][$groupId] ?? [], true)) {
+                    $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyScheduled, $elsewhere.'answer this rating question. Choose another one.');
+                }
             }
 
             if (! StudioDiscussionValidationRules::fitsPostDates($plan->publication_mode, $plan->publish_at, (int) $vote->offsetSeconds)) {
@@ -447,6 +514,7 @@ final class StudioVoteValidationRules
             // Once per target, whichever way: a second vote on it is a second vote.
             $target = match (true) {
                 $type === StudioActionType::VotePost => StudioPlanVote::targetKeyFor($type, null, null),
+                $type === StudioActionType::VoteComment && $vote->commentId !== null => StudioPlanVote::targetKeyFor($type, null, null, $vote->commentId),
                 $type === StudioActionType::VoteComment && $vote->discussionNodeId !== null => StudioPlanVote::targetKeyFor($type, $vote->discussionNodeId, null),
                 $type === StudioActionType::VoteRating && $groupId !== null => StudioPlanVote::targetKeyFor($type, null, $groupId),
                 default => null,
@@ -468,6 +536,50 @@ final class StudioVoteValidationRules
         }
 
         return [$problems, new StudioVotesData($resolved)];
+    }
+
+    /**
+     * What stands in the way of a vote on a comment already under a boost's
+     * post, each as the field it is on, its code and its message: a plan
+     * that is no boost; the comment gone, hidden, deleted or another post's —
+     * which a Draft keeps a vote saved on it as it is through, until the
+     * votes are to be cast; the voter its own writer; once the start is a
+     * date, a vote before the comment; and, to be cast, a Persona that voted
+     * on that comment on the site already.
+     *
+     * @param  array<int, list<int>>  $cast  the Personas with a vote on each comment of the post on the site, by comment
+     * @return list<array{0: string, 1: StudioPlanApprovalProblem, 2: string}>
+     */
+    private static function postedProblems(StudioVoteData $vote, StudioPlan $plan, ?Comment $comment, ?StudioPlanVote $kept, ?CarbonImmutable $start, array $cast, bool $ready): array
+    {
+        if (! $plan->isBoost()) {
+            return [['commentId', StudioPlanApprovalProblem::VoteCommentMissing, 'Only comments for a published post vote on a comment already under it.']];
+        }
+
+        $problems = [];
+        $shown = $comment !== null && ! $comment->trashed() && $comment->status === CommentStatus::Visible
+            && (int) $comment->post_id === (int) $plan->target_post_id;
+        // Saved on it before and kept as it is: whatever became of the comment since, the vote stays until it is to be cast.
+        $keptOn = $kept !== null && $kept->comment_id === $vote->commentId;
+
+        if (! $shown && ($ready || ! $keptOn)) {
+            $problems[] = ['commentId', StudioPlanApprovalProblem::VoteCommentMissing, 'The comment it votes on is no longer shown under the post. Take the vote away.'];
+        }
+
+        if ($comment !== null && (int) $comment->user_id === $vote->personaUserId) {
+            $problems[] = ['personaUserId', StudioPlanApprovalProblem::VoteOwnContent, 'A persona cannot vote on its own comment. Choose another one.'];
+        }
+
+        if ($comment?->created_at !== null && $start !== null
+            && $start->addSeconds((int) $vote->offsetSeconds)->lessThan(CarbonImmutable::instance($comment->created_at)->utc())) {
+            $problems[] = ['offsetSeconds', StudioPlanApprovalProblem::VoteTimingInvalid, 'A vote cannot come before the comment it is on. Choose a later moment, or a later start.'];
+        }
+
+        if (in_array($vote->personaUserId, $cast[(int) $vote->commentId] ?? [], true)) {
+            $problems[] = ['personaUserId', StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already voted on this comment on the site. Choose another one.'];
+        }
+
+        return $problems;
     }
 
     /**
@@ -529,6 +641,7 @@ final class StudioVoteValidationRules
             ratingOptionId: $vote->ratingOptionId,
             offsetSeconds: $vote->offsetSeconds,
             sortOrder: $vote->sortOrder,
+            commentId: $vote->commentId,
         );
     }
 }

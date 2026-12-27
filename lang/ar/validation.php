@@ -5,8 +5,8 @@ return [
     'required' => 'حقل :attribute مطلوب.',
     'string' => 'يجب أن يكون حقل :attribute نصًا.',
     'max' => [
-        'array' => 'يجب ألا يتجاوز عدد عناصر حقل :attribute :max.',
-        'file' => 'يجب ألا يتجاوز حجم حقل :attribute :max كيلوبايت.',
+        'array' => 'اختر ما لا يزيد على :max في حقل :attribute.',
+        'file' => 'يجب ألا يزيد حجم الملف في حقل :attribute على :max كيلوبايت.',
         'string' => 'يجب ألا يتجاوز عدد أحرف حقل :attribute :max.',
     ],
     'min' => [
@@ -53,5 +53,23 @@ return [
         'title' => 'العنوان',
         'url' => 'الرابط',
         'username' => 'اسم المستخدم',
+        'authorAnswers' => 'الإجابة',
+        'avatar' => 'الصورة الرمزية',
+        'importedImageUrl' => 'الرابط',
+        'tag' => 'الوسم',
+        'video' => 'الفيديو',
+    ],
+    'file' => 'يجب أن يكون حقل :attribute ملفًا.',
+    'mimetypes' => 'يجب أن يكون حقل :attribute ملفًا من نوع: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'كلمتا المرور غير متطابقتين.',
+        ],
+        'email' => [
+            'unique' => 'يوجد بالفعل حساب بهذا البريد الإلكتروني.',
+        ],
+        'username' => [
+            'unique' => 'اسم المستخدم هذا محجوز بالفعل.',
+        ],
     ],
 ];

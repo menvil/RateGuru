@@ -78,6 +78,7 @@ RECOVERY_HISTORY_ROOT="$(restore_gated_default RATEGURU_RECOVERY_HISTORY_ROOT /h
 RESTORE_CRON_D_ROOT="$(restore_gated_default RATEGURU_RESTORE_CRON_D_ROOT /etc/cron.d)"
 RESTORE_SUPERVISORCTL_BIN="$(restore_gated_default RATEGURU_RESTORE_SUPERVISORCTL_BIN supervisorctl)"
 RESTORE_PGREP_BIN="$(restore_gated_default RATEGURU_RESTORE_PGREP_BIN pgrep)"
+RESTORE_KILL_BIN="$(restore_gated_default RATEGURU_RESTORE_KILL_BIN kill)"
 RESTORE_HEALTH_CHECK_BIN="$(restore_gated_default RATEGURU_RESTORE_HEALTH_CHECK_BIN /home/www/rateguru/bin/health-check)"
 RESTORE_BACKUP_BIN="$(restore_gated_default RATEGURU_RESTORE_BACKUP_BIN /home/www/rateguru/bin/backup)"
 RESTORE_RESTORE_TEST_BIN="$(restore_gated_default RATEGURU_RESTORE_RESTORE_TEST_BIN /home/www/rateguru/bin/restore-test)"

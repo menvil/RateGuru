@@ -45,8 +45,9 @@ use Carbon\CarbonImmutable;
  * For a post already published (boost()), the comments already under it are
  * part of the thread: a reply may answer one of them — in that comment's
  * language when the site knows it, given to a Persona who writes that one
- * first — and the timeline places the new comments around them
- * (StudioThreadTimeline).
+ * first, or, once the comment has a reply of somebody else's, now and then
+ * to the Persona that wrote it, answering in its own branch — and the
+ * timeline places the new comments around them (StudioThreadTimeline).
  *
  * Content Studio's own media are always of verified adults, so a thread for
  * them draws the library as it is. For a member's post, whether everyone
@@ -62,6 +63,13 @@ final class StudioThreadPlanner
 
     /** How many real comments a slot carries as examples. */
     public const EXAMPLES = 2;
+
+    /**
+     * How often a boost's reply in the branch of a comment already on the
+     * post, once that comment has a reply of somebody else's, goes to the
+     * Persona that wrote it, when it may answer there.
+     */
+    public const OWN_BRANCH_SHARE = 0.5;
 
     public function __construct(
         private readonly StudioSamplesQuery $samples,
@@ -92,19 +100,32 @@ final class StudioThreadPlanner
      * a new one — one posted too late for a reply to fit before the latest
      * moment is never answered — in that comment's language when it is
      * known. No Persona that already commented on the post, nor the post's
-     * author, is given one. When each comes is the timeline's
-     * (StudioThreadTimeline), in seconds after the start, around the
-     * comments already there, which never move.
+     * author, is given one — but a reply under a comment on the post that
+     * has a reply of somebody else's, already there or of the thread before
+     * it, may go to the Persona that wrote that comment, answering in its own
+     * branch (`$ownBranch`, OWN_BRANCH_SHARE of the time), once in the thread
+     * and never as a comment on the post. The site has two levels, so it is a
+     * reply to that same comment, coming after the replies before it in the
+     * branch. When each comes is the timeline's (StudioThreadTimeline), in
+     * seconds after the start, around the comments already there, which
+     * never move.
      *
      * @param  list<int>  $leftOut  Personas that write none of it: the post's author, and those who already commented on it
      * @param  bool  $adults  whether everyone shown is a verified adult: always for Content Studio's own post; for a member's post, the administrator's answer for this request
+     * @param  list<int>  $ownBranch  Personas left out that may still answer in the branch of a comment on the post they wrote (StudioBoostThread::personasAnsweringInOwnBranch())
      * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
      */
-    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, bool $adults): array
+    public function boost(string $language, StudioImageDescription $analysis, int $count, ?StudioThreadMood $mood, array $leftOut, StudioBoostThread $posted, CarbonImmutable $start, int $latestOffset, bool $adults, array $ownBranch = []): array
     {
         $latest = $start->addSeconds(max(0, $latestOffset - StudioThreadTimeline::REPLY_GAP[1] - StudioThreadTimeline::PERSONA_GAP));
         $parents = array_map(
-            fn (array $comment): array => ['key' => $comment['alias'], 'language' => self::knownLanguage($comment['language']) ?? $language],
+            fn (array $comment): array => [
+                'key' => $comment['alias'],
+                'language' => self::knownLanguage($comment['language']) ?? $language,
+                // Its writer, when it may answer in its own branch, and whether somebody else answered it already.
+                'writer' => in_array($comment['user_id'], $ownBranch, true) ? $comment['user_id'] : null,
+                'answered' => array_filter($posted->comments, fn (array $reply): bool => $reply['parent_id'] === $comment['id'] && $reply['user_id'] !== $comment['user_id']) !== [],
+            ],
             array_values(array_filter($posted->repliable(), fn (array $comment): bool => $comment['created_at']->lessThanOrEqualTo($latest))),
         );
         $thread = $this->drafted($language, $analysis, $count, $mood, $leftOut, $parents, $adults);
@@ -129,7 +150,7 @@ final class StudioThreadPlanner
      * thread's own comments on the post before it, or one of these.
      *
      * @param  list<int>  $leftOut
-     * @param  list<array{key: string, language: string}>  $posted  comments already under the post a reply may answer
+     * @param  list<array{key: string, language: string, writer?: int|null, answered?: bool}>  $posted  comments already under the post a reply may answer: `writer` the Persona that wrote it when it may answer in its own branch, `answered` whether somebody else replied to it already
      * @param  bool  $adults  whether everyone shown is a verified adult
      * @return array{mood: StudioThreadMood, slots: list<StudioThreadSlot>}
      */
@@ -142,6 +163,7 @@ final class StudioThreadPlanner
         $remaining = $pool;
         $hooks = new StudioHooks($analysis->aboutHer(), $this->random);
         $taken = $leftOut;
+        $given = [];
         $slots = [];
         $rating = false;
 
@@ -183,7 +205,15 @@ final class StudioThreadPlanner
             $parent = $profile->kind === StudioSampleKind::Reply ? $this->random->pick($parents) : null;
             // The post's language — the thread's own comments are all in it — or that of a comment already under the post.
             $slotLanguage = $parent['language'] ?? $language;
-            $persona = $picker->pick($slotLanguage, $taken, $language);
+            $writer = $parent['writer'] ?? null;
+            // In the branch of a comment already on the post that somebody else answered — already, or earlier in the
+            // thread, so it comes after that reply — now and then its own writer answers, once in the thread.
+            $persona = $writer !== null && ! in_array($writer, $given, true)
+                && (($parent['answered'] ?? false) || array_filter($slots, fn (StudioThreadSlot $slot): bool => $slot->replyTo === $parent['key'] && $slot->personaUserId !== $writer) !== [])
+                && $this->random->chance(self::OWN_BRANCH_SHARE)
+                ? $picker->active($writer)
+                : null;
+            $persona ??= $picker->pick($slotLanguage, $taken, $language);
 
             if ($persona === null) {
                 break;
@@ -202,6 +232,7 @@ final class StudioThreadPlanner
                 replyTo: $parent['key'] ?? null,
             );
             $taken[] = $persona->userId;
+            $given[] = $persona->userId;
             $rating = $rating || $profile->has('rating');
         }
 

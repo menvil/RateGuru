@@ -15,8 +15,8 @@ return [
     'share_this_post' => 'Shpërndaje këtë postim',
     'share_via' => 'Shpërndaj përmes',
     'share_unavailable' => 'Shpërndarja nuk është e disponueshme',
-    'copy_failed' => 'Nuk u kopjua dot automatikisht. Përzgjidhe dhe kopjoje manualisht.',
+    'copy_failed' => 'Nuk u kopjua dot automatikisht. Përzgjidhni lidhjen dhe kopjojeni manualisht.',
     'picture_copied' => 'Fotoja u kopjua. Hapni :provider dhe ngjiteni.',
     'open_provider' => 'Hap :provider',
-    'post_fallback_description' => 'Shiko dhe vlerëso këtë postim në :siteName.',
+    'post_fallback_description' => 'Shihni dhe vlerësoni këtë postim në :siteName.',
 ];

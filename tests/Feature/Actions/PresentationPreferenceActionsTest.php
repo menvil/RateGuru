@@ -1,7 +1,6 @@
 <?php
 
 use App\Actions\Settings\SaveProjectSettingsAction;
-use App\Actions\Users\UpdateNotificationPreferencesAction;
 use App\Actions\Users\UpdateThemePreferenceAction;
 use App\Actions\Users\UpdateUserLocaleAction;
 use App\Enums\ThemePreference;
@@ -15,14 +14,6 @@ it('updates a user theme preference', function () {
     app(UpdateThemePreferenceAction::class)->handle($user, ThemePreference::Dark);
 
     expect($user->fresh()->theme_preference)->toBe(ThemePreference::Dark->value);
-});
-
-it('updates a user notification preference', function () {
-    $user = User::factory()->create(['notify_followed_author_posts' => true]);
-
-    app(UpdateNotificationPreferencesAction::class)->handle($user, false);
-
-    expect($user->fresh()->notify_followed_author_posts)->toBeFalse();
 });
 
 it('updates a user locale preference', function () {

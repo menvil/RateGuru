@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'אפשרות המעקב מושבתת.',
     'notifications' => [
         'followed_author_posted' => 'פוסט חדש מאת :author: :title',
-        'preference_label' => 'להודיע לי על פוסטים חדשים של יוצרים שבמעקב שלי',
-        'preference_description' => 'קבלת התראות באתר כשמישהו שבמעקב שלך מפרסם פוסט חדש.',
     ],
 ];

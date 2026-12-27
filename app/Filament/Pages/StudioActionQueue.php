@@ -9,6 +9,7 @@ use App\Actions\Studio\SwitchStudioExecutionAction;
 use App\Enums\StudioActionFailure;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
+use App\Enums\StudioPlanKind;
 use App\Exceptions\Studio\CannotManageStudioActionException;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioActionPlan;
@@ -37,7 +38,8 @@ use UnitEnum;
  * Content Studio's Action queue in Admin v2: every action approved plans
  * wrote — posts, comments, replies, votes and rating answers — from the
  * business queue itself (`studio_plan_actions`), never from Laravel's jobs:
- * narrowed by state, kind and publication, searched, 25 a page, each with its
+ * narrowed by state, kind, publication and the kind of plan that wrote it,
+ * searched, 25 a page, each with its
  * planned time, when it may run, when it finished, why it stopped and what it
  * wrote (docs/architecture/studio-plans.md, "The Action queue").
  *
@@ -81,6 +83,10 @@ final class StudioActionQueue extends Page
     #[Url(except: '')]
     public mixed $type = '';
 
+    /** The kind of plan the actions are of — a new post, or comments for a post — or either. */
+    #[Url(as: 'plan_kind', except: '')]
+    public mixed $planKind = '';
+
     /** A publication's id, or every publication. */
     #[Url(except: '')]
     public mixed $plan = '';
@@ -119,7 +125,7 @@ final class StudioActionQueue extends Page
     /** A new search or filter starts again from the first page. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['q', 'status', 'type', 'plan', 'order'], true)) {
+        if (in_array($property, ['q', 'status', 'type', 'planKind', 'plan', 'order'], true)) {
             $this->pageNumber = 1;
         }
 
@@ -136,6 +142,7 @@ final class StudioActionQueue extends Page
         $this->q = '';
         $this->status = '';
         $this->type = '';
+        $this->planKind = '';
         $this->plan = '';
         $this->pageNumber = 1;
     }
@@ -146,7 +153,7 @@ final class StudioActionQueue extends Page
         $this->pageNumber = 1;
     }
 
-    /** Retry: a failed action runs again, its attempts counted afresh. */
+    /** Retry: a failed action runs again, its attempts counted afresh — never a vote another plan is still to cast there. */
     public function retry(mixed $id): void
     {
         $this->operate($id, fn (int $actionId) => app(RetryStudioActionAction::class)->handle($this->admin(), $actionId), 'Action #%d queued to run again');
@@ -222,14 +229,15 @@ final class StudioActionQueue extends Page
         $query = app(StudioActionsQuery::class);
         $status = StudioActionStatus::tryFrom((string) $this->status);
         $type = StudioActionType::tryFrom((string) $this->type);
+        $planKind = StudioPlanKind::tryFrom((string) $this->planKind);
         $planId = is_numeric($this->plan) ? (int) $this->plan : null;
         $oldest = $this->order === 'oldest';
-        $paginator = $query->paginate((string) $this->q, $status, $type, $planId, $oldest, (int) $this->pageNumber);
+        $paginator = $query->paginate((string) $this->q, $status, $type, $planId, $oldest, (int) $this->pageNumber, $planKind);
 
         // A page past the end shows the last one there is instead, and says so in the address.
         if ($paginator->currentPage() > $paginator->lastPage()) {
             $this->pageNumber = $paginator->lastPage();
-            $paginator = $query->paginate((string) $this->q, $status, $type, $planId, $oldest, $this->pageNumber);
+            $paginator = $query->paginate((string) $this->q, $status, $type, $planId, $oldest, $this->pageNumber, $planKind);
         }
 
         $now = CarbonImmutable::now('UTC');
@@ -251,17 +259,19 @@ final class StudioActionQueue extends Page
                 ['value' => '', 'label' => 'All kinds', 'trigger' => 'All'],
                 ...array_map(fn (StudioActionType $kind): array => ['value' => $kind->value, 'label' => self::kind($kind)], StudioActionType::cases()),
             ],
+            'planKinds' => StudioPlanFormat::kindOptions('Every plan kind'),
             'publications' => [
                 ['value' => '', 'label' => 'All publications', 'trigger' => 'All'],
                 ...$publications->map(fn (StudioPlan $plan): array => ['value' => (string) $plan->id, 'label' => '#'.$plan->id.' · '.StudioPlanFormat::title($plan)])->all(),
             ],
             'statusName' => $status !== null ? StudioActionPlan::state($status)['label'] : null,
             'typeName' => $type !== null ? self::kind($type) : null,
+            'planKindName' => $planKind !== null ? StudioPlanFormat::kind($planKind) : null,
             'planName' => $planId !== null ? '#'.$planId.($chosen !== null ? ' · '.StudioPlanFormat::title($chosen) : '') : null,
             'oldest' => $oldest,
             'paginator' => $paginator,
             'rows' => array_map(fn (StudioAction $action): array => $this->row($action, $now), $paginator->items()),
-            'filtered' => trim((string) $this->q) !== '' || $status !== null || $type !== null || $planId !== null,
+            'filtered' => trim((string) $this->q) !== '' || $status !== null || $type !== null || $planKind !== null || $planId !== null,
             'empty' => StudioAction::query()->doesntExist(),
             // Nothing moves while the executor is off; once it is on, the page follows what waits or runs.
             'polling' => $executorOn && $stats['pending'] + $stats['running'] > 0,
@@ -400,6 +410,7 @@ final class StudioActionQueue extends Page
             $exception->isNotAllowed() => 'You can’t manage Content Studio any more, so nothing changed.',
             $exception->reason === 'gone' => 'Action #'.$id.' no longer exists.',
             $exception->reason === 'parent_not_done' => 'Action #'.$id.' depends on one that isn’t done, so it can’t run again yet.',
+            $exception->reason === 'vote_already_scheduled' => 'Action #'.$id.' can’t run again yet: plan #'.$exception->planId.' still has this persona vote on the same post, question or comment. Retry it once that vote is done or cancelled.',
             $exception->status !== null => 'Action #'.$id.' is '.Str::lower(StudioActionPlan::state($exception->status)['label']).' now, so nothing changed. The list shows it as it is.',
             default => 'Nothing changed.',
         };
@@ -418,6 +429,7 @@ final class StudioActionQueue extends Page
     {
         $this->status = is_string($this->status) && StudioActionStatus::tryFrom($this->status) !== null ? $this->status : '';
         $this->type = is_string($this->type) && StudioActionType::tryFrom($this->type) !== null ? $this->type : '';
+        $this->planKind = is_string($this->planKind) && StudioPlanKind::tryFrom($this->planKind) !== null ? $this->planKind : '';
         $this->plan = is_numeric($this->plan) && preg_match('/\A[0-9]{1,18}\z/', (string) $this->plan) === 1 ? (string) (int) $this->plan : '';
         $this->order = $this->order === 'oldest' ? 'oldest' : '';
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 100) : '';

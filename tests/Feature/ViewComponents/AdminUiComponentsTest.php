@@ -310,8 +310,11 @@ it('draws a confirmation dialog named by its title and described by its body', f
         ->toContain('x-on:dismiss="$wire.closeConfirmation()"')
         ->toContain('x-on:keydown.escape.prevent.stop="dismiss()"')
         ->toContain('x-on:mousedown.self="if ($event.offsetX < $el.clientWidth) dismiss()"')
-        // Focus moves in, cannot leave and goes back; the page behind is hidden and still.
-        ->toContain('x-trap.inert.noscroll="! closing"')
+        // Focus moves in, cannot leave and goes back; the page behind is hidden, and kept still by the layer's
+        // counted lock rather than the trap's own, which two overlays removed by one answer leave on.
+        ->toContain('x-trap.inert="! closing"')
+        ->toContain('x-admin-scroll-lock="! closing"')
+        ->not->toContain('noscroll')
         // A click on its text keeps focus in the panel, where Escape reaches it.
         ->toMatch('/role="dialog"[^>]*tabindex="-1"/')
         ->toContain('aria-label="Close"')
@@ -368,7 +371,9 @@ it('draws a drawer as a labelled dialog with a close button, 448 wide or 480 for
         ->toMatch('/rg-admin-drawer__footer">Visitors see the English text/')
         ->toContain('class="rg-admin-drawer-scrim" x-on:mousedown="dismiss()" aria-hidden="true"')
         ->toContain('x-on:keydown.escape.prevent.stop="dismiss()"')
-        ->toContain('x-trap.inert.noscroll="! closing"')
+        ->toContain('x-trap.inert="! closing"')
+        ->toContain('x-admin-scroll-lock="! closing"')
+        ->not->toContain('noscroll')
         ->toMatch('/role="dialog"[^>]*tabindex="-1"/')
         ->toContain('aria-label="Close"');
 

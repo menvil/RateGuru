@@ -5,8 +5,8 @@ return [
         'page_title' => 'Sida :page',
     ],
     'sfw_feed' => [
-        'title' => 'Säkert på jobbet',
-        'description' => 'Inlägg på :site som är säkra på jobbet.',
+        'title' => 'SFW-inlägg',
+        'description' => 'SFW-inlägg på :site: utan explicita bilder och videor.',
     ],
     'post' => [
         'description' => ':title – se och betygsätt det här inlägget på :site.',

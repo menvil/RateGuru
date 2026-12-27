@@ -5,8 +5,8 @@ return [
         'page_title' => 'Página :page',
     ],
     'sfw_feed' => [
-        'title' => 'Seguro para o trabalho',
-        'description' => 'Publicações em :site seguras para o trabalho.',
+        'title' => 'Publicações SFW',
+        'description' => 'Publicações SFW em :site: sem fotos nem vídeos explícitos.',
     ],
     'post' => [
         'description' => ':title — veja e avalie esta publicação no :site.',

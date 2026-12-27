@@ -43,7 +43,7 @@ window.rgCardVoting = function (postId) {
     };
 
     // One call for a part, drawn unless a newer one for the same part was drawn first. Nothing is drawn for a call
-    // that failed: Livewire tells of it, and the card keeps what it showed.
+    // that failed: the page tells of it (failed-requests.js), and the card keeps what it showed.
     const ask = async (part, element, call) => {
         const turn = (asked[part] = (asked[part] ?? 0) + 1);
         let html;

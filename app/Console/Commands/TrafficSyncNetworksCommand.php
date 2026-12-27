@@ -25,6 +25,9 @@ final class TrafficSyncNetworksCommand extends Command
 
     private const int SECONDS = 45;
 
+    /** Minutes a connection is one run's alone: more than the longest turn takes. */
+    private const int TAKEN_FOR = 30;
+
     public function handle(ApplyTrafficBlocksAction $blocks, SyncTrafficNetworkAction $sync): int
     {
         $deadline = microtime(true) + self::SECONDS;
@@ -51,6 +54,11 @@ final class TrafficSyncNetworksCommand extends Command
         foreach ($due as $connection) {
             if (microtime(true) >= $deadline) {
                 break;
+            }
+
+            // Taken before it is read: a network slow enough to outlast the schedule's own lock is not read by two runs at once. A run that dies leaves it due again soon.
+            if (TrafficApiConnection::query()->whereKey($connection->id)->where('next_sync_at', '<=', now())->update(['next_sync_at' => now()->addMinutes(self::TAKEN_FOR)]) === 0) {
+                continue;
             }
 
             try {

@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Sveiki!',
     'error_greeting' => 'Ak vai!',
     'rights_reserved' => 'Visas tiesības aizsargātas.',
-    'action_fallback' => 'Ja neizdodas noklikšķināt uz pogas „:action”, nokopējiet tālāk norādīto URL un ielīmējiet to savā tīmekļa pārlūkprogrammā:',
+    'action_fallback' => 'Ja poga „:action” nedarbojas, nokopējiet šo saiti pārlūkprogrammā:',
 
     'verify' => [
         'subject' => 'Apstipriniet savu e-pasta adresi',
         'line' => 'Lūdzu, apstipriniet savu e-pasta adresi, lai pabeigtu konta iestatīšanu.',
         'action' => 'Apstiprināt e-pasta adresi',
-        'expires' => 'Konts, kas netiek apstiprināts :days dienu laikā, tiek dzēsts.',
+        'expires' => 'Konts, kas netiek apstiprināts :days dienu laikā pēc reģistrācijas, tiek dzēsts.',
         'ignore' => 'Ja kontu neizveidojāt jūs, nekas nav jādara.',
     ],
 
     'reset' => [
         'subject' => 'Paroles atiestatīšana',
-        'line' => 'Jūs saņemat šo e-pastu, jo saņēmām paroles atiestatīšanas pieprasījumu jūsu kontam.',
+        'line' => 'Mēs saņēmām pieprasījumu atiestatīt jūsu konta paroli.',
         'action' => 'Atiestatīt paroli',
         'expire' => 'Šī paroles atiestatīšanas saite zaudēs derīgumu pēc :count min.',
-        'ignore' => 'Ja paroles atiestatīšanu nepieprasījāt, nekas nav jādara.',
+        'ignore' => 'Ja tas nebijāt jūs, nekas nav jādara.',
     ],
 
     'contact' => [
@@ -34,8 +34,8 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Tavs laimests no :site ir gatavs',
-        'line' => 'Labi padarīts: tu izpildīji :challenge. Lūk, tavs laimests:',
+        'subject' => 'Jūsu laimests no :site ir gatavs',
+        'line' => 'Labi padarīts: jūs izpildījāt „:challenge”. Lūk, jūsu laimests:',
         'action' => 'Skatīt laimestu',
     ],
     'email_changed' => [
@@ -58,5 +58,11 @@ return [
             'line' => 'No jūsu :site konta tika atvienots :provider konts. To vairs nevar izmantot, lai pieteiktos.',
             'not_you' => 'Ja tas nebijāt jūs, piesakieties un pārbaudiet savus savienotos kontus un paroli.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Paroles iestatīšana',
+        'line' => 'Jūs pieprasījāt paroles iestatīšanu savam kontam. Kad parole būs iestatīta, varēsiet pieteikties arī ar e-pastu un paroli.',
+        'action' => 'Iestatīt paroli',
+        'expire' => 'Šī saite zaudēs derīgumu pēc :count min.',
     ],
 ];

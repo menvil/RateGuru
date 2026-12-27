@@ -5,7 +5,7 @@ return [
     'required' => 'Поле :attribute обов’язкове для заповнення.',
     'string' => 'Поле :attribute має бути рядком.',
     'max' => [
-        'array' => 'Поле :attribute має містити не більше :max елементів.',
+        'array' => 'У полі :attribute можна вибрати не більше :max.',
         'file' => 'Розмір файлу в полі :attribute не може перевищувати :max КБ.',
         'string' => 'Текст у полі :attribute не може перевищувати :max символів.',
     ],
@@ -16,7 +16,7 @@ return [
     'unique' => 'Таке значення поля :attribute вже існує.',
     'email' => 'Поле :attribute має містити дійсну адресу електронної пошти.',
     'confirmed' => 'Підтвердження поля :attribute не збігається.',
-    'array' => 'Поле :attribute має бути масивом.',
+    'array' => 'Поле :attribute має бути списком.',
     'boolean' => 'Поле :attribute повинне мати значення «так» або «ні».',
     'current_password' => 'Неправильний пароль.',
     'dimensions' => 'Зображення в полі :attribute має неприпустимі розміри.',
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Поле :attribute має неправильний формат.',
     'regex' => 'Поле :attribute має неправильний формат.',
     'uploaded' => 'Не вдалося завантажити файл у полі :attribute.',
-    'url' => 'Поле :attribute має містити дійсну URL-адресу.',
+    'url' => 'Поле :attribute має містити правильне посилання.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,29 @@ return [
         'password' => 'пароль',
         'profile_website_url' => 'вебсайт',
         'reason' => 'причина',
-        'sourceUrl' => 'URL джерела',
+        'sourceUrl' => 'посилання на джерело',
         'subject' => 'тема',
         'tagIds' => 'теги',
         'title' => 'заголовок',
-        'url' => 'URL',
+        'url' => 'посилання',
         'username' => 'ім’я користувача',
+        'authorAnswers' => 'відповідь',
+        'avatar' => 'аватар',
+        'importedImageUrl' => 'посилання',
+        'tag' => 'тег',
+        'video' => 'відео',
+    ],
+    'file' => 'Поле :attribute має містити файл.',
+    'mimetypes' => 'Файл у полі :attribute має бути одного з типів: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Паролі не збігаються.',
+        ],
+        'email' => [
+            'unique' => 'Акаунт із цією електронною поштою вже існує.',
+        ],
+        'username' => [
+            'unique' => 'Це ім’я користувача вже зайняте.',
+        ],
     ],
 ];

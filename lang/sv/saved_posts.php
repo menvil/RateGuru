@@ -12,4 +12,5 @@ return [
     'login_required' => 'Logga in för att spara inlägg.',
     'feature_disabled' => 'Funktionen för sparade inlägg är avstängd.',
     'post_unavailable' => 'Det här inlägget är inte tillgängligt.',
+    'no_connection' => 'Ingen anslutning. Försök igen.',
 ];

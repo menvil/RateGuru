@@ -2,6 +2,7 @@
 
 use App\Enums\UserRole;
 use App\Models\User;
+use App\Support\Auth\AuthSurfaceContext;
 use App\Support\Auth\SessionGeneration;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -77,7 +78,8 @@ test('password can be reset with valid token', function () {
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('login'));
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('status', trans('passwords.reset'));
 
         return true;
     });
@@ -154,11 +156,11 @@ test('a reset link request for a persona sends nothing and answers as for anyone
 
     $this->post('/forgot-password', ['email' => $persona->email])
         ->assertSessionHasNoErrors()
-        ->assertSessionHas('status', __(Password::RESET_LINK_SENT));
+        ->assertSessionHas(AuthSurfaceContext::RESET_LINK_SENT_TO, $persona->email);
 
     $this->post('/forgot-password', ['email' => $member->email])
         ->assertSessionHasNoErrors()
-        ->assertSessionHas('status', __(Password::RESET_LINK_SENT));
+        ->assertSessionHas(AuthSurfaceContext::RESET_LINK_SENT_TO, $member->email);
 
     Notification::assertNothingSentTo($persona);
     Notification::assertSentTo($member, ResetPassword::class);

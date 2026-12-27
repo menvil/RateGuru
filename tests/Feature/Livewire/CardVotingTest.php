@@ -102,6 +102,18 @@ it('casts a member\'s vote one step at a time, drawing the arrows as each vote l
         ->and($post->fresh()->downvotes_count)->toBe(1);
 });
 
+it('draws the card\'s arrows anew in one row, as the card shows them, when Project settings put a card\'s votes under the post', function () {
+    $post = Post::factory()->published()->create(['upvotes_count' => 0, 'downvotes_count' => 0]);
+    putFeedVotesUnderPost();
+
+    Livewire::actingAs(User::factory()->create())->test(CardVoting::class)
+        ->call('vote', $post->id, VoteType::Up->value)
+        ->assertReturned(fn (string $html): bool => str_contains($html, 'data-card-arrows class="shrink-0"')
+            && str_contains($html, 'data-testid="post-voting-pill"')
+            && ! str_contains($html, 'data-testid="post-voting-rail"')
+            && drawnCardArrows($html, $post->id) === ['up' => 'true', 'down' => 'false', 'score' => '1', 'disabled' => false, 'unavailable' => false]);
+});
+
 it('refuses a vote on the member\'s own post, and on a post gone, as the post\'s own arrows do', function () {
     $member = User::factory()->create();
     $own = Post::factory()->published()->for($member)->create();

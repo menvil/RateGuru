@@ -95,6 +95,7 @@
     x-effect="step === 'details' && $nextTick(() => window.rgMountTurnstile?.($el))"
     @if ($failed) x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))" @endif
     x-on:submit="{{ $onSubmit }}"
+    data-submit-once
     x-on:click="const link = $event.target.closest('a[data-provider]'); if (link) { $event.preventDefault(); {{ $onProvider }} }"
 >
     @csrf
@@ -227,14 +228,15 @@
             @endforeach
         @endif
         <p class="rg-game__signup-login">
-            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-testid="game-signin-forgot">{{ __('auth.login.forgot_password') }}</button>
+            <button type="submit" form="game-password-link-{{ $stepKey }}" class="rg-game__link" x-on:click="$el.form.elements.email.value = email" data-testid="game-signin-forgot">{{ __('auth.login.forgot_password') }}</button>
         </p>
         <button type="submit" class="rg-game__button rg-game__button--primary rg-game__button--wide" data-testid="game-signin-submit">{{ __('games.play.log_in') }}</button>
     </div>
 
     {{-- The email's account was made through Google or Facebook and has no password: that provider, or a password to set. --}}
     <div class="rg-game__signup-step" x-show="step === 'provider'" style="display: none" data-testid="game-signin-provider">
-        <p class="rg-game__signup-as">
+        {{-- No field here: whose account it is takes the focus, to be read out, and a text shows no ring as a link would. --}}
+        <p class="rg-game__signup-as" tabindex="-1" data-signin-focus>
             <span dir="ltr" x-text="email"></span> ·
             <button type="button" class="rg-game__link" x-on:click="back()">{{ __('games.play.signup_change') }}</button>
         </p>
@@ -258,7 +260,9 @@
             <p class="rg-game__lead" x-text="switchedOff(provider.value)"></p>
         </template>
         <p class="rg-game__signup-login">
-            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-signin-focus data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
+            <button type="submit" form="game-password-link-{{ $stepKey }}" name="{{ AuthSurfaceContext::SET_FIELD }}" value="1" class="rg-game__link" x-on:click="$el.form.elements.email.value = email" data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
         </p>
     </div>
 </form>
+{{-- Where those two send the link from: the site's dialog says that it was sent, over the game the person is in. --}}
+<x-auth.password-link-form id="game-password-link-{{ $stepKey }}" :surface="AuthSurfaceContext::MODAL" :return-to="$signup['returnTo']" :email="$failed ? old('email') : ''" wire:ignore wire:key="game-password-link-{{ $stepKey }}" data-testid="game-password-link" />

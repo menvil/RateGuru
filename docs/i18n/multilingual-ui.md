@@ -64,13 +64,13 @@ A language edition's address (`/de/…`) is the German edition of the site, not 
 - `enabledByDefault(): array` — what a project that never chose offers besides English
 - `fallback(): string` — the catalog fallback
 - `enabledOrDefault(?string $locale): string` — a read value when enabled, otherwise English (never used for writes)
-- `fromAcceptLanguage(?string $header): ?string` — the enabled locale a browser asks for, or `null`
+- `fromAcceptLanguage(?string $header, bool $amongInstalled = false): ?string` — the enabled locale a browser asks for, or `null`; among every installed one for an error page drawn without the database
 - `label()`, `nativeLabel()`, `flag()`
 - `direction(?string $locale = null): string` — `'ltr'` or `'rtl'`, read from `config/locales.php`; the language being served when none is named (see *Text direction* below)
 
 ## SetLocale middleware
 
-`App\Http\Middleware\SetLocale` is registered in the web stack. It resolves the locale on every request, in the order above, and calls `app()->setLocale()`.
+`App\Http\Middleware\SetLocale` is registered in the web stack. It serves every request in the language `App\Support\Locale\RequestLanguage` finds for it, in the order above, with `app()->setLocale()`.
 
 ## Language switcher
 
@@ -157,7 +157,8 @@ What follows from the direction:
   - A translation in a category's or tag's drawer, and a language's native name (the Languages page, a rating group's translations), are read their own way too. They are kept to the list's left edge, so a column of names stays straight, and a translation too long for its row is cut at its own end.
   - A native name inside an English line — the column above Translation Center's fields, its Generate dialog, the background generations list — sits in `x-admin.lang`, a `<bdi>` with the language's `lang` and `dir`.
   - The direction comes from `LocaleManager::direction()`, carried in the page's data (`TranslationCenterPage::targets()`, `ContentTranslationStatus`, the Languages page's rows) or read by `x-admin.lang`.
-- **Error pages.** The site's not-found page is drawn in `layouts.app` and takes the visitor's direction once their language is known. A page found missing before that — a route-model binding that finds nothing, since `SubstituteBindings` runs before `SetLocale` — and Laravel's own error pages (500, 503, …, `lang="en"`) are English, and left to right.
+- **Error pages.** The not-found page and a deleted post's are drawn in `layouts.app`; no access (403), an expired form (419), too many requests (429), a failure of the site's own (500) and the site down for maintenance (503) stand alone (`resources/views/errors/standalone.blade.php`), needing no layout, no built files and no database. All of them are in the visitor's language and direction: a request that failed before `SetLocale` ran — an address the site does not have, maintenance — gets its language as the page is drawn (`RequestLanguage::ofErrorPage()`): from the `locale` cookie, as the account and the session were not read yet, then as any other request. When the database that holds the offered languages cannot be read, it is looked for among the installed ones. The admin's are English.
+- **What Livewire says of a failed request.** Its own dialogs are English: the page answers in its place, in its language (`resources/js/failed-requests.js`) — an expired page asks to be reloaded, anything else is said in a toast.
 - **What people write reads its own way** (below): a post's title on an Arabic page, written in English, reads left to right with its `?` at its end.
 - **Things always written left to right.** An `@name` is isolated in `<bdi>`; the brand (`x-brand-wordmark`) reads its own way (`dir="auto"`), so a Latin site name too long for a phone's header is cut at its end, not its beginning; a URL field (`<x-ui.input type="url">`) and a profile's website are `dir="ltr"`, so `https://` does not turn into `//:https`.
 

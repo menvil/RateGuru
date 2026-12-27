@@ -5,15 +5,15 @@ return [
         'page_title' => 'Страница :page',
     ],
     'sfw_feed' => [
-        'title' => 'Безопасно за работа',
-        'description' => 'Публикации в :site, безопасни за работа.',
+        'title' => 'SFW постове',
+        'description' => 'SFW постове в :site: без откровени снимки и видеа.',
     ],
     'post' => [
-        'description' => ':title — вижте и оценете тази публикация в :site.',
+        'description' => ':title — вижте и оценете този пост в :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Публикации на :name (@:username) в :site.',
+        'description' => 'Постове на :name (@:username) в :site.',
     ],
     'pages' => [
         'about' => 'Какво е :site и как работи.',

@@ -35,7 +35,7 @@
         aria-labelledby="{{ $id }}-title"
         @if ($subtitle !== null) aria-describedby="{{ $id }}-subtitle" @endif
         tabindex="-1"
-        x-trap.inert.noscroll="! closing"
+        x-trap.inert="! closing"
     >
         <div class="rg-admin-drawer__header">
             @isset($leading)

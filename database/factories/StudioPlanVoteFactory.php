@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Enums\StudioActionType;
 use App\Enums\VoteType;
+use App\Models\Comment;
 use App\Models\RatingOption;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
@@ -30,6 +31,7 @@ class StudioPlanVoteFactory extends Factory
             'type' => StudioActionType::VotePost,
             'vote_type' => VoteType::Up,
             'discussion_node_id' => null,
+            'comment_id' => null,
             'rating_group_id' => null,
             'rating_option_id' => null,
             'sort_order' => 0,
@@ -51,6 +53,21 @@ class StudioPlanVoteFactory extends Factory
             'type' => StudioActionType::VoteComment,
             'discussion_node_id' => $node->id,
             'offset_seconds' => $node->offset_seconds + 60,
+        ]);
+    }
+
+    /**
+     * A vote on this comment already under a boost's post, on that boost
+     * unless the vote names another, five minutes after its start.
+     */
+    public function onPosted(Comment $comment, ?StudioPlan $boost = null): static
+    {
+        return $this->state(fn (): array => [
+            ...($boost !== null ? ['studio_plan_id' => $boost->id] : []),
+            'type' => StudioActionType::VoteComment,
+            'discussion_node_id' => null,
+            'comment_id' => $comment->id,
+            'offset_seconds' => 300,
         ]);
     }
 

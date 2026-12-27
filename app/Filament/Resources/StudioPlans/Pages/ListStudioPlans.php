@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\StudioPlans\Pages;
 
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanStatus;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
@@ -20,7 +21,8 @@ use Livewire\Attributes\Url;
 
 /**
  * Content Studio's Publications & plans in Admin v2: every plan, the most
- * recently saved first, searched and narrowed by state and photo on the
+ * recently saved first, each chipped with its kind — a new post, or
+ * comments for a post — searched and narrowed by state, kind and photo on the
  * server, 25 at a time, each with its editor and, while it is a Draft, Delete
  * draft. Nothing on this page publishes or schedules anything: a plan is
  * approved from its own editor, and runs in the Action queue.
@@ -44,6 +46,10 @@ final class ListStudioPlans extends Page
     /** A state, or every one. Typed loosely: whatever a link puts here reads as a filter. */
     #[Url(except: '')]
     public mixed $state = '';
+
+    /** A new post, comments for a post, or either. */
+    #[Url(except: '')]
+    public mixed $kind = '';
 
     /** With a photo, without one, or either. */
     #[Url(except: '')]
@@ -85,7 +91,7 @@ final class ListStudioPlans extends Page
     /** A new search or filter starts again from the first page. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['q', 'state', 'image'], true)) {
+        if (in_array($property, ['q', 'state', 'kind', 'image'], true)) {
             $this->pageNumber = 1;
         }
 
@@ -101,6 +107,7 @@ final class ListStudioPlans extends Page
     {
         $this->q = '';
         $this->state = '';
+        $this->kind = '';
         $this->image = '';
         $this->pageNumber = 1;
     }
@@ -179,18 +186,19 @@ final class ListStudioPlans extends Page
         $query = app(StudioPlansQuery::class);
         $stats = $query->stats();
         $state = StudioPlanStatus::tryFrom((string) $this->state);
+        $kind = StudioPlanKind::tryFrom((string) $this->kind);
         $withImage = match ((string) $this->image) {
             'with' => true,
             'without' => false,
             default => null,
         };
-        $paginator = $query->paginate((string) $this->q, $state, $withImage, (int) $this->pageNumber);
+        $paginator = $query->paginate((string) $this->q, $state, $withImage, (int) $this->pageNumber, $kind);
 
         // A page past the end — an old link, or plans gone since the list was
         // drawn — shows the last one there is instead, and says so in the address.
         if ($paginator->currentPage() > $paginator->lastPage()) {
             $this->pageNumber = $paginator->lastPage();
-            $paginator = $query->paginate((string) $this->q, $state, $withImage, $this->pageNumber);
+            $paginator = $query->paginate((string) $this->q, $state, $withImage, $this->pageNumber, $kind);
         }
 
         $rows = array_map(fn (StudioPlan $plan): array => $this->row($plan), $paginator->items());
@@ -201,16 +209,18 @@ final class ListStudioPlans extends Page
                 ['value' => '', 'label' => 'All states', 'trigger' => 'All'],
                 ...array_map(fn (StudioPlanStatus $status): array => ['value' => $status->value, 'label' => $status->label()], self::STATES),
             ],
+            'kinds' => StudioPlanFormat::kindOptions('Every kind'),
             'images' => [
                 ['value' => '', 'label' => 'With or without', 'trigger' => 'All'],
                 ['value' => 'with', 'label' => 'With image'],
                 ['value' => 'without', 'label' => 'Without image'],
             ],
             'stateName' => $state?->label(),
+            'kindName' => $kind !== null ? StudioPlanFormat::kind($kind) : null,
             'imageName' => $withImage === null ? null : ($withImage ? 'With image' : 'Without image'),
             'paginator' => $paginator,
             'rows' => $rows,
-            'filtered' => trim((string) $this->q) !== '' || $state !== null || $withImage !== null,
+            'filtered' => trim((string) $this->q) !== '' || $state !== null || $kind !== null || $withImage !== null,
             'createUrl' => CreateStudioPlan::getUrl(),
             'empty' => (int) $stats['total'] === 0,
             'confirmation' => $this->confirmation(),
@@ -232,6 +242,7 @@ final class ListStudioPlans extends Page
             'title' => StudioPlanFormat::title($plan),
             'untitled' => ! $plan->isBoost() && trim((string) $plan->title) === '',
             'boost' => $plan->isBoost(),
+            'kind' => StudioPlanFormat::kind($plan->kind),
             'editUrl' => EditStudioPlan::getUrl(['record' => $plan]),
             'author' => StudioPlanFormat::author($plan->author),
             'hasImage' => $media !== null,
@@ -272,6 +283,7 @@ final class ListStudioPlans extends Page
         $state = is_string($this->state) ? StudioPlanStatus::tryFrom($this->state) : null;
 
         $this->state = $state !== null && in_array($state, self::STATES, true) ? $state->value : '';
+        $this->kind = is_string($this->kind) && StudioPlanKind::tryFrom($this->kind) !== null ? $this->kind : '';
         $this->image = is_string($this->image) && in_array($this->image, ['with', 'without'], true) ? $this->image : '';
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 100) : '';
         $this->pageNumber = ListPageNumber::from($this->pageNumber);

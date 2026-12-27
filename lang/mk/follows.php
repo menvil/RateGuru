@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Функцијата за следење е исклучена.',
     'notifications' => [
         'followed_author_posted' => 'Нова објава од :author: :title',
-        'preference_label' => 'Извести ме кога авторите што ги следам ќе објават нови објави',
-        'preference_description' => 'Добивајте известувања во апликацијата кога некој што го следите ќе објави нова објава.',
     ],
 ];

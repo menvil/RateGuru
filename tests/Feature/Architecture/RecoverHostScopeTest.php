@@ -593,6 +593,8 @@ it('adds no rehearsal harness and no host provisioner', function () {
         'verify-tits-guru-https.yml',
         'verify-tits-guru-inbound-smtp.yml',
         'verify-tits-guru-public-http.yml',
+        // The watch over a site's media copy: it reaches no host.
+        'watch-media-copy.yml',
     ]);
 });
 

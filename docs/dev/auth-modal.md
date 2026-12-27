@@ -8,8 +8,8 @@ direct URL, a new tab, a browser without JavaScript and an error page.
 The modal is presentation only. It posts to the same `POST /login`,
 `POST /register` and `POST /forgot-password`, links to the same
 `/auth/google` and `/auth/facebook`, and runs the same controllers and
-actions as the standalone pages. It adds no endpoint, no JSON API and no
-second way to authenticate.
+actions as the standalone pages. It adds no endpoint and no second way to
+authenticate.
 
 ## Opening it
 
@@ -81,11 +81,19 @@ write the log never changes the refusal.
 Login and registration are one screen of the one dialog: the email first,
 then what it needs (`<x-auth.email-first>`). The reset-link request is the
 dialog's other state (`App\Enums\AuthModalMode::ForgotPassword`). "Forgot
-your password?" in the login step, and "Set a password" for a switched-off
-provider, switch to it without navigation, reload or URL change; its link at
-the bottom leads back. There are no tabs, and nothing switches between login
-and registration: the email decides. The screen is `<x-auth.panel>`, in a
-fixed order:
+your password?" in the login step and "Set a password" in the provider step
+email the link at once to the address on screen (`<x-auth.password-link-form>`),
+and the dialog comes back in that state, saying where the link went: nobody
+types an address twice. "Set a password" marks its request (`_auth_set_password`),
+and the screen speaks of setting a password, not of resetting one. A game's
+sign-up does the same. "Set a password" in the notice of a switched-off
+provider switches to the state's form without navigation, reload or URL
+change, with whatever address was typed so far in it (on the standalone page
+it is a link to `/forgot-password`); the link at the bottom leads back. The
+notice goes once the address turns out to be an account's with no password:
+the provider step says the same, and sends the link. There are no tabs, and
+nothing switches between login and registration: the email decides. The screen
+is `<x-auth.panel>`, in a fixed order:
 
 1. Google, then Facebook (`<x-auth.social-buttons>`)
 2. the `or` divider
@@ -116,7 +124,43 @@ checked and sent, as a sign-up requires them.
 
 The reset-link state is that panel without providers: its form
 (`<x-auth.forgot-password-form>`), its primary button, and the way back to
-login.
+login. Once the link is sent, the form gives way to a screen that says where
+it went (`<x-auth.reset-link-sent>`): Change brings the form back with the
+address in it, and Send again asks for another link for the same address. That
+second request marks itself (`_auth_resend`): once sent, the screen says it was
+sent again, and a refusal comes back to the same screen.
+
+In the dialog, and in a game's sign-up, these forms are answered without a
+reload (`data-password-link`, `resources/js/password-link.js`), so the page
+under the dialog stays as the person left it. The script asks for JSON, and
+`PasswordResetLinkController` answers with the dialog's title and the very
+panel a whole page would have drawn (`auth.password-link-sent`), which the
+dialog puts in its place (`rgAuthModal.draw`). What was refused is said under
+the address of a form that has a field for it. Anything else — a refusal of
+the buttons without one, no answer, a session run out — is posted by the
+browser, as it is on the standalone pages and without a script. A person who
+closed the dialog, went on to another of its screens or typed another address
+meanwhile is left where they are.
+
+An address is sent one link a minute. Asked for sooner — a second click on the
+button, more often than not — no other is sent, and that is no error: the same
+screen comes up, with when another can be asked for (`<x-auth.link-wait>`).
+"Set a password" in the profile and on the confirmation page answers the same
+way (`SendPasswordResetLinkAction`). A link whose mail failed to go out is
+forgotten, so that trying again sends one.
+
+The forms of these screens are marked `data-submit-once`: a second press while
+the first is on its way is not taken (`resources/js/submit-once.js`), or the
+browser would show the answer to the second and never the first one's.
+
+What the server refused is drawn with the page (`data-server-error`). It goes
+when the dialog is closed and opened anew, when the person moves to its other
+screen, goes back to the email, or types another address for a reset link —
+the page may stay open long after the refusal stopped being true.
+
+A step with no field in it — which provider an account signs in with, a link
+sent — gives the focus to its words, not to a link: a screen reader reads them
+out, and no focus ring appears that the person did not call up with Tab.
 
 The standalone pages render the very same panel, so the two surfaces cannot
 drift apart; `/login` and `/register` are the same screen. The guest layout
@@ -150,7 +194,7 @@ backslash, control character or whitespace. Anything else becomes `/`.
 |---|---|---|
 | success | as before (`intended`, or the dashboard) | the page it was opened on, through Laravel's intended URL |
 | validation failure | back to the page, default error bag | the page it was opened on, `authModal` error bag |
-| reset link sent | back to the page with the status | the page it was opened on, modal open in the reset-link state, saying so |
+| reset link sent | `/forgot-password`, saying where it went | the page it was opened on, modal open in the reset-link state, saying so |
 | expected provider failure | `/login` with the message | the page it was opened on, modal open in the mode it started in |
 | pending social link | `/login` with the message | the page it was opened on, modal open in **login** mode |
 
@@ -232,6 +276,11 @@ widget and no check. `resources/js/turnstile.js` loads Cloudflare's script
 only when a sign-up form is on screen: the sign-in screen on its register
 step, in the dialog or on a standalone page, or the details step of the form
 inside a game.
+
+The contact page's form carries the same check with an action of its own
+(`auth.human-check`, `ScreenContactMessageAction`): a token solved for one form
+does not open the other. It is always enforced there, and while Cloudflare
+cannot be asked three messages an hour from one network still go through.
 
 | Cloudflare's answer | `report` | `enforce` |
 |---|---|---|

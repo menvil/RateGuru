@@ -4,8 +4,10 @@ namespace App\Console\Commands;
 
 use App\Models\Post;
 use App\Support\Seo\PostOpenGraph;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Urls\PostUrl;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -16,7 +18,7 @@ final class VerifySharingConfigurationCommand extends Command
 
     protected $description = 'Verify canonical and Open Graph URLs for social sharing.';
 
-    public function handle(PostUrl $postUrl, PostOpenGraph $openGraph): int
+    public function handle(PostUrl $postUrl, PostOpenGraph $openGraph, ProjectSettingsManager $settings): int
     {
         $expectedHost = strtolower(trim((string) $this->option('expected-host')));
         $appUrl = trim((string) config('app.url'));
@@ -55,7 +57,13 @@ final class VerifySharingConfigurationCommand extends Command
             $errors[] = "Public image URLs cannot be built from the [{$mediaDisk}] disk: ".strtok($exception->getMessage(), "\n");
         }
 
-        if ($publicImageUrl !== null) {
+        // The disk is still where uploads go, so it has to be there; where its
+        // files are read from is the site's media address once it has one, and
+        // that is checked where it is saved (MediaAddressProbe). A site's first
+        // deploy asks before its database has any table, so before any address.
+        $readFromTheDisk = ! Schema::hasTable('project_settings') || $settings->current()->mediaUrl() === null;
+
+        if ($publicImageUrl !== null && $readFromTheDisk) {
             if ($expectedHost !== '' && strtolower((string) parse_url($publicImageUrl, PHP_URL_HOST)) !== $expectedHost) {
                 $errors[] = "Public image URL host must match [{$expectedHost}].";
             }

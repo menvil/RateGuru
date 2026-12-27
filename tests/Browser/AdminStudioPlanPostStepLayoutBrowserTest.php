@@ -152,6 +152,29 @@ it('stacks the Post step on a phone, the titles and their field over the descrip
         ->and($page->script("(({ width, height }) => [width >= 40, height >= 40])(document.querySelector('[aria-label=\"Remove tag Harbour\"]').getBoundingClientRect())"))->toBe([true, true]);
 });
 
+it('wraps a boost\'s long post title and author inside the post\'s card on a phone, a short value kept on one line', function () {
+    $author = User::factory()->create(['name' => str_repeat('Bartholomew ', 6).'Featherstonehaugh', 'username' => 'bartholomew_featherstonehaugh']);
+    $boost = studioBoostOf(memberPublishedPost(attributes: ['title' => str_repeat('Harbour', 17), 'user_id' => $author->id]));
+    $page = visitAdminEditor("/admin/studio-plans/{$boost->id}/edit", 375, 812);
+    // A boost opens on its Discussion: its Post step's first tab is the post as it is now.
+    $page->script("document.querySelectorAll('.rg-admin-studio__step')[0].click()");
+    waitForScript($page, "!! document.querySelector('[data-testid=\"studio-boost-post\"] .rg-admin-detail-row__value')?.checkVisibility()");
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const values = [...document.querySelectorAll('[data-testid="studio-boost-post"] .rg-admin-detail-row__value')]
+            const lines = (value) => Math.round(value.getBoundingClientRect().height / parseFloat(getComputedStyle(value).lineHeight))
+
+            return {
+                titleLines: lines(values[0]) > 1,
+                authorLines: lines(values[1]) > 1,
+                votesOnOneLine: lines(values[3]) === 1 && getComputedStyle(values[3]).whiteSpace === 'nowrap',
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+            }
+        })()
+    JS))->toBe(['titleLines' => true, 'authorLines' => true, 'votesOnOneLine' => true, 'overflow' => false]);
+});
+
 it('keeps Generate post and the options in their places, and the analysis open, through the redraws of the page and of the options', function () {
     $page = visitAdminEditor("/admin/studio-plans/{$this->plan->id}/edit", 1440);
     waitForScript($page, "document.querySelectorAll('[data-suggestion-list] .rg-admin-studio__suggestion').length > 0");

@@ -196,6 +196,8 @@ it('ends with the card and the panel alike when both vote on a post at almost th
 });
 
 it('keeps a card\'s voting as voted on when the list is drawn again around it', function () {
+    // An endless feed is not drawn again for a comment (EndlessFeedTest).
+    splitFeedIntoPages();
     $post = Post::factory()->published()->create(['title' => 'Before the list is drawn again']);
     $option = RatingGroup::query()->where('key', 'type')->firstOrFail()->options()->ordered()->firstOrFail();
     $card = '[data-testid="post-card"][data-post-id="'.$post->id.'"]';
@@ -226,6 +228,7 @@ it('keeps a card\'s voting as voted on when the list is drawn again around it', 
 });
 
 it('gives the cards of the feed\'s next page voting of their own', function () {
+    splitFeedIntoPages();
     $later = Post::factory()->published()->create(['title' => 'On the next page', 'published_at' => now()->subDay()]);
     Post::factory()->count(12)->published()->create(['published_at' => now()]);
     $option = RatingGroup::query()->where('key', 'attribute')->firstOrFail()->options()->ordered()->firstOrFail();
@@ -245,4 +248,27 @@ it('gives the cards of the feed\'s next page voting of their own', function () {
         ->and(RatingVote::query()->sole()->post_id)->toBe($later->id);
 
     $page->assertNoJavaScriptErrors();
+});
+
+it('votes from a card\'s bottom row when Project settings put a card\'s votes under the post, the post across the card', function () {
+    putFeedVotesUnderPost();
+    $post = Post::factory()->published()->create(['title' => 'Voted on under the post']);
+    $card = '[data-testid="post-card"][data-post-id="'.$post->id.'"]';
+    $up = $card.' footer [data-testid="post-upvote-button-'.$post->id.'"]';
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertVisible($up);
+
+    // The post starts at the card's own padding edge: one column, no votes beside it.
+    expect($page->script("getComputedStyle(document.querySelector('{$card}')).gridTemplateColumns.split(' ').length"))->toBe(1)
+        ->and($page->script("(() => { const card = document.querySelector('{$card}'); const style = getComputedStyle(card); return Math.abs(document.querySelector('{$card} footer').getBoundingClientRect().left - (card.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft))) < 1; })()"))->toBeTrue();
+
+    $page->click($up);
+    waitForScript($page, "document.querySelector('{$up}').getAttribute('aria-pressed')", 'true');
+
+    // Drawn anew in the same row, as a pill.
+    $page->assertSeeIn($card.' footer [data-testid="post-upvote-count-'.$post->id.'"]', '1')
+        ->assertPresent($card.' footer [data-testid="post-voting-pill"]')
+        ->assertNoJavaScriptErrors();
+
+    expect(PostVote::query()->sole()->type)->toBe(VoteType::Up);
 });

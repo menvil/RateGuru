@@ -180,9 +180,17 @@ class Post extends Model
      */
     public function scopeWithAuthorLevels(Builder $query): void
     {
-        if (app(EngagementOnSite::class)->isOn()) {
-            $query->with(['user.engagementProfile', 'user.shownTitle']);
-        }
+        $query->with(self::authorLevelRelations());
+    }
+
+    /**
+     * What withAuthorLevels() loads, for a post already read.
+     *
+     * @return list<string>
+     */
+    public static function authorLevelRelations(): array
+    {
+        return array_map(fn (string $relation): string => 'user.'.$relation, app(EngagementOnSite::class)->levelRelations());
     }
 
     /** @return BelongsTo<User, $this> */

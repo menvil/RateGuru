@@ -47,7 +47,7 @@ return [
     |
     */
 
-    // Cloudflare Turnstile on the sign-up forms. Without both keys there is no
+    // Cloudflare Turnstile on the sign-up forms and the contact form. Without both keys there is no
     // challenge. See docs/dev/auth-modal.md.
     'turnstile' => [
         'site_key' => env('TURNSTILE_SITE_KEY'),

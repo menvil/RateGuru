@@ -8,6 +8,7 @@ use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
+use App\Actions\Media\SaveMediaStoreAction;
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\PlanDailyPushesAction;
 use App\Actions\Push\SetPushModeAction;
@@ -46,8 +47,10 @@ use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
+use App\Enums\MediaKind;
 use App\Enums\MediaResizeMode;
 use App\Enums\MediaStatus;
+use App\Enums\MediaStoreProvider;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
@@ -105,6 +108,7 @@ use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\GameVersionContentSet;
 use App\Models\MediaAsset;
+use App\Models\MediaStore;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
@@ -156,6 +160,7 @@ use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreDisks;
 use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
@@ -189,15 +194,20 @@ use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\ResolvedImportTarget;
+use App\Support\LiveUpdates\LiveUpdates;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
+use App\Support\Media\ImageUploadStorer;
+use App\Support\Media\MediaAssetCreator;
+use App\Support\Media\MediaStoreDraft;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use App\Support\Seo\AdultContent;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
@@ -221,12 +231,18 @@ use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware as GuzzleMiddleware;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -270,6 +286,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
+use Tests\Fixtures\S3InMemory;
 use Tests\TestCase;
 
 /*
@@ -960,6 +977,12 @@ function sourcedLibraryNames(): array
  * infrastructure/ tree to judge the pre-activation state with it, and both
  * compose mail-routing and mail-identity, which a host never has installed.
  *
+ * `compare-dns-zones` runs from a checkout, anywhere: it asks two DNS providers
+ * about a domain before its name servers change, and no host has a part in it.
+ *
+ * `watch-media-copy` asks Backblaze about a site's media copy from GitHub, and
+ * is of no use on the host it watches: whoever has taken that would stop it.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -968,7 +991,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
 }
 
 /**
@@ -1176,6 +1199,34 @@ function normalizedFixture(string $bytes = 'normalized-jpeg-bytes'): NormalizedI
         width: 800,
         height: 600,
     );
+}
+
+/**
+ * A top-level comment with as many replies, a minute apart, oldest first: a thread longer than the first replies a
+ * post shows of it (CommentListQuery::FIRST_REPLIES), for the tests of "Show more replies" and of a reply a link
+ * points at, in the component and in the browser.
+ *
+ * @return array{0: Comment, 1: Collection<int, Comment>}
+ */
+function threadWithReplies(Post $post, int $replies, string $label = 'Reply'): array
+{
+    $root = Comment::factory()->for($post)->create(['created_at' => now()->subDay()]);
+    $list = collect(range(1, $replies))->map(fn (int $n): Comment => Comment::factory()->for($post)->create([
+        'parent_id' => $root->id,
+        'body' => "{$label} number {$n}.",
+        'created_at' => now()->subHours(20)->addMinutes($n),
+    ]));
+
+    return [$root, $list];
+}
+
+/**
+ * What a section answered "Show more replies" with (CommentsSection::showAllReplies()): the thread's replies, drawn
+ * for the section's script to put into the page, not a new drawing of the section.
+ */
+function repliesAnswer(Testable $section): string
+{
+    return (string) ($section->effects['returns'][0] ?? '');
 }
 
 /**
@@ -2015,6 +2066,13 @@ function waitForPostDetailOverlayOpen(mixed $page): void
     JS);
 }
 
+/** Opens a post in the overlay panel at a laptop's size, from its card's keyboard. */
+function openPostInOverlay(mixed $page, Post $post): void
+{
+    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-link"]', 'Enter');
+    waitForPostDetailOverlayOpen($page);
+}
+
 /**
  * Opens the menu drawer with the header's menu button and waits until it has
  * stopped sliding in — the state its geometry is measured in.
@@ -2460,6 +2518,46 @@ function committedRegistryWithLifecycles(array $lifecycles): array
 function preActivationRegistry(): array
 {
     return committedRegistryWithLifecycles(['tits-guru' => 'planned']);
+}
+
+/**
+ * Write a mutated copy of the committed registry and return its path.
+ *
+ * The mutation is a jq program applied to the real file, so every negative case
+ * starts from a registry that is otherwise valid — proving the specific rule
+ * under test is what rejects it.
+ *
+ * The jq exit code is asserted: a failed mutation would otherwise leave an
+ * empty file behind and every "rejected" assertion would pass for the wrong
+ * reason.
+ *
+ * Caller owns the returned path and should unlink it.
+ */
+function buildMutatedRegistry(string $jqProgram): string
+{
+    $path = sys_get_temp_dir().'/target-registry-'.uniqid().'.json';
+
+    $build = sprintf(
+        'jq %s %s > %s',
+        escapeshellarg($jqProgram),
+        escapeshellarg(base_path('infrastructure/config/deployment-targets.json')),
+        escapeshellarg($path),
+    );
+
+    exec($build.' 2>&1', $buildOutput, $buildExit);
+
+    // The caller never learns the path of one that could not be built, so it is taken away here.
+    if ($buildExit !== 0 || (int) @filesize($path) === 0) {
+        @unlink($path);
+    }
+
+    expect($buildExit)->toBe(
+        0,
+        "could not build mutated registry with [{$jqProgram}]:\n".implode("\n", $buildOutput),
+    );
+    expect(is_file($path))->toBeTrue("mutation produced an empty registry: {$jqProgram}");
+
+    return $path;
 }
 
 /**
@@ -7918,7 +8016,24 @@ BASH);
 #!/usr/bin/env bash
 set -uo pipefail
 printf '%s\n' "pgrep $*" >> "${RGTEST_PGREP_LOG}"
+# RGTEST_BACKGROUND_TASK: two the schedule left running, each in its shell, until
+# the first is ended; the other is at schedule:finish by itself.
+if [[ -n "${RGTEST_BACKGROUND_TASK:-}" && ! -e "${RGTEST_PGREP_LOG}.ended" ]]; then
+    case "$3 $4 ${5:-}${6:-}" in
+        "-f artisan'? schedule:"*) printf '4321\n4322\n'; exit 0 ;;
+        '-P 4321,4322 ') printf '5001\n5002\n'; exit 0 ;;
+        '-P 4321,4322 -fschedule:finish') [[ "${RGTEST_BACKGROUND_TASK}" == unknown ]] && exit 3; echo 5002; exit 0 ;;
+    esac
+fi
 exit "${RGTEST_PGREP_EXIT:-1}"
+BASH);
+
+    writeExecutable($scratch.'/bin/kill', <<<'BASH'
+#!/usr/bin/env bash
+set -uo pipefail
+printf '%s\n' "kill $*" >> "${RGTEST_PGREP_LOG}"
+[[ "$*" == '-TERM 5001' ]] || exit 1
+[[ "${RGTEST_BACKGROUND_TASK:-}" == stubborn ]] || touch "${RGTEST_PGREP_LOG}.ended"
 BASH);
 
     file_put_contents($scratch.'/supervisor-state', "RUNNING\n");
@@ -8235,6 +8350,7 @@ function targetRuntimeEnv(string $scratch): array
         'RGTEST_HEALTH_CHECK_LOG' => $scratch.'/health-check.log',
         'RGTEST_PGREP_LOG' => $scratch.'/pgrep.log',
         'RATEGURU_RESTORE_PGREP_BIN' => $scratch.'/bin/pgrep',
+        'RATEGURU_RESTORE_KILL_BIN' => $scratch.'/bin/kill',
         'RATEGURU_RESTORE_SUPERVISORCTL_BIN' => $scratch.'/bin/supervisorctl',
         'RATEGURU_RESTORE_BACKUP_BIN' => $scratch.'/bin/backup-stub',
         'RATEGURU_RESTORE_RESTORE_TEST_BIN' => $scratch.'/bin/restore-test-stub',
@@ -9001,6 +9117,22 @@ function submitAndWaitForNewPage(mixed $page, string $submit): mixed
 }
 
 /**
+ * Presses a button the page answers by itself: waits for what the answer brings
+ * and proves that no new page came with it. A value on window survives only as
+ * long as the document does.
+ */
+function pressAndStayOnThePage(mixed $page, string $button, string $brings): mixed
+{
+    $page->script('window.__rgSameDocument = true');
+    $page->click($button);
+
+    waitForScript($page, $brings, true);
+    expect($page->script('window.__rgSameDocument === true'))->toBeTrue();
+
+    return $page;
+}
+
+/**
  * Opens the upload form from the header and returns once the server has
  * answered the opening. Opening asks the server to reset the form, and
  * Livewire sends that request a few milliseconds after the click with every
@@ -9452,6 +9584,37 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
     waitForScript($page, '!! window.Livewire && window.Livewire.all().length > 0');
 
     return $page;
+}
+
+/**
+ * The statement, for a page's script, that the document is held still now:
+ * overflow hidden on the root or the body, however it got there.
+ */
+function adminPageScrollLocked(): string
+{
+    return "[document.documentElement, document.body].some((element) => getComputedStyle(element).overflowY === 'hidden')";
+}
+
+/**
+ * Asserts that a person can scroll this admin page now — once every dialog
+ * and drawer over it has gone — and leaves it scrolled back to the top.
+ *
+ * The page must be taller than the window, with no overflow hidden on the
+ * document, and End pressed on the page must move it down. The key is what
+ * proves it: a lock left on the document stops a person's scroll, by wheel or
+ * keyboard, where window.scrollTo() would still move the page.
+ */
+function assertAdminPageScrolls(mixed $page): void
+{
+    $page->script('window.scrollTo(0, 0); document.activeElement?.blur()');
+
+    expect($page->script('({ taller: document.documentElement.scrollHeight > document.documentElement.clientHeight, locked: '.adminPageScrollLocked().', overlays: document.querySelectorAll(".rg-admin-dialog-layer, .rg-admin-drawer-layer").length })'))
+        ->toBe(['taller' => true, 'locked' => false, 'overlays' => 0]);
+
+    // By its selector: a bare "body" would be looked for as text.
+    $page->keys('html > body', 'End');
+    waitForScript($page, 'window.scrollY > 0', true, 3.0);
+    $page->script('window.scrollTo(0, 0)');
 }
 
 /**
@@ -10523,6 +10686,8 @@ function trustedToolingRefs(): array
         'recover-staging.yml' => 'develop',
         'rollback-staging.yml' => 'develop',
         'verify-staging-infrastructure.yml' => 'develop',
+        // It reaches no host: a site's media copy at Backblaze, watched from outside.
+        'watch-media-copy.yml' => 'develop',
     ];
 }
 
@@ -11220,7 +11385,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11468,7 +11633,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11535,6 +11700,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
+        'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
         'RATEGURU_BOOTSTRAPSVC_VERIFY_MAIL_CAPTURE_BIN' => $scratch.'/bin/verify-mail-capture',
@@ -12988,7 +13154,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -12996,6 +13162,8 @@ function bsvcWriteStubs(string $scratch): void
             #!/bin/bash
             me="$(basename "$0")"
             printf '%s %s\n' "${me}" "$*" >> "${STUB_LOG}/children.log"
+            # One toggle for each of the two hosts its --host names.
+            [[ "${me}" == file-host-installer && "$*" =~ --host\ (media|static) ]] && host="${BASH_REMATCH[1]}" && me="${me}-${host}"
             case "$*" in
                 # The closed allowlist question, answered the way the real
                 # installer answers it: staging-main records a deployment
@@ -13022,12 +13190,13 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
-                # The brotli installer's narrow mode: it takes out a brotli the
+                # The narrow mode of the brotli installer and the file hosts': the
+                # latter has nothing to take out here. The former takes out a brotli the
                 # installed nginx would refuse — here, the module toggle the
                 # nginx stub fails its test on.
                 *--disable-unfit*)
                     [[ -e "${STUB_TOGGLES}/${me}-disable-unfit-fail" ]] && exit 1
-                    rm -f "${STUB_TOGGLES}/nginx-unfit-module"
+                    [[ "${me}" == nginx-brotli-installer ]] && rm -f "${STUB_TOGGLES}/nginx-unfit-module"
                     exit 0
                     ;;
                 *)
@@ -13036,6 +13205,13 @@ function bsvcWriteStubs(string $scratch): void
                     if [[ "${me}" == nginx-brotli-installer ]]; then
                         [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'BROTLI enabled — stub'; exit 0; }
                         echo 'BROTLI not as this bundle leaves it — --apply makes it enabled'
+                        exit 1
+                    fi
+                    # The file hosts', likewise.
+                    if [[ "${me}" == file-host-installer-* ]]; then
+                        [[ -e "${STUB_TOGGLES}/${me}-waiting" ]] && { echo "FILE-HOST ${host} waiting — stub"; exit 0; }
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo "FILE-HOST ${host} enabled — stub"; exit 0; }
+                        echo "FILE-HOST ${host} not as --apply leaves it"
                         exit 1
                     fi
                     [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && exit 0
@@ -13326,7 +13502,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13362,6 +13538,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
+        'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
         'RATEGURU_BOOTSTRAPSVC_VERIFY_MAIL_CAPTURE_BIN' => $scratch.'/bin/verify-mail-capture',
@@ -14314,8 +14491,8 @@ function publicHttpStubs(): array
                         exit 1
                     fi
                     # The current public-active render alone: a live site's refresh refused.
-                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-media" ]] && grep -q 'location ^~ /storage/media/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
-                        echo "nginx: [emerg] the media locations are refused" >&2
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                        echo "nginx: [emerg] the live updates location is refused" >&2
                         exit 1
                     fi
                     dump >/dev/null || exit 1
@@ -14465,28 +14642,25 @@ function publicHttpStubs(): array
                     fi
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
-                    # Post media: files from Nginx itself, with the week's cache
-                    # only where the loaded render gives it one, typed by a
-                    # mime.types without avif, as Ubuntu 22.04 ships it,
-                    # unless the render types AVIF files itself.
-                    if [[ "${path}" == /storage/media/* ]]; then
-                        type=application/octet-stream
-                        case "${path}" in
-                            *.webp) type=image/webp ;;
-                            *.avif) ! grep -q 'default_type image/avif;' "${live}" || type=image/avif ;;
-                        esac
-                        # Post media that answers once on each address, and is unreadable after.
-                        if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
-                            asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
-                            [[ -e "${asked}" ]] && { respond 403 "" "Forbidden"; exit 0; }
+                    # Live updates' address: the current render answers a plain
+                    # request itself; an earlier one hands it to the
+                    # application, which knows no such page.
+                    if [[ "${path}" == /live/app/* ]]; then
+                        [[ -e "${STUB_TOGGLES}/live-address-silent" ]] && exit 52
+                        # An address that answers once on each loopback address, and never after.
+                        if [[ -e "${STUB_TOGGLES}/live-address-silent-after-one" ]]; then
+                            asked="${STUB_STATE}/live-address-asked-${address//[^0-9A-Za-z.]/_}"
+                            [[ -e "${asked}" ]] && exit 52
                             touch "${asked}"
                         fi
-                        if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
-                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "" "${type}"
-                        elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
-                        else respond 200 "" "media" "" "public, max-age=604800" "${type}"; fi
+                        if grep -q 'location ^~ /live/app/' "${live}"; then
+                            if [[ -e "${STUB_TOGGLES}/live-address-refused" ]]; then respond 403 "" "Forbidden"
+                            else respond 426 "" ""; fi
+                        elif [[ -e "${STUB_TOGGLES}/app-down" ]]; then respond 502 "" "Bad Gateway"
+                        else respond 404 "" "not found"; fi
                         exit 0
                     fi
+                    [[ -e "${STUB_TOGGLES}/app-down-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14818,23 +14992,16 @@ function publicHttpsRender(string $state, string $render = ''): string
 
 /**
  * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
- * a site opened before the render it would get today, with a post's PICTURES
- * deployed. The environment of an active tits-guru.
+ * a site opened before the render it would get today. The environment of an
+ * active tits-guru.
  *
- * @param  list<string>  $pictures
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations', array $pictures = ['feed.webp']): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-live-updates'): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
     publicHttpsDeployed($host);
-    // A post's pictures, for the answer that tells one render from another.
-    $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
-    @mkdir($media, 0o755, true);
-    foreach ($pictures as $picture) {
-        file_put_contents($media.'/'.$picture, pathinfo($picture, PATHINFO_EXTENSION));
-    }
     [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(0, $output);
 
@@ -15781,10 +15948,10 @@ function postVotesEditor(StudioPlan $plan): Testable
     return Livewire::test(StudioPlanPostVotesEditor::class, ['planId' => $plan->id]);
 }
 
-/** The Post step's Generate post and options card of this plan, as its editor draws it — about the media it shows, the plan's own unless another is named. */
-function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false): Testable
+/** The Post step's Generate post and options card of this plan, as its editor draws it — about the media it shows, the plan's own unless another is named, and on the page named, if one is. */
+function suggestionsCard(StudioPlan $plan, ?int $shownImageId = null, bool $afterMedia = false, ?Testable $on = null): Testable
 {
-    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia]);
+    return Livewire::test(StudioPlanTextSuggestionsCard::class, ['planId' => $plan->id, 'imageAssetId' => $shownImageId ?? $plan->image_asset_id, 'afterMedia' => $afterMedia, 'pageKey' => $on?->get('pageKey') ?? '']);
 }
 
 /**
@@ -16116,7 +16283,9 @@ function saveStudioVotes(User $admin, StudioPlan $plan, array $votes): SavedStud
 }
 
 /**
- * An active rating question with active options of its own, two unless said.
+ * An active rating question with active options of its own, two unless said,
+ * listed in the order they are shown: the factory's random sort order would
+ * put them any way round on a page that lists them.
  *
  * @return array{0: RatingGroup, 1: list<RatingOption>}
  */
@@ -16124,7 +16293,7 @@ function votableRatingQuestion(int $options = 2): array
 {
     $group = RatingGroup::factory()->create();
 
-    return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
+    return [$group, RatingOption::factory()->count($options)->sequence(fn (Sequence $sequence): array => ['sort_order' => $sequence->index])->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
 /**
@@ -16199,6 +16368,25 @@ function postedComment(Post $post, string $at, ?User $by = null, ?Comment $answe
 }
 
 /**
+ * A runaway thread under the post: as many comments as the screens draw
+ * (StudioBoostThread::MOST_SHOWN), all by one Persona, one a minute from that
+ * moment on — so every comment written before it is past the latest drawn.
+ */
+function runawayThread(Post $post, string $from = '2026-12-01 01:00:00'): void
+{
+    $writer = User::factory()->persona()->create();
+
+    Comment::query()->insert(array_map(fn (int $minute): array => [
+        'post_id' => $post->id,
+        'user_id' => $writer->id,
+        'body' => 'Comment '.$minute,
+        'status' => CommentStatus::Visible->value,
+        'created_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+        'updated_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+    ], range(1, StudioBoostThread::MOST_SHOWN)));
+}
+
+/**
  * The Draft of comments for this post (a boost), the analysis of its media
  * finished unless told otherwise.
  *
@@ -16213,6 +16401,21 @@ function studioBoostOf(Post $post, array $attributes = [], bool $analysed = true
     }
 
     return $plan->fresh();
+}
+
+/**
+ * A boost of this post approved with these votes, as an editor hands them
+ * in, waiting to be cast — starting ten minutes after the post was
+ * published, as the boosts the tests prepare beside it do.
+ *
+ * @param  list<array<string, mixed>>  $votes
+ */
+function approvedBoostOf(User $admin, Post $post, array $votes): StudioPlan
+{
+    $boost = studioBoostOf($post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse($post->published_at)->addMinutes(10)]);
+    saveStudioVotes($admin, $boost, array_map(studioVote(...), $votes));
+
+    return approveStudioPlan($admin, $boost);
 }
 
 // =============================================================================
@@ -16482,6 +16685,83 @@ function screenedSignUp(array $overrides = [], string $page = '/register'): arra
         RegistrationFormStamp::FIELD => $stamp[1] ?? null,
         ScreenRegistrationAction::HONEYPOT_FIELD => '',
     ], $overrides);
+}
+
+/** Every cloud store the test connects, kept in one S3InMemory instead of over the network; Cloudflare's cache forgets whatever it is asked to. */
+function cloudServiceInMemory(): S3InMemory
+{
+    Http::fake(['api.cloudflare.com/*' => Http::response(['success' => true])]);
+    $cloud = new S3InMemory;
+    app()->instance(MediaStoreDisks::class, new class(app(FilesystemManager::class), $cloud) extends MediaStoreDisks
+    {
+        public function __construct(FilesystemManager $filesystem, private readonly S3InMemory $cloud)
+        {
+            parent::__construct($filesystem);
+        }
+
+        public function open(MediaStore $store, MediaVisibility $visibility, array $options = []): FilesystemAdapter
+        {
+            return parent::open($store, $visibility, [...$options, 'http_handler' => $this->cloud]);
+        }
+    });
+
+    return $cloud;
+}
+
+/** A Cloudflare R2 connection as an administrator types it. */
+function r2Draft(string ...$changes): MediaStoreDraft
+{
+    return new MediaStoreDraft(...['endpoint' => S3InMemory::R2_ENDPOINT, 'publicBucket' => 'rg-media', 'privateBucket' => 'rg-private', 'publicKey' => 'key-id', 'privateKey' => 'key-id', 'publicSecret' => 'the-secret', 'privateSecret' => 'the-secret', 'cdnZone' => str_repeat('0a', 16), 'cdnToken' => 'cache-token', ...$changes]);
+}
+
+/** Connects it, asked without a key and refusing, as a closed bucket does. */
+function connectR2(User $admin): MediaStore
+{
+    return app(SaveMediaStoreAction::class)->handle($admin, MediaStoreProvider::CloudflareR2, r2Draft(), 0);
+}
+
+/** The site keeps its media there from now on, as the next request finds it. */
+function keepMediaAt(?MediaStoreProvider $provider): void
+{
+    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_store' => $provider?->value, 'media_url' => 'https://media.example.com'])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** A picture an upload stored, with its row. */
+function uploadedPicture(User $owner): MediaAsset
+{
+    $stored = app(ImageUploadStorer::class)->store(UploadedFile::fake()->image('cat.jpg', 900, 700), MediaStoreRequest::forPostImage($owner->id));
+
+    return app(MediaAssetCreator::class)->create($stored, MediaKind::PostImage, $owner);
+}
+
+/**
+ * What the contact page's form posts, filled in as a person would, ten seconds
+ * after it was drawn.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function contactMessage(array $overrides = []): array
+{
+    preg_match('/name="'.RegistrationFormStamp::FIELD.'"\s+value="([^"]+)"/', test()->get(route('pages.contact'))->assertOk()->getContent(), $stamp);
+    test()->travel(10)->seconds();
+
+    return [
+        'name' => 'Jane Visitor',
+        'email' => 'jane@example.test',
+        'subject' => 'A question',
+        'message' => 'Is there anybody to answer it?',
+        RegistrationFormStamp::FIELD => $stamp[1] ?? null,
+        ScreenRegistrationAction::HONEYPOT_FIELD => '',
+        ...$overrides,
+    ];
+}
+
+/** A page as the repository ships it now, before it named the contact form's bot check. */
+function pageBeforeContactFormBotCheck(string $page): string
+{
+    return str_replace([' and on the contact form', ' and the contact form'], '', (string) config("static-pages.defaults.{$page}.en.content"));
 }
 
 /** The security channel, swapped for a handler the test can read. */
@@ -16929,6 +17209,43 @@ function allowGames(bool $allowed = true): void
     app(ProjectSettingsManager::class)->flush();
 }
 
+/** The feed split into numbered pages by Project settings, rather than going on by itself (PostFeed::$endless). */
+function splitFeedIntoPages(): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'endless_feed' => false]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** A post card's votes put in its bottom row by Project settings, the post across the card's whole width (feed_votes_under_post). */
+function putFeedVotesUnderPost(bool $under = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'feed_votes_under_post' => $under]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** Live updates switched on in Project settings, or off, as an administrator switches them (LiveUpdates). */
+function allowLiveUpdates(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LiveUpdates::FLAG => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * What the site sends to the live-updates service, answered in turn as named.
+ *
+ * @param  ArrayObject<int, array<string, mixed>>  $sent
+ */
+function liveServiceAnswers(ArrayObject $sent, mixed ...$answers): void
+{
+    $handler = HandlerStack::create(new MockHandler($answers));
+    $handler->push(GuzzleMiddleware::history($sent));
+
+    config(['live_updates.client_options.handler' => $handler]);
+}
+
 /** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */
 function allowLanguageEditions(bool $allowed = true): void
 {
@@ -17344,9 +17661,10 @@ function fillAnalyticsRollup(): void
     }
 
     // The cells of each day's people were written with each day's rows
-    // where they are kept (PostgreSQL with the roaringbitmap extension):
-    // there they count as filled too, and a read that fits them takes them.
-    // So were the sums of each day's games' visits, on every engine.
+    // where they are kept (PostgreSQL with the roaringbitmap extension),
+    // the registration steps with them: there they count as filled too, and
+    // a read that fits them takes them. So were the sums of each day's
+    // games' visits, on every engine.
     $cells = app(AnalyticsRollupGate::class)->cellsKept();
 
     AnalyticsRollupState::query()->upsert([[
@@ -17356,9 +17674,12 @@ function fillAnalyticsRollup(): void
         'refreshed_at' => now(),
         'cells_through' => $cells && $days !== [] ? end($days) : null,
         'cells_filled_at' => $cells ? now() : null,
+        'funnel_cells_through' => $cells && $days !== [] ? end($days) : null,
+        'funnel_cells_filled_at' => $cells ? now() : null,
+        'funnel_refreshed_at' => now(),
         'game_days_through' => $days === [] ? null : end($days),
         'game_days_filled_at' => now(),
-    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'game_days_through', 'game_days_filled_at']);
+    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'funnel_cells_through', 'funnel_cells_filled_at', 'funnel_refreshed_at', 'game_days_through', 'game_days_filled_at']);
     fillGameCells();
     app()->forgetScopedInstances();
 }
@@ -17427,6 +17748,86 @@ function readBothWays(string $query): object
             return $fromVisits;
         }
     };
+}
+
+/**
+ * A query that reads nothing until Analytics' own rows of the visits are
+ * ready — the registration funnel — read from those rows filled just then
+ * (fillAnalyticsRollup()), and again, where the cells of each day's people
+ * are kept, with the funnel allowed to read them: that second read must take
+ * the path said — the cells and no row of the visits, or the rows and no cell
+ * — and return the same, in the same order, as the first, which is what the
+ * call returns. Where no cell is kept (SQLite, MariaDB) the rows alone are
+ * read. What the visits make of it is what each test expects.
+ *
+ * @template TQuery of object
+ *
+ * @param  class-string<TQuery>  $query
+ * @param  bool  $fromCells  whether the read fits the cells, or falls back to the rows
+ * @return TQuery
+ */
+function readRowsAndCells(string $query, bool $fromCells = true): object
+{
+    return new class($query, $fromCells)
+    {
+        /** @param  class-string  $query */
+        public function __construct(private readonly string $query, private readonly bool $fromCells) {}
+
+        /** @param  array<int, mixed>  $arguments */
+        public function __call(string $method, array $arguments): mixed
+        {
+            config(['analytics.rollup.read' => true, 'analytics.rollup.funnel_cells' => false]);
+            fillAnalyticsRollup();
+            $fromRows = app($this->query)->{$method}(...$arguments);
+
+            config(['analytics.rollup.funnel_cells' => true]);
+            app()->forgetScopedInstances();
+            $read = class_basename($this->query)."::{$method}()";
+
+            if (! app(AnalyticsRollupGate::class)->cellsKept()) {
+                return $fromRows;
+            }
+
+            expect(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue("{$read}: the funnel may read the cells once they are filled");
+
+            $fromCells = null;
+            $tables = analyticsTablesRead(function () use ($method, $arguments, &$fromCells): void {
+                $fromCells = app($this->query)->{$method}(...$arguments);
+            });
+            $cells = array_values(array_intersect($tables, ['analytics_cells', 'analytics_funnel_cells', 'analytics_landing_post_cells']));
+            $rows = in_array('analytics_visits', $tables, true);
+
+            expect($this->fromCells ? ! $rows && $cells !== [] : $rows && $cells === [])->toBeTrue("{$read} reads ".($this->fromCells ? 'the cells and no row' : 'the rows and no cell').', not ['.implode(', ', $tables).']')
+                ->and(serialize($fromCells))->toBe(serialize($fromRows), "{$read} reads the cells of each day's people differently from Analytics' own rows");
+
+            return $fromRows;
+        }
+    };
+}
+
+/**
+ * Every table of Analytics' own (analytics_…) a call read, each once, in the
+ * order first read — what tells the cells of each day's people from the rows
+ * of the visits a read took. The gate decides afresh for the call.
+ *
+ * @return list<string>
+ */
+function analyticsTablesRead(Closure $call): array
+{
+    app()->forgetScopedInstances();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $call();
+    } finally {
+        $sql = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+        DB::disableQueryLog();
+    }
+
+    preg_match_all('/"(analytics_[a-z_]+)"/', $sql, $tables);
+
+    return array_values(array_unique($tables[1]));
 }
 
 /** The visits given as one session: each sharing the first's entry, as a later visit of the session goes on from it. */
@@ -17960,4 +18361,38 @@ final class SelectiveDeleteFailureStorage implements MediaStorage
     {
         return $this->real->lastModified($location);
     }
+}
+
+/**
+ * How many of these queries read the table — as a select's own table or a subquery's — whatever quotes the engine
+ * puts around its name: PostgreSQL's and SQLite's double quotes, MariaDB's backticks.
+ *
+ * @param  list<string>  $sql
+ */
+function readsOf(array $sql, string $table): int
+{
+    return count(array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\s*[`"]?'.preg_quote($table, '/').'[`"]?(?:[\s,)]|$)/is', $query) === 1));
+}
+
+/**
+ * The SQL a page's second drawing runs, in order: measured warm, as most pages are drawn — the menus' and the
+ * settings' caches filled by the first, and the settings read, since a picture's address comes from them.
+ *
+ * @return list<string>
+ */
+function warmPageSql(string $url, ?User $viewer = null): array
+{
+    if ($viewer !== null) {
+        test()->actingAs($viewer);
+    }
+
+    test()->get($url)->assertOk();
+    app(ProjectSettingsManager::class)->current();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    test()->get($url)->assertOk();
+    DB::disableQueryLog();
+
+    return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
 }

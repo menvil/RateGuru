@@ -6,27 +6,27 @@ return [
     'fallback_greeting' => 'Hej!',
     'error_greeting' => 'Hoppsan!',
     'rights_reserved' => 'Alla rättigheter förbehållna.',
-    'action_fallback' => 'Om knappen ”:action” inte fungerar kan du kopiera länken nedan och klistra in den i din webbläsare:',
+    'action_fallback' => 'Om knappen ”:action” inte fungerar kan du kopiera den här länken till din webbläsare:',
 
     'verify' => [
         'subject' => 'Bekräfta din e-postadress',
         'line' => 'Bekräfta din e-postadress för att slutföra konfigurationen av ditt konto.',
         'action' => 'Bekräfta e-postadress',
-        'expires' => 'Ett konto som inte bekräftas inom :days dagar raderas.',
+        'expires' => 'Ett konto som inte bekräftas inom :days dagar efter registreringen raderas.',
         'ignore' => 'Om du inte har skapat något konto behöver du inte göra något.',
     ],
 
     'reset' => [
         'subject' => 'Återställ ditt lösenord',
-        'line' => 'Du får det här mejlet eftersom vi har tagit emot en begäran om att återställa lösenordet för ditt konto.',
+        'line' => 'Vi har tagit emot en begäran om att återställa lösenordet för ditt konto.',
         'action' => 'Återställ lösenord',
         'expire' => 'Länken för att återställa lösenordet slutar gälla om :count minuter.',
-        'ignore' => 'Om du inte har begärt att återställa ditt lösenord behöver du inte göra något.',
+        'ignore' => 'Om det inte var du behöver du inte göra något.',
     ],
 
     'contact' => [
-        'subject' => 'Nytt kontaktmeddelande: :subject',
-        'heading' => 'Nytt kontaktmeddelande',
+        'subject' => 'Nytt meddelande via kontaktformuläret: :subject',
+        'heading' => 'Nytt meddelande via kontaktformuläret',
         'name' => 'Namn',
         'email' => 'E-post',
         'message_subject' => 'Ämne',
@@ -58,5 +58,11 @@ return [
             'line' => 'Ett :provider-konto har kopplats bort från ditt :site-konto. Det kan inte längre användas för att logga in.',
             'not_you' => 'Om det inte var du, logga in och kontrollera dina kopplade konton och ditt lösenord.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Ange ett lösenord för ditt konto',
+        'line' => 'Du har bett om att få ange ett lösenord för ditt konto. Därefter kan du även logga in med din e-postadress och ditt lösenord.',
+        'action' => 'Ange ett lösenord',
+        'expire' => 'Länken slutar gälla om :count minuter.',
     ],
 ];

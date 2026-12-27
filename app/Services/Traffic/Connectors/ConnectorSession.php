@@ -3,9 +3,10 @@
 namespace App\Services\Traffic\Connectors;
 
 /**
- * The secrets of one connection while a run talks to its network — the key,
- * and for ExoClick the session it signed in for — and whether the run
- * changed them, so they are saved back encrypted.
+ * The secrets of one connection while a run talks to its network — what the
+ * administrator typed, and the session it signed in for where the network
+ * asks for one — and whether the run changed them, so they are saved back
+ * encrypted.
  */
 final class ConnectorSession
 {

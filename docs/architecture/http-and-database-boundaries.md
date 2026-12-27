@@ -76,7 +76,14 @@ The reviewed boundaries are:
   END)` grouped by the browser's number), then the people of each step among
   those of the steps before it (`SUM(CASE WHEN …)`), the people under each
   opener of the dialog (`COUNT(DISTINCT …)`), and under each reason a sign-up
-  was refused (`(signup_refusals & ?) <> 0`, a bound bit each).
+  was refused (`(signup_refusals & ?) <> 0`, a bound bit each). Where the cells
+  of each day's people fit the read, the same figures as the size of the
+  intersections and unions of the period's roaring bitmaps — the people who
+  landed `rb_or_agg` of the cells', each step's `rb_or_agg` of the day's
+  registration steps (`rb_and`, `rb_or`, `rb_cardinality`,
+  `rb_and_cardinality`), each reason's of the masks holding its bit
+  (`FILTER (WHERE (signup_refusals & ?) <> 0)`) — PostgreSQL with the
+  roaringbitmap extension only.
 - `AnalyticsVisitsQuery` for Growth → Analytics, which counts people rather
   than visits: conditional `COUNT(DISTINCT CASE WHEN … THEN visitor_hash END)`
   and sums over a period's visits — in all, per dimension of the visit with
@@ -102,8 +109,11 @@ The reviewed boundaries are:
   `analytics_visits`: one `SELECT` with `GROUPING SETS` over every level, each
   step's people `rb_build_agg(pid) FILTER (WHERE …)`, the sums beside them
   and the paid clicks' own, and the next browser numbers by
-  `ROW_NUMBER()` — inserted by `RefreshAnalyticsCellsAction` through
-  `insertUsing`, never `DB::statement`.
+  `ROW_NUMBER()`; and the people of the day's registration steps, one
+  `SELECT` with `GROUPING SETS` for the day whole, by opener and by the mask
+  of the reasons refused (`analytics_funnel_cells`), and of each post landed
+  on (`analytics_landing_post_cells`) — inserted by
+  `RefreshAnalyticsCellsAction` through `insertUsing`, never `DB::statement`.
 - `AnalyticsGameCellsQuery` for the people of a game's days
   (`analytics_game_cells`): a UTC day's views and attempts of every game,
   whole or up to a bound moment, each person's attempts summed up first and
@@ -117,7 +127,7 @@ The reviewed boundaries are:
   the cells (`rb_or_agg` over the cells before, as a window function); and the
   numbers no cell holds (`NOT rb_contains`) for the purge (PostgreSQL with the
   roaringbitmap extension only).
-- `CommentListQuery` for arithmetic comment ranking and the viewer's language first (one `CASE` of bound values).
+- `CommentListQuery` for arithmetic comment ranking, the viewer's language first (one `CASE` of bound values), and each thread's replies numbered by one `ROW_NUMBER()` window, so the first few of every thread are read in one query.
 - `ComparisonPeriodsQuery` for literal LIKE searches over the titles, internal
   names and slugs of the games whose traffic periods Growth → Experiments lists.
 - `EngagementConditionPreviewQuery` for what a condition row counts for every member at once in the condition
@@ -234,6 +244,9 @@ The reviewed boundaries are:
   visitor_key)` over the credited rows, or the size of the union of the
   roaring bitmaps `AnalyticsCellsQuery` builds of a day's credited visits by
   device and first post (`analytics_first_post_cells`, `rb_build_agg(pid)`).
+- `AnalyticsRollupQuery` for the first days `traffic:purge-expired` moves
+  browsers on to: the earliest network day of each browser's rows whose page
+  ran, a `MIN(network_day)` grouped by browser, one row a browser.
 - `VoteTypeCountsQuery` for a post's or a comment's up and down votes, counted
   in one grouped pass after a vote sets its stored counters.
 

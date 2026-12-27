@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $last_version_number
  * @property CarbonImmutable|null $first_published_at
  * @property CarbonImmutable|null $status_changed_at
+ * @property CarbonImmutable|null $stopped_told_at
  * @property int $created_by_user_id
  * @property int $updated_by_user_id
  * @property int $lock_version
@@ -67,6 +68,7 @@ class Game extends Model
             'last_version_number' => 'integer',
             'first_published_at' => 'immutable_datetime',
             'status_changed_at' => 'immutable_datetime',
+            'stopped_told_at' => 'immutable_datetime',
             'created_by_user_id' => 'integer',
             'updated_by_user_id' => 'integer',
             'lock_version' => 'integer',

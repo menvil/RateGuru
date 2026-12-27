@@ -5,8 +5,8 @@ return [
         'page_title' => 'Sivu :page',
     ],
     'sfw_feed' => [
-        'title' => 'Turvallinen töissä',
-        'description' => 'Julkaisut sivustolla :site, jotka ovat turvallisia töissä.',
+        'title' => 'SFW-julkaisut',
+        'description' => 'SFW-julkaisut sivustolla :site: ei paljastavia kuvia tai videoita.',
     ],
     'post' => [
         'description' => ':title – katso ja arvioi tämä julkaisu palvelussa :site.',

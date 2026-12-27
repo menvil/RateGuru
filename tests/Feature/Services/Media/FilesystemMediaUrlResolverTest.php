@@ -5,6 +5,7 @@ use App\Models\MediaAsset;
 use App\Services\Media\Exceptions\MediaIsNotPublicException;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaUrlResolver;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -86,10 +87,11 @@ it('resolves a url without checking whether the file actually exists', function 
     ))->not->toThrow(Throwable::class);
 });
 
-it('never queries the database while resolving a url', function () {
+it('queries nothing per url: the project settings are read once a request, by the first of them or before it', function () {
     $asset = MediaAsset::factory()->create(['disk' => 'public', 'path' => 'dish.jpg']);
     $location = new MediaLocation($asset->disk, $asset->path);
     $visibility = $asset->visibility;
+    app(ProjectSettingsManager::class)->current();
 
     $queryCount = 0;
     DB::listen(function () use (&$queryCount): void {

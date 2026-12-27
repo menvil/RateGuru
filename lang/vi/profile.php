@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Người dùng này chưa đăng bài nào.',
     'no_activity' => 'Chưa có hoạt động nào',
     'activity_private' => 'Hoạt động của người dùng này được đặt ở chế độ riêng tư.',
-    'rating_activity_visibility' => 'Chế độ hiển thị hoạt động đánh giá',
-    'visibility_private' => 'Riêng tư (chỉ mình bạn)',
-    'visibility_public' => 'Công khai',
+    'rating_activity_visibility' => 'Ai có thể xem các đánh giá của tôi',
+    'visibility_private' => 'Chỉ mình tôi',
+    'visibility_public' => 'Mọi người',
     'joined' => 'Ngày tham gia',
     'public_posts' => 'Bài đăng',
     'stats' => 'Thống kê',
@@ -34,15 +34,15 @@ return [
     'information' => [
         'title' => 'Thông tin hồ sơ',
         'description' => 'Cập nhật thông tin hồ sơ và địa chỉ email của tài khoản.',
-        'email_unverified' => 'Địa chỉ email của bạn chưa được xác minh.',
+        'email_unverified' => 'Địa chỉ email của bạn chưa được xác nhận.',
         'email_changed_meanwhile' => 'Địa chỉ email của bạn đã được thay đổi trong một tab hoặc phiên khác. Hãy tải lại trang để xem trước khi lưu.',
-        'resend_verification' => 'Nhấp vào đây để gửi lại email xác minh.',
-        'verification_sent' => 'Một liên kết xác minh mới đã được gửi đến địa chỉ email của bạn.',
+        'resend_verification' => 'Gửi lại email xác nhận.',
+        'verification_sent' => 'Một liên kết xác nhận mới đã được gửi đến địa chỉ email của bạn.',
     ],
 
     'password' => [
         'update_title' => 'Cập nhật mật khẩu',
-        'update_description' => 'Hãy đảm bảo tài khoản của bạn sử dụng mật khẩu dài và ngẫu nhiên để luôn an toàn.',
+        'update_description' => 'Hãy dùng mật khẩu dài và ngẫu nhiên để giữ an toàn cho tài khoản.',
         'current' => 'Mật khẩu hiện tại',
         'new' => 'Mật khẩu mới',
         'set_title' => 'Đặt mật khẩu',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Xóa tài khoản',
-        'description' => 'Khi tài khoản của bạn bị xóa, toàn bộ tài nguyên và dữ liệu của tài khoản sẽ bị xóa vĩnh viễn. Trước khi xóa tài khoản, vui lòng tải xuống mọi dữ liệu hoặc thông tin bạn muốn giữ lại.',
+        'description' => 'Hồ sơ của bạn sẽ bị xóa vĩnh viễn. Bài đăng, bình luận và lượt bình chọn của bạn vẫn ở lại trên trang web nhưng không còn kèm tên bạn. Nếu muốn xóa cả bài đăng và bình luận, hãy xóa chúng trước.',
         'action' => 'Xóa tài khoản',
-        'confirm_title' => 'Bạn có chắc chắn muốn xóa tài khoản của mình không?',
-        'confirm_with_password' => 'Khi tài khoản của bạn bị xóa, toàn bộ tài nguyên và dữ liệu của tài khoản sẽ bị xóa vĩnh viễn. Vui lòng nhập mật khẩu để xác nhận bạn muốn xóa vĩnh viễn tài khoản của mình.',
-        'confirm_with_email' => 'Khi tài khoản của bạn bị xóa, toàn bộ tài nguyên và dữ liệu của tài khoản sẽ bị xóa vĩnh viễn. Tài khoản của bạn không có mật khẩu, vì vậy hãy nhập địa chỉ email của bạn (:email) để xác nhận.',
+        'confirm_title' => 'Xóa tài khoản của bạn?',
+        'confirm_with_password' => 'Hồ sơ của bạn sẽ bị xóa vĩnh viễn. Bài đăng, bình luận và lượt bình chọn của bạn vẫn ở lại trên trang web nhưng không còn kèm tên bạn. Hãy nhập mật khẩu để xác nhận.',
+        'confirm_with_email' => 'Hồ sơ của bạn sẽ bị xóa vĩnh viễn. Bài đăng, bình luận và lượt bình chọn của bạn vẫn ở lại trên trang web nhưng không còn kèm tên bạn. Tài khoản của bạn không có mật khẩu, vì vậy hãy nhập địa chỉ email của bạn (:email) để xác nhận.',
         'email_mismatch' => 'Đây không phải là địa chỉ email của tài khoản bạn.',
     ],
 

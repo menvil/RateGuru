@@ -3,7 +3,8 @@
 namespace App\Data\Studio;
 
 /**
- * How many vote one prepared comment or reply up and down, how much of an
+ * How many vote one prepared comment or reply — or, for a boost, one comment
+ * already under its post (`commentId`, `nodeId` 0) — up and down, how much of an
  * automatic share it gets (`priority`: low, normal or high — a setting of the
  * share only, never a part of a vote), and when its votes come: the first
  * `firstSeconds` after the comment itself, the rest spread over
@@ -26,7 +27,14 @@ final readonly class StudioDiscussionVoteTargetSettings
         public int $firstSeconds = 300,
         public int $spreadSeconds = 21_600,
         public array $moments = [],
+        public ?int $commentId = null,
     ) {}
+
+    /** Whether it is a comment already under a boost's post rather than one of the plan's own. */
+    public function isPosted(): bool
+    {
+        return $this->commentId !== null;
+    }
 
     public function total(): int
     {

@@ -53,7 +53,7 @@ final class GdImageIngestor implements ImageIngestor
 
         $encodedBytes = $this->encode($image, $mimeType, $policy);
 
-        return $this->buildNormalizedImage($encodedBytes, $mimeType, $policy);
+        return $this->buildNormalizedImage($encodedBytes, $mimeType, $policy, hash('sha256', $input->bytes));
     }
 
     private function assertByteLength(string $bytes, int $maxBytes): void
@@ -365,7 +365,7 @@ final class GdImageIngestor implements ImageIngestor
      * carrying forward what was known before encoding — the saved
      * media_assets row must describe exactly what's on disk.
      */
-    private function buildNormalizedImage(string $encodedBytes, string $expectedMime, ImageIngestPolicy $policy): NormalizedImage
+    private function buildNormalizedImage(string $encodedBytes, string $expectedMime, ImageIngestPolicy $policy, string $sourceSha256): NormalizedImage
     {
         $outputInfo = $this->readImageSize($encodedBytes);
 
@@ -387,6 +387,7 @@ final class GdImageIngestor implements ImageIngestor
             byteSize: strlen($encodedBytes),
             width: (int) $outputInfo[0],
             height: (int) $outputInfo[1],
+            sourceSha256: $sourceSha256,
         );
     }
 

@@ -13,6 +13,7 @@ use App\Enums\UserRole;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSources\TrafficSourcesView;
 use App\Filament\Pages\TrafficSourcesPage;
+use App\Livewire\Admin\TrafficLatestClicks;
 use App\Models\Game;
 use App\Models\TrafficApiConnection;
 use App\Models\TrafficBlock;
@@ -31,6 +32,11 @@ use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorAccount;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
+use App\Services\Traffic\Connectors\ConnectorSession;
+use App\Services\Traffic\Connectors\PopAdsConnector;
+use App\Services\Traffic\Connectors\TrafficNetworkConnector;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\PresenceChecks;
@@ -344,7 +350,10 @@ it('ticks sites across pages and blocks them by hand, then unblocks them from Bl
         ->call('selectMatching')
         ->assertSee('27 selected')
         ->call('blockSelected')
-        ->assertSet('selected', []);
+        // Only marked, they stay ticked: their IDs are still to be copied.
+        ->assertCount('selected', 27)
+        ->assertDispatched('rg-admin-toast', message: '27 only marked here: add them to the network’s list by hand — they are still ticked for Copy IDs.')
+        ->call('clearSelection');
 
     expect(TrafficBlock::query()->where('source_id', $this->source->id)->where('level', TrafficBlockLevel::Site)->count())->toBe(27);
 
@@ -560,6 +569,111 @@ it('keeps ticked, for Copy IDs, the blocks Push again can’t send because their
         ->call('pushSelected')
         ->assertDispatched('rg-admin-toast', message: '1 queued for the network again. 1 can’t go through their network’s API: add them to its list by hand — they are still ticked for Copy IDs.')
         ->assertSet('selected', [$offline->id.':site:70002']);
+});
+
+it('says before Block is pressed how many of the ticked go through each network’s API and how many are only marked, and calls no marked one blocked', function () {
+    $this->source->forceFill(['connector' => TrafficConnector::PopAds])->save();
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
+    $network = function (TrafficConnector $connector, array $connection = []): TrafficSource {
+        $source = TrafficSource::factory()->create(['name' => $connector->label(), 'connector' => $connector]);
+        TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => $connector, ...$connection]);
+
+        return $source;
+    };
+    $juicy = $network(TrafficConnector::JuicyAds);
+    $hourly = $network(TrafficConnector::BidVertiser);
+    $unread = $network(TrafficConnector::ClickAdilla);
+    $other = TrafficSource::factory()->create(['name' => 'Some network', 'connector' => null]);
+    $ticked = [];
+
+    foreach ([[$this->source, ['1', '2']], [$juicy, ['3', '4']], [$hourly, ['5']], [$other, ['6']]] as [$source, $sites]) {
+        foreach ($sites as $site) {
+            siteClicks($source, $site, 1, 1);
+            $ticked[] = $source->id.':site:'.$site;
+        }
+    }
+
+    siteClicks($unread, 'cats.example.com', 1, 1, ['zone_ref' => '7']);
+    $ticked[] = $unread->id.':zone:7';
+    $page = Livewire::withQueryParams(['view' => 'sites'])->test(TrafficSourcesPage::class)->call('load')->set('selected', $ticked)
+        ->assertSeeHtmlInOrder(['data-testid="traffic-block-goes"', '2 go to PopAds through its API · 1 goes to BidVertiser through its API, within about two hours: change no blacklist in its panel until then · 2 are only marked here: block them in the JuicyAds panel · 1 is only marked here: block it in the ClickAdilla panel · 1 is only marked here: block it in the Some network panel', 'Block 7']);
+
+    $unread->apiConnection()->update(['may_replace_block_lists' => true]);
+    $page->set('selected', [$unread->id.':zone:7'])->assertSee('1 goes to ClickAdilla through its API')->assertDontSee('only marked here');
+
+    $page->set('selected', $ticked)->call('blockSelected')->set('segment', 'blocked');
+    $flags = collect($page->viewData('list')['rows'])->mapWithKeys(fn (array $row): array => [$row['ref'] => $row['flag']])->all();
+
+    expect($flags['3'])->toBe(['label' => 'Marked · block by hand', 'tone' => 'neutral', 'tip' => 'Marked 17 Nov · JuicyAds wasn’t told: Copy IDs and block it in the JuicyAds panel'])
+        ->and(collect($flags)->map(fn (array $flag): string => $flag['label'])->countBy()->all())->toBe(['Blocking…' => 4, 'Marked · block by hand' => 3]);
+
+    // Its clicks still come: the mark alone stops nothing.
+    TrafficBlock::query()->where('ref', '3')->update(['clicks_after' => 4]);
+    expect(collect($page->call('load')->viewData('list')['rows'])->firstWhere('ref', '3')['flag'])->toMatchArray(['label' => 'Marked · still sending', 'tone' => 'danger']);
+});
+
+it('keeps ticked for Copy IDs what Block only marked, and offers to mark none of it again', function () {
+    $this->source->forceFill(['connector' => TrafficConnector::PopAds])->save();
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
+    $juicy = TrafficSource::factory()->create(['name' => 'JuicyAds', 'connector' => TrafficConnector::JuicyAds]);
+
+    foreach ([[$this->source, '1'], [$juicy, '2'], [$juicy, '3'], [$juicy, '4']] as [$source, $site]) {
+        siteClicks($source, $site, 1, 1);
+    }
+
+    $page = Livewire::withQueryParams(['view' => 'sites', 'list' => 'site'])->test(TrafficSourcesPage::class)->call('load')
+        ->set('selected', [$this->source->id.':site:1', $juicy->id.':site:2', $juicy->id.':site:3'])
+        ->call('blockSelected')
+        ->assertDispatched('rg-admin-toast', message: '1 queued for the network. 2 only marked here: add them to the network’s list by hand — they are still ticked for Copy IDs.')
+        ->assertSet('selected', [$juicy->id.':site:2', $juicy->id.':site:3'])
+        ->assertSee('2 marked already: Copy IDs for the JuicyAds panel')
+        ->assertDontSee('only marked here')
+        ->assertDontSeeHtml('wire:click="blockSelected"');
+
+    expect($page->viewData('list')['copyIds'])->toBe("2\n3");
+
+    // One more ticked beside them: Block is for that one alone.
+    $page->call('toggleSelected', $juicy->id.':site:4')
+        ->assertSee('1 is only marked here: block it in the JuicyAds panel · 2 marked already: Copy IDs for the JuicyAds panel')
+        ->assertSeeHtmlInOrder(['wire:click="blockSelected"', 'Block 1']);
+    // And a marked one can be unticked.
+    $page->call('toggleSelected', $juicy->id.':site:2')->assertSet('selected', [$juicy->id.':site:3', $juicy->id.':site:4']);
+});
+
+it('says by when a block waiting for a campaign’s hour goes', function () {
+    $this->source->forceFill(['connector' => TrafficConnector::BidVertiser])->save();
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'connector' => TrafficConnector::BidVertiser]);
+    // Seen twenty minutes ago: written at the next call. Never seen: read first, and written an hour after.
+    TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'block_list_seen' => [], 'block_list_seen_at' => now()->subMinutes(20), 'block_list_called_at' => now()->subMinutes(20)]);
+    $new = TrafficCampaign::factory()->create(['source_id' => $this->source->id]);
+    TrafficBlock::factory()->create(['source_id' => $this->source->id, 'level' => TrafficBlockLevel::Site, 'ref' => 'abc1', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Pending]);
+    $tip = fn (): string => collect(Livewire::withQueryParams(['view' => 'sites', 'seg' => 'blocked'])->test(TrafficSourcesPage::class)->call('load')->viewData('list')['rows'])->sole()['flag']['tip'];
+
+    expect($tip())->toEndWith('waiting to be added to the network’s list: BidVertiser takes one call an hour about each campaign’s list, so by 13:02 at the latest');
+
+    $new->forceFill(['status' => 'archived'])->save();
+    expect($tip())->toEndWith('so by 12:42 at the latest');
+
+    // Let back in, a site comes off the ended campaign's list too, which has to be read first.
+    TrafficVisit::factory()->create(['source_id' => $this->source->id, 'site_ref' => 'abc2', 'arrived_at' => '2026-11-16 10:00:00', 'network_day' => '2026-11-16']);
+    $going = TrafficBlock::factory()->create(['source_id' => $this->source->id, 'level' => TrafficBlockLevel::Site, 'ref' => 'abc2', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Removing]);
+    TrafficBlockListing::factory()->create(['block_id' => $going->id, 'campaign_id' => $new->id, 'listed' => true]);
+    $tips = collect(Livewire::withQueryParams(['view' => 'sites', 'seg' => 'blocked'])->test(TrafficSourcesPage::class)->call('load')->viewData('list')['rows'])->mapWithKeys(fn (array $row): array => [$row['ref'] => $row['flag']['tip']]);
+
+    expect($tips['abc1'])->toEndWith('so by 12:42 at the latest')->and($tips['abc2'])->toEndWith('so by 13:02 at the latest');
+    $going->delete();
+
+    Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $this->source->id])->test(TrafficSourcesPage::class)
+        ->assertSeeHtmlInOrder(['data-testid="traffic-source-lists-in-turns"', 'a block or an unblock is there within about two hours. What waits now goes by 12:42 at the latest. What is put on that list in the BidVertiser panel in those two hours can be lost'])
+        ->assertSee('With the API connected, a block reaches the network within about two hours;')
+        ->assertDontSee('traffic-source-replaces-lists');
+
+    // Said before there is a connection, too: it is the network's way.
+    TrafficApiConnection::query()->delete();
+    Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $this->source->id])->test(TrafficSourcesPage::class)
+        ->assertSee('With the API connected, a block reaches the network within about two hours;')
+        ->assertDontSee('within a minute')
+        ->assertDontSee('traffic-source-lists-in-turns');
 });
 
 it('keeps every site Select all ticks, past two thousand, through a change of search, threshold or segment', function () {
@@ -1196,6 +1310,65 @@ it('shows on Spend each day’s impressions and how many of them reached RateGur
         ->and($days['2026-11-15']['reach'])->toBeNull();
 });
 
+it('reads Latest clicks on its own, newest first with the click as the link carried it, and marks the clicks that came in since the previous read', function () {
+    $network = TrafficSource::factory()->create(['name' => 'ExoClick tests', 'link_key' => 'exo']);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $network->id, 'external_id' => '5521904', 'name' => 'TYT push']);
+    $first = TrafficVisit::factory()->create(['source_id' => $network->id, 'campaign_id' => $campaign->id, 'site_ref' => '47494', 'cost' => '0.0100', 'arrived_at' => '2026-11-17 11:58:00', 'network_day' => '2026-11-17']);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $first->id, 'click_id' => 'exo-81442', 'landing_path' => '/', 'created_at' => now()]);
+    TrafficVisit::factory()->unpaid(TrafficChannel::Search)->create(['arrived_at' => '2026-11-17 11:59:00', 'network_day' => '2026-11-17']);
+
+    $block = Livewire::test(TrafficLatestClicks::class)
+        ->assertSeeInOrder(['Latest clicks', '11:58', 'ExoClick tests · TYT push', '?rg_src=exo&amp;cid=exo-81442&amp;campaign=5521904&amp;site=47494&amp;cost=0.01'], false)
+        ->assertSeeHtml('wire:poll.'.TrafficLatestClicks::POLL_SECONDS.'s.visible')
+        // The first read has nothing to compare with: nothing is new to whoever just opened the page.
+        ->assertDontSeeHtml('data-testid="traffic-latest-click-new"');
+
+    TrafficVisit::factory()->count(2)->create(['source_id' => $this->source->id, 'arrived_at' => '2026-11-17 12:00:00', 'network_day' => '2026-11-17']);
+
+    $block->call('$refresh')->assertSeeInOrder(['New', 'PopAds main', 'New', 'PopAds main', 'TYT push']);
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click-new"'))->toBe(2);
+
+    // Marked until the next read only.
+    $block->call('$refresh')->assertDontSeeHtml('data-testid="traffic-latest-click-new"');
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click"'))->toBe(3);
+});
+
+it('shows only the newest clicks in Latest clicks, newest first, and says when there is none yet', function () {
+    $block = Livewire::test(TrafficLatestClicks::class)->assertSee('No paid click yet.');
+
+    // One a minute from 11:00, the last at 11:08: the two oldest are left out.
+    TrafficVisit::factory()->count(TrafficLatestClicks::ROWS + 2)->sequence(fn ($sequence): array => ['arrived_at' => '2026-11-17 11:0'.$sequence->index.':00'])
+        ->create(['source_id' => $this->source->id, 'network_day' => '2026-11-17']);
+
+    $html = Livewire::test(TrafficLatestClicks::class)->html();
+    expect(substr_count($html, 'data-testid="traffic-latest-click"'))->toBe(TrafficLatestClicks::ROWS)
+        ->and($html)->not->toContain('>11:00<')->not->toContain('>11:01<');
+    Livewire::test(TrafficLatestClicks::class)->assertSeeInOrder(['11:08', '11:07', '11:06', '11:05', '11:04', '11:03', '11:02']);
+
+    // The first clicks after a read that found none are new too.
+    $block->call('$refresh');
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click-new"'))->toBe(TrafficLatestClicks::ROWS);
+});
+
+it('keeps the rest of Campaigns still: only Latest clicks reads itself again, and it takes nothing from the page', function () {
+    siteClicks($this->source, '40123', 1, 1);
+
+    $page = Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load')->assertSee('Latest clicks');
+
+    expect(substr_count($page->html(), 'wire:poll'))->toBe(1)
+        ->and($page->html())->toMatch('/<section[^>]*data-testid="traffic-latest-clicks"[^>]*wire:poll\.30s\.visible/');
+});
+
+it('lets only those who manage traffic sources read Latest clicks, on every read', function () {
+    Livewire::actingAs(User::factory()->moderator()->create())->test(TrafficLatestClicks::class)->assertForbidden();
+
+    $administrator = User::factory()->admin()->create();
+    $block = Livewire::actingAs($administrator)->test(TrafficLatestClicks::class)->assertOk();
+    $administrator->forceFill(['role' => UserRole::Moderator]);
+
+    $block->call('$refresh')->assertForbidden();
+});
+
 it('lays out Campaigns: the new campaign to set up, the link with samples, the latest clicks, campaigns by stage, and banners against their price', function () {
     $network = TrafficSource::factory()->create(['name' => 'ExoClick tests', 'link_key' => 'exo']);
     $banner = TrafficSource::factory()->create(['name' => 'Cat blog sidebar', 'type' => 'placement', 'link_key' => 'cat', 'spend_mode' => 'fixed', 'fixed_amount' => '120', 'fixed_period' => 'month', 'fixed_from' => '2026-11-01']);
@@ -1229,22 +1402,64 @@ it('lays out Campaigns: the new campaign to set up, the link with samples, the l
         ->assertSet('campaignId', '')->assertSet('type', '')->assertSet('selected', []);
 });
 
-it('shows a new campaign the network API read by its name and targeting, leaving only its stage to choose', function () {
-    TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '9612052', 'status' => 'new', 'name' => 'PopAds - Tabup/Mobile/All countries - #9612052', 'countries' => null, 'devices' => ['mobile'], 'format' => 'Popunder', 'first_click_at' => '2026-11-16 08:00:00', 'synced_at' => '2026-11-16 09:00:00']);
+it('shows a new campaign the network API read by its name and targeting, leaving only its stage to choose once the rest is typed in', function () {
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'campaigns_synced_at' => '2026-11-17 11:55:00']);
+    TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '9612052', 'status' => 'new', 'name' => 'PopAds - Tabup/Mobile/All countries - #9612052', 'countries' => null, 'devices' => ['mobile'], 'format' => 'Popunder', 'set_up_at' => '2026-11-17 11:56:00', 'first_click_at' => '2026-11-16 08:00:00', 'synced_at' => '2026-11-16 09:00:00']);
 
     $page = Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load')
         ->assertSee('PopAds main campaign “PopAds - Tabup/Mobile/All countries - #9612052” is new')
-        ->assertSee('its name, targeting, bid and budget come from the PopAds main API')
+        ->assertSee('its name, format, countries, bid and budget come from the PopAds main API')
         ->assertSee('Choose its stage')
         ->assertDontSee('Set it up')
         ->assertDontSee('New campaign 9612052')
         ->assertDontSee('Not set yet')
+        ->assertSee('Name, format, countries, bid and budget read from the PopAds main API · synced 17 Nov 11:55; devices typed in here')
         // The targeting the API read, the day it was first seen kept in its stage rather than in place of it.
         ->assertSeeHtmlInOrder(['PopAds - Tabup/Mobile/All countries - #9612052', 'Every country', 'Phones only · Popunder', 'New', 'since 16 Nov'])
         ->assertDontSee('First seen');
     $row = collect($page->viewData('campaignGroups'))->flatMap(fn (array $group): array => $group['rows'])->firstWhere('name', 'PopAds - Tabup/Mobile/All countries - #9612052');
 
-    expect($row)->toMatchArray(['new' => true, 'synced' => true, 'countries' => null, 'stage' => 'new']);
+    expect($row)->toMatchArray(['new' => true, 'countries' => 'Every country', 'targeting' => 'Phones only · Popunder', 'stage' => 'new']);
+});
+
+it('says what a network’s API gives of a new campaign and what is left to type in, by what its connector reads', function () {
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'connector' => TrafficConnector::ExoClick, 'credentials' => ['api_token' => 't'], 'campaigns_synced_at' => '2026-11-17 11:55:00']);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '555', 'status' => 'new', 'first_click_at' => '2026-11-16 08:00:00']);
+    $page = fn () => Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load');
+
+    // Its first click a minute ago: nothing read yet, and nothing it says is asked for.
+    $page()->assertSee('Its clicks and postbacks already work, and its name, format and countries come from the PopAds main API within minutes. Type its devices, bid and budget here, and choose its stage')
+        ->assertSeeInOrder(['New campaign 555', 'Not set yet', 'First seen 16 Nov 08:00']);
+
+    $campaign->forceFill(['name' => 'Tier 1', 'countries' => [], 'synced_at' => now()])->save();
+    $page()->assertSee('and its name, format and countries come from the PopAds main API. Type its devices, bid and budget here, and choose its stage — Testing, Optimising or Scaling — to take it out of New.')
+        ->assertSee('Set it up')
+        ->assertSee('Name, format and countries read from the PopAds main API · synced 17 Nov 11:55; devices, bid and budget typed in here')
+        // It said every country, and never which devices.
+        ->assertViewHas('campaignGroups', fn (array $groups): bool => $groups[0]['rows'][0]['name'] === 'Tier 1' && $groups[0]['rows'][0]['countries'] === 'Every country' && $groups[0]['rows'][0]['targeting'] === 'First seen 16 Nov 08:00');
+
+    // Saved once, the rest is as the administrator left it: only its stage is to choose.
+    $campaign->forceFill(['set_up_at' => now()])->save();
+    $page()->assertSee('and its name, format and countries come from the PopAds main API. Choose its stage')->assertDontSee('Set it up');
+});
+
+it('asks for all of a campaign whose network’s API describes none', function () {
+    app()->bind(PopAdsConnector::class, fn (): TrafficNetworkConnector => new class implements TrafficNetworkConnector
+    {
+        public function verify(ConnectorSession $session): ConnectorAccount
+        {
+            return new ConnectorAccount('owner', 'USD');
+        }
+    });
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '555', 'status' => 'new']);
+
+    Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class)->call('load')
+        ->assertSee('give it a name, its targeting, bid and stage so reports can tell it apart')
+        ->assertSee('Set it up')
+        ->assertSee('The PopAds main API doesn’t describe campaigns: targeting, bid and budget typed in here')
+        ->assertSee('Typed in here for the record');
+    expect(app(ConnectorRegistry::class)->campaignDetails(TrafficConnector::PopAds))->toBe([]);
 });
 
 it('marks the source and the game of the link Campaigns shows as chosen in their pickers', function () {

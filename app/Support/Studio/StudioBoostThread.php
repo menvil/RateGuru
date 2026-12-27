@@ -13,8 +13,10 @@ use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanVote;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The comments already under a post a boost writes for
@@ -24,9 +26,15 @@ use Carbon\CarbonImmutable;
  *
  * What it reads: the comments the post shows — visible, not deleted —
  * oldest first, at most `content_studio.boost.context_comments` of them,
- * the latest kept. Each is named as a thread's request names it, `posted_1`,
- * `posted_2`, … — or by the names a generation kept, so a comment keeps its
- * name between the request and its answer — and its writer by an alias:
+ * the latest kept, for what a request carries; the Discussion step and the
+ * Action plan draw every one up to MOST_SHOWN (shownFor()), as the post's
+ * card counts every one — a member's comment that came early, before a
+ * Studio thread spread over the hours after it, is never left off the
+ * screen because the latest ones were sixty Personas', and one the plan
+ * prepares votes on is drawn however many came since. Each is named as a
+ * thread's request names it, `posted_1`, `posted_2`, … — or by the names a
+ * generation kept, so a comment keeps its name between the request and its
+ * answer — and its writer by an alias:
  * `poster` for the post's author, `person_1`, `person_2`, … for everybody
  * else, member and Persona alike. Never a username, an email or an id — nor
  * one said in a comment's text, which the request carries with those names
@@ -35,12 +43,21 @@ use Carbon\CarbonImmutable;
  * A comment on the post (no parent) may be answered; a reply may not — the
  * site has two levels, and a reply to a reply is written under its comment.
  * Besides, everyone who ever commented on the post, whatever became of the
- * comment, so a boost gives none of its Personas another comment there.
+ * comment, so a boost gives none of its Personas another comment there — but
+ * a reply in the branch of a comment on the post it wrote itself, answering
+ * a reply to it, as its writer would (personasAnsweringInOwnBranch()).
  */
 final readonly class StudioBoostThread
 {
     /** The prefix a comment already under the post is named with in a request. */
     public const ALIAS = 'posted_';
+
+    /**
+     * The most comments already under the post the screens draw — far past
+     * any thread a post here has, so only a runaway one is cut, the latest
+     * kept, and the Discussion step says so.
+     */
+    public const MOST_SHOWN = 500;
 
     /**
      * @param  list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>  $comments  oldest first; `text` the body as a request carries it
@@ -61,11 +78,12 @@ final readonly class StudioBoostThread
      * The post's thread as it is now.
      *
      * @param  array<int, string>|null  $aliases  the names a generation kept, by comment id: only those comments, by those names
-     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them — those a plan's replies answer — each with its replies
+     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them — those a plan's replies answer, or it prepares votes under — each with its replies
+     * @param  int|null  $most  how many of the latest are read: `content_studio.boost.context_comments` unless given
      */
-    public static function of(Post $post, ?array $aliases = null, array $including = []): self
+    public static function of(Post $post, ?array $aliases = null, array $including = [], ?int $most = null): self
     {
-        $limit = max(1, (int) config('content_studio.boost.context_comments', 60));
+        $limit = max(1, $most ?? (int) config('content_studio.boost.context_comments', 60));
         $columns = ['id', 'post_id', 'parent_id', 'user_id', 'body', 'created_at', 'language'];
         $shown = fn () => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible);
 
@@ -140,8 +158,104 @@ final readonly class StudioBoostThread
      */
     public static function forPlan(Post $post, StudioPlan $plan): self
     {
-        return self::of($post, null, StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
-            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all());
+        return self::of($post, null, self::answeredBy($plan));
+    }
+
+    /**
+     * The post's thread as the screens draw it for a plan of it: every
+     * comment the post shows, up to MOST_SHOWN of the latest, every one the
+     * plan's own replies answer, and every branch the plan prepares votes in
+     * — members' and Personas' alike, never only the latest the request is
+     * capped to. A comment with votes prepared on it is drawn however many
+     * came since, so the votes editor never takes for gone, and lets go of
+     * the votes on, a comment the post still shows.
+     */
+    public static function shownFor(Post $post, StudioPlan $plan): self
+    {
+        return self::of($post, null, array_values(array_unique([...self::answeredBy($plan), ...self::votedIn($plan)])), self::MOST_SHOWN);
+    }
+
+    /**
+     * The comments under the post the plan's own actions wrote once it ran,
+     * each with the comment of its discussion it was written from — so a
+     * screen draws each once, as the plan's own, never again among the
+     * comments that were already there.
+     *
+     * @return array<int, int> the discussion node's id, by the id of the comment written
+     */
+    public static function writtenBy(StudioPlan $plan): array
+    {
+        $written = [];
+
+        foreach (StudioAction::query()->where('studio_plan_id', $plan->getKey())
+            ->whereIn('type', [StudioActionType::CreateComment, StudioActionType::CreateReply])
+            ->where('result_type', (new Comment)->getMorphClass())
+            ->whereNotNull('result_id')
+            ->get(['id', 'result_id', 'payload']) as $action) {
+            $node = $action->payload['discussion_node_id'] ?? null;
+
+            if (is_int($node)) {
+                $written[(int) $action->result_id] = $node;
+            }
+        }
+
+        return $written;
+    }
+
+    /**
+     * Of these comments, the ones already under a boost's post a vote of the
+     * plan may be on: the post still taking comments, and each comment under
+     * it, visible and not deleted, however many came since — never only the
+     * latest the screens draw — and none the plan wrote itself (writtenBy()),
+     * which are its own. None for a plan that is no boost. What the votes on
+     * those comments are made of (BuildStudioDiscussionVotesData), and what
+     * the Comment votes editor keeps them on while it is open.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, Comment> by id, each with its id, writer and moment
+     */
+    public static function stillShown(StudioPlan $plan, array $ids): Collection
+    {
+        $post = $ids !== [] && $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        if ($post === null || ! $post->canReceiveComments()) {
+            return new Collection;
+        }
+
+        return Comment::query()
+            ->whereKey($ids)
+            ->where('post_id', $post->id)
+            ->where('status', CommentStatus::Visible)
+            ->whereKeyNot(array_keys(self::writtenBy($plan)))
+            ->get(['id', 'user_id', 'created_at'])
+            ->keyBy('id');
+    }
+
+    /**
+     * The comments already under the post a plan's own replies answer.
+     *
+     * @return list<int>
+     */
+    private static function answeredBy(StudioPlan $plan): array
+    {
+        return StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
+            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * The comments on the post whose branches a plan prepares votes in: each
+     * comment voted on, or the one a reply voted on is under — read with its
+     * replies, a reply is drawn under its own comment.
+     *
+     * @return list<int>
+     */
+    private static function votedIn(StudioPlan $plan): array
+    {
+        return Comment::query()
+            ->whereIn('id', StudioPlanVote::query()->select('comment_id')->where('studio_plan_id', $plan->getKey())->whereNotNull('comment_id'))
+            ->get(['id', 'parent_id'])
+            ->map(fn (Comment $comment): int => (int) ($comment->parent_id ?? $comment->id))
+            ->unique()->values()->all();
     }
 
     /**
@@ -242,18 +356,92 @@ final readonly class StudioBoostThread
      */
     public function personasTakingPart(?int $exceptPlanId = null): array
     {
-        $scheduled = StudioAction::query()
+        $ids = array_values(array_unique([...$this->personasWhoCommented(), ...$this->personasScheduled($exceptPlanId)]));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * The Personas an approved or running plan of the post — a boost of it,
+     * or the publication that made it — still has a comment or reply of
+     * waiting, held, sent or running.
+     *
+     * @return list<int> ascending
+     */
+    public function personasScheduled(?int $exceptPlanId = null): array
+    {
+        return StudioAction::query()
             ->whereIn('studio_plan_id', self::openPlansOf($this->postId, $this->postMediaId, [StudioPlanStatus::Approved, StudioPlanStatus::Running], $exceptPlanId))
             ->whereIn('type', [StudioActionType::CreateComment, StudioActionType::CreateReply])
             ->whereIn('status', [StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Dispatched, StudioActionStatus::Running])
             ->distinct()
+            ->orderBy('actor_user_id')
             ->pluck('actor_user_id')
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
-        $ids = array_values(array_unique([...$this->personasWhoCommented(), ...$scheduled]));
+    }
+
+    /**
+     * The Personas that may answer in their own branch: each that wrote a
+     * comment on the post (no parent) the thread holds, and has nothing of
+     * another plan still to write there — never the post's author. Given a
+     * reply under that comment, it answers a reply to it, as its writer
+     * would; it is still never given a comment on the post again.
+     *
+     * @param  list<int>  $leftOut  Personas never given a word: the post's author, and any other the caller rules out
+     * @return list<int> ascending
+     */
+    public function personasAnsweringInOwnBranch(?int $exceptPlanId = null, array $leftOut = []): array
+    {
+        $roots = array_values(array_unique(array_map(
+            fn (array $comment): int => $comment['user_id'],
+            array_filter($this->comments, fn (array $comment): bool => $comment['repliable']),
+        )));
+        $ids = array_values(array_diff(
+            array_intersect($this->personasWhoCommented(), $roots),
+            $this->personasScheduled($exceptPlanId),
+            [$this->postAuthorId, ...$leftOut],
+        ));
         sort($ids);
 
         return $ids;
+    }
+
+    /**
+     * Whether a comment of a plan by this Persona answers, in its own branch,
+     * the comment on the post it wrote itself: what a Persona that already
+     * commented may still write there.
+     */
+    public function answersOwnBranch(int $personaUserId, ?int $answeredCommentId): bool
+    {
+        $answered = $answeredCommentId !== null ? $this->comment($answeredCommentId) : null;
+
+        return $answered !== null && $answered['repliable'] && $answered['user_id'] === $personaUserId && $personaUserId !== $this->postAuthorId;
+    }
+
+    /**
+     * The Persona that wrote this comment on the post, when a reply under it
+     * may be its own, answering in its branch: it may
+     * (personasAnsweringInOwnBranch()), and somebody else replied there
+     * already — under the post, or in the plan's own replies to it, as
+     * `$repliedBy` gives their writers. None otherwise.
+     *
+     * @param  list<int|null>  $repliedBy  the writers of the plan's own replies to this comment
+     */
+    public function ownBranchWriterOf(int $commentId, ?int $exceptPlanId = null, array $repliedBy = []): ?int
+    {
+        $comment = $this->comment($commentId);
+
+        if ($comment === null || ! $comment['repliable'] || ! in_array($comment['user_id'], $this->personasAnsweringInOwnBranch($exceptPlanId), true)) {
+            return null;
+        }
+
+        $writer = $comment['user_id'];
+        $answered = array_filter($this->comments, fn (array $reply): bool => $reply['parent_id'] === $commentId && $reply['user_id'] !== $writer) !== []
+            || array_filter($repliedBy, fn (?int $by): bool => $by !== null && $by !== $writer) !== [];
+
+        return $answered ? $writer : null;
     }
 
     /**
@@ -290,6 +478,31 @@ final readonly class StudioBoostThread
     public function aliases(): array
     {
         return array_column($this->comments, 'alias', 'id');
+    }
+
+    /**
+     * The names the screens give the comments already under the post — E1,
+     * E2, … in the order they came — by id: only the comments drawn as
+     * already posted, so the ones the plan wrote itself once it ran
+     * (writtenBy()), drawn as its own, leave no gap in the numbers. The
+     * Discussion step's tree, the Comment votes editor and the Action plan
+     * all name them so. The names a request carries (aliases()) are not
+     * these, and stay as they were.
+     *
+     * @param  array<int, int>  $written  the comments the plan wrote, by id (writtenBy())
+     * @return array<int, string>
+     */
+    public function postedLabels(array $written = []): array
+    {
+        $labels = [];
+
+        foreach ($this->comments as $comment) {
+            if (! isset($written[$comment['id']])) {
+                $labels[$comment['id']] = 'E'.(count($labels) + 1);
+            }
+        }
+
+        return $labels;
     }
 
     /**

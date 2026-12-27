@@ -2,6 +2,7 @@
 
 use App\Console\Commands\AnalyticsWarmFiguresCommand;
 use App\Console\Commands\MediaBackfillVariantsCommand;
+use App\Console\Commands\MediaRecordChecksumsCommand;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -34,6 +35,9 @@ Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
 // operation and is never scheduled.
 Schedule::command('media:purge')->daily()->withoutOverlapping();
 
+// The files of erased pictures and videos that would not go when they were erased.
+Schedule::command('media:finish-erasures')->hourlyAt(15)->withoutOverlapping(30);
+
 // What video processing leaves behind: originals past their retention, the
 // files of failed uploads, and uploads whose job was lost.
 Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
@@ -53,6 +57,17 @@ Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlappin
 // half an hour: a scheduler killed mid-run holds the next runs back for no
 // longer than that.
 Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand::cron((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
+
+// The fingerprints of files stored before they were recorded (docs/architecture/media.md, "Fingerprints"): all of
+// them within a run or two, and from then on a run that finds nothing to do. In the background, for as long as it
+// reads: the scheduler's own process has the minute's other commands to start.
+Schedule::command('media:record-checksums')->dailyAt(MediaRecordChecksumsCommand::at((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
+
+// A whole copy of the site's media at every connected store beside its own (docs/architecture/media.md, "Copies"):
+// what was stored since the last time every five minutes, the whole of it once a night. Nothing on a site that keeps
+// its media on this server under the server's own names.
+Schedule::command('media:mirror')->everyFiveMinutes()->withoutOverlapping(30)->runInBackground();
+Schedule::command('media:mirror --whole --seconds=1500')->dailyAt('04:50')->withoutOverlapping(120)->runInBackground();
 
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
@@ -74,7 +89,7 @@ Schedule::command('ratings:rebuild-totals')->hourlyAt(10)->withoutOverlapping(60
 Schedule::command('posts:purge')->daily()->withoutOverlapping();
 
 // Author-deleted leaf comments (docs/architecture/comment-lifecycle.md):
-// enabled by default with the 30-day comment retention; structural,
+// enabled by default with the 21-day comment retention; structural,
 // parent-post, moderation and report holds are re-verified per comment
 // under lock. Bad config makes the run fail closed without purging.
 Schedule::command('comments:purge-deleted')->daily()->withoutOverlapping();
@@ -109,6 +124,10 @@ Schedule::command('translations:purge-reviews')->daily()->withoutOverlapping();
 // games.retention_days.email_captures (365) are deleted in small batches.
 // Attempts, answers and results are kept.
 Schedule::command('games:purge-expired')->daily()->withoutOverlapping();
+
+// Live games that stopped because a post they show left the site — hidden, deleted by its author, gone with an
+// account: the administrators are told of each once.
+Schedule::command('games:tell-of-stopped')->everyTenMinutes()->withoutOverlapping(10);
 
 // Votes that waited for an account (docs/architecture/guest-votes.md): a
 // guest's after the days Settings → Guest votes keeps them, an unconfirmed
@@ -175,6 +194,9 @@ Schedule::command('push:send')->everyMinute()->withoutOverlapping(5)->runInBackg
 // Each person's push for the day, queued while their evening slot is open
 // (docs/architecture/push.md, "The daily push"); push:send sends it at the hour.
 Schedule::command('push:plan')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
+// What the day brought each member, in one notice, in the evening of their own
+// time (docs/architecture/notifications.md, "The evening's summary").
+Schedule::command('notifications:tell-summaries')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
 // Web push's records past their keeping (docs/architecture/push.md, "Retention").
 Schedule::command('push:purge')->daily()->withoutOverlapping();
 
@@ -272,5 +294,7 @@ Schedule::command('studio:prune-sample-files')->hourly()->withoutOverlapping();
 // process so that a restore waiting for schedule:run waits for it too, and
 // the minute's other tasks start before it rather than behind it.
 Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
-    // The posts on the first page of Hot for Engagement, read from the scores just recounted.
-    ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));
+    // The posts on the first page of Hot for Engagement, read from the scores just recounted. After every recount,
+    // not only one that succeeded: the recount goes on past a post it cannot recalculate and then fails, so one post
+    // that always fails would otherwise stop every author hearing their post reached Hot.
+    ->after(fn () => Artisan::call('engagement:record-hot-posts'));

@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'reset' => 'Dein Passwort wurde zurückgesetzt.',
-    'sent' => 'Wir haben dir einen Link zum Zurücksetzen des Passworts geschickt.',
-    'throttled' => 'Bitte warte kurz, bevor du es erneut versuchst.',
-    'token' => 'Dieser Link zum Zurücksetzen des Passworts ist ungültig.',
-    'user' => 'Wir finden keinen Nutzer mit dieser E-Mail-Adresse.',
+    'reset' => 'Ihr Passwort wurde zurückgesetzt.',
+    'sent' => 'Wir haben Ihnen einen Link zum Zurücksetzen Ihres Passworts per E-Mail geschickt.',
+    'throttled' => 'Bitte warten Sie kurz, bevor Sie es erneut versuchen.',
+    'token' => 'Dieser Link zum Zurücksetzen des Passworts ist nicht mehr gültig.',
+    'user' => 'Wir finden kein Konto mit dieser E-Mail-Adresse.',
 ];

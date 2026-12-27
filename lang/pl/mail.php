@@ -6,27 +6,27 @@ return [
     'fallback_greeting' => 'Cześć!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Wszelkie prawa zastrzeżone.',
-    'action_fallback' => 'Jeśli masz problem z kliknięciem przycisku „:action”, skopiuj poniższy adres URL i wklej go w przeglądarce:',
+    'action_fallback' => 'Jeśli przycisk „:action” nie działa, skopiuj ten link do przeglądarki:',
 
     'verify' => [
         'subject' => 'Potwierdź swój adres e-mail',
         'line' => 'Potwierdź swój adres e-mail, aby dokończyć konfigurację konta.',
         'action' => 'Potwierdź adres e-mail',
-        'expires' => 'Konto niepotwierdzone w ciągu :days dni zostaje usunięte.',
+        'expires' => 'Konto niepotwierdzone w ciągu :days dni od rejestracji zostaje usunięte.',
         'ignore' => 'Jeśli to nie Ty zakładasz konto, nie musisz nic robić.',
     ],
 
     'reset' => [
         'subject' => 'Zresetuj hasło',
-        'line' => 'Otrzymujesz tę wiadomość, ponieważ otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.',
+        'line' => 'Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.',
         'action' => 'Zresetuj hasło',
         'expire' => 'Ten link do resetowania hasła wygaśnie za :count min.',
-        'ignore' => 'Jeśli prośba o zresetowanie hasła nie pochodzi od Ciebie, nie musisz nic robić.',
+        'ignore' => 'Jeśli to nie Ty, nie musisz nic robić.',
     ],
 
     'contact' => [
-        'subject' => 'Nowa wiadomość kontaktowa: :subject',
-        'heading' => 'Nowa wiadomość kontaktowa',
+        'subject' => 'Nowa wiadomość ze strony: :subject',
+        'heading' => 'Nowa wiadomość z formularza kontaktowego',
         'name' => 'Imię',
         'email' => 'E-mail',
         'message_subject' => 'Temat',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Twoja wygrana z :site jest gotowa',
-        'line' => 'Brawo: ukończyłeś :challenge. Oto Twoja wygrana:',
+        'line' => 'Brawo! Wyzwanie ukończone: :challenge. Oto Twoja wygrana:',
         'action' => 'Zobacz wygraną',
     ],
     'email_changed' => [
@@ -58,5 +58,11 @@ return [
             'line' => 'Od Twojego konta :site odłączono konto :provider. Nie można go już używać do logowania.',
             'not_you' => 'Jeśli to nie Ty, zaloguj się i sprawdź połączone konta oraz swoje hasło.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Ustaw hasło',
+        'line' => 'Otrzymaliśmy Twoją prośbę o ustawienie hasła do konta. Po jego ustawieniu możesz logować się także za pomocą adresu e-mail i hasła.',
+        'action' => 'Ustaw hasło',
+        'expire' => 'Ten link wygaśnie za :count min.',
     ],
 ];

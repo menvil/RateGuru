@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Tính năng theo dõi đã bị tắt.',
     'notifications' => [
         'followed_author_posted' => ':author đã đăng bài mới: :title',
-        'preference_label' => 'Thông báo cho tôi khi tác giả tôi theo dõi đăng bài mới',
-        'preference_description' => 'Nhận thông báo trong ứng dụng khi người bạn theo dõi đăng bài mới.',
     ],
 ];

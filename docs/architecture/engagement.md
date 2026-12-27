@@ -128,7 +128,7 @@ Analytics records, and the shape of every fact lives in that one class.
   | `account.profile_completed` | a profile saved with an avatar, a display name and a few words, once | `UpdateUserProfileAction` |
   | `account.returned` | a new visit after 14 days away or more, once a visit, filtered by the longest of 14, 30 and 60 days it reached, the days away as its value — a condition on "at least N days" reads the value | `TouchMemberVisitAction` |
   | `comment.kept` | a top-level comment visible 48 hours on — neither removed nor deleted then; one a moderator hid and restored counts, the moderator having had their say — on a post still published, dated when the 48 hours ran out | `engagement:record-kept-comments`, hourly, from where the last run stopped, a week back at most |
-  | `my_post.hot` | a post on the first page of Hot — a page of the published posts by hot score, before any viewer's languages or content mode — that has gathered as much as a feed's hit needs (`FeedQuery::gathered()`), the first time | `engagement:record-hot-posts`, run once the hourly recount of hot scores has finished |
+  | `my_post.hot` | a post on the first page of Hot — a page of the published posts by hot score, before any viewer's languages or content mode — that has gathered as much as a feed's hit needs (`FeedQuery::gathered()`), the first time | `engagement:record-hot-posts`, run once the hourly recount of hot scores has finished, even one that could not recount a post |
   | `my_post.in_game` | a member's post whose picture a published game version uses, once a post and game | `PublishGameVersionAction` |
   | `account.anniversary` | the member's own date is the date they signed up on, a year or more before — 29 February kept on 28 February in other years — once a year, the year as its value | `engagement:record-anniversaries`, daily at noon UTC: every member's own date contains that moment once |
 
@@ -603,7 +603,9 @@ A member's streak is the days in a row — their own days — on which they did 
   freezes since it was read, in the bell (`StreakAtRiskNotification`, written in the transaction that marks the day
   told, with the day), while members see Engagement. Once the member's midnight has passed it leaves the bell — each
   run first takes out the reminders whose day is over on their member's own day, whether reminders are on or not,
-  never one told for today: it said what is no longer so.
+  never one told for today: it said what is no longer so. It names what would keep the streak, by the rules as they
+  are that evening, as things to do (`engagement.journey.streak_do.*`): the row keeps which acts, and they are named
+  in the language the bell is read in.
 - **Brought in**: each day of the history (`engagement:backfill`) on which the member did something the rules count
   now — a comment or a post on the day it was sent, a day the site was only opened where opening it counts — is a
   streak day too, and a guest's counted days are counted for the account that claims them as its own actions are

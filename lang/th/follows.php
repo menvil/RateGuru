@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'ฟีเจอร์การติดตามถูกปิดใช้งาน',
     'notifications' => [
         'followed_author_posted' => ':author เผยแพร่โพสต์ใหม่: :title',
-        'preference_label' => 'แจ้งเตือนฉันเมื่อผู้เขียนที่ฉันติดตามเผยแพร่โพสต์ใหม่',
-        'preference_description' => 'รับการแจ้งเตือนในแอปเมื่อคนที่คุณติดตามเผยแพร่โพสต์ใหม่',
     ],
 ];

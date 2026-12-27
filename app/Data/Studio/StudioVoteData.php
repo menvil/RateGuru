@@ -12,7 +12,8 @@ use App\Models\StudioPlanVote;
  *
  * - on the post: `voteType` up or down;
  * - on a comment: `voteType` up or down, and the prepared comment's
- *   `discussionNodeId` — a comment saved before, so it has an id;
+ *   `discussionNodeId` — a comment saved before, so it has an id — or, for a
+ *   boost, the `commentId` of a comment already under its post; never both;
  * - for a rating option: `ratingOptionId`, and no direction. Its rating
  *   question is the option's own; a `ratingGroupId` given with it is only
  *   checked against it.
@@ -39,6 +40,7 @@ final readonly class StudioVoteData
         public ?int $ratingOptionId = null,
         public int|float $offsetSeconds = 0,
         public int|float $sortOrder = 0,
+        public ?int $commentId = null,
     ) {}
 
     /** A vote as it is saved, named by its id. */
@@ -54,6 +56,7 @@ final readonly class StudioVoteData
             ratingOptionId: $vote->rating_option_id,
             offsetSeconds: $vote->offset_seconds,
             sortOrder: $vote->sort_order,
+            commentId: $vote->comment_id,
         );
     }
 
@@ -73,6 +76,7 @@ final readonly class StudioVoteData
             ratingOptionId: $this->ratingOptionId,
             offsetSeconds: $this->offsetSeconds,
             sortOrder: $this->sortOrder,
+            commentId: $this->commentId,
         );
     }
 
@@ -87,7 +91,7 @@ final readonly class StudioVoteData
     /**
      * Keyed as the editor's fields and its validation are.
      *
-     * @return array{id: ?int, key: ?string, type: ?string, personaUserId: ?int, voteType: ?string, discussionNodeId: ?int, ratingGroupId: ?int, ratingOptionId: ?int, offsetSeconds: int|float, sortOrder: int|float}
+     * @return array{id: ?int, key: ?string, type: ?string, personaUserId: ?int, voteType: ?string, discussionNodeId: ?int, ratingGroupId: ?int, ratingOptionId: ?int, offsetSeconds: int|float, sortOrder: int|float, commentId: ?int}
      */
     public function toArray(): array
     {
@@ -102,6 +106,7 @@ final readonly class StudioVoteData
             'ratingOptionId' => $this->ratingOptionId,
             'offsetSeconds' => $this->offsetSeconds,
             'sortOrder' => $this->sortOrder,
+            'commentId' => $this->commentId,
         ];
     }
 }

@@ -220,13 +220,6 @@ it('draws a selected post once: in the detail column on a desktop, in the overla
 /** The overlay panel is out, as a JavaScript expression. */
 const OVERLAY_OPEN = 'document.querySelector(\'[data-testid="post-detail-overlay"]\').classList.contains(\'translate-x-0\')';
 
-/** Opens a post in the overlay panel at a laptop's size, from its card's keyboard. */
-function openPostInOverlay(mixed $page, Post $post): void
-{
-    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-link"]', 'Enter');
-    waitForPostDetailOverlayOpen($page);
-}
-
 it('answers Escape only while it is open, and with a dialog over it lets the dialog take it', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => true, 'show_share_buttons' => true]]);
     $post = Post::factory()->published()->create(['title' => 'A post with a share dialog']);
@@ -476,4 +469,33 @@ it('leaves the panel shut when the title is clicked to open the post in a new ta
     proveNothingHappensFor($page, 1, 'the panel opening behind the new tab');
 
     expect($page->script('document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null'))->toBeTrue();
+});
+
+it('takes each answer Livewire parsed out of its element once the page is drawn from it, so the browser can collect it', function () {
+    Post::factory()->published()->create([
+        'title' => 'Parsed Answer Post',
+        // With its variants, so the answers draw it with a srcset.
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::PORTRAIT_9X16)->id,
+    ]);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('Parsed Answer Post');
+
+    // Every answer drawn from here on: an <img> with a srcset parsed into one keeps the whole answer alive in Chrome
+    // for as long as it stays in the element Livewire parsed it into.
+    $page->script(<<<'JS'
+        (() => {
+            window.rgParsedAnswers = [];
+            window.Livewire.hook('morph', ({ toEl }) => window.rgParsedAnswers.push(toEl));
+        })()
+    JS);
+
+    $page->click('[data-testid="post-card"] [data-testid="post-card-link"]');
+    waitForScript($page, 'document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') !== null');
+
+    $page->click('[data-testid="post-detail-column"] [data-testid="post-detail-close"]');
+    waitForScript($page, 'document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null');
+
+    waitForScript($page, 'window.rgParsedAnswers.length > 0 && window.rgParsedAnswers.every((answer) => answer.parentNode === null)');
+    // The answers held what keeps them alive: the post's image with its srcset.
+    expect($page->script('window.rgParsedAnswers.some((answer) => answer.querySelector("img[srcset]") !== null)'))->toBeTrue();
 });

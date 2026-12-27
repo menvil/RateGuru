@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Contact\ScreenContactMessageAction;
 use App\Actions\Contact\SendContactMessageAction;
 use App\Exceptions\Contact\ContactMessageHasNoRecipientException;
 use App\Http\Requests\SubmitContactMessageRequest;
@@ -11,10 +12,13 @@ final class SubmitContactMessageController extends Controller
 {
     public function __invoke(
         SubmitContactMessageRequest $request,
+        ScreenContactMessageAction $screenContactMessage,
         SendContactMessageAction $sendContactMessage,
     ): RedirectResponse {
+        $screenContactMessage->handle($request->validated(), $request->ip());
+
         /** @var array{name: string, email: string, subject: string, message: string} $message */
-        $message = $request->validated();
+        $message = $request->safe(['name', 'email', 'subject', 'message']);
 
         try {
             $sendContactMessage->handle($message);

@@ -5,8 +5,8 @@ return [
         'page_title' => 'Page :page',
     ],
     'sfw_feed' => [
-        'title' => 'Sans contenu sensible',
-        'description' => 'Les publications de :site sans contenu sensible.',
+        'title' => 'Publications SFW',
+        'description' => 'Publications SFW sur :site : sans photos ni vidéos explicites.',
     ],
     'post' => [
         'description' => ':title — découvrez et notez cette publication sur :site.',

@@ -80,6 +80,7 @@ sudo infrastructure/scripts/prepare-host --verify --target staging-main
   → 5.x bootstrap-host                               5.2 → 5.3 → 5.4 → preflight
   → 7.2 install-target-prerequisites --scope target  .env, deploy key, rclone
   → 7.2 install-target-database                      PostgreSQL role/database
+  → install-live-updates                             the host's live-updates service
   → final prepare-host verification
 ```
 
@@ -108,8 +109,12 @@ Each step sits at the only point in the sequence where it can succeed:
 - **Target-scope material after**, because `shared/.env` and the deploy
   user's `authorized_keys` live inside directories and accounts slice 5.3
   creates.
-- **The database last**, because it needs PostgreSQL *and* the credentials
-  inside `shared/.env`.
+- **The database after that**, because it needs PostgreSQL *and* the
+  credentials inside `shared/.env`.
+- **The live-updates service last**: there is one for the host, but it knows
+  each site by keys derived from that site's `shared/.env`
+  ([`live-updates.md`](live-updates.md)). A recovery preparation leaves it out,
+  since a site works without it: run Prepare Host once the site is back.
 
 `prepare-host` owns ordering, per-slice status, fail-fast behaviour and the
 readiness aggregation — nothing else. Every child remains authoritative for

@@ -5,11 +5,11 @@ return [
         'page_title' => 'Faqja :page',
     ],
     'sfw_feed' => [
-        'title' => 'E sigurt për punë',
-        'description' => 'Postime në :site të sigurta për punë.',
+        'title' => 'Postime SFW',
+        'description' => 'Postime SFW në :site: pa foto ose video eksplicite.',
     ],
     'post' => [
-        'description' => ':title — shiko dhe vlerëso këtë postim në :site.',
+        'description' => ':title — shihni dhe vlerësoni këtë postim në :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
@@ -17,11 +17,11 @@ return [
     ],
     'pages' => [
         'about' => 'Çfarë është :site dhe si funksionon.',
-        'contact' => 'Si të kontaktosh ekipin e :site.',
+        'contact' => 'Si të kontaktoni ekipin e :site.',
         'cookies' => 'Cookie-t dhe hapësira e ruajtjes së shfletuesit që përdor :site.',
-        'copyright' => 'Si të raportosh përmbajtje në :site që shkel të drejtat e tua të autorit.',
+        'copyright' => 'Si të raportoni përmbajtje në :site që shkel të drejtat tuaja të autorit.',
         'guidelines' => 'Rregullat për postimin, votimin dhe komentimin në :site.',
-        'privacy' => 'Çfarë ruan :site për ty, pse dhe për sa kohë.',
+        'privacy' => 'Çfarë të dhënash ruan :site për ju, pse dhe për sa kohë.',
         'terms' => 'Kushtet e përdorimit të :site.',
     ],
 ];

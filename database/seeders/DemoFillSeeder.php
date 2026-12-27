@@ -414,6 +414,8 @@ class DemoFillSeeder extends Seeder
                     'deleted_at' => null,
                     'owner_user_id' => $userId,
                     'byte_size' => $mediaStorage->size($location),
+                    // Another file under the same path: media:record-checksums reads its fingerprint anew.
+                    'checksum_sha256' => null,
                     'updated_at' => now()->toDateTimeString(),
                 ]);
 

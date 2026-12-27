@@ -13,7 +13,5 @@ return [
     'feature_disabled' => '关注功能已停用。',
     'notifications' => [
         'followed_author_posted' => ':author 发布了新帖子：:title',
-        'preference_label' => '我关注的作者发布新帖子时通知我',
-        'preference_description' => '当您关注的人发布新帖子时，接收站内通知。',
     ],
 ];

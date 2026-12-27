@@ -20,6 +20,30 @@ final readonly class RegistrationFunnel
     /** @var list<string> the steps a person goes through one after another, the ways to start signing up left out */
     public const array MAIN_STEPS = ['landed', 'opened', 'register_form', 'started', 'signed_up', 'confirmed', 'activated'];
 
+    /** @var array<string, bool> the visits whose browsers a funnel counts, each flag of Analytics' row of a visit as it must be: the page ran, the browser new, no crawler's */
+    public const array LANDED = ['opened' => true, 'known' => false, 'crawler' => false];
+
+    /**
+     * What a person did that the steps are made of, on any visit of the period
+     * no crawler made: a column of Analytics' row of a visit compared with a
+     * constant, by name — read from the rows by RegistrationFunnelQuery, kept
+     * a set each in the cells by AnalyticsCellsQuery.
+     *
+     * @var array<string, array{0: string, 1: string, 2: bool|int}>
+     */
+    public const array DID = [
+        'auth_opened' => ['auth_opened', '=', true],
+        'register_form' => ['register_form', '=', true],
+        'signup_submitted' => ['signup_submitted', '=', true],
+        'social_started' => ['social_started', '=', true],
+        'signed_up' => ['signed_up', '=', true],
+        'account' => ['account', '=', true],
+        'activated' => ['activated', '=', true],
+        'post_viewed' => ['post_viewed', '=', true],
+        // A vote on any visit: a guest's waiting for an account counts as a member's does (docs/architecture/guest-votes.md).
+        'voted' => ['votes', '>', 0],
+    ];
+
     /**
      * @param  array<string, int>  $people  by step (STEPS)
      * @param  array<string, int>  $viewedPost  by main step (MAIN_STEPS)

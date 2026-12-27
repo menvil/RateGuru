@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'reset' => 'Fjalëkalimi yt u rivendos.',
-    'sent' => 'Të dërguam me email lidhjen për rivendosjen e fjalëkalimit.',
-    'throttled' => 'Prit pak para se të provosh sërish.',
-    'token' => 'Ky token për rivendosjen e fjalëkalimit është i pavlefshëm.',
-    'user' => 'Nuk gjejmë dot një përdorues me këtë adresë email-i.',
+    'reset' => 'Fjalëkalimi juaj u rivendos.',
+    'sent' => 'Ju dërguam me email një lidhje për rivendosjen e fjalëkalimit.',
+    'throttled' => 'Prisni pak para se të provoni sërish.',
+    'token' => 'Kjo lidhje për rivendosjen e fjalëkalimit nuk është më e vlefshme.',
+    'user' => 'Nuk gjejmë dot një llogari me këtë adresë email-i.',
 ];

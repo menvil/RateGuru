@@ -18,6 +18,10 @@ final readonly class StoredMedia
         public int $byteSize,
         public ?int $width,
         public ?int $height,
+        /** The SHA-256 of the stored file. */
+        public ?string $checksumSha256 = null,
+        /** The SHA-256 of the file as it was uploaded, which a normalized picture no longer is. */
+        public ?string $sourceSha256 = null,
     ) {}
 
     public function location(): MediaLocation

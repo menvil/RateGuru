@@ -1,7 +1,7 @@
 @php
     /*
-     * One publication plan (TBL-01): its title — a link to its editor — and
-     * id; its author, or that none is chosen yet, or that the account was
+     * One publication plan (TBL-01): its title — a link to its editor — its
+     * id and its kind, a new post or comments for a post; its author, or that none is chosen yet, or that the account was
      * deleted, never what it was called; its photo at thumbnail size; when it
      * is to be published, in words that promise nothing a draft does not do;
      * its state (STS-01); when it was last saved. A draft has Edit inline and
@@ -17,7 +17,7 @@
     <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell">
         <div class="rg-admin-table__stack">
             <a href="{{ $row['editUrl'] }}" @class(['rg-admin-table__name', 'rg-admin-table__name--link', 'rg-admin-table__ellipsis', 'rg-admin-studio-plans__untitled' => $row['untitled']])>{{ $row['title'] }}</a>
-            <span class="rg-admin-table__meta rg-admin-table__meta--small rg-admin-mono">#{{ $row['id'] }}@if ($row['boost']) · Comments for a published post @endif</span>
+            <span class="rg-admin-table__meta rg-admin-table__meta--small"><span class="rg-admin-mono">#{{ $row['id'] }}</span> <x-admin.ui.badge :tone="$row['boost'] ? 'info' : 'outline'" data-kind="{{ $row['boost'] ? 'boost' : 'publication' }}">{{ $row['kind'] }}</x-admin.ui.badge></span>
         </div>
     </div>
 

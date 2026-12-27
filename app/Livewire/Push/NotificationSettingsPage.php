@@ -29,12 +29,23 @@ use SensitiveParameter;
  * so the page shows that device's choices: the kinds it gets, a rest of
  * seven days, turning notifications off on it. A member's choices follow
  * them to every device they are signed in on.
+ *
+ * A page of its own for a guest. A member has it where they edit their
+ * profile, under what their bell tells them (NoticeChoices).
  */
 final class NotificationSettingsPage extends Component
 {
     /** This browser's subscription, once it has said which it is; never set by the browser itself. */
     #[Locked]
     public ?int $subscriptionId = null;
+
+    /** Whether this browser came with a subscription: once it is turned off, the page still has where to say so. */
+    #[Locked]
+    public bool $cameSubscribed = false;
+
+    /** Whether this is a member's profile's section, not the page. */
+    #[Locked]
+    public bool $onProfile = false;
 
     /**
      * The browser's subscription, as resources/js/push.js reads it from the browser.
@@ -50,6 +61,7 @@ final class NotificationSettingsPage extends Component
         $this->subscriptionId = $found?->id;
 
         if ($found !== null) {
+            $this->cameSubscribed = true;
             $browser = MeasurementChoice::isOff(request()) ? null : (new GameVisitorResolver(request()))->browserHash();
             app(MarkPushSubscriptionSeenAction::class)->handle($canonical, (string) $auth, $this->user(), app()->getLocale(), $browser, $standalone === true, $timezone);
             PushSessionSubscriptions::remember(request(), (int) $found->id);

@@ -206,7 +206,7 @@ it('says nothing of a new level in the bell once Engagement is switched off', fu
 
     Livewire::actingAs($this->member)->test(NotificationBell::class)
         ->assertDontSee('You reached level 4')
-        ->assertDontSeeHtml('data-testid="notification-unread-count"');
+        ->assertSet('unread', 0);
 });
 
 it('keeps My Guru Journey and the level setting to members', function () {
@@ -271,12 +271,12 @@ it('draws the bell again when another device claimed the moment as this page was
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(4));
     // This page's bell, drawn first, counts the notice unread.
-    $bell = Livewire::actingAs($this->member)->test(NotificationBell::class)->assertSeeHtml('data-testid="notification-unread-count"');
+    $bell = Livewire::actingAs($this->member)->test(NotificationBell::class)->assertSet('unread', 1);
     // Another device claims it before this page's moment is drawn.
     Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim');
     $moment = Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertSet('due', true);
 
     $moment->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
     // The bell, told, counts it read.
-    $bell->dispatch('engagement-notices-read')->assertDontSeeHtml('data-testid="notification-unread-count"');
+    $bell->dispatch('engagement-notices-read')->assertSet('unread', 0);
 });

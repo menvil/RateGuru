@@ -1,6 +1,6 @@
 <div data-testid="recently-deleted-page" class="mx-auto w-full max-w-[820px] min-w-0 px-4 py-6 sm:px-6">
     <h1 class="mb-2 text-xl font-bold text-rg-text">{{ __('ui.recently_deleted.title') }}</h1>
-    <p class="mb-6 text-sm text-rg-muted">{{ __('ui.recently_deleted.description', ['days' => $retentionDays]) }}</p>
+    <p class="mb-6 text-sm text-rg-muted">{{ trans_choice('ui.recently_deleted.description', $retentionDays, ['days' => $retentionDays]) }}</p>
 
     @if($restoredTitle !== null || $statusMessage)
         <div data-testid="recently-deleted-status" role="status" aria-live="polite" class="mb-4 rounded-lg border border-rg-border bg-rg-surface px-4 py-3 text-sm text-rg-text">

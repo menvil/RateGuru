@@ -10,7 +10,7 @@
             {{ __('auth.confirm_password.intro') }}
         </div>
 
-        <form method="POST" action="{{ route('password.confirm') }}">
+        <form method="POST" action="{{ route('password.confirm') }}" data-submit-once>
             @csrf
 
             <!-- Password -->
@@ -41,7 +41,7 @@
         @if ($providers !== [])
             <div class="space-y-3" data-testid="confirm-identity-providers">
                 @foreach ($providers as $provider)
-                    <form method="POST" action="{{ route('password.confirm.provider', ['provider' => $provider->value]) }}">
+                    <form method="POST" action="{{ route('password.confirm.provider', ['provider' => $provider->value]) }}" data-submit-once>
                         @csrf
 
                         <button
@@ -60,7 +60,7 @@
                 {{ __('auth.confirm_identity.no_method') }}
             </p>
 
-            <form method="POST" action="{{ route('password.set-link') }}" class="mt-4 space-y-3">
+            <form method="POST" action="{{ route('password.set-link') }}" class="mt-4 space-y-3" data-submit-once>
                 @csrf
 
                 <x-input-error :messages="$errors->passwordSetLink->get('email')" />
@@ -68,6 +68,8 @@
                 @if (session('status') === 'password-set-link-sent')
                     <p class="text-sm text-rg-good" data-testid="confirm-identity-set-password-sent">{{ __('profile.password.set_sent', ['email' => auth()->user()?->email]) }}</p>
                 @endif
+
+                <x-auth.link-wait :minutes="session('password-set-link-wait')" data-testid="confirm-identity-set-password-wait" />
 
                 <div class="flex justify-end">
                     <x-primary-button data-testid="confirm-identity-set-password">

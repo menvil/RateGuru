@@ -66,11 +66,12 @@ it('presents a post\'s picture from the variants it knows, passing over the rest
 
     $image = $presenter->responsive($post, $context);
 
-    expect($image->srcset)->not->toContain('3000')
+    // The unknown variants' own file names: the original's name is random and may hold any digits.
+    expect($image->srcset)->not->toContain('post_feed_3000')
         ->and($image->avifSrcset)->toBeNull()
-        ->and((string) $presenter->thumbnailUrl($post))->not->toContain('3000')
-        ->and((string) $presenter->shareUrl($post))->not->toContain('3000')
-        ->and((string) $presenter->openGraph($post)?->url)->not->toContain('3000');
+        ->and((string) $presenter->thumbnailUrl($post))->not->toContain('post_feed_3000')
+        ->and((string) $presenter->shareUrl($post))->not->toContain('post_feed_3000')
+        ->and((string) $presenter->openGraph($post)?->url)->not->toContain('post_feed_3000');
 })->with([PostImageContext::Feed, PostImageContext::Standalone, PostImageContext::Fullscreen]);
 
 it('presents an avatar and a medal from the squares it knows', function () {

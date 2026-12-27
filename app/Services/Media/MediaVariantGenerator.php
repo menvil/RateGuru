@@ -152,7 +152,8 @@ final class MediaVariantGenerator
     private function readMasterBytes(MediaAsset $asset): string
     {
         try {
-            $stream = $this->storage->readStream(new MediaLocation($asset->disk, $asset->path));
+            $master = new MediaLocation($asset->disk, $asset->path);
+            $stream = $this->storage->readStream($master);
 
             try {
                 $contents = stream_get_contents($stream);
@@ -160,7 +161,8 @@ final class MediaVariantGenerator
                 fclose($stream);
             }
 
-            if ($contents === false) {
+            // A read that breaks off ends like a whole one: variants would be made of a part of the picture.
+            if ($contents === false || strlen($contents) !== $this->storage->size($master)) {
                 throw MediaStorageException::couldNotReadStream($asset->disk, $asset->path);
             }
 

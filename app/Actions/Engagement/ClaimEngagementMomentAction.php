@@ -2,6 +2,7 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Notifications\TellUnreadNoticesAction;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
@@ -33,6 +34,8 @@ final class ClaimEngagementMomentAction
 
     /** How often a claim that met another's lock is tried again. */
     private const int ATTEMPTS = 3;
+
+    public function __construct(private readonly TellUnreadNoticesAction $bell) {}
 
     public function handle(User $member): EngagementMomentClaim
     {
@@ -112,5 +115,6 @@ final class ClaimEngagementMomentAction
     private function read(User $member, Collection $notices): void
     {
         $member->notifications()->whereKey($notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all())->update(['read_at' => now()]);
+        $this->bell->afterwards($member->id);
     }
 }

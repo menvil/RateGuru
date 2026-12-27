@@ -263,6 +263,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SCRIPTS_AFTER,
                 fn (): string => view('filament.livewire.removed-components')->render(),
             )
+            // Every page: the page behind a dialog or drawer is still, and scrolls again once the last has gone.
+            ->renderHook(
+                PanelsRenderHook::SCRIPTS_AFTER,
+                fn (): string => view('filament.alpine.scroll-lock')->render(),
+            )
             ->navigationGroups(AdminNavigationGroup::all())
             // Admin v2 is light only; a dark page inside a light shell, with
             // the theme switcher gone along with Filament's user menu, would

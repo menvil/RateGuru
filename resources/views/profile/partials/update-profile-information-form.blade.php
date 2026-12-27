@@ -9,7 +9,7 @@
         </p>
     </header>
 
-    <form id="send-verification" method="post" action="{{ route('verification.send') }}">
+    <form id="send-verification" method="post" action="{{ route('verification.send') }}" data-submit-once>
         @csrf
     </form>
 
@@ -42,7 +42,7 @@
                     <p class="mt-2 text-sm text-rg-text2">
                         {{ __('profile.information.email_unverified') }}
 
-                        <button form="send-verification" class="rounded-rgSm text-sm text-rg-accent underline hover:text-rg-text focus:outline-none focus:ring-2 focus:ring-rg-accent">
+                        <button form="send-verification" class="rounded-rgSm text-sm text-rg-accent underline hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
                             {{ __('profile.information.resend_verification') }}
                         </button>
                     </p>

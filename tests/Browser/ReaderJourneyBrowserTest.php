@@ -60,7 +60,7 @@ it('asks a guest to sign in to vote, and counts the vote once they have, on the 
     // The refused vote opens the login dialog by itself, over the header.
     $page = visit(route('feed'))
         ->click("@post-upvote-button-{$post->id}")
-        ->assertSeeIn('@post-card-vote-error', 'Sign in to vote.');
+        ->assertSeeIn('@post-card-vote-error', 'Log in to vote.');
 
     continueWithEmail($page, 'guest-voter@rateguru.test', 'password')
         ->type('@auth-modal-login-password', 'password');
@@ -76,7 +76,7 @@ it('asks a guest to sign in to vote, and counts the vote once they have, on the 
 });
 
 it('follows an author from their post, shows only them in the following feed, and tells the reader when they post again', function () {
-    $author = User::factory()->create(['username' => 'chef_ana']);
+    $author = User::factory()->create(['username' => 'chef_ana', 'display_name' => 'Chef Ana']);
     $followed = Post::factory()->published()->for($author)->create(['title' => 'Ana’s paella']);
     Post::factory()->published()->create(['title' => 'Somebody else’s soup']);
     $reader = User::factory()->create();
@@ -101,7 +101,7 @@ it('follows an author from their post, shows only them in the following feed, an
         ->assertSeeIn('@notification-unread-count', '1');
 
     openNotificationBell($page)
-        ->assertSeeIn('@notification-item', '@chef_ana posted Ana’s churros');
+        ->assertSeeIn('@notification-item', 'Chef Ana posted Ana’s churros');
 });
 
 it('keeps a post a reader saved on their saved page until they let it go', function () {

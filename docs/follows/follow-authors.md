@@ -84,7 +84,8 @@ Deduplication: checks existing notifications before sending to prevent duplicate
 
 Column: `users.notify_followed_author_posts` (boolean, default true)
 
-UI: profile settings page → Notifications section.
+UI: the notifications section of the profile's edit page, among the other choices of what the bell tells
+(`docs/architecture/notifications.md`, "Choices").
 
 ## Counts
 
@@ -99,7 +100,7 @@ No public followers/following list pages in Phase 52.
 Keys in `lang/{locale}/follows.php`:
 - `follow`, `following`, `unfollow`, `followers`, `following_count`
 - `login_required`, `cannot_follow_self`, `cannot_follow_author`, `feature_disabled`
-- `notifications.followed_author_posted`, `notifications.preference_label`, `notifications.preference_description`
+- `notifications.followed_author_posted`
 
 Locales: `en`, `ru`, `bg`.
 

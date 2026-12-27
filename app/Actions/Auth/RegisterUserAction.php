@@ -72,7 +72,7 @@ final class RegisterUserAction
             }
 
             throw ValidationException::withMessages([
-                'email' => __('validation.unique', ['attribute' => __('validation.attributes.email')]),
+                'email' => __('validation.custom.email.unique'),
             ]);
         }
 

@@ -322,7 +322,7 @@
                         </span>
                         <div>
                             <p class="text-sm font-semibold text-rg-text">{{ __('ui.upload.image_drop_text') }}</p>
-                            <p class="mt-1 text-xs text-rg-muted">{{ __('ui.upload.image_drop_hint') }}</p>
+                            <p class="mt-1 text-xs text-rg-muted" data-testid="upload-image-hint">{{ __('ui.upload.image_drop_hint', \App\Support\Media\UploadRefusals::imageLimits()) }}</p>
                             <p class="mt-1 text-xs text-rg-muted" data-testid="upload-video-hint">{{ __('ui.upload.media_drop_hint_video', ['seconds' => (int) config('uploads.videos.max_duration_seconds'), 'megabytes' => intdiv((int) config('uploads.videos.max_kilobytes'), 1024)]) }}</p>
                         </div>
                         <span class="mt-1 inline-flex h-9 items-center rounded-rgControl border border-rg-border2 bg-rg-card px-4 text-[13px] font-semibold text-rg-text">

@@ -552,7 +552,9 @@ string or a float is rejected) of at least 1. `backup.minimum_retained_backups`
 is required on every target and must be a strict JSON integer of at least
 **2**: age-based backup retention must never be able to reduce the backup
 count below this minimum, so a registry that even permits fewer than two
-retained backups is invalid.
+retained backups is invalid. `backup.offsite_monthly_months` may be left out: an
+integer of at least 1, for how many months back the first offsite backup of each
+is kept — see [`backups.md`](backups.md).
 
 Beyond per-field rules, validation rejects collisions across targets on every
 value where sharing would be actively unsafe:
@@ -566,8 +568,13 @@ value where sharing would be actively unsafe:
 - `supervisor.program`, `supervisor.queue`;
 - `scheduler.name`;
 - `nginx.site_name`, `nginx.internal_hostname`;
-- `public_hostnames`, compared element-wise across all targets rather than
-  whole-array, so a single overlapping hostname is caught.
+- `public_hostnames`, `media_hostname` and `static_hostname` together, compared
+  element-wise across all targets rather than whole-array, so a single overlapping hostname
+  is caught.
+
+`media_hostname` and `static_hostname` are the two properties a target may leave
+out: the host names its pictures and video, and its built scripts, styles and
+fonts, are served from ([`file-hosts.md`](file-hosts.md)).
 
 Two targets sharing a socket or a queue name would silently cross-serve traffic
 and jobs; sharing an incoming directory would let one target's artifact be
@@ -1273,15 +1280,17 @@ only required to be present and non-empty.
 ### Retention: side-effect-free dry-run, locked and re-listed apply
 
 `offsite-retention`'s dry-run (the default, no `--apply`) is genuinely
-side-effect free: no lock is acquired, and `rclone purge` is never invoked in
+side-effect free: no lock is acquired, and `rclone delete` is never invoked in
 any form, not even with rclone's own `--dry-run` flag. Candidates are computed
 purely from a read-only `rclone lsf` listing.
 
 `--apply` lists remote backups twice: an unlocked preview pass (purely for
-operator visibility, never used to decide what gets purged), then the lock is
+operator visibility, never used to decide what gets deleted), then the lock is
 acquired and the listing and candidate computation both run again, fresh —
 protecting against a backup uploaded concurrently between the two passes.
-`rclone purge` only ever acts on the second, locked computation. The newest
+`rclone delete` only ever acts on the second, locked computation. It hides the
+files at Backblaze, whose lifecycle rule destroys them a week later
+([`backups.md`](backups.md), "What the server cannot destroy"). The newest
 `minimum_retained_backups` backups are always protected, regardless of age
 (`KEEP minimum`); backups beyond the minimum are protected while inside the
 resolved retention window (`KEEP recent`); only backups past the cutoff *and*

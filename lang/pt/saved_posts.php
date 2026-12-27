@@ -12,4 +12,5 @@ return [
     'login_required' => 'Entre para salvar publicações.',
     'feature_disabled' => 'O recurso de publicações salvas está desativado.',
     'post_unavailable' => 'Esta publicação está indisponível.',
+    'no_connection' => 'Sem conexão. Tente novamente.',
 ];

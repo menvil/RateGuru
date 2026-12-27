@@ -38,7 +38,7 @@ final class PostApprovedNotification extends Notification
             'post_id' => $this->post->id,
             'post_title' => $this->post->title,
             'actor_id' => $this->actor->id,
-            'actor_name' => $this->actor->name,
+            'actor_name' => $this->actor->resolved_display_name,
             'actor_username' => $this->actor->username,
             'message_key' => 'ui.notifications.messages.post_approved',
             'message_params' => [],

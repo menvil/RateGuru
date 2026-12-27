@@ -28,12 +28,22 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    click — anything but a game or one of the site's own pages, such as a
    password page.
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
-   as New. With the source's API connected, its name, targeting, bid and budget
-   are read from the network within a few hours; choose its stage (Testing,
-   Optimising or Scaling) to take it out of New. Without an API, type them in
-   its panel too.
-6. Connect the source's API (PopAds key, or ExoClick API token) in its editor.
-   A day's spend closes once the network's figures came whole.
+   as New. With the source's API connected, what the network says of a campaign
+   is read within minutes and shown in its panel as the network gave it, never
+   to be typed over ("What each network gives" lists it). The panel takes
+   the rest — all of it without an API — and says which is which: "Name, format
+   and countries from the ExoClick API · synced 17 Nov 12:00; devices typed in
+   here". A field the network gives but wasn't asked for yet says **Not read
+   yet**. Then choose the campaign's stage (Testing, Optimising or Scaling) to
+   take it out of New.
+6. Connect the source's API in its editor → Blocking: a field for each thing
+   its network asks for, with where to find it. None of them is shown again. A
+   day's spend closes once the network's figures came whole. Some networks' keys
+   work for so long and no longer: from 30 days before its last day the
+   editor says "This key stops working by 25 Nov 2027", and the Sources list
+   says it beside the API's state. Make a new token in the network and enter it
+   with **Reconnect**; the old one can't be extended. The day is counted from
+   when you typed the token in, so one made earlier stops earlier.
 7. Value → What a new user is worth: price the outcomes once for the whole
    site — a confirmed account, its two bonuses, and a sign-in to an account the
    visitor already had (not a new user; $0 until you set it). A game's Value
@@ -58,7 +68,9 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    refuses every click ID it did not issue, so its test always comes back
    rejected — with `X-PopAds-EC: InvalidEnvironmentException…`, even with a
    wrong aid: check a PopAds rule with a real click's postback in Logs →
-   Postbacks. Send a network one event per click on each of its goals: two
+   Postbacks. Adnium's and AdZumo's postback address carries the API key itself,
+   the one that opens the whole account: whoever can open the source's editor
+   can read it there. Send a network one event per click on each of its goals: two
    rules on one goal are counted as two conversions and their worth added up,
    and the editor says so.
    For a network that learns from conversions, choose the step its campaigns
@@ -82,7 +94,11 @@ one 200 is refused, those already through are unticked and the rest stay
 ticked to try again. With
 the source's API connected the block is queued and reaches the network within a minute;
 without it the block is only marked here, and the IDs go into the network's
-blacklist by hand. **Unblock** works the same way: a block marked here goes at
+blacklist by hand. Beside the button the page says which it will be, before you
+press it: "3 go to PopAds through its API · 2 are only marked here: block them in
+the JuicyAds panel". Those only marked stay ticked, so **Copy IDs** gives them to
+you; **Clear** unticks them. Sources and Add source say of each network whether it blocks
+through its API, by hand only, or once an hour. **Unblock** works the same way: a block marked here goes at
 once; one on the network's list — or that may be, its block having failed
 only because the network was slow or down — shows **Unblocking…** until the
 network has taken it off, within a minute — off every campaign whose list
@@ -105,6 +121,10 @@ read of the lists, once a read. Never one that refused a block, or had it
 taken off in the network's panel: that stays as it is until you press
 **Push again**. The badge in Sites & zones says where it stands:
 
+- **Marked · block by hand** — marked here and nowhere else: no network was told.
+  Tick it, **Copy IDs**, and block it in the network's own panel; RateGuru can't
+  see whether you did. **Marked · still sending** means its clicks still come an
+  hour later;
 - **Blocked** — on every campaign's list (**Blocked · still sending** while
   clicks still come through a campaign that holds it);
 - **Partly blocked · 2 of 3 campaigns** — on some lists, not all: its tip
@@ -117,7 +137,7 @@ taken off in the network's panel: that stays as it is until you press
   off them in the network's own panel. RateGuru never puts it back by itself,
   nor sends it to a new campaign: **Push again** puts it back, **Unblock**
   lets it go;
-- **Blocked on PopAds** (or ExoClick) — blocked in the network's own panel,
+- **Blocked on PopAds** (or another network) — blocked in the network's own panel,
   not by RateGuru, its tip saying on how many campaigns' lists (below);
   **Blocked on PopAds · unblock failed** when you unblocked it and a campaign
   refused to take it off.
@@ -129,8 +149,8 @@ blocked in the network's panel, pushed again becomes RateGuru's own block,
 sent through the API.
 
 **Sites and zones blocked in the network's panel.** Every six hours the sync
-reads each campaign's block list — PopAds' website exclusion lists, ExoClick's
-blocked zones — and changes nothing there. A site or zone on a list that
+reads each campaign's block list — the sites, and on some networks the zones,
+blocked there — and changes nothing. A site or zone on a list that
 RateGuru didn't block shows as **Blocked on PopAds**, "Blocked in the PopAds
 panel, not by RateGuru", with how many campaigns' lists hold it: it is counted
 under Blocked, Worth blocking and the block rule leave it alone, and Logs →
@@ -147,6 +167,381 @@ block of RateGuru's own taken off a list in the panel shows **Partly
 blocked**, or **Taken off on the network** once it is off them all. Logs →
 Blocks says **Taken off in the panel** for what is off every list it was on,
 and **Taken off some lists in the panel** for what is still on others.
+
+**What each network gives.** A network with an API gives what its row says; the
+rest of a campaign you type in. Every one but PopAds is still **Unverified**: it
+reads, and blocks when you ask, but the block rule doesn't use it until its
+spend has matched the network's own panel.
+
+| Network | Spend by | Of a campaign | Blocks |
+|---|---|---|---|
+| PopAds | site | name, format, countries, bid, budget | sites |
+| ExoClick | site and zone | name, format, countries | sites, zones |
+| TrafficFactory | zone | name, format, countries | zones |
+| Adnium, AdZumo | site | nothing | sites |
+| PopCash | site | name, format, countries, bid, budget | sites |
+| TrafficStars | zone | name, format, countries, bid, budget | sites, zones |
+| Kadam | site | name, format, countries, bid, budget | sites |
+| TrafficJunky | campaign | name, format, countries, devices, budget | nothing |
+| JuicyAds | site | name, format, countries | nothing |
+| TrafficHaus | campaign | nothing | nothing |
+| Adsterra | zone | name, format, countries, bid, budget | zones |
+| Mondiad | site | name, format, countries, bid, budget | sites, zones |
+| ReachEffect | site and zone | name, format, countries, devices, bid, budget | sites, zones |
+| AdOperator | site | name, format, countries, bid, budget | sites |
+| Clickadu | zone | name, format, countries, bid, budget | zones |
+| HilltopAds | zone | name | zones |
+| Push.House | site | name, format, countries | sites |
+| Youtarget | zone | name, format, countries, bid, budget | zones |
+| AdMaven | site and zone | name, format, countries, bid, budget | sites, zones |
+| Adexium | site | name, format, countries, bid, budget | sites |
+| EvaDav | site and zone | name, format, countries, budget | zones |
+| RichAds | site | name, format, countries, devices, bid, budget | sites |
+| BidVertiser | campaign | name, format, devices, bid, budget | sites, once an hour |
+| TrafficShop | zone | name, format, countries, bid | sites |
+| EroAdvertising | zone | name, format | zones |
+| MyBid | site | name, format, countries, bid, budget | sites |
+| RollerAds | zone | name, format, countries, devices, bid, budget | sites, zones |
+| Galaksion | zone | name, format, countries, devices, bid, budget | zones |
+| PropellerAds | zone | name, countries, bid, budget | zones |
+| Adcash | zone | name, format, countries | zones |
+| ClickAdilla, Onclicka | site | name, format, bid, budget | zones, once you allow it |
+| TwinRed | site | name, format, bid, budget | nothing |
+| AdsCompass | site | name, format, countries, devices, bid, budget | sites |
+| Clickaine | site | name, format, countries, bid, budget | sites |
+| Yeesshh | site and zone | name, budget | sites, zones |
+| EZmob | site and zone | name, budget | sites, zones |
+| TrafficHunt | site | name, format, countries, bid, budget | sites |
+
+A campaign that lists what to allow rather than what to block is left as it is
+everywhere but at ClickAdilla and Onclicka, whose API doesn't tell the two apart.
+What else to know of each:
+
+- **ExoClick, TrafficFactory** — a token works for a year. ExoClick blocks a
+  site by its domain, which the preset's link passes (`{src_hostname}`). A
+  source made before that passes `{site_id}`, a number ExoClick can't block: its
+  zones are blocked as ever, a site's block comes back **Not blocked on the
+  network**. To block its sites too, change the site's token in the source's
+  editor to `{src_hostname}` and paste the new link into its campaigns. A
+  campaign that takes every zone and keeps some with a price of their own is
+  left alone.
+- **Adnium, AdZumo** — sites are blocked one call for each site on each
+  campaign, so a long selection takes minutes. They say a site is excluded only
+  beside its traffic of the last 30 days: one excluded in their panel shows here
+  if it sent something in those days, and a block stays **Blocked** once its
+  traffic has stopped. Their white and black lists can't be read through the
+  API: a site on such a list doesn't show here.
+- **AdZumo** answers only the addresses it was told of: before you connect, add
+  the server's IP address — the IPv4 and, if the server has one, the IPv6 — to
+  the whitelist beside the key (AdZumo → your profile → API Settings), or it
+  refuses the key and every postback; do it again when the site moves to another
+  server.
+- **PopCash** — sites are blocked on each campaign's own list. The blacklist for
+  the whole account stays yours to keep in its panel: RateGuru neither reads it
+  nor changes it, so a site you put there doesn't show as blocked here.
+- **TrafficStars** — its ad spots count as zones here. It blocks on RON campaigns
+  alone: a campaign with a whitelist of sites or spots, or one on Prime or
+  members area traffic, is left as it is. A campaign paid by the action has no
+  bid to show. Spend and paid impressions come by ad spot, so a site's row shows
+  no paid impressions. Its rules list "free site promotion" as a reason to
+  reject a campaign: ask its manager before you pay in.
+- **Kadam** — a block takes 10–15 minutes to work there, so a few clicks may
+  still come. A campaign's bid shows only while it is one for every country.
+- **TrafficJunky** — a campaign lists the sources it buys, so take a bad one out
+  of that list in its panel. A day is shared out among the campaign's clicks by
+  the bid each one carries, or evenly when one carries none: what a site or a
+  spot cost here is an estimate. Give spots you want to compare to the cent a
+  campaign each.
+- **JuicyAds** — popunder campaigns only; block a bad site by its ID in its
+  panel. Keep banners and native ads in a source of their own with the API
+  unconnected and Spend → **The price in each click**: in the popunders' source
+  their clicks would cost nothing. A banner campaign bought by the thousand
+  impressions passes the price of one impression, so type its spend in.
+- **TrafficHaus** — it publishes neither the tokens of its links nor its postback
+  address, so ask your account manager; without a campaign token end each
+  campaign's own link with `&campaign=` and its ID, or its spend is never read.
+  A day is shared out evenly among the campaign's clicks: every site of a
+  campaign shows the same cost per click, whatever it really cost. Its API
+  doesn't document its answers. If Connect says that the network answered in a
+  way RateGuru doesn't understand, the key is fine and the reading isn't: tell
+  the developers, and count the spend by a rate or type it in meanwhile. Its
+  rules hold a site to the US law on records of performers' ages (2257): ask what
+  that means for members' photos before you pay in.
+- **Adsterra** — its placements count as zones here. A new token stops the one
+  any other tool uses. A placement blocked through the API works without showing
+  in Adsterra's own panel, by its own words, and a help page of 2023 says a
+  campaign goes back to moderation when its blacklist is changed there: after the
+  first block, look at the campaign's state in the panel. A campaign's bid shows
+  only while it is one for every country. Its rules refuse adult content: have
+  its manager's yes in writing before you pay in.
+- **Mondiad** — its Zone ID is a website, a site here, and its SubID an ad zone
+  of one, a zone here. What a campaign blocks through an audience made in the
+  panel doesn't show here. After the first block through the API, look at the
+  campaign's state in the panel: it should run on as it did. A campaign shown
+  everywhere but in a few countries has none to show. Paid impressions come by
+  site, so a zone's row shows none.
+- **ReachEffect** — its sources are sites here. It keeps what a campaign blocks
+  in lists under Filters: RateGuru makes one for each campaign it blocks on,
+  "RateGuru campaign 445071 …", and changes no list that other campaigns share —
+  a source on a shared list stays **Blocked · unblock failed** until you take it
+  off there. Which time zone the network's days are in isn't published: RateGuru
+  expects Amsterdam's, and refuses to connect, saying the network answered in a
+  way it doesn't understand, if the network says another. A campaign's bid shows
+  only while all its ads bid alike.
+- **AdOperator** — its subids are sites here. Its help says an account that has
+  spent less than $3,000 there has limited access to the API, without saying to
+  what. If the campaigns or their lists are closed to it, the spend is still
+  read, the editor says "The network refused the change", the campaigns' fields
+  stay **Not read yet**, and sites are blocked by hand in AdOperator's panel. Its
+  rules refuse explicit content: have its manager's yes in writing too.
+- **Clickadu** — it limits its calls, so it is asked once an hour: a new campaign
+  is named and its spend comes within the hour. Its Dashboard shows the same days
+  once you choose UTC there in place of EST. Zones are blocked on every format but
+  banners, and not while a campaign is on its test run: press **Push again** once
+  it is over. A source made from the preset before counts a click's cost per
+  thousand; Clickadu passes the price of one impression, so set its cost unit to
+  a click.
+- **HilltopAds** — it takes up to an hour to act on a block: clicks of a blocked
+  zone may come until then. For the same reason a zone you let back in in its own
+  panel stays **Blocked** here until you unblock it here too. On a campaign paid by the action take
+  `&price={value}` out of the postback address, or it is billed by the value
+  sent. An adults-only site goes through its non-mainstream channels.
+- **Push.House** — it blocks through an **audience**: make one with a black list
+  in its panel (Audiences) and choose it in every campaign before you block
+  anything from here; a campaign without one says so on its block. Campaigns that
+  share an audience share its sites, so give each its own unless you mean to. The
+  black list of the whole account, on its profile page, doesn't show here. Its
+  reports count days in UTC+3 unless you choose UTC. Its pages say two things
+  about adult sites: ask before you pay in.
+- **Youtarget** — RateGuru keeps a list of its own for each campaign in Youtarget
+  → Filters, "Campaign 555: blocked by RateGuru", and adds to no list of yours.
+  Unblocking a zone you put on a list there takes it off that list, for every
+  campaign linked to it; the last zone of a list unlinks it from this campaign
+  alone. Its reports count days in UTC+3 unless you choose UTC. A
+  token stops working when the account's password is changed: make a new one and
+  enter it with **Reconnect**. Make every campaign in the Adult category, which
+  can't be changed later: for adult pages in any other, Youtarget blocks the
+  account and keeps its balance.
+- **AdMaven** — a source is a site here and a sub-source a zone: blocking the
+  source takes all of its sub-sources. The Global Blocked list of the account
+  stays yours to keep in its panel, and a source on it doesn't show as blocked
+  here. Its terms ban "sexually explicit" content while its help recommends adult
+  offers: get its manager's word on the site before you pay in.
+- **Adexium** — its account manager has to turn API access on before you can make
+  a key, and has to be told the server's IP address, the IPv4 and, if the server
+  has one, the IPv6; do that again when the site moves to another server. Give
+  the key all three rights it names — without `campaigns:write` every block comes
+  back refused — and no expiry. A site here is a site together with its
+  placement, "EQL839159017": to block the whole site, put its first six
+  characters on the campaign's list in Adexium's panel. A Telegram bot campaign
+  has no such list. Its terms prohibit pornographic materials while its help
+  allows adult ones on adult placements: get its manager's word before you pay in.
+- **EvaDav** — its manager gives the API key. What it calls a zone is a site here,
+  and what it calls a source is a zone: choose zones as the level to block. It
+  keeps blocked sources in audiences, which campaigns name as black lists. With
+  a campaign's first block RateGuru makes an audience for it, named with the
+  site's name and the campaign's number, and adds it to the ones the campaign
+  names already: leave it there, and attach it to no other campaign, which would
+  block all it holds. **Unblock** takes a source off every audience the
+  campaign blocks by, one shared with other campaigns included. Its rules
+  prohibit any material with nudity: get the manager's word on the site in
+  writing before you pay in.
+- **RichAds** — its manager or support sets the API up. A campaign with a target CPA
+  has its sites chosen by RichAds, which refuses any block there: block on
+  campaigns with a bid of your own. A popunder's click carries no price, so its
+  spend is known only with the API connected. Its terms forbid pornographic
+  material, and its rules ask an adult product for age verification: get the
+  manager's word before you pay in.
+- **BidVertiser** — it gives one report an hour, so today's spend is read every
+  other hour, and every third while the days before you connected are caught up.
+  A day is shared out among the campaign's clicks by the bid each one carries;
+  a source you gave a bid of its own in its panel cost another price than it
+  shows here. It takes one call an hour about each campaign's blacklist, so
+  RateGuru reads the list and sends it back changed an hour later: a block or an
+  unblock is there within about two hours, **Blocking…** until then, its tip
+  saying by when at the latest; several made meanwhile go together. What is put on
+  that list in BidVertiser's panel in those two hours can be lost, by you or by
+  its Auto Optimization: while a block waits, block here instead, and let either
+  RateGuru or Auto Optimization blacklist, not both. Check it on a small campaign
+  first (below). Explicit pages may be
+  advertised only by its adult popunder and direct campaigns; elsewhere they
+  can cost you a fine.
+- **TrafficShop** — it counts a site by a number and blocks it by its domain, so
+  the link passes both: the domain is the site here, the number its zone. It
+  blocks through black lists you make in its panel and attach to a campaign;
+  RateGuru adds to a list and can't attach one. Make one list, attach it to every
+  campaign you buy, and a block reaches them all; a campaign without a list says
+  so under the block. A list shared by several campaigns changes for each of
+  them. It doesn't say where its API key is made: ask your account manager.
+- **EroAdvertising** — choose US dollars when you sign up: an account in euros
+  can't be connected. Its account manager gives the API hash. The first Connect is
+  refused, and EroAdvertising emails you how to allow the server's address: do
+  that and connect again, and once more when the site moves to another server. It
+  takes 100 calls an hour, so today's spend is read every other hour, and block
+  what you block in one go: a block for twenty campaigns is a fifth of them. Its
+  ad spaces count as zones here and are blocked by a filter RateGuru makes for
+  each campaign, named after the site; your own filters stay as they are, unless
+  you unblock here a space that one of them blocks for the campaign. A CPM
+  campaign lists the ad spaces it buys: take a bad one out there.
+- **MyBid** — its sources are the sites here. Give the API key the longest life
+  when you make it, **6 months**: the site counts its last day by that, and with
+  a shorter one MyBid refuses the key before you are warned; make a new one and
+  **Reconnect** in time. A campaign with a white list is left as it is. The bid
+  of a banner, native or video campaign is typed in, since MyBid doesn't say if
+  it is for a click or a thousand impressions.
+- **RollerAds** — it refuses adult sites, and its terms let it keep the balance
+  after a breach: for a site without them only. Its account manager gives the
+  token; the panel doesn't. Its feeds are sites here. Spend and paid impressions
+  come by zone, so a feed's row shows no paid impressions. After the first block
+  through the API, look at the campaign's state in the panel: it should run on as
+  it did. Should a site or zone you unblock stay **Blocked · unblock failed**,
+  take it off in the panel.
+- **Galaksion** — it refuses adult sites: for a site without them only. Use an API
+  key made in your account, not the token a login gives, which ends the next
+  time anyone signs in. Its days are taken for UTC ones, which it writes nowhere:
+  compare a day's spend with its panel before you trust it, and tell the
+  developers if the panel's day starts at another hour. After the first block
+  through the API, look at the campaign in the panel: its targeting should be as
+  it was. A campaign's bid shows only while it is one for every country.
+- **PropellerAds** — it refuses adult sites and any nudity: for a site without
+  them only. Its blog says the API is open to accounts that have spent or paid in
+  $1,000 or more: if your profile there makes no token, ask its support. Its
+  panel shows days in EST; choose UTC there to compare a day with this page. A
+  zone blocked takes its subzones with it, and a subzone blocked in its panel
+  doesn't show here. A campaign's bid shows only while it is one for every
+  country.
+- **Adcash** — for a site without adult content only: it is closing its adult
+  traffic, and moves its adult publishers to another platform. Choose US dollars
+  as you open the account: one in euros is refused. It asks for two tokens, the
+  Reporting API's and the Client API's, both switched on under API Tokens. Its
+  days are Paris ones. The link passes the zone's number alone (`[mzone]`): with
+  `[zone]` in its place no spend would find its clicks. Blocked zones go into a
+  zone list Adcash makes by itself, "Client API…": leave it to RateGuru. A zone
+  excluded in one country alone doesn't show as blocked here.
+- **ClickAdilla, Onclicka** — two brands of one platform, each with an account,
+  an API token and a postback token of its own. A read-only API token is enough to
+  read; to block, give it full access. Spots, zones here, are blocked through the
+  API once you allow it: the source's editor → Blocking, beside the API, **Let
+  RateGuru replace ClickAdilla's block lists**. Its API shows no campaign's list,
+  so each block and unblock sends the campaign a whole new one: the zones blocked
+  or marked here, and nothing else. A spot you blocked in its panel alone comes off
+  the list, so mark it here first, while the switch is off: select it in Sites &
+  zones, **Block**; what is marked goes along with the first block that is sent. A
+  list of spots to allow becomes one to block: while a campaign of the source has
+  one, leave the switch off. RateGuru never sees what you change there later, and the next block
+  undoes it. The switch is off until you turn it on, and off again once you
+  disconnect the API or connect another account; a new token of the same account
+  keeps it. Check it on a small campaign first (below). Sites are blocked
+  by hand: Statistics → Sites, choose the campaign, tick the
+  sites, **Add to black list**; spots too while the switch is off, under Spots. That
+  Onclicka's API works as ClickAdilla's does is likely, not certain: if Connect
+  says the network answered in a way RateGuru doesn't understand, tell the
+  developers. ClickAdilla lets only visitors confirmed as adults see explicit
+  content; Onclicka calls its traffic mainstream on one page and sells an adult
+  network's sites on another. Get the manager's word on the site before you pay
+  in.
+- **TwinRed** — to connect it takes the client ID and secret of an API key and the
+  number of your advertiser account. Its secret is shown once. Make a tracker for
+  each postback, under Manage Trackers, and enter its number as the postback's
+  goal ID. A click carries no price: a day is shared out evenly among the clicks
+  of a site, and without the API you type the spend in. Block a bad site in the
+  panel, a campaign's or the account's Traffic Sources. It may ask for the US
+  records of performers' ages (2257): ask what that means for members' photos
+  before you pay in.
+- **AdsCompass** — its sources are sites here. With a campaign's first block
+  RateGuru makes a smart optimization list for it, named with the site's name
+  and the campaign's number, and gives it to the campaign beside the lists it
+  has: leave it there, and give it to no other campaign, which would block all
+  it holds. That changes the campaign, once, and may send its creatives back to
+  moderation: look at their state in the panel after a campaign's first block;
+  later blocks change the list alone. To spare a campaign that, make the list in
+  the panel before you start it: a smart one, named exactly so — "tits.guru:
+  blocked in campaign 12345", with your site's name and the campaign's number —
+  and cleared after 0 days, and choose it in the campaign as one to exclude. A
+  campaign whose lists are switched off has them taken off with that first
+  block, or it would start to block all they hold. It changes no other list,
+  since other campaigns may have the same: a source on one of yours stays
+  **Blocked · unblock failed** until you take it off there. A campaign whose
+  lists are to allow is left as it is. Its days are taken for UTC ones, as its
+  panel counts them: compare the first closed day with it. Take the postback
+  address from the Tracker page of its panel, which shows it ready to copy. It
+  takes adult offers with limits on how explicit they are, and its terms let it
+  refuse pornography: get its manager's word before you pay in.
+- **Clickaine** — its sources, the hosts an ad was shown on, are sites here, by
+  number. It keeps what a campaign blocks in lists under Filters. RateGuru adds
+  to one that this campaign alone uses, or makes one, "RateGuru campaign 555 …",
+  and changes no filter that other campaigns use: a source on such a one stays
+  **Blocked · unblock failed** until you take it off there. After the first
+  block through the API, look at the campaign's state in the panel: it should
+  run on as it did. A click carries no price, since Clickaine doesn't say what
+  its own is the price of: spend is known only with the API connected. The bid
+  of a campaign on SmartBid isn't shown. It wants an identity check before the
+  first deposit.
+- **Yeesshh** — connect it with a token made under Settings → API Tokens, never
+  with the password. A site here is a publisher's feed and a zone one SubID of
+  it, written as its blocklist has it, `1011.abc`: choose zones as the level to
+  block, since a feed blocked takes all of its SubIDs. A line you put there
+  without a feed, `.abc`, or a SubID switched off in one offer of a campaign,
+  doesn't show here. Its days are Pacific ones. Conversions count only on a
+  campaign with a goal, made in its panel. Its agreement forbids "certain
+  sexually oriented materials" without saying which: get its manager's word on
+  the site in writing before you pay in.
+- **EZmob** — the same software as Yeesshh's: its token, its feeds and SubIDs,
+  what doesn't show here of its lists, and its days are as above. Its account
+  manager or support opens the API on request. Keep banners and video in a
+  source of their own with the API unconnected: its report doesn't hold them,
+  and their clicks would cost nothing. Its terms let it refuse "pornography,
+  adult or mature content", while it sells adult campaigns: get its manager's
+  word on the site in writing before you pay in.
+- **TrafficHunt** — before you connect it, have its account manager put the
+  server's IP address, the IPv4 and, if the server has one, the IPv6, on its
+  whitelist: until then Connect fails, as if the password were wrong or the API
+  down. Do that again when the site moves to another server. It has no API key,
+  so it takes the account's own login and password. RateGuru keeps the
+  password's MD5 alone, encrypted. That opens the whole account, its money
+  included, as the password does, and a short password can be worked out from
+  it: give the account a long one used nowhere else, and after changing it enter
+  the new one with **Reconnect**. The preset's link names the campaign with
+  `[camp_id]`, which TrafficHunt's site documents and its panel's list of tokens
+  leaves out. After the first clicks, paste one into Campaigns → Check a link:
+  only if it shows no campaign, type each campaign's ID into its own link in place
+  of `[camp_id]`, or its spend is never read.
+  Its ad spaces are sites here. Set a campaign's traffic zones to **All Zones**
+  to block from here. One on **Target Zones** buys the ad spaces ticked in it
+  and is left as it is: TrafficHunt puts an ad space you unblock into the
+  campaign by itself, which could buy one you never chose, so untick a bad one
+  in its panel. A campaign's bid shows only on All Zones. Its days are taken for
+  UTC ones: compare the first closed day with its panel's Spend. It sells adult
+  traffic, while its terms refuse "obscene" content without saying which: get
+  its manager's word on the site in writing before you pay in.
+
+**Checking how a network keeps its lists.** How BidVertiser, ClickAdilla and
+Onclicka take a list is partly read between the lines of their documentation, so
+see it for yourself, on one small campaign and before any other runs there: in a
+source of its own, or with the others archived here, since a block goes to every
+campaign of the source.
+
+1. In the network's panel, block one spot on the campaign by hand — at BidVertiser
+   two sources, so that the list shows how it is written — of those you can do
+   without. At ClickAdilla and Onclicka, don't mark it here; then turn the switch
+   on.
+2. Block another here, in Sites & zones, and wait until its badge says
+   **Blocked**: a minute, at BidVertiser up to two hours. Look at the campaign's
+   list in the panel. At BidVertiser it must be there beside your two. At
+   ClickAdilla and Onclicka it must be there, by the number this page shows for it,
+   and yours gone: that is what the switch says. If yours is still there, the call
+   adds to the list rather than replacing it, and an unblock from here may do
+   nothing: turn the switch off and tell the developers.
+3. Block one more here, and look: both of these must be there.
+4. Unblock the first of them, wait until it is gone from Blocked, and look: the
+   other must be left, at BidVertiser beside your two. Unblock it as well: neither
+   must be there, and the campaign must run on.
+
+If a block comes back **Not blocked on the network**, or the pane says that it
+couldn't read a campaign's list, look at that list in the panel and tell the
+developers what the badge's tip, or the pane, says. At BidVertiser a list that
+can't be read is never written over. "The campaign's block list is full" at
+ClickAdilla means a list longer than one call can carry, some three hundred spots.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:
@@ -207,7 +602,7 @@ back as they were. They are saved with the source. Worth blocking names the sour
 and How blocking works on the pane shows the values that apply, marking the
 source's own, with its average over the last 30 days.
 
-The Blocking pane shows what the source has blocked now — sites and zones, by
+The Blocking pane shows what the source has blocked or marked now — sites and zones, by
 hand, by the rule and in the network's panel — and the rule's blocks today
 against the cap, and when the rule last ran. With an API connected it shows
 where the blocks it sent stand (on the network's list, on some campaigns'

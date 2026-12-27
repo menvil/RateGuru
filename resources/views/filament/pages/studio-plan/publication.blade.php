@@ -121,6 +121,11 @@
                             <dd class="rg-admin-detail-row__value">{{ number_format($summary['commentVotes']) }}</dd>
                         </div>
                         <div class="rg-admin-detail-row">
+                            <x-admin.ui.icon name="star" class="rg-admin-detail-row__icon" />
+                            <dt class="rg-admin-detail-row__label">Post votes · answers</dt>
+                            <dd class="rg-admin-detail-row__value">{{ $summary['postUp'] + $summary['postDown'] > 0 ? '+'.$summary['postUp'].' / −'.$summary['postDown'] : 'None' }} · {{ number_format($summary['answers']) }}</dd>
+                        </div>
+                        <div class="rg-admin-detail-row">
                             <x-admin.ui.icon name="list-checks" class="rg-admin-detail-row__icon" />
                             <dt class="rg-admin-detail-row__label">Actions in plan</dt>
                             <dd class="rg-admin-detail-row__value">{{ number_format($summary['total']) }}</dd>

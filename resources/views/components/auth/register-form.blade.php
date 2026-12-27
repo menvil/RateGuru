@@ -22,7 +22,7 @@
     $bag = ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default');
 @endphp
 
-<form method="POST" action="{{ route('register') }}" data-testid="{{ $testId }}-form" {{ $attributes }}>
+<form method="POST" action="{{ route('register') }}" data-testid="{{ $testId }}-form" data-submit-once {{ $attributes }}>
     @csrf
 
     @if ($isModal)

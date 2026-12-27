@@ -15,8 +15,8 @@ use App\Actions\Traffic\SaveTrafficSourceAction;
 use App\Actions\Traffic\SendTestPostbackAction;
 use App\Enums\GeoEdition;
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficCampaignStage;
-use App\Enums\TrafficConnectionStatus;
 use App\Enums\TrafficEvent;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Abuse\RateLimitExceededException;
@@ -34,6 +34,7 @@ use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\User;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Postbacks\PostbackAttempt;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Geo\Countries;
@@ -249,8 +250,11 @@ final class TrafficSourcesPage extends Page
     #[Locked]
     public int $pricesFrom = 0;
 
-    /** What the administrator typed to connect a network's API; cleared once used, never shown. */
-    public string $secret = '';
+    /** @var array<string, mixed> what the administrator typed to connect a network's API, by the keys its connector asks for; cleared once used, never shown */
+    public array $secrets = [];
+
+    /** Whether the source edited may have the lists of a network that shows them to no call replaced: its connection's, changed at once. */
+    public bool $replacesLists = false;
 
     /** @var array<string, mixed> */
     public array $settings = [];
@@ -466,11 +470,12 @@ final class TrafficSourcesPage extends Page
         $this->selected = [];
     }
 
-    /** Blocks the sites and zones ticked: through each network's API where it can, else marked by hand. */
+    /** Blocks the sites and zones ticked: through each network's API where it can, else marked by hand — those stay ticked, for Copy IDs. */
     public function blockSelected(): void
     {
         $byHand = 0;
         $queued = 0;
+        $marked = [];
 
         foreach ($this->selectedRefs() as ['source' => $source, 'level' => $level, 'refs' => $refs]) {
             $viaApi = app(BlockTrafficRefsAction::class)->canBlockViaApi($source, $level);
@@ -484,12 +489,17 @@ final class TrafficSourcesPage extends Page
                 return;
             }
 
-            $viaApi ? $queued += $changed : $byHand += $changed;
-            $this->untick($source, $level, $refs);
+            if ($viaApi) {
+                $queued += $changed;
+                $this->untick($source, $level, $refs);
+            } else {
+                $byHand += $changed;
+                $marked = [...$marked, ...array_map(fn (string $ref): string => $source->id.':'.$level->value.':'.$ref, $refs)];
+            }
         }
 
-        $this->selected = [];
-        $this->toast(trim(($queued > 0 ? $queued.' queued for the network. ' : '').($byHand > 0 ? $byHand.' marked as blocked: add them to the network’s list — Copy IDs gives them to you.' : '')) ?: 'Nothing to block: those are blocked already.');
+        $this->selected = $marked;
+        $this->toast(trim(($queued > 0 ? $queued.' queued for the network. ' : '').($byHand > 0 ? $byHand.' only marked here: add them to the network’s list by hand — they are still ticked for Copy IDs.' : '')) ?: 'Nothing to block: those are blocked already.');
     }
 
     /** Unblocks the sites and zones ticked. */
@@ -645,7 +655,7 @@ final class TrafficSourcesPage extends Page
     public function openEditor(string $what): void
     {
         $this->adding = false;
-        $this->secret = '';
+        $this->secrets = [];
         $catalog = app(TrafficPresetCatalog::class);
 
         if (str_starts_with($what, 'new:')) {
@@ -654,7 +664,7 @@ final class TrafficSourcesPage extends Page
             $preset = $catalog->find($key);
             $defaults = $key === 'placement' || $preset === null
                 ? SourceDefaults::forPlacement()
-                : SourceDefaults::forPreset($key, $preset, $catalog->connector($preset['connector'] ?? null) !== null, $taken);
+                : SourceDefaults::forPreset($key, $preset, app(ConnectorRegistry::class)->blockLevelsOfPreset($preset), $taken);
             $this->draft = ['source' => $defaults['source'], 'rules' => $defaults['rules']];
             $this->draftLockVersion = null;
             $this->edit = $what;
@@ -672,6 +682,7 @@ final class TrafficSourcesPage extends Page
 
         $this->draft = TrafficSourcesView::draftOf($source);
         $this->draftLockVersion = $source->lock_version;
+        $this->replacesLists = $source->apiConnection->may_replace_block_lists ?? false;
         $this->edit = (string) $source->id;
     }
 
@@ -679,7 +690,7 @@ final class TrafficSourcesPage extends Page
     {
         $this->edit = '';
         $this->draft = ['source' => [], 'rules' => []];
-        $this->secret = '';
+        $this->secrets = [];
         $this->resetErrorBag();
     }
 
@@ -793,16 +804,30 @@ final class TrafficSourcesPage extends Page
         }
 
         try {
-            app(ConnectTrafficApiAction::class)->connect($this->admin(), $source, [$source->connector?->value === 'exoclick' ? 'api_token' : 'api_key' => $this->secret]);
+            app(ConnectTrafficApiAction::class)->connect($this->admin(), $source, $this->secrets);
         } catch (CannotManageTrafficException $exception) {
-            $this->secret = '';
+            $this->secrets = [];
             $this->toast($exception->getMessage(), 'error');
 
             return;
         }
 
-        $this->secret = '';
+        $this->secrets = [];
+        // Another account's lists take the administrator's word anew.
+        $this->replacesLists = $source->apiConnection()->first()->may_replace_block_lists ?? false;
         $this->toast('Connected. Spend and campaigns are read within a minute.');
+    }
+
+    /** The administrator's word that RateGuru may replace lists it can't read, given or taken back at once. */
+    public function updatedReplacesLists(bool $may): void
+    {
+        $source = $this->editedSource();
+
+        if ($source !== null) {
+            $this->attempt(fn () => app(ConnectTrafficApiAction::class)->mayReplaceBlockLists($this->admin(), $source, $may), $may ? 'Blocks go through the API from now on.' : 'You block by hand from now on. What is on the network’s lists stays there.');
+        }
+
+        $this->replacesLists = $source?->apiConnection->may_replace_block_lists ?? false;
     }
 
     public function disconnectApi(): void
@@ -882,8 +907,13 @@ final class TrafficSourcesPage extends Page
 
         $this->camp = (string) $campaign->id;
         $this->campaignLockVersion = $campaign->lock_version;
-        $this->campaignDraft = [
+        // What the network reports stays as synced, and out of the draft: only the rest is typed in.
+        $reported = app(ConnectorRegistry::class)->reportedBy(TrafficApiConnection::query()->where('source_id', $campaign->source_id)->first());
+        $this->campaignDraft = array_diff_key([
             'name' => (string) $campaign->name,
+            'countries' => $campaign->countries ?? [],
+            'devices' => $campaign->devices ?? [],
+            'format' => (string) $campaign->format,
             'game_id' => $campaign->game_id === null ? '' : (string) $campaign->game_id,
             'target_cpa' => (string) $campaign->target_cpa,
             'daily_budget' => (string) $campaign->daily_budget,
@@ -892,12 +922,7 @@ final class TrafficSourcesPage extends Page
             'bid_mobile' => (string) $campaign->bid_mobile,
             'bid_desktop' => (string) $campaign->bid_desktop,
             'price_from' => now()->toDateString(),
-        ];
-
-        // Targeting is typed in only where the network doesn't report it; a reported one stays as synced.
-        if (! TrafficApiConnection::query()->where('source_id', $campaign->source_id)->where('status', TrafficConnectionStatus::Connected)->exists()) {
-            $this->campaignDraft += ['countries' => $campaign->countries ?? [], 'devices' => $campaign->devices ?? [], 'format' => (string) $campaign->format];
-        }
+        ], array_flip(array_merge([], ...array_map(fn (TrafficCampaignDetail $detail): array => $detail->fields(), $reported))));
     }
 
     /** Puts a country in the open campaign's typed-in targeting, or takes it out. */
@@ -918,7 +943,8 @@ final class TrafficSourcesPage extends Page
             return;
         }
 
-        $devices = (array) $this->campaignDraft['devices'];
+        // None chosen is every one, and shows as both on: pressing one then takes it out.
+        $devices = (array) $this->campaignDraft['devices'] ?: ['mobile', 'desktop'];
         $this->campaignDraft['devices'] = in_array($device, $devices, true) ? array_values(array_diff($devices, [$device])) : [...$devices, $device];
     }
 
@@ -1030,7 +1056,7 @@ final class TrafficSourcesPage extends Page
         $level = is_string($level) ? TrafficBlockLevel::tryFrom($level) : null;
 
         if ($source !== null && $level !== null && is_scalar($ref)) {
-            $this->attempt(fn () => app(BlockTrafficRefsAction::class)->block($this->admin(), $source, $level, [(string) $ref], null, (bool) $viaApi), $viaApi ? 'Queued for the network' : 'Marked as blocked; add the ID to the network’s list');
+            $this->attempt(fn () => app(BlockTrafficRefsAction::class)->block($this->admin(), $source, $level, [(string) $ref], null, (bool) $viaApi), $viaApi ? 'Queued for the network' : 'Only marked here; add the ID to the network’s list');
         }
     }
 

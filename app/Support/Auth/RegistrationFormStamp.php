@@ -3,7 +3,8 @@
 namespace App\Support\Auth;
 
 /**
- * When a sign-up form was drawn, signed for this session so it can be neither
+ * When a sign-up form, or the one that writes to the administration, was drawn,
+ * signed for this session so it can be neither
  * made up nor carried over from another one. Tied to the session's own token
  * rather than the one posted: a request can skip the CSRF check by claiming
  * to be same-origin, and would then choose what the stamp is checked against.

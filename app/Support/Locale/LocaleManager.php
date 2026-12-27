@@ -157,8 +157,11 @@ class LocaleManager
      * A language refused with `q=0` and the `*` wildcard never match. Null is
      * a real answer: the caller falls through to the default, never to
      * whichever offered language happens to come first.
+     *
+     * With $amongInstalled, any installed language matches, offered or not:
+     * for a page drawn while what the project offers cannot be read.
      */
-    public function fromAcceptLanguage(?string $header): ?string
+    public function fromAcceptLanguage(?string $header, bool $amongInstalled = false): ?string
     {
         foreach (AcceptHeader::fromString($header)->all() as $item) {
             if ($item->getQuality() <= 0) {
@@ -166,7 +169,7 @@ class LocaleManager
             }
 
             foreach (LanguageRules::browserCandidates($item->getValue()) as $candidate) {
-                if ($this->isEnabled($candidate)) {
+                if ($amongInstalled ? $this->isSupported($candidate) : $this->isEnabled($candidate)) {
                     return $candidate;
                 }
             }

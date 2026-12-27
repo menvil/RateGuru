@@ -20,6 +20,7 @@
         'blocking' => $network ? ['Blocking', $failing(['block_'])] : null,
     ]);
     $connected = $editor['connection'] !== null && $editor['connection']['status']->value !== 'disconnected';
+    $blocksByApi = $editor['blocking']['connected'] ?? false;
     $presetName = $editor['preset']['name'] ?? null;
 @endphp
 <x-admin.ui.drawer id="rg-admin-traffic-source" editor :title="$editor['new'] ? 'New source' : ($s['name'] ?? 'Source')" :subtitle="implode(' · ', array_filter([$network ? 'Ad network' : 'Banner or link', $presetName !== null ? $presetName.' preset' : null, ucfirst((string) ($s['status'] ?? 'active'))]))" wire:key="source-editor-{{ $edit }}" x-on:dismiss="$wire.closeEditor()">
@@ -41,7 +42,7 @@
                         <span class="rg-admin-traffic__preset-chip"><x-admin.ui.icon name="link" :size="12" /><span><strong>Link</strong><span class="rg-admin-traffic__note">Tokens filled in</span></span></span>
                         <span class="rg-admin-traffic__preset-chip"><x-admin.ui.icon name="arrow-up-right" :size="12" /><span><strong>Postbacks</strong><span class="rg-admin-traffic__note">{{ $draft['rules'] === [] ? 'None yet' : 'Address filled in' }}</span></span></span>
                         <span @class(['rg-admin-traffic__preset-chip', 'rg-admin-traffic__preset-chip--on' => ($s['spend_mode'] ?? '') === 'api']) ><x-admin.ui.icon name="refresh-cw" :size="12" /><span><strong>Spend</strong><span class="rg-admin-traffic__note">{{ match ($s['spend_mode'] ?? '') { 'api' => 'Synced from the API', 'click_cost' => 'From each click', 'rate' => 'A rate you set', 'manual' => 'Typed in or a file', default => 'Not counted' } }}</span></span></span>
-                        <span @class(['rg-admin-traffic__preset-chip', 'rg-admin-traffic__preset-chip--on' => $connected]) ><x-admin.ui.icon name="ban" :size="12" /><span><strong>Blocking</strong><span class="rg-admin-traffic__note">{{ $connected ? 'Through the API' : 'By hand' }}</span></span></span>
+                        <span @class(['rg-admin-traffic__preset-chip', 'rg-admin-traffic__preset-chip--on' => $blocksByApi]) ><x-admin.ui.icon name="ban" :size="12" /><span><strong>Blocking</strong><span class="rg-admin-traffic__note">{{ $blocksByApi ? 'Through the API' : 'By hand' }}</span></span></span>
                     </div>
                     @if (($editor['preset']['fill'] ?? '') !== '')
                         <span class="rg-admin-traffic__preset-fill"><x-admin.ui.icon name="pencil" :size="12" /><span><strong>You fill in:</strong> {{ $editor['preset']['fill'] }}</span></span>
@@ -54,7 +55,10 @@
                             <span class="rg-admin-traffic__status"><span class="rg-admin-traffic__status-dot rg-admin-traffic__status-dot--{{ $editor['connection']['status']->value === 'connected' ? 'success' : 'danger' }}"></span>{{ $editor['connection']['status']->value === 'connected' ? 'Connected' : 'Needs attention' }}{{ $editor['connection']['account_label'] ? ' as '.$editor['connection']['account_label'] : '' }}</span>
                             <x-admin.ui.button size="sm" wire:click="disconnectApi">Disconnect</x-admin.ui.button>
                         </div>
-                        <span class="rg-admin-traffic__note">{{ $editor['connection']['last_synced_at'] ? 'Last sync '.$editor['connection']['last_synced_at']->format('j M H:i').'. ' : '' }}{{ $editor['connector']['promise'] ?? '' }}{{ $editor['connection']['last_error'] ? ' · '.\App\Enums\TrafficConnectorFailure::tryFrom($editor['connection']['last_error'])?->message() : '' }}</span>
+                        <span class="rg-admin-traffic__note">{{ $editor['connection']['last_synced_at'] ? 'Last sync '.$editor['connection']['last_synced_at']->format('j M H:i').'. ' : '' }}{{ $editor['connector']?->promise }}{{ $editor['connection']['last_error'] ? ' · '.\App\Enums\TrafficConnectorFailure::tryFrom($editor['connection']['last_error'])?->message() : '' }}</span>
+                        @if ($editor['keyNotice'] !== null)
+                            <x-admin.ui.inline-notice tone="warning" data-testid="traffic-source-key-ends">{{ $editor['keyNotice'] }}</x-admin.ui.inline-notice>
+                        @endif
                     @endif
                 </div>
             @endif
@@ -122,7 +126,7 @@
         <div class="rg-admin-traffic__pane" x-show="pane === 'spend'" x-cloak>
             @php
                 $modes = $network
-                    ? ['click_cost' => ['The price in each click', 'The network puts the price of every click into the link. Exact per click, at once.'], 'rate' => ['A rate you set', 'You type the price you bid, per device. Clicks × rate, an estimate.'], 'api' => ['The network’s API', site_name().' asks the network for its spend every five minutes; until the network has a click’s cost, the click’s own price stands in.'], 'manual' => ['Typed in or a file', 'Type a day’s spend, or import the network’s CSV.'], 'none' => ['Not counted', 'Visits from this source cost nothing in reports.']]
+                    ? ['click_cost' => ['The price in each click', 'The network puts the price of every click into the link. Exact per click, at once.'], 'rate' => ['A rate you set', 'You type the price you bid, per device. Clicks × rate, an estimate.'], 'api' => ['The network’s API', site_name().' asks the network for its spend every five minutes, or as often as the network allows; until the network has a click’s cost, the click’s own price stands in.'], 'manual' => ['Typed in or a file', 'Type a day’s spend, or import the network’s CSV.'], 'none' => ['Not counted', 'Visits from this source cost nothing in reports.']]
                     : ['fixed' => ['A fixed price', 'A set amount once, a day, a week or a month, spread over the days.'], 'manual' => ['Typed in or a file', 'Type a day’s spend, or import a CSV.'], 'none' => ['Not counted', 'Visits from this source cost nothing in reports.']];
             @endphp
             <fieldset class="rg-admin-field rg-admin-games__radio-rows">
@@ -308,7 +312,7 @@
                     @endphp
                     {{-- What the source has blocked as saved, and where those blocks stand: the figures the rule and the report wrote. --}}
                     <div class="rg-admin-field" data-testid="traffic-source-blocking-status">
-                        <span class="rg-admin-label">Blocked now</span>
+                        <span class="rg-admin-label">Blocked or marked now</span>
                         <div class="rg-admin-traffic__kpis">
                             <div>
                                 <span class="rg-admin-traffic__tile-label">In force</span>
@@ -330,7 +334,7 @@
                                 <div>
                                     <span class="rg-admin-traffic__tile-label">Marked here</span>
                                     <strong>{{ number_format($c['marked']) }}</strong>
-                                    <span class="rg-admin-traffic__note">No API sends these: copy their IDs into the network’s blacklist. {{ site_name() }} can’t see that list.</span>
+                                    <span class="rg-admin-traffic__note">No API sends these: stop their IDs in the network’s own panel. {{ site_name() }} can’t see what is blocked there.</span>
                                 </div>
                             @endif
                             <div>
@@ -343,6 +347,10 @@
                         {{-- A read of the campaigns' block lists that failed, whose list and why, until a read goes through. --}}
                         @if ($b['listsError'] !== null)
                             <x-admin.ui.inline-notice tone="warning" data-testid="traffic-source-block-lists-error">{{ $b['listsError'] }}</x-admin.ui.inline-notice>
+                        @endif
+                        {{-- A list is written an hour after it was read: what its panel puts on it in between is lost, and is said to be. --}}
+                        @if ($b['connected'] && $b['inTurns'])
+                            <x-admin.ui.inline-notice data-testid="traffic-source-lists-in-turns">{{ $b['network'] }} takes one call an hour about each campaign’s list, so {{ site_name() }} reads the list and sends it back changed an hour later: a block or an unblock is there within about two hours.{{ $b['goesBy'] !== null ? ' What waits now goes by '.$b['goesBy']->format('H:i').' at the latest.' : '' }} What is put on that list in the {{ $b['network'] }} panel in those two hours can be lost: block it here instead, or look at the list after.</x-admin.ui.inline-notice>
                         @endif
                         @if ($b['why'] !== [])
                             <x-admin.ui.inline-notice :tone="$b['auto'] ? 'warning' : 'info'" data-testid="traffic-source-blocking-why">
@@ -378,29 +386,41 @@
                             <li><strong>Losing</strong>: ROI below {{ $percent($r['roi_below']) }}{{ $own('block_roi_below') }} once a {{ $noun }} has cost enough — {{ match (true) { $b['target'] !== null => $multiple.': its campaign’s own where it has one, else this source’s '.$b['target']['amount'].', so '.$b['target']['spend'], $b['campaignTargets'] > 0 => $multiple.' where its campaign has one, else '.$minimums, default => $minimums.', as neither this source nor its campaigns have a target price of an account' } }} — from {{ $r['grace_days'] }} {{ \Illuminate\Support\Str::plural('day', $r['grace_days']) }}{{ $own('block_grace_days') }} after its first click, so its accounts can arrive; {{ $b['worth']['known'] ? 'judged now that the worth stands on '.number_format($b['worth']['accounts']).' accounts' : 'and only once the worth is known: '.number_format($b['worth']['accounts']).' of the '.$b['worth']['needed'].' accounts it needs so far' }}.</li>
                             <li>It blocks only those with a click in the last 3 days, the most spent first, up to {{ number_format($b['cap']) }} a day; one you unblock stays unblocked for 30 days. {{ $b['own'] === [] ? 'These are the general thresholds, from Report → Worth blocking: give this source its own under Thresholds above.' : 'Those marked (this source’s) are its own, set under Thresholds above; the rest are the general ones from Report → Worth blocking.' }}</li>
                             <li>You block by hand in Report → Sites & zones: tick them, then Block, or Copy IDs.</li>
-                            <li>With the API connected, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.</li>
+                            <li>{{ match (true) { $editor['connector'] !== null && ! $b['byApi'] => 'The network’s API takes no blocks: stop the IDs in its own panel.', $b['unread'] => 'With the API connected and let to replace the network’s lists, below, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.', $b['inTurns'] => 'With the API connected, a block reaches the network within about two hours; otherwise copy the IDs into the network’s blacklist.', default => 'With the API connected, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.' } }}</li>
                         </ol>
                     </div>
                 @endif
 
                 @if (! $editor['new'] && $editor['connector'] !== null)
                     <div class="rg-admin-traffic__preset-card">
-                        <strong>{{ $editor['connector']['name'] ?? 'API' }} @unless ($editor['connector']['verified'])<x-admin.ui.badge tone="warning">Unverified</x-admin.ui.badge>@endunless</strong>
-                        <span class="rg-admin-traffic__note">{{ $editor['connector']['promise'] ?? '' }}</span>
+                        <strong>{{ $editor['connector']->name }} @unless ($editor['connector']->verified)<x-admin.ui.badge tone="warning">Unverified</x-admin.ui.badge>@endunless</strong>
+                        <span class="rg-admin-traffic__note">{{ $editor['connector']->promise }}</span>
                         @if ($connected)
                             <div class="rg-admin-traffic__row">
                                 <x-admin.ui.button size="sm" icon="refresh-cw" wire:click="syncNow">Sync now</x-admin.ui.button>
                                 <x-admin.ui.button size="sm" wire:click="disconnectApi">Disconnect</x-admin.ui.button>
                             </div>
                         @endif
-                        {{-- Where to find the key goes below the field and its button, so the button lines up with the field itself. --}}
+                        {{-- Kept on the connection, and gone with it: applied at once, as Disconnect is. --}}
+                        @if ($connected && ($editor['blocking']['unread'] ?? false))
+                            @php
+                                $lists = $editor['blocking']['network'].'’s API doesn’t show what a campaign blocks, so each block and unblock sends the campaign a whole new list: the '.$editor['blocking']['levels'].' blocked or marked here, and nothing else. What you blocked in the '.$editor['blocking']['network'].' panel alone comes off the list, and a list of '.$editor['blocking']['levels'].' to allow becomes one to block.';
+                            @endphp
+                            <x-admin.ui.switch :label="'Let '.site_name().' replace '.$editor['blocking']['network'].'’s block lists'" id="rg-admin-source-replaces-lists" :checked="$replacesLists" :on-hint="$lists.' Connecting another account turns this off.'" :off-hint="'Until you turn this on, you block by hand. '.$lists" wire:model.live="replacesLists" data-testid="traffic-source-replaces-lists" />
+                        @endif
+                        @if ($editor['keyNotice'] !== null)
+                            <x-admin.ui.inline-notice tone="warning">{{ $editor['keyNotice'] }}</x-admin.ui.inline-notice>
+                        @endif
+                        {{-- A field for each thing the network asks for. Where to find them goes below the fields and their button, so the button lines up with the fields themselves. --}}
                         <div class="rg-admin-traffic__row rg-admin-traffic__key-row">
-                            <x-admin.ui.text-field :label="$editor['connector']['credential_label'] ?? 'Key'" id="rg-admin-source-secret" type="password" :value="''" :aria-describedby="isset($editor['connector']['credential_help']) ? 'rg-admin-source-secret-hint' : null" wire:model="secret" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore />
+                            @foreach ($editor['connector']->credentials as $credential)
+                                <x-admin.ui.text-field :label="$credential['label']" :id="'rg-admin-source-secret-'.$credential['key']" type="password" :value="''" :aria-describedby="'rg-admin-source-secret-'.$credential['key'].'-hint'" :wire:model="'secrets.'.$credential['key']" autocomplete="new-password" data-1p-ignore data-lpignore="true" data-bwignore />
+                            @endforeach
                             <x-admin.ui.button size="sm" wire:click="connectApi">{{ $connected ? 'Reconnect' : 'Connect' }}</x-admin.ui.button>
                         </div>
-                        @isset($editor['connector']['credential_help'])
-                            <span id="rg-admin-source-secret-hint" class="rg-admin-traffic__note">{{ $editor['connector']['credential_help'] }}</span>
-                        @endisset
+                        @foreach ($editor['connector']->credentials as $credential)
+                            <span id="rg-admin-source-secret-{{ $credential['key'] }}-hint" class="rg-admin-traffic__note">{{ count($editor['connector']->credentials) > 1 ? $credential['label'].': ' : '' }}{{ $credential['help'] }}</span>
+                        @endforeach
                     </div>
                 @endif
             </div>

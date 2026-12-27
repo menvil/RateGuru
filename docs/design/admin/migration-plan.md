@@ -375,8 +375,8 @@ migrated from v1; each screen brings its navigation item, and no item comes befo
 
 **Publications & plans. Status: done.** The list (`ListStudioPlans`), a new publication (`CreateStudioPlan`) and a
 publication's editor (`EditStudioPlan`) are drawn in Admin v2 over `StudioPlan`, for an active administrator
-(`manage-studio-plans`): searched over the title, the id and the author and narrowed by state and photo on the
-server, 25 a page (`StudioPlansQuery`, a registered stable pagination boundary); the editor's four steps — Image,
+(`manage-studio-plans`): searched over the title, the id and the author and narrowed by state, kind and photo on
+the server, 25 a page (`StudioPlansQuery`, a registered stable pagination boundary); the editor's four steps — Image,
 Post, Discussion, Publication — save a draft from the top bar through the plan's actions, refusing one drawn before
 somebody else's save, and Delete draft asks first. The Image step stores a photo the moment it is uploaded,
 dropped, or imported from a direct link or a social post, through the existing media path — a new publication's
@@ -419,7 +419,7 @@ Persona's post through `CreatePostAction` with the plan's stored photo and its p
 each once however often its job is delivered or its worker dies (`docs/architecture/studio-plans.md`, "Running a
 plan"). An approved plan opens closed on its Publication step, its own actions followed as they run.
 
-The Action queue (`StudioActionQueue`) is the business queue itself: every action, narrowed by state, kind and
+The Action queue (`StudioActionQueue`) is the business queue itself: every action, narrowed by state, kind, plan kind and
 publication and searched on the server, 25 a page, with Retry for a failed one, Resume for a held one, Cancel for
 one not yet run — its branch with it, asked first — and the executor's switch, asked first too. The
 `content_studio_execution_enabled` flag stays off by default, on staging and production too, so a deploy publishes

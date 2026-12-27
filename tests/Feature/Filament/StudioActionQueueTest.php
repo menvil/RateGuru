@@ -145,6 +145,28 @@ it('narrows by state, kind and publication from the address, dropping what it do
         ->assertSee('2 actions');
 });
 
+it('narrows by the kind of plan from the address, beside the action\'s kind, dropping what it does not offer', function () {
+    StudioAction::factory()->create();
+    StudioAction::factory()->for(StudioPlan::factory()->boosting(Post::factory()->published()->create())->status(StudioPlanStatus::Approved), 'plan')
+        ->create(['type' => StudioActionType::CreateComment, 'actor_user_id' => User::factory()->persona()->create()->id]);
+
+    Livewire::withQueryParams(['plan_kind' => 'boost'])->test(StudioActionQueue::class)
+        ->assertSet('planKind', 'boost')
+        ->assertSee('1 action match')
+        ->assertSee('Plan kind: Comments for a post')
+        ->assertSee('Write a comment on the post');
+
+    $page = Livewire::withQueryParams(['plan_kind' => 'publication', 'type' => 'create_post'])->test(StudioActionQueue::class)
+        ->assertSee('1 action match')
+        ->assertSee('Publish the post');
+
+    $page->call('clearFilters')->assertSet('planKind', '')->assertSee('2 actions');
+
+    Livewire::withQueryParams(['plan_kind' => 'campaign'])->test(StudioActionQueue::class)
+        ->assertSet('planKind', '')
+        ->assertSee('2 actions');
+});
+
 it('retries a failed action and resumes a held one, each said, and says why when it has moved on meanwhile', function () {
     $failed = StudioAction::factory()->create(['status' => StudioActionStatus::Failed, 'failure_code' => 'unexpected_failure', 'attempts' => 3]);
     $held = StudioAction::factory()->create(['status' => StudioActionStatus::Held, 'failure_code' => 'author_restricted', 'attempts' => 1]);
@@ -156,6 +178,20 @@ it('retries a failed action and resumes a held one, each said, and says why when
 
     expect($failed->fresh())->status->toBe(StudioActionStatus::Pending)->attempts->toBe(0)
         ->and($held->fresh()->status)->toBe(StudioActionStatus::Pending);
+});
+
+it('says which plan still has a failed vote\'s Persona vote there when it will not retry it', function () {
+    $post = memberPublishedPost();
+    $vote = ['type' => 'vote_post', 'personaUserId' => User::factory()->persona()->create()->id, 'voteType' => 'up', 'offsetSeconds' => 600];
+    $failed = StudioAction::query()->where('studio_plan_id', approvedBoostOf($this->admin, $post, [$vote])->id)->sole();
+    $failed->forceFill(['status' => StudioActionStatus::Failed, 'failure_code' => 'unexpected_failure', 'attempts' => 1, 'finished_at' => now()])->save();
+    $rival = approvedBoostOf($this->admin, $post, [$vote]);
+
+    Livewire::test(StudioActionQueue::class)
+        ->call('retry', $failed->id)
+        ->assertDispatched('rg-admin-toast', message: 'Action #'.$failed->id.' can’t run again yet: plan #'.$rival->id.' still has this persona vote on the same post, question or comment. Retry it once that vote is done or cancelled.', tone: 'error');
+
+    expect($failed->fresh()->status)->toBe(StudioActionStatus::Failed);
 });
 
 it('asks before cancelling an action, then cancels it with the actions waiting for it', function () {

@@ -103,6 +103,7 @@
                             const targetEl = selector ? $el.querySelector(selector) : null;
                             if (targetEl) {
                                 $el.scrollTo({ top: targetEl.offsetTop - 12, behavior: 'smooth' });
+                                window.rgWriteComment(targetEl);
                             }
                         });
                     }, 80);
@@ -123,7 +124,9 @@
             x-on:post-comments-requested.window="
                 if (! open) return;
                 const comments = $el.querySelector('[data-testid=\'drawer-comments-slot\']');
-                if (comments) $el.scrollTo({ top: comments.offsetTop - 12, behavior: 'smooth' });
+                if (! comments) return;
+                $el.scrollTo({ top: comments.offsetTop - 12, behavior: 'smooth' });
+                window.rgWriteComment(comments);
             "
             {{-- A dialog over the panel takes Escape first (ui/modal close-on-escape). --}}
             x-on:keydown.escape.window="if (open) $dispatch('request-close-overlay')"

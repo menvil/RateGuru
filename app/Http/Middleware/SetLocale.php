@@ -2,37 +2,13 @@
 
 namespace App\Http\Middleware;
 
-use App\Support\Locale\LanguagePrefix;
-use App\Support\Locale\LocaleManager;
-use App\Support\Locale\SavedLanguageChoice;
+use App\Support\Locale\RequestLanguage;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The language a public request is served in.
- *
- * First match wins, and only a language the project offers can match:
- *
- *  1. the account's chosen language
- *  2. the session — a choice made earlier in this visit
- *  3. the `locale` cookie — a choice made on an earlier visit
- *  4. at a language edition's address (`/de/…`, LanguagePrefix), the
- *     edition's language: a visitor who never chose — a newcomer, a crawler
- *     — reads the edition entirely in it
- *  5. the browser's Accept-Language, in its quality order
- *  6. English, the default — only when nothing above matches
- *
- * A visitor who chose a language reads every address in it, an edition's
- * too: entering through `/de/` serves the German edition in their language,
- * and changes nothing they chose. No language is ever guessed from the
- * visitor's country or IP address.
- *
- * A stored value the project does not offer is skipped, never deleted: the
- * search goes on to the next place, and the account, session and cookie keep
- * the value, so it applies again the day the language is offered again.
- * Nothing here writes anything — a language guessed from the browser serves
- * this request only.
+ * Serves a public request in its language (RequestLanguage).
  *
  * The admin panel is pinned to English by SetAdminLocale, which is in the
  * panel's own middleware stack. Not quite "the panel never reaches this":
@@ -43,20 +19,13 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SetLocale
 {
-    public function __construct(private LocaleManager $localeManager, private LanguagePrefix $prefix) {}
+    public function __construct(private RequestLanguage $language) {}
 
     public function handle(Request $request, Closure $next): Response
     {
-        app()->setLocale($this->resolveLocale($request));
+        app()->setLocale($this->language->of($request));
+        $this->language->settle($request);
 
         return $next($request);
-    }
-
-    private function resolveLocale(Request $request): string
-    {
-        return SavedLanguageChoice::of($request)
-            ?? $this->prefix->current()
-            ?? $this->localeManager->fromAcceptLanguage($request->header('Accept-Language'))
-            ?? $this->localeManager->default();
     }
 }

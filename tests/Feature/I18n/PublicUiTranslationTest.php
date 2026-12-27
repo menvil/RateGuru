@@ -7,7 +7,7 @@ it('renders feed interface in Russian locale', function () {
     $this->withSession(['locale' => 'ru'])
         ->get(route('feed'))
         ->assertOk()
-        ->assertSee('Популярные')
+        ->assertSee('Популярное')
         ->assertSee('Войти');
 });
 
@@ -15,7 +15,7 @@ it('renders feed interface in Bulgarian locale', function () {
     $this->withSession(['locale' => 'bg'])
         ->get(route('feed'))
         ->assertOk()
-        ->assertSee('Популярни')
+        ->assertSee('Популярно')
         ->assertSee('Вход');
 });
 
@@ -50,14 +50,14 @@ it('renders the registration and password screens in the visitor language', func
         ->assertOk()
         ->assertSee(__('auth.fields.password_confirmation', [], $locale))
         ->assertSee(__('auth.register.action', [], $locale))
-        ->assertDontSee('Confirm Password');
+        ->assertDontSee('Confirm password');
 
     $this->withSession(['locale' => $locale])
         ->get(route('password.request'))
         ->assertOk()
         ->assertSee(__('auth.forgot_password.intro', [], $locale))
         ->assertSee(__('auth.forgot_password.action', [], $locale))
-        ->assertDontSee('Email Password Reset Link');
+        ->assertDontSee('Email me a link');
 })->with(representativeTranslatedLocales());
 
 it('renders account settings in the account language', function (string $locale) {
@@ -72,9 +72,9 @@ it('renders account settings in the account language', function (string $locale)
         ->assertSee(__('profile.delete.title', [], $locale))
         ->assertSee(__('profile.delete.confirm_title', [], $locale))
         ->assertSee(__('profile.delete.action', [], $locale))
-        ->assertDontSee('Delete Account')
-        ->assertDontSee('Profile Information')
-        ->assertDontSee('Update Password');
+        ->assertDontSee('Delete account')
+        ->assertDontSee('Profile information')
+        ->assertDontSee('Update password');
 })->with(representativeTranslatedLocales());
 
 it('translates, in every language, the lines these screens used to carry as English prose', function () {
@@ -82,7 +82,7 @@ it('translates, in every language, the lines these screens used to carry as Engl
     // What any other language can still get wrong is its own text: a line
     // left as the English it replaced, which the parity check cannot tell
     // from a translation. Every language, without a request each.
-    $lines = ['auth.login.remember', 'auth.login.forgot_password', 'auth.fields.password_confirmation', 'auth.forgot_password.action', 'profile.delete.title', 'profile.information.title', 'profile.password.update_title'];
+    $lines = ['auth.login.remember', 'auth.login.forgot_password', 'auth.fields.password_confirmation', 'auth.forgot_password.action', 'auth.forgot_password.not_arrived', 'auth.forgot_password.sent_again', 'profile.delete.title', 'profile.information.title', 'profile.password.update_title'];
 
     foreach (translatedLocales() as $locale) {
         foreach ($lines as $key) {
@@ -110,5 +110,10 @@ it('reports a password reset link in the visitor language', function (string $lo
     $this->withSession(['locale' => $locale])
         ->from(route('password.request'))
         ->post(route('password.email'), ['email' => "reader-{$locale}@example.test"])
-        ->assertSessionHas('status', __('passwords.sent', [], $locale));
+        ->assertRedirect(route('password.request'));
+
+    $this->withSession(['locale' => $locale])
+        ->get(route('password.request'))
+        ->assertSee(__('passwords.sent', [], $locale))
+        ->assertSee(__('auth.forgot_password.not_arrived', [], $locale));
 })->with(representativeLocales());

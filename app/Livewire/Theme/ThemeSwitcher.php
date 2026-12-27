@@ -46,9 +46,9 @@ class ThemeSwitcher extends Component
     }
 
     /**
-     * The page draws a switcher in more than one place — the user menu, the
-     * guest header, the mobile menu — and each shows the theme any of them
-     * chose.
+     * The page draws a switcher in more than one place — the header, a
+     * guest's and a member's alike, and the mobile menu — and each shows the
+     * theme any of them chose.
      */
     #[On('theme-preference-changed')]
     public function followPreference(mixed $preference = null): void

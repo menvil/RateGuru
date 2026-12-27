@@ -350,7 +350,7 @@ it('does not let guests submit replies through the component action', function (
         ->set('replyBody', 'Guest reply')
         ->call('submitReply')
         ->assertHasErrors('replyBody')
-        ->assertSee('You must be signed in to reply.');
+        ->assertSee('Log in to reply.');
 
     $this->assertDatabaseMissing('comments', [
         'parent_id' => $comment->id,

@@ -27,10 +27,14 @@ return [
             'cookie',
             'remember_token',
             '_token',
-            // Ad networks' keys and sessions (Growth → Traffic sources).
+            // Ad networks' keys and sessions (Growth → Traffic sources): what an
+            // administrator types and what is kept, each whole, whatever a
+            // network calls its keys.
+            'secrets',
             'credentials',
             'api_key',
             'api_token',
+            'user_token',
             'key',
             'session_token',
             'refresh_token',

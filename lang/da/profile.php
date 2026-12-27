@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Denne bruger har ikke udgivet nogen opslag endnu.',
     'no_activity' => 'Ingen aktivitet endnu',
     'activity_private' => 'Denne brugers aktivitet er privat.',
-    'rating_activity_visibility' => 'Synlighed af bedømmelsesaktivitet',
-    'visibility_private' => 'Privat (kun dig)',
-    'visibility_public' => 'Offentlig',
+    'rating_activity_visibility' => 'Hvem kan se mine bedømmelser',
+    'visibility_private' => 'Kun mig',
+    'visibility_public' => 'Alle',
     'joined' => 'Medlem siden',
     'public_posts' => 'Opslag',
     'stats' => 'Statistik',
@@ -34,15 +34,15 @@ return [
     'information' => [
         'title' => 'Profiloplysninger',
         'description' => 'Opdater din kontos profiloplysninger og e-mailadresse.',
-        'email_unverified' => 'Din e-mailadresse er ikke bekræftet.',
+        'email_unverified' => 'Din e-mailadresse er ikke bekræftet endnu.',
         'email_changed_meanwhile' => 'Din e-mailadresse blev ændret i en anden fane eller session. Genindlæs siden for at se den, før du gemmer.',
-        'resend_verification' => 'Klik her for at sende bekræftelsesmailen igen.',
+        'resend_verification' => 'Send bekræftelsesmailen igen.',
         'verification_sent' => 'Et nyt bekræftelseslink er blevet sendt til din e-mailadresse.',
     ],
 
     'password' => [
         'update_title' => 'Opdater adgangskode',
-        'update_description' => 'Sørg for, at din konto bruger en lang, tilfældig adgangskode, så den forbliver sikker.',
+        'update_description' => 'Brug en lang, tilfældig adgangskode, så din konto forbliver sikker.',
         'current' => 'Nuværende adgangskode',
         'new' => 'Ny adgangskode',
         'set_title' => 'Opret en adgangskode',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Slet konto',
-        'description' => 'Når din konto er slettet, bliver alle dens ressourcer og data slettet permanent. Før du sletter din konto, bør du downloade de data eller oplysninger, du ønsker at beholde.',
+        'description' => 'Din profil bliver slettet permanent. Dine opslag, kommentarer og stemmer bliver på siden uden dit navn. Hvis du også vil fjerne dine opslag og kommentarer, skal du slette dem først.',
         'action' => 'Slet konto',
-        'confirm_title' => 'Er du sikker på, at du vil slette din konto?',
-        'confirm_with_password' => 'Når din konto er slettet, bliver alle dens ressourcer og data slettet permanent. Indtast din adgangskode for at bekræfte, at du vil slette din konto permanent.',
-        'confirm_with_email' => 'Når din konto er slettet, bliver alle dens ressourcer og data slettet permanent. Din konto har ingen adgangskode, så skriv din e-mailadresse (:email) for at bekræfte.',
+        'confirm_title' => 'Vil du slette din konto?',
+        'confirm_with_password' => 'Din profil bliver slettet permanent. Dine opslag, kommentarer og stemmer bliver på siden uden dit navn. Indtast din adgangskode for at bekræfte.',
+        'confirm_with_email' => 'Din profil bliver slettet permanent. Dine opslag, kommentarer og stemmer bliver på siden uden dit navn. Din konto har ingen adgangskode, så skriv din e-mailadresse (:email) for at bekræfte.',
         'email_mismatch' => 'Dette er ikke e-mailadressen for din konto.',
     ],
 

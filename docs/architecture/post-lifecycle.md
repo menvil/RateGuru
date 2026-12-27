@@ -82,8 +82,15 @@ was never touched during retention, so nothing is mass-restored — a
 comment individually deleted before the post deletion stays deleted after
 the post restore.
 
-**Retention boundary**: `POST_AUTHOR_DELETE_RETENTION_DAYS` (config
-`posts.author_delete_retention_days`, default 30, `>= 0`). The value is
+**Its picture** leaves the public disk with it, as for a post a moderator hides:
+the deletion queues `ReconcilePostPictureJob` as it commits, and the address
+stops answering when that has run (`MediaLifecycleService::withdraw()`), unless
+something else shows the picture. A move that fails is the daily
+`media:withdraw-removed`'s.
+Restoring the post brings it back to the same address.
+
+**Retention boundary**: 21 days, the same on every site (config
+`posts.author_delete_retention_days`, `>= 0`). The value is
 resolved exclusively through the strict `PostRetention::days()` resolver,
 which **fails closed**: a negative or non-numeric value throws instead of
 collapsing to 0 — a misconfiguration must stop the purge and every
@@ -163,9 +170,9 @@ allowlist). Per post, in one transaction, after a locked re-read:
   audit history (admin rendering of missing targets is null-safe).
 - **Media**: DB-only `MediaLifecycleService::releaseUnreferenced()` in the
   same transaction — a shared asset stays active, a final-reference asset
-  soft-deletes. Physical files are never touched here; `media:purge`
-  removes them after `MEDIA_PURGE_GRACE_DAYS`
-  ([media.md](media.md)).
+  soft-deletes. Physical files are never touched here: `posts:purge` deletes
+  them once the transaction has committed, and one that would not go is
+  `media:purge`'s after `MEDIA_PURGE_GRACE_DAYS` ([media.md](media.md)).
 - Any failing step rolls back the entire graph; concurrent purges are
   safe (the loser's locked re-read sees `already_gone`).
 

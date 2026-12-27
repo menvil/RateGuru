@@ -5,11 +5,11 @@ return [
         'page_title' => 'Strana :page',
     ],
     'sfw_feed' => [
-        'title' => 'Bezpečné do práce',
-        'description' => 'Příspěvky na :site, které jsou bezpečné do práce.',
+        'title' => 'Příspěvky SFW',
+        'description' => 'Příspěvky SFW na :site: bez odvážných fotek a videí.',
     ],
     'post' => [
-        'description' => ':title — podívejte se na tento příspěvek a ohodnoťte ho na :site.',
+        'description' => ':title – podívejte se na tento příspěvek a ohodnoťte ho na :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',

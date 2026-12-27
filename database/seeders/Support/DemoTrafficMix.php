@@ -95,7 +95,7 @@ final class DemoTrafficMix
 
         foreach (self::NETWORKS as [$preset, $name, $key, $weight, $t1, $mobile, $opens, $price]) {
             // No network's API is connected in the demo: spend comes from the price in the links, or a rate.
-            $defaults = SourceDefaults::forPreset($preset, $catalog->find($preset), false, TrafficSource::query()->pluck('link_key')->all());
+            $defaults = SourceDefaults::forPreset($preset, $catalog->find($preset), null, TrafficSource::query()->pluck('link_key')->all());
             $draft = [...$defaults['source'], 'name' => $name];
 
             if ($key !== null) {

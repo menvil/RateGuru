@@ -56,7 +56,7 @@ it('keeps the member own vote and answer, and lets the waiting ones go', functio
         ->and(PostVote::query()->sole()->type)->toBe(VoteType::Down)
         ->and(RatingVote::query()->sole()->rating_option_id)->toBe($theirs->id)
         ->and(WaitingVote::query()->exists())->toBeFalse()
-        ->and($counted->message())->toBe('Your waiting votes were on posts you had already voted on, or are no longer possible.');
+        ->and($counted->message())->toBe('Your votes were not counted: you had already voted on those posts, or voting on them is closed.');
 });
 
 it('lets go a waiting vote on the member own post, on a post gone and for a retired option', function () {
@@ -76,7 +76,7 @@ it('lets go a waiting vote on the member own post, on a post gone and for a reti
 
     expect([$counted->counted, $counted->skipped])->toBe([1, 3])
         ->and(PostVote::query()->sole()->post_id)->toBe($counts->id)
-        ->and($counted->message())->toBe('1 of your 4 waiting votes are counted: you had voted on the others already, or they are no longer possible.');
+        ->and($counted->message())->toBe('Votes counted: 1 of 4. The others were not: you had already voted on those posts, or voting on them is closed.');
 });
 
 it('counts the later of two waiting votes on the same post, from the account and the browser', function () {

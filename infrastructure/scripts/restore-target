@@ -562,6 +562,13 @@ quiesce_scheduler() {
 # without the command must not abort a restore) — the hard write barrier is
 # the database connection barrier at activation, not this.
 #
+# A task the schedule runs in the background is no part of that process and
+# outlives it: Laravel starts it in a shell of its own, which runs the task and
+# then `artisan schedule:finish`. That shell carries the whole of its command
+# line until the task has ended, so it is what is looked for. The queue's
+# workers and the other long-running artisan processes of the same user have
+# neither in theirs.
+#
 # observe_schedule_run_absence RETURNS rather than fails, and that is what lets
 # one observation serve both callers. The quiesce below turns a non-zero into a
 # fatal refusal to swap data underneath a writer; hold_runtime turns it into a
@@ -569,6 +576,66 @@ quiesce_scheduler() {
 # failure must never replace the original diagnosis. The reason is left in
 # SCHEDULE_ABSENCE_REASON so both render the same sentence.
 SCHEDULE_ABSENCE_REASON=""
+
+# How the two look: cron's `php artisan schedule:run`, and in the shell of a
+# background task `'/usr/bin/php8.5' 'artisan' schedule:finish "…" "$?"`.
+SCHEDULER_PROCESSES="artisan'? schedule:(run|finish)"
+BACKGROUND_TASKS="artisan'? schedule:finish"
+
+# await_schedule_absence — 0 once none is left, 1 when one still is after the
+# whole budget, 2 when it cannot be told, with the reason.
+await_schedule_absence() {
+    local attempt status
+    for ((attempt = 1; attempt <= RESTORE_SCHEDULER_WAIT_ATTEMPTS; attempt++)); do
+        status=0
+        "${RESTORE_PGREP_BIN}" -u "${RUNTIME_USER}" -f "${SCHEDULER_PROCESSES}" >/dev/null 2>&1 || status=$?
+
+        case "${status}" in
+            0)
+                # At least one scheduler process is still running.
+                ;;
+            1)
+                # pgrep's "no process matched" — the only proof of absence.
+                return 0
+                ;;
+            *)
+                # 2 is a usage/syntax error, 3 a fatal one. Either way the
+                # observation itself is broken, and an unobservable writer is
+                # never treated as an absent one.
+                SCHEDULE_ABSENCE_REASON="${RESTORE_PGREP_BIN} failed with exit ${status} — cannot observe ${TARGET_ID}'s scheduler processes, so a running writer cannot be ruled out"
+
+                return 2
+                ;;
+        esac
+
+        sleep "${RESTORE_SCHEDULER_RETRY_DELAY}"
+    done
+
+    return 1
+}
+
+# stop_background_tasks — ends what each such shell is running, and not the
+# shell: that one goes on to schedule:finish, which gives the task's lock back.
+# One that is at schedule:finish already is left to it. What a task itself has
+# started may outlive it; the storage is swapped by renaming, so that writes
+# into the tree that was moved aside.
+stop_background_tasks() {
+    local shells running finishing pid
+    local -a tasks=()
+    shells="$("${RESTORE_PGREP_BIN}" -u "${RUNTIME_USER}" -f "${BACKGROUND_TASKS}" 2>/dev/null | paste -sd, -)" || true
+    [[ -n "${shells}" ]] || return 0
+
+    running="$("${RESTORE_PGREP_BIN}" -u "${RUNTIME_USER}" -P "${shells}" 2>/dev/null)" || true
+    # 1 is none of them. Anything else cannot tell which those are: end nothing.
+    finishing="$("${RESTORE_PGREP_BIN}" -u "${RUNTIME_USER}" -P "${shells}" -f 'schedule:finish' 2>/dev/null)" || [[ $? == 1 ]] || return 0
+    for pid in ${running}; do
+        grep -Fxq -- "${pid}" <<<"${finishing}" || tasks+=("${pid}")
+    done
+    (( ${#tasks[@]} > 0 )) || return 0
+
+    log "a background task of the schedule is still running after the wait — ending it"
+    "${RESTORE_KILL_BIN}" -TERM "${tasks[@]}" >/dev/null 2>&1 || true
+}
 
 observe_schedule_run_absence() {
     SCHEDULE_ABSENCE_REASON=""
@@ -590,32 +657,25 @@ observe_schedule_run_absence() {
         log "schedule:interrupt is unavailable in the current release — waiting for the running schedule:run to finish on its own"
     fi
 
-    local attempt status
-    for ((attempt = 1; attempt <= RESTORE_SCHEDULER_WAIT_ATTEMPTS; attempt++)); do
-        status=0
-        "${RESTORE_PGREP_BIN}" -u "${RUNTIME_USER}" -f 'artisan schedule:run' >/dev/null 2>&1 || status=$?
+    # Most tasks are done within the wait. A night's long one may take half an
+    # hour, and a restore is not the time to wait for it: what it has written so
+    # far is about to be replaced, and it runs again on its next day.
+    local round status
+    for round in waiting ending; do
+        [[ "${round}" == waiting ]] || stop_background_tasks
 
+        status=0
+        await_schedule_absence || status=$?
         case "${status}" in
             0)
-                # At least one scheduler process is still running.
-                ;;
-            1)
-                # pgrep's "no process matched" — the only proof of absence.
                 log "no scheduler process remains for ${RUNTIME_USER}"
 
                 return 0
                 ;;
-            *)
-                # 2 is a usage/syntax error, 3 a fatal one. Either way the
-                # observation itself is broken, and an unobservable writer is
-                # never treated as an absent one.
-                SCHEDULE_ABSENCE_REASON="${RESTORE_PGREP_BIN} failed with exit ${status} — cannot observe ${TARGET_ID}'s scheduler processes, so a running writer cannot be ruled out"
-
+            2)
                 return 1
                 ;;
         esac
-
-        sleep "${RESTORE_SCHEDULER_RETRY_DELAY}"
     done
 
     SCHEDULE_ABSENCE_REASON="a scheduler process for ${RUNTIME_USER} is still running after the interrupt budget"

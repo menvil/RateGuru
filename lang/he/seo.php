@@ -5,8 +5,8 @@ return [
         'page_title' => 'עמוד :page',
     ],
     'sfw_feed' => [
-        'title' => 'בטוח לעבודה',
-        'description' => 'פוסטים ב-:site שבטוחים לצפייה בעבודה.',
+        'title' => 'פוסטים SFW',
+        'description' => 'פוסטים SFW ב-:site: בלי תוכן למבוגרים.',
     ],
     'post' => [
         'description' => ':title — צפו בפוסט הזה ודרגו אותו ב-:site.',

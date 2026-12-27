@@ -3,12 +3,14 @@
 namespace App\Models;
 
 use App\Actions\Moderation\MarkUserTrustedAction;
+use App\Enums\NoticeKind;
 use App\Enums\ProfileActivityVisibility;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Support\Auth\EmailCanonicalizer;
 use App\Support\Locale\LocaleManager;
 use App\Support\Media\AvatarUrlResolver;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -53,6 +55,8 @@ use SensitiveParameter;
  * @property string|null $visit_city
  * @property string|null $timezone
  * @property bool $show_level
+ * @property list<string>|null $notices_off the kinds of notices switched off in the bell (NoticeKind); see wantsNotice()
+ * @property CarbonImmutable|null $activity_told_until up to which moment the evening's summary counted their votes and followers
  * @property int|null $shown_title_id
  * @property-read EngagementProfile|null $engagementProfile
  */
@@ -119,6 +123,8 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
             'status' => UserStatus::class,
             'trust_level' => 'integer',
             'notify_followed_author_posts' => 'boolean',
+            'notices_off' => 'array',
+            'activity_told_until' => 'immutable_datetime',
             'rating_activity_visibility' => ProfileActivityVisibility::class,
             'show_level' => 'boolean',
         ];
@@ -286,6 +292,27 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     public function canAccessPrivilegedPanel(): bool
     {
         return $this->status?->canAccessPrivilegedPanel() ?? false;
+    }
+
+    /** Whether the member's bell tells them of this: every kind does until they switch it off. */
+    public function wantsNotice(NoticeKind $kind): bool
+    {
+        // Followers are looked for by theirs, thousands at a time (NotifyFollowersAboutNewPostAction): a column of its own.
+        return $kind === NoticeKind::FollowedPosts
+            ? (bool) $this->notify_followed_author_posts
+            : ! in_array($kind->value, $this->notices_off ?? [], true);
+    }
+
+    /** One kind of notice switched on or off, not saved yet. */
+    public function chooseNotice(NoticeKind $kind, bool $wanted): static
+    {
+        if ($kind === NoticeKind::FollowedPosts) {
+            return $this->forceFill(['notify_followed_author_posts' => $wanted]);
+        }
+
+        $off = array_values(array_diff($this->notices_off ?? [], [$kind->value]));
+
+        return $this->forceFill(['notices_off' => ($wanted ? $off : [...$off, $kind->value]) ?: null]);
     }
 
     /**

@@ -33,6 +33,9 @@ final class StudioPersonaPicker
     /** @var list<StudioDiscussionPersona>|null */
     private ?array $anyone = null;
 
+    /** @var array<int, StudioDiscussionPersona|null> */
+    private array $byId = [];
+
     public function __construct(
         private readonly PersonasQuery $personas,
         private readonly StudioRandom $random,
@@ -76,6 +79,23 @@ final class StudioPersonaPicker
         ));
 
         return $index !== null ? $pool[$index] : null;
+    }
+
+    /**
+     * This Persona, while it is an active one — a boost's reply in the branch
+     * of the comment on the post it wrote itself; none for one deleted,
+     * limited or banned since, or no Persona at all. Read by its id, with its
+     * profile, once for the thread: never looked for among the few drawn at
+     * random that a comment falls back on, which may well leave it out.
+     */
+    public function active(int $userId): ?StudioDiscussionPersona
+    {
+        if (! array_key_exists($userId, $this->byId)) {
+            $persona = $this->personas->active($userId)?->loadMissing('personaProfile');
+            $this->byId[$userId] = $persona !== null ? StudioDiscussionPersona::of($persona) : null;
+        }
+
+        return $this->byId[$userId];
     }
 
     /**

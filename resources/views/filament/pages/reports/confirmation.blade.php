@@ -41,6 +41,8 @@
             </span>
         </div>
 
+        @include('filament.pages.moderation.games-lost', ['games' => $detail['games'], 'one' => true])
+
         @unless ($hiding)
             <div>
                 <div class="rg-admin-section-label">

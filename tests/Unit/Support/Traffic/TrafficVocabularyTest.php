@@ -1,9 +1,20 @@
 <?php
 
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficCostUnit;
 use App\Enums\TrafficEvent;
 use App\Support\Traffic\Worth\TrafficStep;
+
+it('names what is known of a campaign in a sentence, all of its targeting as one', function (array $details, string $words) {
+    expect(TrafficCampaignDetail::inWords($details))->toBe($words);
+})->with([
+    'everything' => [TrafficCampaignDetail::cases(), 'name, targeting, bid and budget'],
+    'some, in any order' => [[TrafficCampaignDetail::Countries, TrafficCampaignDetail::Name, TrafficCampaignDetail::Format], 'name, format and countries'],
+    'the rest of it' => [TrafficCampaignDetail::besides([TrafficCampaignDetail::Countries, TrafficCampaignDetail::Name, TrafficCampaignDetail::Format]), 'devices, bid and budget'],
+    'one' => [[TrafficCampaignDetail::Name], 'name'],
+    'nothing' => [[], ''],
+]);
 
 it('gives every event a column of its own and lets twelve moments, the account and the visit settling be reported', function () {
     expect(array_map(fn (TrafficEvent $event): string => $event->column(), TrafficEvent::cases()))

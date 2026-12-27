@@ -862,7 +862,9 @@ IN ONE SCREEN — the whole operation; the numbered sections below explain it.
                the RECOVERY_BOOTSTRAP_USER account as root or with passwordless sudo;
                the public half of RECOVERY_BOOTSTRAP_SSH_KEY in its authorized_keys;
                that machine's ssh-ed25519 host key verified OUT OF BAND and stored as
-               RECOVERY_KNOWN_HOSTS. Install nothing else by hand.
+               RECOVERY_KNOWN_HOSTS; enough left of the day's cap on downloads at
+               Backblaze (Caps & Alerts) for the backup, twice. Install nothing else
+               by hand.
 
   RUN          Actions -> $(recovery_workflow_name) -> Run workflow
                  mode=start  backup=YYYYMMDD-HHMMSS  replacement-host=<IP>  replacement-port=22

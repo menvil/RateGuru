@@ -117,13 +117,13 @@ final class VoteCommentAction
                     $existingVote->update(['type' => $type]);
                 }
             } elseif ($createdAt !== null) {
-                // Its dates are no field a caller fills: given here, on the new row only.
+                // Its date is no field a caller fills: given here, on the new row only. `updated_at` says when it was
+                // written, which the evening's summary goes by.
                 (new CommentVote)->forceFill([
                     'user_id' => $user->id,
                     'comment_id' => $lockedComment->id,
                     'type' => $type,
                     'created_at' => $createdAt,
-                    'updated_at' => $createdAt,
                 ])->save();
             } else {
                 CommentVote::create([

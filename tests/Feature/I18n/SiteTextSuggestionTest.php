@@ -132,7 +132,7 @@ it('makes a translation outdated once a release changes the English it translate
 it('gives a line\'s forms back the conditions it chooses them by, so the English as it is is no change', function () {
     $translator = User::factory()->translator()->create();
 
-    expect(siteTextRefusal(fn () => suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'english', [':count vote waiting', ':count votes waiting'])))->toBe('unchanged')
+    expect(siteTextRefusal(fn () => suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'english', [':count vote not counted yet', ':count votes not counted yet'])))->toBe('unchanged')
         ->and(suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'english', [':count vote waits', ' :count votes wait '])->proposed)
         ->toBe('{1} :count vote waits|[2,*] :count votes wait');
 });

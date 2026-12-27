@@ -49,6 +49,7 @@
             const comments = this.$refs.postComments;
             if (comments) {
                 comments.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                window.rgWriteComment(comments);
             }
         }
     }"
@@ -59,33 +60,7 @@
         <article class="rounded-rgCard border border-rg-border bg-rg-card p-5">
             <section class="flex min-w-0 items-start justify-between gap-3" data-testid="post-show-meta">
                 <div class="flex min-w-0 items-start gap-3">
-                    @if($post->user?->public_username)
-                        <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                            <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
-                        </a>
-                    @else
-                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
-                    @endif
-
-                    <div class="min-w-0">
-                        @if($post->user?->public_username)
-                            <span class="flex min-w-0 items-center gap-1.5">
-                                <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-sm font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
-                                <x-user.level :user="$post->user" />
-                            </span>
-                        @else
-                            <div {{ \App\Support\Locale\WrittenText::dir($post->user?->resolved_display_name ?? __('ui.user.unknown')) }} class="w-fit max-w-full truncate text-sm font-semibold text-rg-text">{{ $post->user?->resolved_display_name ?? __('ui.user.unknown') }}</div>
-                        @endif
-
-                        <div class="truncate text-xs text-rg-muted">
-                            @if($post->user?->public_username)
-                                <bdi>{{ '@' . $post->user->public_username }}</bdi>
-                            @endif
-                            @if($post->published_at)
-                                {{ $post->user?->public_username ? ' · ' : '' }}{{ $post->published_at->diffForHumans() }}
-                            @endif
-                        </div>
-                    </div>
+                    <x-posts.author-byline :post="$post" />
                 </div>
 
                 <div class="flex shrink-0 items-center gap-2">
@@ -148,6 +123,7 @@
                             :post="$post"
                             :group-key="$ratingGroup->key"
                             :group="$ratingGroup"
+                            :states="$ratingVotingStates"
                             :variant="$ratingGroup->options->count() <= 2 ? 'default' : 'compact'"
                             :key="'post-show-rating-'.$ratingGroup->key.'-'.$post->id"
                         />
@@ -275,7 +251,7 @@
             @if($canDeletePost)
                 <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" state="deleteOpen" size="sm" close-on-escape>
                     <div class="space-y-4">
-                        <p class="text-sm leading-6 text-rg-muted">{{ __('ui.post.delete_confirm_description', ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
+                        <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
 
                         @if($deleteError)
                             <p class="text-sm text-rg-dangerText">{{ $deleteError }}</p>

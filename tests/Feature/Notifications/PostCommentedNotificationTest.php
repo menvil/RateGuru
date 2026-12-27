@@ -42,7 +42,8 @@ it('creates post commented notification payload', function () {
         'actor_id' => $commenter->id,
         'actor_username' => 'commenter',
         'message_key' => 'ui.notifications.messages.post_commented',
-        'message_params' => ['username' => 'commenter'],
+        'message_params' => ['name' => 'Commenter'],
+        'url' => route('posts.show', $post).'#comment-'.$comment->id,
     ]);
 
     $rendered = strtolower(NotificationMessage::for(

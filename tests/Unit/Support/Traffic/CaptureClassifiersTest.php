@@ -25,6 +25,7 @@ it('tells every network\'s placeholder from a real value', function (string $val
 })->with([
     ['{click_id}', true], ['[IMPRESSIONID]', true], ['##SUB_ID_SHORT(action)##', true], ['${SUBID}', true],
     ['%7Bconversions_tracking%7D', true], ['abc123', false], ['12{3}', false], ['', false],
+    ['{pubfeed}.{subid}', true], ['1011.{subid}', false], ['{pubfeed}.test', false], ['{pubfeed}{subid}', false],
 ]);
 
 it('reads a paid click by the source\'s own parameters, and keeps the other ones', function () {
@@ -38,6 +39,11 @@ it('counts an unfilled placeholder, a non-string, an overlong value and a price 
     $click = ClickParameters::parse(['cid' => '{conversions_tracking}', 'campaign' => ['5521904'], 'site' => str_repeat('s', 121), 'zone' => " \t", 'cost' => '1e5'], CAPTURE_LINK_PARAMS);
 
     expect([$click->clickId, $click->campaign, $click->site, $click->zone, $click->cost])->toBe([null, null, null, null, null]);
+});
+
+it('reads a price written with a comma in place of its point', function () {
+    expect(ClickParameters::parse(['cost' => '0,003'], CAPTURE_LINK_PARAMS)->cost)->toBe('0.003')
+        ->and(ClickParameters::parse(['cost' => '1,000.5'], CAPTURE_LINK_PARAMS)->cost)->toBeNull();
 });
 
 it('takes a banner\'s creative from rg_cr', function () {

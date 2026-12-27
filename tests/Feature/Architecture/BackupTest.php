@@ -454,7 +454,7 @@ function backupOpsBuildSystemRoot(string $scratch): string
  *
  * @return array{exit: int, output: string, fixture: array, backupBase: string, runRoot: string, sysroot: string, pgDumpLog: string}
  */
-function backupOpsRunFullBackup(string $scratch, int $localRetentionDays = 14, bool $failPgDump = false, int $minimumRetainedBackups = 2, array $extraEnv = [], ?callable $reshapeFixture = null, ?string $backupBase = null, bool $signed = false, ?callable $prepareHost = null): array
+function backupOpsRunFullBackup(string $scratch, int $localRetentionDays = 14, bool $failPgDump = false, int $minimumRetainedBackups = 2, array $extraEnv = [], ?callable $reshapeFixture = null, ?string $backupBase = null, bool $signed = false, ?callable $prepareHost = null, ?string $mediaStore = null): array
 {
     $fixture = backupOpsBuildFixture($scratch);
 
@@ -486,6 +486,7 @@ function backupOpsRunFullBackup(string $scratch, int $localRetentionDays = 14, b
         'RATEGURU_RUN_ROOT' => $runRoot,
         'RATEGURU_SYSTEM_ROOT' => $sysroot,
         'RATEGURU_PG_DUMP_BIN' => $pgDumpStub,
+        'RATEGURU_PSQL_BIN' => backupOpsPsqlStub($scratch, $mediaStore),
         'RATEGURU_PHP_BIN' => $phpStub,
         'RATEGURU_TARGET_REGISTRY_FILE' => $registryPath,
         'RATEGURU_TARGETS_CLI' => $targetsPath,
@@ -513,6 +514,19 @@ function backupOpsRunFullBackup(string $scratch, int $localRetentionDays = 14, b
         'registryPath' => $registryPath,
         'targetsPath' => $targetsPath,
     ];
+}
+
+/** What the site's database says it keeps its media at; null for one that has no such column yet. */
+function backupOpsPsqlStub(string $scratch, ?string $mediaStore): string
+{
+    $path = $scratch.'/psql-stub-'.uniqid('', true);
+    // It answers the one question it is to be asked, of the one database, and no other.
+    file_put_contents($path, "#!/usr/bin/env bash\n[[ \"$*\" == *'--dbname parity_db '* && \"$*\" == *'SELECT media_store FROM project_settings '* ]] || exit 64\n".($mediaStore === null
+        ? "echo 'ERROR:  column \"media_store\" does not exist' >&2\nexit 1\n"
+        : 'printf \'%s\\n\' '.escapeshellarg($mediaStore)."\n"));
+    chmod($path, 0o755);
+
+    return $path;
 }
 
 function backupOpsLatestBackupDir(string $backupBase, string $namespace): string
@@ -1202,6 +1216,65 @@ it('storage archive contains the app directory', function () {
         backupOpsCleanup($scratch);
     }
 });
+
+it('leaves the pictures and video out of the archive of a site that keeps them at a cloud store, and says so', function (?string $mediaStore, bool $holdsMedia) {
+    $scratch = backupOpsScratchDir();
+
+    try {
+        $result = backupOpsRunFullBackup($scratch, reshapeFixture: function (array $fixture): void {
+            foreach (['public/media/post-images/2026', 'private/media/originals', 'private/exports'] as $directory) {
+                mkdir("{$fixture['root']}/shared/storage/app/{$directory}", 0o755, true);
+                file_put_contents("{$fixture['root']}/shared/storage/app/{$directory}/file", 'x');
+            }
+        }, mediaStore: $mediaStore);
+        expect($result['exit'])->toBe(0, $result['output']);
+
+        $backupDir = backupOpsLatestBackupDir($result['backupBase'], 'parity');
+        exec('tar -tzf '.escapeshellarg($backupDir.'/storage-app.tar.gz'), $listing);
+
+        expect(in_array('app/public/media/post-images/2026/file', $listing, true))->toBe($holdsMedia)
+            ->and(in_array('app/private/media/originals/file', $listing, true))->toBe($holdsMedia)
+            // The rest of the storage is in it either way, and the directories themselves.
+            ->and($listing)->toContain('app/marker.txt', 'app/private/exports/file', 'app/public/media/', 'app/private/media/')
+            ->and(json_decode(File::get($backupDir.'/manifest.json'), true)['media'])->toBe($holdsMedia ? 'in-archive' : 'in-copies');
+    } finally {
+        backupOpsCleanup($scratch);
+    }
+})->with([
+    'a release from before there were stores' => [null, true],
+    'never chose one' => ['', true],
+    'this server' => ['server', true],
+    'one this script does not know' => ['another', true],
+    'Cloudflare R2' => ['r2', false],
+    'Bunny' => ['bunny', false],
+    'Backblaze' => ['b2', false],
+]);
+
+it('keeps the pictures and video in the archive of a site that moved while its database was being dumped', function (string $before, string $after) {
+    $scratch = backupOpsScratchDir();
+
+    try {
+        $asked = $scratch.'/asked';
+        $psql = $scratch.'/psql-moving';
+        file_put_contents($psql, "#!/usr/bin/env bash\nif [[ -e {$asked} ]]; then echo {$after}; else touch {$asked}; echo {$before}; fi\n");
+        chmod($psql, 0o755);
+        $result = backupOpsRunFullBackup($scratch, extraEnv: ['RATEGURU_PSQL_BIN' => $psql], reshapeFixture: function (array $fixture): void {
+            foreach (['public/media', 'private/media'] as $directory) {
+                mkdir("{$fixture['root']}/shared/storage/app/{$directory}", 0o755, true);
+                file_put_contents("{$fixture['root']}/shared/storage/app/{$directory}/file", 'x');
+            }
+        });
+        expect($result['exit'])->toBe(0, $result['output'])
+            ->and(is_file($asked))->toBeTrue();
+
+        $backupDir = backupOpsLatestBackupDir($result['backupBase'], 'parity');
+        exec('tar -tzf '.escapeshellarg($backupDir.'/storage-app.tar.gz'), $listing);
+        expect(json_decode(File::get($backupDir.'/manifest.json'), true)['media'])->toBe('in-archive')
+            ->and($listing)->toContain('app/public/media/file', 'app/private/media/file');
+    } finally {
+        backupOpsCleanup($scratch);
+    }
+})->with(['to a cloud store' => ['server', 'r2'], 'back to this server' => ['r2', 'server']]);
 
 it('copies .env and release metadata into the backup', function () {
     $scratch = backupOpsScratchDir();

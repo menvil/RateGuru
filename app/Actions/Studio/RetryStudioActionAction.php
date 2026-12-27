@@ -5,9 +5,11 @@ namespace App\Actions\Studio;
 use App\Actions\Studio\Concerns\ManagesStudioActions;
 use App\Enums\StudioActionStatus;
 use App\Exceptions\Studio\CannotManageStudioActionException;
+use App\Models\Concerns\LocksUsersInOrder;
 use App\Models\StudioAction;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
+use App\Support\Studio\StudioBoostCastVotes;
 use App\Support\Studio\StudioDispatchWake;
 use Illuminate\Support\Facades\DB;
 
@@ -23,9 +25,20 @@ use Illuminate\Support\Facades\DB;
  * dates moves, and every check of the run asks again — a vote still in
  * conflict fails again rather than taking anything back. The dispatcher is
  * woken once it has committed, so it runs now rather than at the next minute.
+ *
+ * A vote failed holds nothing, so another plan of the post may have been
+ * approved since with the same Persona voting on the same target — the post,
+ * a rating question, a comment. While that plan is still to cast it, the
+ * vote is not retried (StudioBoostCastVotes::scheduledElsewhere()): the two
+ * would compete, and which one the site kept would depend on which ran first.
+ * The vote's Persona's `users` row is locked before that is asked, after the
+ * action's as a run locks them: an approval with a vote of that Persona locks
+ * the row before its preflight, so it is either found here or finds this vote
+ * pending again (`vote_already_scheduled`).
  */
 final class RetryStudioActionAction
 {
+    use LocksUsersInOrder;
     use ManagesStudioActions;
 
     public function __construct(
@@ -41,6 +54,7 @@ final class RetryStudioActionAction
         $action = DB::transaction(function () use ($actionId): array {
             $action = self::lockedIn($actionId, [StudioActionStatus::Failed]);
             $failure = $action->failure_code;
+            $this->ensureNotScheduledElsewhere($action);
             self::restart($action);
 
             return [$action, $failure];
@@ -55,5 +69,20 @@ final class RetryStudioActionAction
         $this->wake->now();
 
         return $action[0];
+    }
+
+    /** @throws CannotManageStudioActionException while another plan is still to cast this vote's Persona's vote on its target */
+    private function ensureNotScheduledElsewhere(StudioAction $action): void
+    {
+        if (! $action->type->isVote()) {
+            return;
+        }
+
+        $this->lockUsersInOrder((int) $action->actor_user_id);
+        $planId = StudioBoostCastVotes::scheduledElsewhere($action);
+
+        if ($planId !== null) {
+            throw CannotManageStudioActionException::becauseVoteIsScheduledElsewhere($planId);
+        }
     }
 }

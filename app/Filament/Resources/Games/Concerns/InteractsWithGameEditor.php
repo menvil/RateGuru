@@ -151,7 +151,7 @@ trait InteractsWithGameEditor
                 'slug' => $game->slug,
                 'mechanic' => $game->mechanic->label(),
                 'icon' => $game->mechanic->icon(),
-                'status' => GameFormat::status($game->status),
+                'status' => GameFormat::status($game->status, stopped: ! $hasTraffic),
                 'published' => $game->hasBeenPublished(),
                 'url' => url('/games/'.$game->slug),
             ],

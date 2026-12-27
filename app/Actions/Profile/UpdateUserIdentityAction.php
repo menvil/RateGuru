@@ -48,7 +48,7 @@ final class UpdateUserIdentityAction
             }
 
             throw ValidationException::withMessages([
-                $taken => __('validation.unique', ['attribute' => __("validation.attributes.{$taken}")]),
+                $taken => __("validation.custom.{$taken}.unique"),
             ]);
         }
 

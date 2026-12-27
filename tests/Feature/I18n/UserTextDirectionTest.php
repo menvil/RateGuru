@@ -345,7 +345,7 @@ it('says which post was restored with its title reading its own way in the sente
     expect(livewireDom($html)->query('//*[@data-testid="recently-deleted-status"]/bdi[normalize-space(.) = "Which one is better?"]')->length)->toBe(1);
 });
 
-it('puts a post\'s title into a notification as text that reads its own way, and the @name with its mark in front', function () {
+it('puts a post\'s title and its author\'s name into a notification as text that reads its own way', function () {
     $post = postWrittenInEnglish();
     $reader = User::factory()->create(['locale' => $this->locale]);
     $reader->notify(new FollowedAuthorPostedNotification($post, $post->user));
@@ -353,7 +353,8 @@ it('puts a post\'s title into a notification as text that reads its own way, and
     $html = Livewire::actingAs($reader)->test(NotificationBell::class)->html();
 
     expect(writtenTextMark($html, 'Which one is better?'))->toBe('bdi')
-        ->and(livewireDom($html)->query('//*[@data-testid="notification-item"]//bdi')->length)->toBe(1);
+        ->and(writtenTextMark($html, $post->user->resolved_display_name))->toBe('bdi')
+        ->and(livewireDom($html)->query('//*[@data-testid="notification-item"]//bdi')->length)->toBe(2);
 });
 
 it('lets what a visitor wrote to the site read its own way in the email it sends', function () {

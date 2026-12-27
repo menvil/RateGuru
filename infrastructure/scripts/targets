@@ -57,11 +57,16 @@ COLLISION_FIELDS=(
     '.supervisor.program|Supervisor program'
     '.supervisor.queue|queue name'
     '.scheduler.name|scheduler name'
-    '.nginx.site_name|Nginx site name'
+    # With the sites of its media and static hosts, which are named after it
+    # (install-file-host): one target's own site must not be another's.
+    '.nginx.site_name, file_host_sites|Nginx site name'
     '.nginx.internal_hostname|Nginx internal hostname'
     # Flattened across targets: two targets claiming the same public hostname
     # would collide in Nginx and in certificate issuance.
-    '.public_hostnames[]?|public hostname'
+    # The media and the static host each answer with a certificate and a site of
+    # their own, so they are counted with them: neither may be the other, nor any
+    # target's public hostname, its own included.
+    '.public_hostnames[]?, .media_hostname, .static_hostname|public, media or static hostname'
     # Two targets declaring the same generated environment template would have
     # the renderer write one target's identity and environment class, then
     # overwrite it with the other's — last one wins, silently, and the target
@@ -92,6 +97,21 @@ REQUIRED_STRINGS=(
     .nginx.site_name
     .nginx.internal_hostname
     .environment_template
+)
+
+# Properties a target may leave out; one that is there has to be a string.
+OPTIONAL_STRINGS=(
+    # The host names its pictures and video, and its built scripts, styles and
+    # fonts, are served from, answered on this host by install-file-host. A
+    # target without one serves those files from its site.
+    .media_hostname
+    .static_hostname
+)
+
+OPTIONAL_POSITIVE_INTEGERS=(
+    # For how many months back the first offsite backup of each month outlives
+    # the daily ones. Left out, none does.
+    .backup.offsite_monthly_months
 )
 
 REQUIRED_POSITIVE_INTEGERS=(
@@ -330,6 +350,8 @@ def class:
           end
     end;
 def value: if . == null then "" else .[0] end;
+# The sites install-file-host names after the one of the target.
+def file_host_sites: .nginx.site_name | strings | . + "-media", . + "-static";
 [inputs] as $docs
 | rec("D"; ($docs | length | tostring)),
   if ($docs | length) == 1 then
@@ -361,8 +383,16 @@ def value: if . == null then "" else .[0] end;
     # One try per property: a target that is not an object, or a nested object
     # that is a scalar, must fail that property alone — exactly what a failing
     # per-property jq process did — and never abort the whole snapshot.
-    for path in "${REQUIRED_STRINGS[@]}" "${REQUIRED_POSITIVE_INTEGERS[@]}" "${REQUIRED_MINIMUM_COUNTS[@]}"; do
+    for path in "${REQUIRED_STRINGS[@]}" "${OPTIONAL_STRINGS[@]}" "${REQUIRED_POSITIVE_INTEGERS[@]}" "${OPTIONAL_POSITIVE_INTEGERS[@]}" "${REQUIRED_MINIMUM_COUNTS[@]}"; do
         SNAPSHOT_PROGRAM+="(try [ (\$t | ${path}) ] catch null) as \$w | rec(\$pk + \"${path}\"; (\$w | class)), rec(\$wk + \"${path}\"; (\$w | value)), "
+    done
+
+    # Whether an optional property is there at all: null and false are not a
+    # value left out, they are a value that is not one.
+    local parent
+    for path in "${OPTIONAL_STRINGS[@]}" "${OPTIONAL_POSITIVE_INTEGERS[@]}"; do
+        parent="${path%.*}"
+        SNAPSHOT_PROGRAM+="rec(\$pk + \"${path} there\"; (try (\$t | ${parent:-.} | has(\"${path##*.}\")) catch false | tostring)), "
     done
 
     SNAPSHOT_PROGRAM+='empty ),
@@ -663,6 +693,17 @@ validate_target() {
         fi
     done
 
+    for path in "${OPTIONAL_POSITIVE_INTEGERS[@]}"; do
+        local value there
+        snapshot_get there "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path} there"
+        snapshot_get class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path}"
+        snapshot_get value "W${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path}"
+
+        if [[ "${there}" == true ]] && { [[ "${class}" != "i" ]] || ! is_positive_integer "${value}"; }; then
+            problem "${target_id}: ${path} must be a positive integer, or left out (got '${value}')"
+        fi
+    done
+
     for path in "${REQUIRED_MINIMUM_COUNTS[@]}"; do
         local value
         snapshot_get class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path}"
@@ -877,6 +918,17 @@ validate_target_network() {
     for hostname in "${host_header}" "${internal_hostname}"; do
         if [[ -n "${hostname}" ]] && ! is_plain_hostname "${hostname}"; then
             problem "${target_id}: '${hostname}' is not a bare hostname (no scheme, path, port, wildcard or whitespace)"
+        fi
+    done
+
+    local property there class file_hostname
+    for property in media_hostname static_hostname; do
+        snapshot_get there "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.${property} there"
+        snapshot_get class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.${property}"
+        snapshot_get file_hostname "W${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.${property}"
+
+        if [[ "${there}" == true ]] && { [[ "${class}" != "s" ]] || ! is_plain_hostname "${file_hostname}"; }; then
+            problem "${target_id}: ${property} must be one bare hostname, or left out (got '${file_hostname}')"
         fi
     done
 

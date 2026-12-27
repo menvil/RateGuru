@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\SoftDeletingScope;
 
 /**
  * Content Studio's publication plans, as Publications & plans reads them:
- * the most recently saved first, narrowed by their status and by whether
+ * the most recently saved first, narrowed by their status, by their kind —
+ * a new post, or comments for a post already published — and by whether
  * they have a photo, and searched over their title, their id (`#123` or
  * `123`) and their author's username and names. A deleted author is never
  * found by what its account was called.
@@ -29,9 +30,9 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
      *
      * @return LengthAwarePaginator<int, StudioPlan>
      */
-    public function paginate(string $search, ?StudioPlanStatus $status, ?bool $withImage, int $page): LengthAwarePaginator
+    public function paginate(string $search, ?StudioPlanStatus $status, ?bool $withImage, int $page, ?StudioPlanKind $kind = null): LengthAwarePaginator
     {
-        return $this->narrowed($search, $status, $withImage)
+        return $this->narrowed($search, $status, $withImage, $kind)
             // A boost's picture and name are its post's, read once for the page, a post deleted since among them.
             ->with(['author.avatarAsset.variants', 'imageAsset.variants', 'targetPost' => fn ($post) => $post->withTrashed()->with('imageAsset.variants')])
             // Plans saved at the same moment keep their place across pages.
@@ -57,13 +58,17 @@ final class StudioPlansQuery implements RawSqlPersistenceBoundary, StablePaginat
     }
 
     /** @return Builder<StudioPlan> */
-    private function narrowed(string $search, ?StudioPlanStatus $status, ?bool $withImage): Builder
+    private function narrowed(string $search, ?StudioPlanStatus $status, ?bool $withImage, ?StudioPlanKind $kind): Builder
     {
         $query = StudioPlan::query();
         $search = trim($search);
 
         if ($status !== null) {
             $query->where('studio_plans.status', $status);
+        }
+
+        if ($kind !== null) {
+            $query->where('studio_plans.kind', $kind);
         }
 
         if ($withImage !== null) {

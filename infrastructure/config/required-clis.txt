@@ -11,6 +11,8 @@ health-check
 install-bootstrap-host-layout
 install-bootstrap-runtime
 install-bootstrap-services
+install-file-host
+install-live-updates
 install-mail-capture
 install-mail-gateway
 install-mail-signing
@@ -32,6 +34,7 @@ recover-host
 recovery-host-preflight
 repair-target
 restore-database
+restore-media-copy
 restore-storage
 restore-target
 restore-test

@@ -243,6 +243,8 @@ final class RequestStudioDiscussionGenerationAction
                 StudioDiscussionValidationRules::latestOffsetFor($current->publication_mode, $current->publish_at),
                 // Content Studio's own post always; a member's post on the administrator's answer for this request.
                 $verified,
+                // A Persona that wrote a comment on the post may still answer in its branch.
+                $posted->personasAnsweringInOwnBranch($current->id),
             );
 
             if ($thread['slots'] === []) {

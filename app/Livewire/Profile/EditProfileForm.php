@@ -5,7 +5,9 @@ namespace App\Livewire\Profile;
 use App\Actions\Profile\UpdateUserProfileAction;
 use App\Exceptions\Profile\CannotUpdateProfileException;
 use App\Models\User;
+use App\Services\Media\Exceptions\ErasedImageException;
 use App\Services\Media\Exceptions\ImageIngestException;
+use App\Support\Media\UploadRefusals;
 use App\Support\Profile\ProfileValidationRules;
 use App\View\Components\AccountRestrictionNotice;
 use Illuminate\Contracts\View\View;
@@ -62,15 +64,19 @@ class EditProfileForm extends Component
             ['avatar' => $this->avatarRules()],
         );
 
-        $validated = $this->validate($rules);
+        $validated = $this->validate($rules, UploadRefusals::ofImage('avatar'));
         $validated['rating_activity_visibility'] ??= $this->rating_activity_visibility;
 
         try {
             $action->execute($user, $validated, $this->avatar);
             // Saved once: the next save of this page is a profile edit, not
-            // another new avatar made from the same upload.
+            // another new avatar made from the same upload, whose original
+            // goes now rather than with Livewire's daily clean-up.
+            $this->avatar?->delete();
             $this->reset('avatar');
             $this->saved = true;
+        } catch (ErasedImageException) {
+            $this->submitError = __('ui.upload.error_erased');
         } catch (ImageIngestException $e) {
             report($e);
             $this->submitError = __('ui.upload.error_invalid_image');

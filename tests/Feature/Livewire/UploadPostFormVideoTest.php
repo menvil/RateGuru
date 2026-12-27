@@ -80,7 +80,9 @@ it('refuses a file of another type before any tool reads it', function () {
         ->set('title', 'Not a video')
         ->set('video', UploadedFile::fake()->createWithContent('notes.txt', 'plain text'))
         ->call('submit')
-        ->assertHasErrors(['video' => 'mimetypes']);
+        ->assertHasErrors(['video' => 'mimetypes'])
+        // What the site takes instead, by the names people know.
+        ->assertSee('This type of video is not supported. Choose MP4, MOV, WebM, GIF.');
 
     expect($runner->calls)->toBe([])
         ->and(Post::query()->count())->toBe(0);
@@ -120,6 +122,26 @@ it('says a file over the size limit is too large', function () {
     expect($runner->calls)->toBe([])
         ->and(__('ui.upload.error_video_too_large', ['megabytes' => 100]))->toBe('This video is larger than 100 MB.');
 });
+
+it('says how large a video may be to an author whose file is larger', function (int $kilobytes, string $megabytes) {
+    config(['uploads.videos.max_kilobytes' => $kilobytes]);
+    $runner = bindRecordingMediaToolRunner();
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('title', 'A large clip')
+        ->set('video', UploadedFile::fake()->create('clip.mp4', $kilobytes + 1, 'video/mp4'))
+        ->call('submit')
+        ->assertHasErrors(['video' => 'max'])
+        ->assertSee("This video is larger than {$megabytes} MB.");
+
+    expect($runner->calls)->toBe([]);
+})->with([
+    'a round limit' => [2048, '2'],
+    'a megabyte and a half' => [1536, '1.5'],
+    'never more than the limit is' => [5000, '4.88'],
+    'less than a tenth of a megabyte' => [50, '0.04'],
+]);
 
 it('asks for a picture when the video field holds no file at all', function () {
     Livewire::actingAs(User::factory()->create())
@@ -161,6 +183,14 @@ it('renders a dropzone that takes pictures and videos, sends each to its own fie
         ->toContain(e(__('ui.upload.media_drop_hint_video', ['seconds' => 90, 'megabytes' => 100])))
         // Switching to the link tab lets both fields' files go.
         ->toContain("\$wire.cancelUpload('video')");
+});
+
+it('says before a picture is chosen which ones it takes and how large, as the settings have it', function () {
+    config(['uploads.images.mimes' => ['jpg', 'jpeg', 'webp'], 'uploads.images.max_kilobytes' => 8192]);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->assertSeeInOrder(['data-testid="upload-image-hint"', 'JPEG, WebP up to 8 MB'], false);
 });
 
 it('lets Livewire take a file as large as a video, and no faster than a person sends them', function () {

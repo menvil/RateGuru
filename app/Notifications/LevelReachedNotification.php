@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\NoticeKind;
 use Illuminate\Notifications\Notification;
 
 /**
@@ -18,7 +19,7 @@ final class LevelReachedNotification extends Notification
     /** @return array<int, string> */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return NoticeKind::Engagement->channelsTo($notifiable);
     }
 
     /** @return array<string, mixed> */

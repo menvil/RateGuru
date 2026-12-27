@@ -24,13 +24,16 @@ use LogicException;
  *
  * - `vote_post`: up or down on the post;
  * - `vote_comment`: up or down on a comment or reply of the discussion,
- *   named by its node — no comment exists for it yet;
+ *   named by its node — no comment exists for it yet — or, for a boost, on a
+ *   comment or reply already under the post it targets, a member's or a
+ *   Persona's, named by its id (`comment_id`), read live and never copied;
  * - `vote_rating`: one option of one rating question, by their ids.
  *
  * A Persona votes on each target once whichever way it goes, so the target
  * is kept as a key of its own (`target_key`): `post`, `comment:{node}`,
- * `rating:{group}`. The key is never taken from a caller: it is computed from
- * the target every time the row is saved (targetKeyFor()).
+ * `posted:{comment}`, `rating:{group}`. The key is never taken from a
+ * caller: it is computed from the target every time the row is saved
+ * (targetKeyFor()).
  *
  * Its id is kept through every edit. Written only by SaveStudioVotesAction,
  * under the plan's lock and version. Nothing is mass assignable: every
@@ -42,6 +45,7 @@ use LogicException;
  * @property StudioActionType $type
  * @property VoteType|null $vote_type
  * @property int|null $discussion_node_id
+ * @property int|null $comment_id the comment already under a boost's post it is on
  * @property int|null $rating_group_id
  * @property int|null $rating_option_id
  * @property string $target_key
@@ -62,7 +66,7 @@ class StudioPlanVote extends Model
     protected static function booted(): void
     {
         static::saving(function (StudioPlanVote $vote): void {
-            $vote->target_key = self::targetKeyFor($vote->type, $vote->discussion_node_id, $vote->rating_group_id);
+            $vote->target_key = self::targetKeyFor($vote->type, $vote->discussion_node_id, $vote->rating_group_id, $vote->comment_id);
         });
     }
 
@@ -75,6 +79,7 @@ class StudioPlanVote extends Model
             'type' => StudioActionType::class,
             'vote_type' => VoteType::class,
             'discussion_node_id' => 'integer',
+            'comment_id' => 'integer',
             'rating_group_id' => 'integer',
             'rating_option_id' => 'integer',
             'offset_seconds' => 'integer',
@@ -86,17 +91,18 @@ class StudioPlanVote extends Model
 
     /**
      * What a vote of this kind is on, as one key: the post, one comment of
-     * the discussion, or one rating question — never the direction or the
-     * option, so a Persona's second vote on one target is a second vote, not
-     * a different one.
+     * the discussion, one comment already under a boost's post, or one
+     * rating question — never the direction or the option, so a Persona's
+     * second vote on one target is a second vote, not a different one. A vote
+     * on a comment naming one already under the post is on that one.
      *
      * @throws LogicException for anything that is not one of the three votes
      */
-    public static function targetKeyFor(?StudioActionType $type, ?int $discussionNodeId, ?int $ratingGroupId): string
+    public static function targetKeyFor(?StudioActionType $type, ?int $discussionNodeId, ?int $ratingGroupId, ?int $commentId = null): string
     {
         return match ($type) {
             StudioActionType::VotePost => 'post',
-            StudioActionType::VoteComment => 'comment:'.$discussionNodeId,
+            StudioActionType::VoteComment => $commentId !== null ? 'posted:'.$commentId : 'comment:'.$discussionNodeId,
             StudioActionType::VoteRating => 'rating:'.$ratingGroupId,
             default => throw new LogicException('A prepared vote is on the post, a comment or a rating question.'),
         };
@@ -128,6 +134,19 @@ class StudioPlanVote extends Model
     public function discussionNode(): BelongsTo
     {
         return $this->belongsTo(StudioDiscussionNode::class, 'discussion_node_id');
+    }
+
+    /**
+     * The comment already under a boost's post it is on, for a vote on one —
+     * none once it is purged, which takes the vote with it. Hidden or deleted
+     * by its author, it is still the one named: whether it can still be voted
+     * on is asked before the vote is cast.
+     *
+     * @return BelongsTo<Comment, $this>
+     */
+    public function comment(): BelongsTo
+    {
+        return $this->belongsTo(Comment::class, 'comment_id')->withTrashed();
     }
 
     /**

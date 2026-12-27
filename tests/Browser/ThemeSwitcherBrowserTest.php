@@ -90,3 +90,20 @@ it('lets the theme saved to the account outrank the one the browser kept, on a l
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
     waitForScript($page, 'document.documentElement.dataset.theme', 'dark');
 });
+
+it('gives a signed-in member the theme button in the header row where a guest has it, saved to the account when pressed', function () {
+    $member = User::factory()->create(['theme_preference' => 'light']);
+    actingAs($member);
+    $toggle = '[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]';
+    $page = visit(route('feed'))->resize(1440, 900)->assertVisible($toggle);
+
+    // In the row with the avatar, not in the menu behind it.
+    expect($page->script("document.querySelector('[data-testid=\"header-user-menu\"] [data-testid=\"theme-toggle\"]') === null"))->toBeTrue()
+        ->and($page->script("document.querySelector('{$toggle}').getBoundingClientRect().right <= document.querySelector('[data-testid=\"header-user-menu-trigger\"]').getBoundingClientRect().left"))->toBeTrue();
+
+    $page->click($toggle);
+    waitForScript($page, 'document.documentElement.dataset.theme', 'dark');
+    waitForScript($page, "document.querySelector('{$toggle}').dataset.themeCurrent", 'dark');
+
+    expect($member->fresh()->theme_preference)->toBe('dark');
+});

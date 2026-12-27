@@ -35,6 +35,9 @@ use Illuminate\Support\Collection;
  */
 class MediaReferenceChecker
 {
+    /** The states of a post that left the site: its picture is served to nobody. */
+    public const array REMOVED = [PostStatus::Hidden, PostStatus::Rejected, PostStatus::Deleted];
+
     public function isReferenced(MediaAsset $asset): bool
     {
         // withTrashed(): a soft-deleted-but-restorable post must still count
@@ -55,8 +58,9 @@ class MediaReferenceChecker
 
     /**
      * Whether anything may still show the asset: everything isReferenced()
-     * counts but a post a moderator took out of view — hidden, its removal
-     * perhaps finalised, or rejected — which nobody outside moderation sees,
+     * counts but a post that left the site (REMOVED) — a moderator hid it, its
+     * removal perhaps finalised, or rejected it, or its author deleted it —
+     * which nobody outside moderation sees,
      * and a Content Studio plan done with — completed, its post made, or
      * cancelled — which shows its photo to no one: the test
      * MediaLifecycleService::withdraw() takes a picture off the public disk
@@ -65,7 +69,7 @@ class MediaReferenceChecker
      */
     public function isServedBeyondRemovedPosts(MediaAsset $asset): bool
     {
-        return Post::withTrashed()->where('image_asset_id', $asset->id)->whereNotIn('status', [PostStatus::Hidden, PostStatus::Rejected])->exists()
+        return Post::withTrashed()->where('image_asset_id', $asset->id)->whereNotIn('status', self::REMOVED)->exists()
             || User::where('avatar_asset_id', $asset->id)->exists()
             || StudioPlan::query()->where('image_asset_id', $asset->id)->whereNotIn('status', [StudioPlanStatus::Completed, StudioPlanStatus::Cancelled])->exists()
             || Game::query()->where('cover_asset_id', $asset->id)->exists()

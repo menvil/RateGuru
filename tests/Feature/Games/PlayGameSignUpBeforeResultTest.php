@@ -108,6 +108,8 @@ it('lets no guest past a preview that needs an account, and offers no Not now', 
 
     playToPreview($this->draft['game']->slug)
         ->assertSee('data-testid="game-signup"', false)
+        // Pressed twice, it signs up once (resources/js/submit-once.js).
+        ->assertSee('data-submit-once', false)
         ->assertDontSee('data-testid="game-continue"', false)
         ->assertDontSee('Not now — show my result')
         // A request that goes round the page moves nothing, and is told nothing about an email.
@@ -147,7 +149,7 @@ it('brings a failed sign-up back to the preview with its email form open and its
     $html = $this->actingAs($this->draft['admin'])->get($page)->assertOk()->getContent();
 
     expect($html)->toContain("x-data=\"{ step: 'email', email: 'taken@example.test', password: '', shown: false, mail: true, ")
-        ->toContain(e(trans('validation.unique', ['attribute' => 'email'])));
+        ->toContain(e(trans('validation.custom.email.unique')));
 });
 
 it('previews a step without Not now as players see it, a sign-up there taken as done', function () {

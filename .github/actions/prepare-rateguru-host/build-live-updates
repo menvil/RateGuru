@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+#
+# build-live-updates — the live-updates service with its packages, built on
+# the machine that prepares the host, never on the host itself.
+#
+#   build-live-updates --output DIR
+#
+# The service is Laravel Reverb in an application of its own,
+# infrastructure/live-updates, and a host carries no Composer. So its packages
+# are installed here, exactly as its composer.lock names them, each checked
+# against the digest the lock gives it, with no script or plugin of a package
+# run. composer.json sets the PHP of the hosts, so the runner's own does not
+# matter.
+#
+# What it writes, whole or not at all, for install-live-updates on the host:
+#
+#   DIR/live-updates.tar.gz   the service, ready to run
+#   DIR/manifest.json         {"build", "sha256"}: the build this checkout's
+#                             code makes, as install-live-updates names it,
+#                             and the archive's digest
+#
+# It lives beside the shared prepare action that runs it, outside the
+# infrastructure/ tree that action bundles, so the recipe never travels to a
+# host.
+
+set -Eeuo pipefail
+
+REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." >/dev/null 2>&1 && pwd -P)"
+SOURCE="${REPO_ROOT}/infrastructure/live-updates"
+
+[[ $# -eq 2 && "$1" == --output && -n "$2" ]] || {
+    echo "Usage: build-live-updates --output DIR" >&2
+    exit 1
+}
+
+output="$2"
+work="$(mktemp -d)"
+trap 'rm -rf -- "${work}"' EXIT
+
+build="$("${REPO_ROOT}/infrastructure/scripts/install-live-updates" --build-id)"
+
+mkdir "${work}/service" "${work}/output"
+tar --create --exclude=./vendor --exclude=./.gitignore --directory "${SOURCE}" . \
+    | tar --extract --directory "${work}/service"
+
+composer install \
+    --working-dir="${work}/service" \
+    --no-dev --no-scripts --no-plugins --no-interaction --no-progress \
+    --prefer-dist --classmap-authoritative
+
+tar --create --gzip --file "${work}/output/live-updates.tar.gz" --directory "${work}/service" .
+
+jq -n \
+    --arg build "${build}" \
+    --arg sha256 "$(sha256sum "${work}/output/live-updates.tar.gz" | cut -d' ' -f1)" \
+    '{build: $build, sha256: $sha256}' > "${work}/output/manifest.json"
+
+mkdir -p "$(dirname -- "${output}")"
+rm -rf -- "${output}"
+mv -- "${work}/output" "${output}"
+
+echo "Built live updates ${build}: $(du -h "${output}/live-updates.tar.gz" | cut -f1)"

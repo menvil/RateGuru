@@ -24,7 +24,8 @@ use RuntimeException;
 /**
  * An administrator's save of every vote a Draft prepares
  * (docs/architecture/studio-plans.md, "The votes"): on the post, on the
- * comments of its discussion and for its rating questions, written at once —
+ * comments of its discussion — and, for a boost, on the comments already
+ * under its post — and for its rating questions, written at once —
  * added, changed and deleted together, or not at all. Nothing is cast: no
  * vote, action or job comes of it, and a plan with votes is not approved
  * until votes can be cast.
@@ -45,8 +46,11 @@ use RuntimeException;
  * and the votes still hold against the plan, its discussion, the Personas
  * and the rating questions as they are now (validatedAgainst()). The post's
  * author and the comments' Personas it compares with are the locked plan's
- * own: nothing changes them without that lock. The save raises the plan's
- * version.
+ * own: nothing changes them without that lock. A comment already under the
+ * post is read as it is, never locked: a member may hide or delete it at any
+ * moment, which a Draft's vote on it outlives until the votes are to be cast
+ * — asked again then, and once more when its vote runs. The save raises the
+ * plan's version.
  */
 final class SaveStudioVotesAction
 {
@@ -169,7 +173,7 @@ final class SaveStudioVotesAction
     private static function moves(StudioPlanVote $row, StudioVoteData $vote): bool
     {
         return $vote->personaUserId !== $row->persona_user_id
-            || StudioPlanVote::targetKeyFor($vote->actionType(), $vote->discussionNodeId, $vote->ratingGroupId) !== $row->target_key;
+            || StudioPlanVote::targetKeyFor($vote->actionType(), $vote->discussionNodeId, $vote->ratingGroupId, $vote->commentId) !== $row->target_key;
     }
 
     /** A deleted vote to be written again: its id and its first date kept. */
@@ -182,13 +186,16 @@ final class SaveStudioVotesAction
     {
         $row ??= new StudioPlanVote;
         $type = $vote->actionType();
+        // A vote on a comment is on one of the plan's own, or on one already under the post: never both.
+        $posted = $type === StudioActionType::VoteComment ? $vote->commentId : null;
 
         self::saved($row->forceFill([
             'studio_plan_id' => $plan->id,
             'persona_user_id' => $vote->personaUserId,
             'type' => $type,
             'vote_type' => $vote->voteType !== null ? VoteType::from($vote->voteType) : null,
-            'discussion_node_id' => $type === StudioActionType::VoteComment ? $vote->discussionNodeId : null,
+            'discussion_node_id' => $type === StudioActionType::VoteComment && $posted === null ? $vote->discussionNodeId : null,
+            'comment_id' => $posted,
             'rating_group_id' => $type === StudioActionType::VoteRating ? $vote->ratingGroupId : null,
             'rating_option_id' => $type === StudioActionType::VoteRating ? $vote->ratingOptionId : null,
             'offset_seconds' => (int) $vote->offsetSeconds,
@@ -212,13 +219,14 @@ final class SaveStudioVotesAction
     private function logSaved(User $admin, StudioPlan $plan, SavedStudioVotes $saved, int $removed): void
     {
         /** @var Collection<string, int> $counts */
-        $counts = $saved->votes->countBy(fn (StudioPlanVote $vote): string => $vote->type->value);
+        $counts = $saved->votes->countBy(fn (StudioPlanVote $vote): string => $vote->comment_id !== null ? 'posted' : $vote->type->value);
 
         $this->logger->info('studio.votes.saved', [
             'studio_plan_id' => $plan->id,
             'admin_id' => $admin->id,
             'post_votes' => $counts->get(StudioActionType::VotePost->value, 0),
             'comment_votes' => $counts->get(StudioActionType::VoteComment->value, 0),
+            'posted_comment_votes' => $counts->get('posted', 0),
             'rating_votes' => $counts->get(StudioActionType::VoteRating->value, 0),
             'removed' => $removed,
             'lock_version' => $saved->lockVersion,

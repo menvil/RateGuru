@@ -4,6 +4,7 @@ namespace App\Queries\Media;
 
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaLocation;
 
@@ -14,20 +15,20 @@ use App\Services\Media\MediaLocation;
  * withdrawn directory of the private disk that a row names is found, so the
  * moderation address serving these files serves nothing else.
  */
-final class WithdrawnMediaFileQuery
+final readonly class WithdrawnMediaFileQuery
 {
+    public function __construct(private MediaDisks $disks) {}
+
     /** @return array{location: MediaLocation, mime: string}|null */
     public function find(string $path): ?array
     {
-        $disk = (string) config('media.disks.private');
-
         if (! str_starts_with($path, MediaLifecycleService::WITHDRAWN_DIRECTORY.'/') || str_contains($path, '..')) {
             return null;
         }
 
-        $row = MediaAsset::withTrashed()->where('disk', $disk)->where('path', $path)->first(['mime_type'])
-            ?? MediaVariant::query()->where('disk', $disk)->where('path', $path)->first(['mime_type']);
+        $row = MediaAsset::withTrashed()->whereIn('disk', $this->disks->privateNames())->where('path', $path)->first(['disk', 'mime_type'])
+            ?? MediaVariant::query()->whereIn('disk', $this->disks->privateNames())->where('path', $path)->first(['disk', 'mime_type']);
 
-        return $row === null ? null : ['location' => new MediaLocation($disk, $path), 'mime' => (string) $row->mime_type];
+        return $row === null ? null : ['location' => new MediaLocation($row->disk, $path), 'mime' => (string) $row->mime_type];
     }
 }

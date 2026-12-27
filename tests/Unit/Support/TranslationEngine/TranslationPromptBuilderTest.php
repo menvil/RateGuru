@@ -72,6 +72,10 @@ it('sends an unknown source locale as null, and tells the model to determine it'
         ->and($prompts->instructions())->toContain('When source_locale is null, determine the source language from the source_text.');
 });
 
+it('asks for the polite address, which every text of the site speaks in', function () {
+    expect((new TranslationPromptBuilder)->instructions())->toContain('Address the reader politely in every language');
+});
+
 it('never sends the data classification, which is routing metadata and not translation context', function (TranslationDataClassification $classification) {
     $prompts = new TranslationPromptBuilder;
     $batch = translationBatch(classification: $classification);

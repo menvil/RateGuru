@@ -13,6 +13,19 @@ use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\Votes\WaitingVoters;
 use Illuminate\Database\Eloquent\Collection;
 
+/**
+ * Every question's answers on posts, read for all of them at once: a list's cards, and the questions of the post page
+ * and the panel, each handed its own (RatingVoting).
+ *
+ * @phpstan-type RatingVotingState array{
+ *     distribution: array<int, array{count: int, percent: float, label: string}>,
+ *     selected_option_id: int|null,
+ *     waiting: bool,
+ *     options: Collection<int, RatingOption>,
+ *     reading: list<string>,
+ *     scale: RatingScale|null
+ * }
+ */
 final class RatingVotingStateLoader
 {
     public function __construct(
@@ -30,14 +43,7 @@ final class RatingVotingStateLoader
      *                                                     Each question is read in the scale the viewer sees (ViewerRatingScales): its buttons, the answers shared
      *                                                     into them, and the viewer's own answer — the option pressed, and, when that was in another scale, the
      *                                                     buttons it reads as ("≈ C or D").
-     * @return array<int, array<string, array{
-     *     distribution: array<int, array{count: int, percent: float, label: string}>,
-     *     selected_option_id: int|null,
-     *     waiting: bool,
-     *     options: Collection<int, RatingOption>,
-     *     reading: list<string>,
-     *     scale: RatingScale|null
-     * }>>
+     * @return array<int, array<string, RatingVotingState>> post id => question key => its state
      */
     public function forPosts(Collection $posts, ?User $user, ?Collection $groups = null): array
     {

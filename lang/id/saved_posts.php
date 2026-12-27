@@ -6,10 +6,11 @@ return [
     'unsave' => 'Batal simpan',
     'save_post' => 'Simpan postingan',
     'saved_posts' => 'Postingan tersimpan',
-    'page_title' => 'Postingan Tersimpan',
+    'page_title' => 'Postingan tersimpan',
     'empty_title' => 'Belum ada postingan tersimpan',
-    'empty_description' => 'Postingan yang kamu simpan akan muncul di sini.',
+    'empty_description' => 'Postingan yang Anda simpan akan muncul di sini.',
     'login_required' => 'Masuk untuk menyimpan postingan.',
     'feature_disabled' => 'Fitur postingan tersimpan dinonaktifkan.',
     'post_unavailable' => 'Postingan ini tidak tersedia.',
+    'no_connection' => 'Tidak ada koneksi. Coba lagi.',
 ];

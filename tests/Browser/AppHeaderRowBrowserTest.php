@@ -15,8 +15,8 @@ use function Pest\Laravel\actingAs;
  * every optional control is put away, and then as large as still fits. No
  * control is shown while a more important one is put away, and none is put
  * away that would have fitted beside the brand at its full size. From the
- * desktop width, where the drawer is gone, the language switcher (and a
- * guest's theme switcher) are always there. An upload button whose words
+ * desktop width, where the drawer is gone, the language and theme
+ * switchers are always there, a guest's and a member's alike. An upload button whose words
  * are put away is square, like the icon buttons beside it. The drawer draws
  * the brand in one row with its settings and close button, at the header's
  * full size wherever that fits and whole even on the narrowest phone.
@@ -181,7 +181,7 @@ function expectHeaderRowFitted(array $row, string $locale, bool $guest, int $wid
 
     if ($width >= 1024) {
         expect($row['language'])->toBeTrue()
-            ->and($row['theme'])->toBe($guest ? true : null);
+            ->and($row['theme'])->toBeTrue();
     }
 }
 

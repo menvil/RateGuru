@@ -461,3 +461,89 @@ it('gives the post language\'s writers its comments first, and once none is left
             ->and(collect($slots)->pluck('language')->unique()->all())->toBe([$post]);
     }
 });
+
+it('lets a Persona that wrote a comment already on a boost\'s post answer in its own branch, once somebody else replied there, never on the post again', function () {
+    keptStudioSamples([
+        ...array_map(fn (int $i): array => ['text' => "Lovely light {$i}", 'intents' => ['compliment'], 'abouts' => ['smile']], range(1, 4)),
+        ...array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other'], 'abouts' => ['other_commenter']], range(1, 8)),
+    ]);
+    $post = memberPublishedPost('2026-12-01 00:00:00');
+    [$writer, $replier] = [$this->personas[0], $this->personas[1]];
+    $root = postedComment($post, '2026-12-01 00:15:00', $writer, body: 'Such calm water here.');
+    $reply = postedComment($post, '2026-12-01 00:20:00', $replier, $root, 'It really is.');
+    $posted = StudioBoostThread::of($post);
+    $start = CarbonImmutable::parse('2026-12-01 00:10:00');
+    // The one who answered is a writer of a reply, not of a comment on the post: it has no branch of its own.
+    $ownBranch = $posted->personasAnsweringInOwnBranch();
+
+    expect($ownBranch)->toBe([$writer->id]);
+
+    $answers = 0;
+
+    foreach (range(1, 12) as $seed) {
+        $slots = planner($seed)->boost('en', analysedPhoto(), 6, StudioThreadMood::Mixed, [(int) $post->user_id, $writer->id, $replier->id], $posted, $start, 2_592_000, true, $ownBranch)['slots'];
+        $own = array_values(array_filter($slots, fn (StudioThreadSlot $slot): bool => $slot->personaUserId === $writer->id));
+
+        expect(count($own))->toBeLessThanOrEqual(1)
+            ->and(collect($slots)->pluck('personaUserId'))->not->toContain($replier->id);
+
+        foreach ($own as $slot) {
+            $answers++;
+
+            // A reply under its own comment, after the reply it answers.
+            expect($slot->replyTo)->toBe('posted_1')
+                ->and($start->addSeconds($slot->offsetSeconds)->greaterThan(CarbonImmutable::instance($reply->created_at)))->toBeTrue();
+        }
+    }
+
+    expect($answers)->toBeGreaterThan(0);
+
+    // Given no branch of its own to answer in, it writes nothing.
+    foreach (range(1, 12) as $seed) {
+        $slots = planner($seed)->boost('en', analysedPhoto(), 6, StudioThreadMood::Mixed, [(int) $post->user_id, $writer->id, $replier->id], $posted, $start, 2_592_000, true)['slots'];
+
+        expect(collect($slots)->pluck('personaUserId'))->not->toContain($writer->id);
+    }
+});
+
+it('has a Persona answer in its own branch only after a reply of somebody else\'s there, the thread\'s own when none was there yet', function () {
+    keptStudioSamples(array_map(fn (int $i): array => ['text' => "Agreed with you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['reply_to_other'], 'abouts' => ['other_commenter']], range(1, 8)));
+    $post = memberPublishedPost('2026-12-01 00:00:00');
+    $writer = $this->personas[0];
+    postedComment($post, '2026-12-01 00:15:00', $writer, body: 'Such calm water here.');
+    $posted = StudioBoostThread::of($post);
+    $answers = 0;
+
+    foreach (range(1, 16) as $seed) {
+        $slots = planner($seed)->boost('en', analysedPhoto(), 6, StudioThreadMood::Mixed, [(int) $post->user_id, $writer->id], $posted, CarbonImmutable::parse('2026-12-01 00:10:00'), 2_592_000, true, [$writer->id])['slots'];
+
+        foreach ($slots as $index => $slot) {
+            if ($slot->personaUserId !== $writer->id) {
+                continue;
+            }
+
+            $answers++;
+            $before = array_values(array_filter(array_slice($slots, 0, $index), fn (StudioThreadSlot $other): bool => $other->replyTo === 'posted_1'));
+
+            // Somebody else answered its comment first, in the thread's order and in time.
+            expect($slot->replyTo)->toBe('posted_1')
+                ->and($before)->not->toBeEmpty()
+                ->and($slot->offsetSeconds)->toBeGreaterThan(max(array_map(fn (StudioThreadSlot $other): int => $other->offsetSeconds, $before)));
+        }
+    }
+
+    expect($answers)->toBeGreaterThan(0);
+});
+
+it('finds a Persona asked for by its id among however many there are, with its profile, never in the few a comment falls back on', function () {
+    // More active Personas than the fallback reads at random: every one of them is found all the same.
+    $many = [...collect($this->personas)->pluck('id')->all(), ...User::factory()->persona()->count(200)->create()->pluck('id')->all()];
+    $limited = User::factory()->persona()->create(['status' => UserStatus::Limited]);
+    $picker = new StudioPersonaPicker(app(PersonasQuery::class), StudioRandom::seeded(1));
+
+    expect(array_map(fn (int $id): ?int => $picker->active($id)?->userId, $many))->toBe($many)
+        ->and($picker->active($this->personas[0]->id)?->languages)->toBe($this->personas[0]->personaProfile->languageCodes())
+        // Limited, or no Persona at all: none.
+        ->and($picker->active($limited->id))->toBeNull()
+        ->and($picker->active(User::factory()->create()->id))->toBeNull();
+});

@@ -15,8 +15,8 @@ return [
     'share_this_post' => 'Compartir esta publicación',
     'share_via' => 'Compartir por',
     'share_unavailable' => 'No se puede compartir',
-    'copy_failed' => 'No se pudo copiar automáticamente. Selecciona el enlace y cópialo manualmente.',
-    'picture_copied' => 'Imagen copiada. Abre :provider y pégala.',
+    'copy_failed' => 'No se pudo copiar automáticamente. Seleccione el enlace y cópielo manualmente.',
+    'picture_copied' => 'Imagen copiada. Abra :provider y péguela.',
     'open_provider' => 'Abrir :provider',
-    'post_fallback_description' => 'Mira y valora esta publicación en :siteName.',
+    'post_fallback_description' => 'Vea y valore esta publicación en :siteName.',
 ];

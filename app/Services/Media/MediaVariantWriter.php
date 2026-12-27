@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
+use App\Models\MediaErasure;
 use App\Models\MediaVariant;
 use App\Support\Media\MediaAssetMetadata;
 use Closure;
@@ -43,19 +44,12 @@ use Throwable;
  * present in every environment. (Not Redis — see AGENTS.md's "forbidden
  * without a separate task" list.)
  *
- * On a first-time write (no prior row for this asset+name), a DB failure
- * after the file write deletes the now-orphaned file. On a regeneration (a
- * row already existed), a DB failure after the overwrite does *not* delete
- * the file — the previously-working file has already been replaced, so
- * deleting it would leave nothing; the row's metadata may be transiently
- * stale until a successful retry, which is preferred over destroying a
- * working variant.
- *
- * A regeneration can also move a variant: when its format changes, so does
- * its file extension and with it the path. The previous file then stays the
- * one the row names until the row is updated, so a DB failure deletes the
- * new file instead, and a success deletes the previous one, which nothing
- * claims any more.
+ * A variant made again is another file unless it came out byte for byte the
+ * same (MediaVariantPathGenerator): the previous one stays the one the row
+ * names until the row is updated, so a DB failure deletes the new file, and a
+ * success deletes the previous one, which nothing claims any more. Made the
+ * same, it is written to where it is, and a DB failure leaves it there: the
+ * row names it.
  *
  * A lighter copy — an AVIF copy of a WebP variant — is weighed against the
  * variant it copies and kept only when it comes out smaller: otherwise
@@ -76,6 +70,8 @@ final class MediaVariantWriter
         private readonly ImageVariantProcessor $processor,
         private readonly MediaVariantPathGenerator $pathGenerator,
         private readonly MediaStorage $storage,
+        private readonly MediaDisks $disks,
+        private readonly MediaRemover $remover,
     ) {}
 
     /**
@@ -135,6 +131,7 @@ final class MediaVariantWriter
                 'mime_type' => $generated->mimeType,
                 'extension' => $generated->extension,
                 'byte_size' => $generated->byteSize,
+                'checksum_sha256' => hash('sha256', $generated->bytes),
                 'width' => $generated->width,
                 'height' => $generated->height,
             ],
@@ -175,6 +172,7 @@ final class MediaVariantWriter
                 'mime_type' => $file->mimeType,
                 'extension' => $file->extension,
                 'byte_size' => $file->byteSize,
+                'checksum_sha256' => hash_file('sha256', $file->localPath) ?: throw new RuntimeException('A produced media file could not be read.'),
                 'width' => $file->width,
                 'height' => $file->height,
                 'duration_ms' => $file->durationMs,
@@ -197,21 +195,28 @@ final class MediaVariantWriter
      * reinstatement takes too: neither can move the asset between them.
      *
      * @param  Closure(MediaLocation, MediaVisibility): void  $store
-     * @param  array<string, mixed>  $attributes
+     * @param  array{checksum_sha256: string, ...<string, mixed>}  $attributes
      * @param  (Closure(): mixed)|null  $whileHeld  run once the row is written, before either lock is let go
      */
     private function persist(MediaAsset $asset, MediaVariantName $name, string $extension, Closure $store, array $attributes, ?Closure $whileHeld = null): MediaVariant
     {
         return $this->underLocks($asset, $name, function () use ($asset, $name, $extension, $store, $attributes, $whileHeld): MediaVariant {
-            $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->findOrFail($asset->id);
-            $path = $this->pathGenerator->generate($current, $name, $extension);
+            // Gone, for a writer that began before an administrator erased it: no file of it is written again.
+            $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->whereNotIn('id', MediaErasure::query()->select('media_asset_id'))->findOrFail($asset->id);
+            $path = $this->pathGenerator->generate($current, $name, $extension, $attributes['checksum_sha256']);
             $location = new MediaLocation($current->disk, $path);
 
             $previous = MediaVariant::query()
                 ->where('media_asset_id', $asset->id)
                 ->where('name', $name)
                 ->first();
-            $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
+            $moved = $previous !== null && ! $this->disks->isOneFile(new MediaLocation($previous->disk, $previous->path), $location);
+
+            if ($previous !== null && ! $moved) {
+                // Unknown while its file is being replaced: should the row not follow, it names no fingerprint rather
+                // than the old file's, and media:record-checksums reads the one that is there.
+                MediaVariant::query()->whereKey($previous->id)->toBase()->update(['checksum_sha256' => null]);
+            }
 
             $store($location, $current->visibility);
 
@@ -229,7 +234,8 @@ final class MediaVariantWriter
             }
 
             if ($moved) {
-                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
+                // From the copies too, unless they hold the new one by the same name.
+                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path), fromCopiesToo: $previous->path !== $path);
             }
 
             if ($whileHeld !== null) {
@@ -360,11 +366,11 @@ final class MediaVariantWriter
      * created through some other path entirely) — belt and suspenders, not
      * the primary guard.
      */
-    private function deleteQuietly(MediaLocation $location): void
+    private function deleteQuietly(MediaLocation $location, bool $fromCopiesToo = false): void
     {
         try {
             $claimed = MediaVariant::query()
-                ->where('disk', $location->disk)
+                ->whereIn('disk', $this->disks->namesOf($location->disk))
                 ->where('path', $location->path)
                 ->exists();
 
@@ -372,7 +378,7 @@ final class MediaVariantWriter
                 return;
             }
 
-            $this->storage->delete($location);
+            $fromCopiesToo ? $this->remover->remove([$location]) : $this->storage->delete($location);
         } catch (Throwable $cleanupException) {
             report($cleanupException);
         }

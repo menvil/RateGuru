@@ -187,19 +187,23 @@ it('looks for kept comments every hour and anniversaries at noon UTC, never one 
     'anniversaries' => ['engagement:record-anniversaries', '0 12 * * *'],
 ]);
 
-it('reads the first page of Hot once the hourly recount of hot scores has finished, never on a schedule of its own', function () {
+it('reads the first page of Hot once the hourly recount of hot scores has finished, never on a schedule of its own', function (int $exitCode) {
     $events = collect(app(Schedule::class)->events());
 
     expect($events->filter(fn ($event): bool => str_contains((string) $event->command, 'engagement:record-hot-posts')))->toHaveCount(0);
 
     $post = Post::factory()->published()->for(User::factory())->create(['upvotes_count' => 12, 'hot_score' => 5.0]);
     $recount = $events->first(fn ($event): bool => str_contains((string) $event->command, 'posts:recalculate-hot-scores'));
-    // What the scheduler does once the recount has succeeded, in this process: the recount itself runs as a process of
+    // What the scheduler does once the recount has finished, in this process: the recount itself runs as a process of
     // its own, which reads a database of its own where tests keep theirs in memory or in a transaction.
-    $recount->finish(app(), 0);
+    $recount->finish(app(), $exitCode);
 
     expect(EngagementFact::query()->where('signal', 'my_post.hot')->sole()->subject)->toBe("post:{$post->id}");
-});
+})->with([
+    'every post recounted' => [0],
+    // The recount recalculates every other post and then fails: a post that always fails must not stop the rest.
+    'a post it could not recount' => [1],
+]);
 
 it('says what each run found', function () {
     $this->artisan('engagement:record-kept-comments')->expectsOutput('Found 0 comments kept.')->assertSuccessful();

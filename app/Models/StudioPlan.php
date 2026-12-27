@@ -253,6 +253,23 @@ class StudioPlan extends Model
     }
 
     /**
+     * Who wrote the post the plan's votes are on, and so never votes on it: a
+     * publication's own author, as saved — or, for a boost, the author of the
+     * post it targets, member or Persona, as that post has it now. None for a
+     * publication with no author yet, or a boost whose post is purged.
+     */
+    public function postAuthorId(): ?int
+    {
+        if (! $this->isBoost()) {
+            return $this->author_user_id;
+        }
+
+        $id = $this->target_post_id !== null ? Post::withTrashed()->whereKey($this->target_post_id)->value('user_id') : null;
+
+        return $id !== null ? (int) $id : null;
+    }
+
+    /**
      * Whether a boost comments on a member's post rather than one Content
      * Studio published: its media is no running or completed publication's
      * photo. Content Studio's own media are always of verified adults who

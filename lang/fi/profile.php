@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Tämä käyttäjä ei ole vielä julkaissut mitään.',
     'no_activity' => 'Ei vielä toimintaa',
     'activity_private' => 'Tämän käyttäjän toiminta on yksityistä.',
-    'rating_activity_visibility' => 'Arviointitoiminnan näkyvyys',
-    'visibility_private' => 'Yksityinen (vain sinä)',
-    'visibility_public' => 'Julkinen',
+    'rating_activity_visibility' => 'Kuka näkee arvioni',
+    'visibility_private' => 'Vain minä',
+    'visibility_public' => 'Kaikki',
     'joined' => 'Liittynyt',
     'public_posts' => 'Julkaisut',
     'stats' => 'Tilastot',
@@ -34,9 +34,9 @@ return [
     'information' => [
         'title' => 'Profiilin tiedot',
         'description' => 'Päivitä tilisi profiilitiedot ja sähköpostiosoite.',
-        'email_unverified' => 'Sähköpostiosoitettasi ei ole vahvistettu.',
+        'email_unverified' => 'Sähköpostiosoitettasi ei ole vielä vahvistettu.',
         'email_changed_meanwhile' => 'Sähköpostiosoitteesi vaihdettiin toisessa välilehdessä tai istunnossa. Lataa sivu uudelleen nähdäksesi sen ennen tallentamista.',
-        'resend_verification' => 'Lähetä vahvistusviesti uudelleen napsauttamalla tästä.',
+        'resend_verification' => 'Lähetä vahvistusviesti uudelleen.',
         'verification_sent' => 'Uusi vahvistuslinkki on lähetetty sähköpostiosoitteeseesi.',
     ],
 
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Poista tili',
-        'description' => 'Kun tilisi poistetaan, kaikki sen resurssit ja tiedot poistetaan pysyvästi. Lataa ennen tilin poistamista kaikki tiedot, jotka haluat säilyttää.',
+        'description' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Jos haluat poistaa myös julkaisut ja kommentit, poista ne ensin.',
         'action' => 'Poista tili',
-        'confirm_title' => 'Haluatko varmasti poistaa tilisi?',
-        'confirm_with_password' => 'Kun tilisi poistetaan, kaikki sen resurssit ja tiedot poistetaan pysyvästi. Vahvista tilisi pysyvä poistaminen antamalla salasanasi.',
-        'confirm_with_email' => 'Kun tilisi poistetaan, kaikki sen resurssit ja tiedot poistetaan pysyvästi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
+        'confirm_title' => 'Poistetaanko tilisi?',
+        'confirm_with_password' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Vahvista antamalla salasanasi.',
+        'confirm_with_email' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
         'email_mismatch' => 'Tämä ei ole tilisi sähköpostiosoite.',
     ],
 

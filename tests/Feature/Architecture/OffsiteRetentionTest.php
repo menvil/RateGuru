@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\File;
  * is preferred over a stubbed rclone binary). rclone itself is wrapped in a
  * thin, real-rclone-executing logging shim (offsiteRetentionOpsRcloneWrapper)
  * so tests can assert *which* rclone subcommands actually ran — in
- * particular, proving dry-run invokes `lsf` but never `purge`, in any form —
+ * particular, proving dry-run invokes `lsf` and never a deletion, in any form —
  * without losing any of rclone's own real behaviour.
  */
 function offsiteRetentionOpsScript(): string
@@ -184,7 +184,12 @@ function offsiteRetentionOpsRcloneWrapper(string $scratch): string
             esac
         done
 
-        printf '%s\n' "${subcommand}" >> "${RCLONE_INVOCATION_LOG}"
+        # Of what changes the bucket, everything it was told.
+        if [[ "${subcommand}" == "delete" ]]; then
+            printf '%s\n' "${*:3}" >> "${RCLONE_INVOCATION_LOG}"
+        else
+            printf '%s\n' "${subcommand}" >> "${RCLONE_INVOCATION_LOG}"
+        fi
 
         if [[ "${subcommand}" == "lsf" ]]; then
             count_file="${RCLONE_LSF_COUNT_FILE}"
@@ -198,6 +203,7 @@ function offsiteRetentionOpsRcloneWrapper(string $scratch): string
                 && [[ -n "${RCLONE_INJECT_ON_LSF_PATH:-}" ]]
             then
                 mkdir -p "${RCLONE_INJECT_ON_LSF_PATH}"
+                printf 'just uploaded' > "${RCLONE_INJECT_ON_LSF_PATH}/manifest.json"
             fi
         fi
 
@@ -255,7 +261,7 @@ function offsiteRetentionOpsPatchedScript(string $scratch): string
 /**
  * @return array{0: string, 1: string} [registryPath, targetsCliPath]
  */
-function offsiteRetentionOpsParityRegistry(string $scratch, string $backupNamespace = 'parity', int $offsiteRetentionDays = 17, int $minimumRetainedBackups = 2): array
+function offsiteRetentionOpsParityRegistry(string $scratch, string $backupNamespace = 'parity', int $offsiteRetentionDays = 17, int $minimumRetainedBackups = 2, array $backup = []): array
 {
     $account = trim((string) shell_exec('id -un'));
     $group = trim((string) shell_exec('id -gn'));
@@ -303,7 +309,7 @@ function offsiteRetentionOpsParityRegistry(string $scratch, string $backupNamesp
                 'database' => ['name' => 'parity_db', 'application_role' => 'parity_app'],
                 'health' => ['url' => 'http://127.0.0.1/', 'host_header' => 'parity.internal'],
                 'public_hostnames' => ['parity.example'],
-                'backup' => ['namespace' => $backupNamespace, 'local_retention_days' => 14, 'offsite_retention_days' => $offsiteRetentionDays, 'minimum_retained_backups' => $minimumRetainedBackups],
+                'backup' => ['namespace' => $backupNamespace, 'local_retention_days' => 14, 'offsite_retention_days' => $offsiteRetentionDays, 'minimum_retained_backups' => $minimumRetainedBackups, ...$backup],
                 'php_fpm' => ['pool' => 'parity-pool', 'socket' => '/run/php/parity.sock'],
                 'supervisor' => ['program' => 'parity-queue', 'queue' => 'parity'],
                 'scheduler' => ['name' => 'parity-scheduler'],
@@ -484,7 +490,7 @@ it('requires root before anything else, even for --target tits-guru', function (
     }
 });
 
-it('rejects a planned target before any rclone config, remote listing, lock, or purge', function () {
+it('rejects a planned target before any rclone config, remote listing, lock, or deletion', function () {
     $scratch = offsiteRetentionOpsScratchDir();
 
     try {
@@ -546,7 +552,7 @@ it('resolves retention from the registry', function () {
     }
 });
 
-it('purges a 20-day-old backup under a 17-day retention cutoff but retains the same-age backup under a 30-day cutoff', function () {
+it('deletes a 20-day-old backup under a 17-day retention cutoff but retains the same-age backup under a 30-day cutoff', function () {
     $scratch = offsiteRetentionOpsScratchDir();
 
     try {
@@ -562,7 +568,7 @@ it('purges a 20-day-old backup under a 17-day retention cutoff but retains the s
         offsiteRetentionOpsBuildRemoteBackup($shortBucketRoot, 'parity', offsiteRetentionOpsTimestampDaysAgo(2));
         offsiteRetentionOpsBuildRemoteBackup($shortBucketRoot, 'parity', offsiteRetentionOpsTimestampDaysAgo(1));
 
-        // Calendar-invalid, shape-matching name: --apply must never purge it.
+        // Calendar-invalid, shape-matching name: --apply must never delete it.
         offsiteRetentionOpsBuildRemoteBackup($shortBucketRoot, 'parity', '20200199-000000');
 
         [$shortExit, $shortOutput] = offsiteRetentionOpsRunHarness($scratch, <<<'BASH'
@@ -578,11 +584,11 @@ it('purges a 20-day-old backup under a 17-day retention cutoff but retains the s
 
         expect($shortExit)->toBe(0, $shortOutput);
         expect($shortOutput)->toContain('DELETE: ')->toContain($shortOldTs);
-        expect(is_dir("{$shortBucketRoot}/rateguru/parity/{$shortOldTs}"))
-            ->toBeFalse('a 20-day-old backup must be purged under a 17-day retention window');
+        expect(glob("{$shortBucketRoot}/rateguru/parity/{$shortOldTs}/*"))
+            ->toBe([], 'a 20-day-old backup must be deleted under a 17-day retention window');
         expect($shortOutput)->toContain('SKIP malformed: 20200199-000000');
-        expect(is_dir("{$shortBucketRoot}/rateguru/parity/20200199-000000"))
-            ->toBeTrue('a calendar-invalid timestamp name must never be purged');
+        expect(is_file("{$shortBucketRoot}/rateguru/parity/20200199-000000/database.dump"))
+            ->toBeTrue('a calendar-invalid timestamp name must never be deleted');
 
         // The same-age backup under a 30-day window: still beyond the
         // protected minimum, but inside the age window this time.
@@ -608,7 +614,7 @@ it('purges a 20-day-old backup under a 17-day retention cutoff but retains the s
 
         expect($longExit)->toBe(0, $longOutput);
         expect($longOutput)->toContain("KEEP recent: {$longOldTs}");
-        expect(is_dir("{$longBucketRoot}/rateguru/parity/{$longOldTs}"))
+        expect(is_file("{$longBucketRoot}/rateguru/parity/{$longOldTs}/database.dump"))
             ->toBeTrue('the same-age backup must be retained under a 30-day retention window');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
@@ -725,8 +731,54 @@ it('protects the newest two backups as the minimum, keeps recent backups beyond 
             ->toContain('Retention candidates: 2');
 
         // Dry-run: nothing actually removed.
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$tsOld1}"))->toBeTrue();
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$tsOld2}"))->toBeTrue();
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$tsOld1}/database.dump"))->toBeTrue();
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$tsOld2}/database.dump"))->toBeTrue();
+    } finally {
+        offsiteRetentionOpsCleanup($scratch);
+    }
+});
+
+it('keeps the first whole backup of each of the last months a target names, beside the daily ones', function () {
+    $scratch = offsiteRetentionOpsScratchDir();
+
+    try {
+        $bucketRoot = $scratch.'/bucket';
+        mkdir($bucketRoot, 0o755, true);
+        $month = fn (int $back, int $day): string => now()->utc()->startOfMonth()->subMonthsNoOverflow($back)->addDays($day - 1)->format('Ymd').'-030000';
+        $kept = [$month(3, 2), $legacy = $month(2, 1)];
+        // The upload of the first one of that month broke off: kept, it would outlive the whole ones after it.
+        $expired = [$month(5, 1), $month(4, 1), $brokenOff = $month(3, 1), $month(3, 3), $month(3, 28), $month(2, 2)];
+        $newest = [offsiteRetentionOpsTimestampDaysAgo(1), offsiteRetentionOpsTimestampDaysAgo(0)];
+
+        foreach ([...$kept, ...$expired, ...$newest] as $timestamp) {
+            $directory = offsiteRetentionOpsBuildRemoteBackup($bucketRoot, 'parity', $timestamp);
+
+            foreach (['database.dump', 'storage-app.tar.gz', 'environment.env', 'release.json', 'server-configuration.tar.gz', 'recovery-material.tar.gz', 'manifest.json', 'SHA256SUMS'] as $file) {
+                $timestamp === $brokenOff && $file === 'recovery-material.tar.gz' ?: file_put_contents("{$directory}/{$file}", $file === 'manifest.json' ? '{"manifest_schema_version": 4}' : 'x');
+            }
+
+            // One from before backups had recovery material is whole without it.
+            if ($timestamp === $legacy) {
+                unlink("{$directory}/recovery-material.tar.gz");
+                file_put_contents("{$directory}/manifest.json", '{}');
+            }
+        }
+
+        [$registryPath, $targetsPath] = offsiteRetentionOpsParityRegistry($scratch, 'parity', 17, 2, ['offsite_monthly_months' => 3]);
+        [$exit, $output] = offsiteRetentionOpsRunHarness(
+            $scratch,
+            "parse_offsite_retention_args --target parity-target\nresolve_offsite_retention_subject\nperform_offsite_retention",
+            offsiteRetentionOpsBaseEnv($scratch, ['RATEGURU_RCLONE_BUCKET' => $bucketRoot, 'RATEGURU_TARGET_REGISTRY_FILE' => $registryPath, 'RATEGURU_TARGETS_CLI' => $targetsPath]),
+        );
+
+        expect($exit)->toBe(0, $output);
+        foreach ($kept as $timestamp) {
+            expect($output)->toContain("KEEP monthly: {$timestamp}");
+        }
+        foreach ($expired as $timestamp) {
+            expect($output)->toMatch("/WOULD DELETE: .*{$timestamp}/");
+        }
+        expect(substr_count($output, 'KEEP monthly'))->toBe(2);
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -764,9 +816,9 @@ it('never deletes the newest two backups under --apply, no matter how old they a
             ->toContain("KEEP minimum: {$tsAncient1}")
             ->toContain("KEEP minimum: {$tsAncient2}")
             ->toContain('Retention candidates: 0');
-        expect(is_dir("{$bucketRoot}/rateguru/parity/{$tsAncient1}"))->toBeTrue('minimum count has priority over the age cutoff');
-        expect(is_dir("{$bucketRoot}/rateguru/parity/{$tsAncient2}"))->toBeTrue('minimum count has priority over the age cutoff');
-        expect(File::get($invocationLog))->not->toContain('purge');
+        expect(is_file("{$bucketRoot}/rateguru/parity/{$tsAncient1}/database.dump"))->toBeTrue('minimum count has priority over the age cutoff');
+        expect(is_file("{$bucketRoot}/rateguru/parity/{$tsAncient2}/database.dump"))->toBeTrue('minimum count has priority over the age cutoff');
+        expect(File::get($invocationLog))->not->toContain('delete');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -799,8 +851,8 @@ it('never deletes a single remaining backup under --apply, no matter how old it 
 
         expect($exit)->toBe(0, $output);
         expect($output)->toContain("KEEP minimum: {$tsAncient}");
-        expect(is_dir("{$bucketRoot}/rateguru/parity/{$tsAncient}"))->toBeTrue('the last backup must never be deleted');
-        expect(File::get($invocationLog))->not->toContain('purge');
+        expect(is_file("{$bucketRoot}/rateguru/parity/{$tsAncient}/database.dump"))->toBeTrue('the last backup must never be deleted');
+        expect(File::get($invocationLog))->not->toContain('delete');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -858,10 +910,10 @@ it('produces deterministic candidate ordering across repeated runs', function ()
 });
 
 // =============================================================================
-// Dry-run is genuinely side-effect free: no lock, no purge in any form
+// Dry-run is genuinely side-effect free: no lock, no deletion in any form
 // =============================================================================
 
-it('dry-run never invokes rclone purge, not even with --dry-run, and acquires no lock', function () {
+it('dry-run never invokes a deletion, not even with --dry-run, and acquires no lock', function () {
     $scratch = offsiteRetentionOpsScratchDir();
 
     try {
@@ -889,20 +941,20 @@ it('dry-run never invokes rclone purge, not even with --dry-run, and acquires no
         expect($exit)->toBe(0, $output);
 
         $invocations = array_values(array_filter(explode("\n", trim(File::get($invocationLog)))));
-        expect($invocations)->toBe(['lsf'], 'dry-run must call rclone exactly once, and only lsf — never purge in any form');
+        expect($invocations)->toBe(['lsf'], 'dry-run must call rclone exactly once, and only lsf — never a deletion in any form');
 
         expect(is_dir($runRoot))->toBeFalse('dry-run must never create the lock directory — it acquires no lock at all');
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$oldTs}"))->toBeTrue('dry-run must delete nothing');
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$oldTs}/database.dump"))->toBeTrue('dry-run must delete nothing');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
 });
 
 // =============================================================================
-// Apply: locks, re-lists, recomputes, purges only from the fresh computation
+// Apply: locks, re-lists, recomputes, deletes only from the fresh computation
 // =============================================================================
 
-it('apply lists remote backups twice — an unlocked preview, then a locked, authoritative pass — and only purges from the second', function () {
+it('apply lists remote backups twice — an unlocked preview, then a locked, authoritative pass — and only deletes from the second, hiding what it deletes', function () {
     $scratch = offsiteRetentionOpsScratchDir();
 
     try {
@@ -932,16 +984,17 @@ it('apply lists remote backups twice — an unlocked preview, then a locked, aut
         expect($exit)->toBe(0, $output);
 
         $invocations = array_values(array_filter(explode("\n", trim(File::get($invocationLog)))));
-        expect($invocations)->toBe(['lsf', 'lsf', 'purge'], 'apply must list twice (preview, then locked) and purge only after the second listing');
+        // Hidden, whatever the configuration says of hard_delete: the host's key has no right to destroy.
+        expect($invocations)->toBe(['lsf', 'lsf', "delete --b2-hard-delete=false rateguru-b2:{$bucketRoot}/rateguru/staging/{$oldTs}"], 'apply must list twice (preview, then locked) and delete only after the second listing');
 
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$oldTs}"))->toBeFalse('the old candidate must actually be purged under --apply');
+        expect(glob("{$bucketRoot}/rateguru/staging/{$oldTs}/*"))->toBe([], 'the old candidate must actually be deleted under --apply');
         expect(is_dir($runRoot))->toBeTrue('apply must create the lock directory');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
 });
 
-it('protects a backup uploaded concurrently between the preview pass and the locked pass, and never purges it', function () {
+it('protects a backup uploaded concurrently between the preview pass and the locked pass, and never deletes it', function () {
     $scratch = offsiteRetentionOpsScratchDir();
 
     try {
@@ -981,16 +1034,16 @@ it('protects a backup uploaded concurrently between the preview pass and the loc
         // The concurrently-injected backup is now genuinely the latest, by
         // name — the locked, authoritative listing must protect it, and the
         // backup that only *looked* latest during the unlocked preview must
-        // never be purged either, since it is younger than the retention
+        // never be deleted either, since it is younger than the retention
         // cutoff on its own.
-        expect(is_dir($injectedDuringLock))->toBeTrue('a backup uploaded concurrently during the locked pass must never be purged');
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$wouldBeLatestAtPreview}"))->toBeTrue();
+        expect(@file_get_contents($injectedDuringLock.'/manifest.json'))->toBe('just uploaded', 'a backup uploaded concurrently during the locked pass must never be deleted');
+        expect(glob("{$bucketRoot}/rateguru/staging/{$wouldBeLatestAtPreview}/*"))->not->toBe([]);
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
 });
 
-it('only apply ever invokes rclone purge — dry-run never does, under any circumstances', function () {
+it('only apply ever invokes a deletion — dry-run never does, under any circumstances', function () {
     $scratch = offsiteRetentionOpsScratchDir();
 
     try {
@@ -1012,7 +1065,7 @@ it('only apply ever invokes rclone purge — dry-run never does, under any circu
             $dryRunEnv,
         );
         expect($dryRunExit)->toBe(0);
-        expect(File::get($dryRunLog))->not->toContain('purge');
+        expect(File::get($dryRunLog))->not->toContain('delete');
 
         $applyLog = $scratch.'/apply-invocations.log';
         $applyEnv = offsiteRetentionOpsBaseEnv($scratch, [
@@ -1028,7 +1081,7 @@ it('only apply ever invokes rclone purge — dry-run never does, under any circu
             offsiteRetentionOpsPatchedScript($scratch),
         );
         expect($applyExit)->toBe(0);
-        expect(File::get($applyLog))->toContain('purge');
+        expect(File::get($applyLog))->toContain('delete');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -1118,7 +1171,7 @@ it('refuses to prune, or even to compute a prune, while offsite writes are held'
         // Not one rclone call: a held machine does not even list the namespace
         // it must not prune.
         expect(File::exists($invocationLog) ? trim(File::get($invocationLog)) : '')->toBe('');
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$oldTs}"))->toBeTrue();
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$oldTs}/database.dump"))->toBeTrue();
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }

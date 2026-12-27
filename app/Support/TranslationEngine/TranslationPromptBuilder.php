@@ -51,6 +51,8 @@ final class TranslationPromptBuilder
 
         Preserve meaning, tone and formatting, including Markdown, line breaks and paragraphs.
 
+        Address the reader politely in every language whose sites and apps have a polite form in everyday use: Russian "вы", never "ты"; German "Sie", French "vous", Spanish "usted". Write plainly and briefly all the same. A language with no such form in everyday use keeps the one it has.
+
         Do not:
         - explain the translation;
         - add commentary;

@@ -6,27 +6,27 @@ return [
     'fallback_greeting' => 'Merhaba!',
     'error_greeting' => 'Hay aksi!',
     'rights_reserved' => 'Tüm hakları saklıdır.',
-    'action_fallback' => '“:action” düğmesine tıklamakta sorun yaşıyorsanız aşağıdaki URL\'yi kopyalayıp web tarayıcınıza yapıştırın:',
+    'action_fallback' => '“:action” düğmesi çalışmıyorsa bu bağlantıyı tarayıcınıza kopyalayın:',
 
     'verify' => [
         'subject' => 'E-posta adresinizi doğrulayın',
         'line' => 'Hesabınızın kurulumunu tamamlamak için lütfen e-posta adresinizi doğrulayın.',
         'action' => 'E-posta adresini doğrula',
-        'expires' => ':days gün içinde doğrulanmayan hesaplar silinir.',
-        'ignore' => 'Bir hesap oluşturmadıysanız başka bir işlem yapmanıza gerek yoktur.',
+        'expires' => 'Kaydolduktan sonra :days gün içinde doğrulanmayan hesaplar silinir.',
+        'ignore' => 'Hesap oluşturmadıysanız bir şey yapmanıza gerek yok.',
     ],
 
     'reset' => [
         'subject' => 'Şifrenizi sıfırlayın',
-        'line' => 'Hesabınız için bir şifre sıfırlama isteği aldığımız için bu e-postayı alıyorsunuz.',
+        'line' => 'Hesabınızın şifresini sıfırlama isteği aldık.',
         'action' => 'Şifreyi sıfırla',
         'expire' => 'Bu şifre sıfırlama bağlantısının süresi :count dakika içinde dolacak.',
-        'ignore' => 'Şifre sıfırlama isteğinde bulunmadıysanız başka bir işlem yapmanıza gerek yoktur.',
+        'ignore' => 'Bunu siz yapmadıysanız bir şey yapmanıza gerek yok.',
     ],
 
     'contact' => [
-        'subject' => 'Yeni iletişim mesajı: :subject',
-        'heading' => 'Yeni iletişim mesajı',
+        'subject' => 'Siteden yeni mesaj: :subject',
+        'heading' => 'İletişim formundan yeni mesaj',
         'name' => 'Ad',
         'email' => 'E-posta',
         'message_subject' => 'Konu',
@@ -34,15 +34,15 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => ':site hediyen hazır',
-        'line' => 'Tebrikler: :challenge meydan okumasını tamamladın. İşte hediyen:',
-        'action' => 'Hediyeni gör',
+        'subject' => ':site hediyeniz hazır',
+        'line' => 'Tebrikler: :challenge meydan okumasını tamamladınız. İşte hediyeniz:',
+        'action' => 'Hediyeyi gör',
     ],
     'email_changed' => [
         'subject' => ':site e-posta adresiniz değiştirildi',
         'line' => ':site hesabınızın e-posta adresi :email olarak değiştirildi.',
         'not_you' => 'Bunu siz yapmadıysanız giriş yapın ve hemen geri değiştirin. Giriş yapamıyorsanız bize yazın: :contact',
-        'action' => 'Profilinizi açın',
+        'action' => 'Profili aç',
     ],
 
     'social' => [
@@ -58,5 +58,11 @@ return [
             'line' => 'Bir :provider hesabının :site hesabınızla bağlantısı kesildi. Artık giriş yapmak için kullanılamaz.',
             'not_you' => 'Bunu siz yapmadıysanız giriş yapın, bağlı hesaplarınızı ve şifrenizi kontrol edin.',
         ],
+    ],
+    'set_password' => [
+        'subject' => 'Şifrenizi belirleyin',
+        'line' => 'Hesabınız için şifre belirleme isteğinde bulundunuz. Şifrenizi belirledikten sonra e-posta adresiniz ve şifrenizle de giriş yapabilirsiniz.',
+        'action' => 'Şifre belirle',
+        'expire' => 'Bu bağlantının süresi :count dakika içinde dolacak.',
     ],
 ];

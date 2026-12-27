@@ -95,7 +95,7 @@ it('keeps a guest at the gate when the boss plays only with an account', functio
         ->call('fight')
         ->assertSeeHtml('data-duel-phase="gate"')
         ->assertDontSeeHtml('data-testid="game-duel-gate-skip"')
-        ->assertSeeHtml('<bdi>@jessica</bdi> plays only with an account.')
+        ->assertSeeHtml('You need an account to play against <bdi>@jessica</bdi>.')
         ->call('skipGate')
         ->assertSeeHtml('data-duel-phase="gate"');
 });

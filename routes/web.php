@@ -5,8 +5,11 @@ use App\Http\Controllers\App\AppInstallController;
 use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
+use App\Http\Controllers\LiveUpdates\AuthorizeLiveChannelController;
+use App\Http\Controllers\LiveUpdates\UnreadNoticesController;
 use App\Http\Controllers\Locale\ChangeLocaleController;
 use App\Http\Controllers\Moderation\WithdrawnMediaController;
+use App\Http\Controllers\Notifications\OpenNoticeController;
 use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\Profile\MemberTimezoneController;
@@ -21,7 +24,9 @@ use App\Http\Controllers\SubmitContactMessageController;
 use App\Http\Controllers\Traffic\VisitSignalController;
 use App\Http\Middleware\EnsureDevEnvironment;
 use App\Http\Middleware\EnsureGamesAreEnabled;
+use App\Http\Middleware\RecordAccountReturn;
 use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
+use App\Http\Middleware\TrackMemberVisit;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Engagement\BoardPage;
 use App\Livewire\Engagement\BoardsPage;
@@ -39,6 +44,7 @@ use App\Models\RatingOption;
 use App\Models\User;
 use App\Services\Media\MediaLifecycleService;
 use App\Support\Locale\LanguagePrefix;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Route;
 
 // The pages a visitor reads, and the forms on them, are each also at a language
@@ -96,6 +102,8 @@ Route::post('/push/asks', RecordPushAskController::class)->middleware('throttle:
 Route::group($languagePrefix, function (): void {
     Route::get('/notifications', NotificationSettingsPage::class)->name('push.settings');
 });
+// A notice opened from the bell: read, and on to where it leads.
+Route::get('/notifications/{notice}/open', OpenNoticeController::class)->whereUuid('notice')->middleware('auth')->name('notifications.open');
 
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () use ($languagePrefix) {
     Route::group($languagePrefix, function (): void {
@@ -238,6 +246,14 @@ Route::middleware('auth')->group(function () use ($languagePrefix) {
 
     // The member's time zone, sent by the page when their browser's differs from the one kept (resources/js/timezone.js).
     Route::post('/account/timezone', MemberTimezoneController::class)->middleware('throttle:10,1,account-timezone')->name('account.timezone');
+
+    // What an open page asks by itself while it listens for live updates (docs/architecture/live-updates.md): the
+    // member may be away from it, so it counts for no visit. The first is how a page asks on every connection; it
+    // changes nothing and its answer is the page's own to read, so it needs no form token, which an old page has not.
+    Route::withoutMiddleware([RecordAccountReturn::class, TrackMemberVisit::class])->middleware('throttle:60,1,live-updates')->group(function (): void {
+        Route::post('/live/authorize', AuthorizeLiveChannelController::class)->withoutMiddleware(PreventRequestForgery::class)->name('live-updates.authorize');
+        Route::get('/live/unread', UnreadNoticesController::class)->name('live-updates.unread');
+    });
 
     Route::group($languagePrefix, function (): void {
         Route::get('/saved', SavedPostsPage::class)->name('saved-posts.index');

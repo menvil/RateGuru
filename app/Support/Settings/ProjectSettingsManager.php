@@ -70,10 +70,18 @@ class ProjectSettingsManager
             // A feed's videos start by themselves, muted, while most of one is on screen: off until an
             // administrator switches it on — a video starts only from its play button, and nothing is fetched before.
             'autoplay_feed_videos' => false,
+            // The feed goes on by itself as someone nears its end (PostFeed::more()), rather than by numbered pages.
+            'endless_feed' => true,
+            // A post card's votes in its bottom row beside comments and sharing, the post across the card's whole width,
+            // as under a post on its page, rather than upright at its side: off until an administrator switches it on.
+            'feed_votes_under_post' => false,
             // Language editions — the site at `/de/…` for each offered language besides English, its links keeping the
             // prefix (LanguagePrefix): off until an administrator switches it on. Off, a prefixed address leads to the
             // plain one and no link carries a prefix.
             'language_editions' => false,
+            // Pages told of a new notice the moment it happens (LiveUpdates): off until an administrator switches it on,
+            // the host's service there to connect to (infrastructure/runbooks/live-updates.md).
+            'live_updates' => false,
         ],
         // How the feed and the threads put the viewer's language first: LanguageRankingSettings::DEFAULTS, read
         // under what the row holds as the flags are, so a key added later reaches every installation.
@@ -85,6 +93,12 @@ class ProjectSettingsManager
         // What the site is, at the head of Content Studio's generation instructions (StudioProjectProfile): none until
         // an administrator writes it, a neutral line standing in.
         'content_studio_profile' => null,
+        // Where pictures and video are served from (docs/architecture/media.md, "The media address"): the disk's own
+        // address until an administrator names another.
+        'media_url' => null,
+        'media_store' => null,
+        // Where the pages' scripts, styles and fonts are served from (docs/architecture/static-files.md).
+        'static_url' => null,
     ];
 
     private ?ResolvedProjectSettings $resolved = null;

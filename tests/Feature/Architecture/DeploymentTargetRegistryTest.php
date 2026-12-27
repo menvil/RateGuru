@@ -74,41 +74,6 @@ function runTargetsCliStreams(array $arguments): array
 }
 
 /**
- * Write a mutated copy of the committed registry and return its path.
- *
- * The mutation is a jq program applied to the real file, so every negative case
- * starts from a registry that is otherwise valid — proving the specific rule
- * under test is what rejects it.
- *
- * The jq exit code is asserted: a failed mutation would otherwise leave an
- * empty file behind and every "rejected" assertion would pass for the wrong
- * reason.
- *
- * Caller owns the returned path and should unlink it.
- */
-function buildMutatedRegistry(string $jqProgram): string
-{
-    $path = sys_get_temp_dir().'/target-registry-'.uniqid().'.json';
-
-    $build = sprintf(
-        'jq %s %s > %s',
-        escapeshellarg($jqProgram),
-        escapeshellarg(targetRegistryPath()),
-        escapeshellarg($path),
-    );
-
-    exec($build.' 2>&1', $buildOutput, $buildExit);
-
-    expect($buildExit)->toBe(
-        0,
-        "could not build mutated registry with [{$jqProgram}]:\n".implode("\n", $buildOutput),
-    );
-    expect(filesize($path))->toBeGreaterThan(0, "mutation produced an empty registry: {$jqProgram}");
-
-    return $path;
-}
-
-/**
  * Build a mutated registry and run `targets validate` against it.
  *
  * @return array{0: int, 1: string}
@@ -364,10 +329,11 @@ it('declares tits-guru completely, and active', function () {
         'host_header' => 'tits-guru.internal',
     ]);
     expect($target['public_hostnames'])->toBe(['tits.guru']);
+    expect([$target['media_hostname'], $target['static_hostname']])->toBe(['media.tits.guru', 'static.tits.guru']);
     expect($target['backup'])->toMatchArray([
         'namespace' => 'tits-guru',
         'local_retention_days' => 30,
-        'offsite_retention_days' => 90,
+        'offsite_retention_days' => 30,
         'minimum_retained_backups' => 2,
     ]);
     expect($target['php_fpm'])->toMatchArray([
@@ -1355,10 +1321,17 @@ it('rejects collision-sensitive values shared between targets', function () {
 
     preg_match_all("/^\s*'([^|]+)\|/m", $matches[1], $declared);
 
-    // public_hostnames is covered separately below because it is an array.
-    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?'])))
+    // The host names are covered separately below: a list, and two names a target may leave out. So are the sites named
+    // after a target's own.
+    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?, .media_hostname, .static_hostname', '.nginx.site_name, file_host_sites'])))
         ->toBe([], 'a collision field is declared in scripts/targets but untested here');
 });
+
+it('rejects a target whose own site is named as another’s media or static host is', function (string $name) {
+    [$exit, $output] = validateMutatedRegistry('.targets["tits-guru"].nginx.site_name = .targets["staging-main"].nginx.site_name + "-'.$name.'"');
+
+    expect($exit)->not->toBe(0)->and($output)->toContain("duplicate Nginx site name across targets: rateguru-staging-{$name}");
+})->with(['media', 'static']);
 
 it('rejects a single overlapping public hostname between targets', function () {
     // Element-wise, not whole-array: tits-guru keeps its own hostname and adds
@@ -1372,6 +1345,42 @@ it('rejects a single overlapping public hostname between targets', function () {
         ->toContain('duplicate')
         ->toContain('rateguru.staging.myprojects.pp.ua');
 });
+
+it('takes one media and one static hostname, neither of them a target’s public hostname, or none', function (string $mutation, ?string $refusal, string $property) {
+    [$exit, $output] = validateMutatedRegistry(str_replace('NAME', $property, $mutation));
+
+    $refusal === null
+        ? expect($exit)->toBe(0, $output)
+        : expect($exit)->not->toBe(0)->and($output)->toContain(str_replace('NAME', $property, $refusal));
+})->with([
+    'none' => ['del(.targets["staging-main"].NAME)', null],
+    'one of each target’s own' => ['.targets["tits-guru"].NAME = "files.tits.guru"', null],
+    'the site’s own name' => ['.targets["tits-guru"].NAME = "tits.guru"', 'duplicate public, media or static hostname across targets: tits.guru'],
+    'another target’s' => ['.targets["tits-guru"].NAME = .targets["staging-main"].NAME', 'duplicate public, media or static hostname'],
+    'the target’s other one' => ['.targets["tits-guru"] += {"media_hostname": "files.tits.guru", "static_hostname": "files.tits.guru"}', 'duplicate public, media or static hostname across targets: files.tits.guru'],
+    'an address' => ['.targets["staging-main"].NAME = "https://files.example"', 'NAME must be one bare hostname'],
+    'a wildcard' => ['.targets["staging-main"].NAME = "*.example"', 'NAME must be one bare hostname'],
+    'an empty one' => ['.targets["staging-main"].NAME = ""', 'NAME must be one bare hostname'],
+    'a list' => ['.targets["staging-main"].NAME = ["files.example"]', 'NAME must be one bare hostname'],
+    'null' => ['.targets["staging-main"].NAME = null', 'NAME must be one bare hostname'],
+    'false' => ['.targets["staging-main"].NAME = false', 'NAME must be one bare hostname'],
+])->with(['media_hostname', 'static_hostname']);
+
+it('takes for how many months a target keeps a monthly backup, or none', function (string $mutation, ?string $refusal) {
+    [$exit, $output] = validateMutatedRegistry($mutation);
+
+    $refusal === null
+        ? expect($exit)->toBe(0, $output)
+        : expect($exit)->not->toBe(0)->and($output)->toContain($refusal);
+})->with([
+    'none' => ['del(.targets["staging-main"].backup.offsite_monthly_months)', null],
+    'three months' => ['.targets["staging-main"].backup.offsite_monthly_months = 3', null],
+    'one month' => ['.targets["staging-main"].backup.offsite_monthly_months = 1', null],
+    'half a month' => ['.targets["staging-main"].backup.offsite_monthly_months = 0.5', '.backup.offsite_monthly_months must be a positive integer'],
+    'no months' => ['.targets["staging-main"].backup.offsite_monthly_months = 0', '.backup.offsite_monthly_months must be a positive integer'],
+    'months in words' => ['.targets["staging-main"].backup.offsite_monthly_months = "3"', '.backup.offsite_monthly_months must be a positive integer'],
+    'null months' => ['.targets["staging-main"].backup.offsite_monthly_months = null', '.backup.offsite_monthly_months must be a positive integer'],
+]);
 
 it('rejects secret-like property names at any depth', function () {
     $cases = [

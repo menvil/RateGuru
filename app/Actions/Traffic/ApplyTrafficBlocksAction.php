@@ -4,6 +4,7 @@ namespace App\Actions\Traffic;
 
 use App\Actions\Traffic\Concerns\LocksTrafficRecords;
 use App\Enums\TrafficActor;
+use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficBlockMethod;
 use App\Enums\TrafficBlockNetworkState;
 use App\Enums\TrafficCampaignStatus;
@@ -15,11 +16,14 @@ use App\Models\TrafficBlockEvent;
 use App\Models\TrafficBlockListing;
 use App\Models\TrafficCampaign;
 use App\Services\Traffic\Connectors\BlockDeltaResult;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Connectors\ConnectorSession;
 use App\Services\Traffic\Connectors\EditsBlockLists;
+use App\Services\Traffic\Connectors\ReplacesBlockLists;
 use App\Support\Traffic\Blocking\BlockStanding;
+use Illuminate\Cache\Lock;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -46,26 +50,50 @@ use Illuminate\Support\Facades\DB;
  * it all, saying whether it went all the way or part of it. Safe to repeat:
  * each change reads the list first, and never touches a site or zone it
  * isn't adding or taking off.
+ *
+ * A network that takes a campaign's list only whole is sent it by
+ * ReplaceCampaignBlockListAction. Where it takes a call about a list in a
+ * while, its campaigns come up each in its turn: a block is sent to those
+ * whose turn it is and waits as it was for the others, each remembered for
+ * the request it answered (TrafficBlockListing::$request_version); one the
+ * network was slow, down or busy to take waits for the campaign's next turn
+ * too, and nothing fails for having to wait. Written from what was there
+ * before, such a list bears no other run at once: one run at a time has a
+ * connection's (ReplaceCampaignBlockListAction::lock()), and it asks before
+ * each campaign whether it still may.
  */
 final class ApplyTrafficBlocksAction
 {
     use LocksTrafficRecords;
 
-    public function __construct(private readonly ConnectorRegistry $registry) {}
+    public function __construct(private readonly ConnectorRegistry $registry, private readonly ReplaceCampaignBlockListAction $whole) {}
 
     public function handle(TrafficApiConnection $connection): void
     {
-        $blocks = TrafficBlock::query()->where('source_id', $connection->source_id)
-            ->whereIn('network_state', [TrafficBlockNetworkState::Pending, TrafficBlockNetworkState::Removing])
-            ->with('listings')->orderBy('id')->get();
-
-        if ($blocks->isEmpty() || $connection->status !== TrafficConnectionStatus::Connected) {
+        if ($connection->status !== TrafficConnectionStatus::Connected) {
             return;
         }
 
         $connector = $this->registry->connector($connection->connector);
 
-        if (! $connector instanceof EditsBlockLists) {
+        if ($connector instanceof EditsBlockLists) {
+            $this->send($connection, $connector);
+        } elseif ($connector instanceof ReplacesBlockLists) {
+            // Held from before the blocks are read until where they stand is written. Another run's: the blocks wait for the next.
+            $lock = ReplaceCampaignBlockListAction::lock($connection);
+            $lock->get(fn () => $this->send($connection, $connector, $lock));
+        }
+    }
+
+    /** @param  Lock|null  $lock  the run's own over the connection's lists, where they go whole */
+    private function send(TrafficApiConnection $connection, EditsBlockLists|ReplacesBlockLists $connector, ?Lock $lock = null): void
+    {
+        $read = fn (): Collection => TrafficBlock::query()->where('source_id', $connection->source_id)
+            ->whereIn('network_state', [TrafficBlockNetworkState::Pending, TrafficBlockNetworkState::Removing])
+            ->with('listings')->orderBy('id')->get();
+        $blocks = $read();
+
+        if ($blocks->isEmpty()) {
             return;
         }
 
@@ -81,6 +109,20 @@ final class ApplyTrafficBlocksAction
             return;
         }
 
+        if ($this->registry->replacesListsUnread($connection->connector)) {
+            if (! $this->stillTheConnection($connection, $fence)) {
+                return;
+            }
+
+            // A list nothing shows is replaced: what is marked here by hand is on it, as far as the administrator said, and goes along.
+            $this->takeMarksAlong((int) $connection->source_id, $blocks->pluck('level')->unique()->all());
+            $blocks = $read();
+        }
+
+        // A run that outlives its lock may have another beside it.
+        $mayGoOn = function () use ($lock, $connection, &$fence): bool {
+            return $lock === null || ($lock->isOwnedByCurrentProcess() && $this->stillTheConnection($connection, $fence));
+        };
         $campaigns = TrafficCampaign::query()->where('source_id', $connection->source_id)->orderBy('id')->get(['id', 'external_id', 'status']);
         // Every campaign's ID with the network, archived ones too — a list that holds a block being unblocked is one to take it off — and those a block is sent to.
         $external = $campaigns->mapWithKeys(fn (TrafficCampaign $campaign): array => [(int) $campaign->id => (string) $campaign->external_id])->all();
@@ -91,7 +133,7 @@ final class ApplyTrafficBlocksAction
                 return;
             }
 
-            $this->apply($connection, $connector, $session, $group->values(), $external, $running);
+            $this->apply($connection, $connector, $session, $group->values(), $external, $running, $mayGoOn);
 
             if ($session->changed() && ! $this->keepSession($connection, $fence, $session)) {
                 return;
@@ -99,14 +141,29 @@ final class ApplyTrafficBlocksAction
         }
     }
 
-    /** Whether the connection is still connected with the credentials the turn began with. */
+    /**
+     * Blocks marked by hand become RateGuru's own, sent through the API with those waiting.
+     *
+     * @param  list<TrafficBlockLevel>  $levels
+     */
+    private function takeMarksAlong(int $sourceId, array $levels): void
+    {
+        DB::transaction(function () use ($sourceId, $levels): void {
+            $this->lockSource($sourceId);
+            TrafficBlock::query()->where('source_id', $sourceId)->whereIn('level', $levels)->where('network_state', TrafficBlockNetworkState::ByHand)
+                ->increment('request_version', 1, ['network_state' => TrafficBlockNetworkState::Pending, 'method' => TrafficBlockMethod::Api]);
+        });
+    }
+
+    /** Whether the connection is still connected with the credentials the turn began with, and may replace lists, where no call shows them. */
     private function stillTheConnection(TrafficApiConnection $connection, mixed $fence): bool
     {
         $current = TrafficApiConnection::query()->whereKey($connection->id)->first();
 
         return $current !== null
             && $current->status === TrafficConnectionStatus::Connected
-            && $current->getRawOriginal('credentials') === $fence;
+            && $current->getRawOriginal('credentials') === $fence
+            && ($current->may_replace_block_lists || ! $this->registry->replacesListsUnread($current->connector));
     }
 
     /**
@@ -146,56 +203,105 @@ final class ApplyTrafficBlocksAction
      * @param  Collection<int, TrafficBlock>  $group
      * @param  array<int, string>  $external  each campaign's ID with the network
      * @param  list<int>  $running  the campaigns not archived
+     * @param  callable(): bool  $mayGoOn  asked before each campaign whether it may still be called
      */
-    private function apply(TrafficApiConnection $connection, EditsBlockLists $connector, ConnectorSession $session, Collection $group, array $external, array $running): void
+    private function apply(TrafficApiConnection $connection, EditsBlockLists|ReplacesBlockLists $connector, ConnectorSession $session, Collection $group, array $external, array $running, callable $mayGoOn): void
     {
         $first = $group->first();
+        // Where the campaigns come up each in its turn, those that answered this request of the block already are done with it.
+        $everyMinutes = $connector instanceof ReplacesBlockLists ? ConnectorDescription::of($connection->connector)->blockListsEveryMinutes : null;
+        $unanswered = fn (TrafficBlock $block, array $ids): array => $everyMinutes === null ? $ids
+            : array_values(array_filter($ids, fn (int $id): bool => $block->listings->firstWhere('campaign_id', $id)?->request_version !== $block->request_version));
         $targets = $first->campaign_id === null ? $running : array_values(array_intersect($running, [(int) $first->campaign_id]));
         $pending = $group->where('network_state', TrafficBlockNetworkState::Pending)->values();
         $removing = $group->where('network_state', TrafficBlockNetworkState::Removing)->values();
         // A block waiting goes to the running campaigns marked for it alone — those it was missing from (QueueMissingTrafficBlocksAction) —
         // and keeps where it stands on the others; any other, to every running campaign it is for.
         $marked = $pending->mapWithKeys(fn (TrafficBlock $block): array => [(int) $block->id => $block->listings->where('error', TrafficBlockListing::PENDING)->pluck('campaign_id')->map(fn (mixed $id): int => (int) $id)->values()->all()])->all();
-        $to = $pending->mapWithKeys(fn (TrafficBlock $block): array => [(int) $block->id => $marked[(int) $block->id] === [] ? $targets : array_values(array_intersect($targets, $marked[(int) $block->id]))])->all();
+        $to = $pending->mapWithKeys(fn (TrafficBlock $block): array => [(int) $block->id => $unanswered($block, $marked[(int) $block->id] === [] ? $targets : array_values(array_intersect($targets, $marked[(int) $block->id])))])->all();
         // A block being unblocked comes off the campaigns whose lists hold it, or may — an add that failed only because the network was slow,
         // down or busy may have landed; while where it stands isn't known, off every running one it is for — or the one it names, ended or
-        // not, as it was put there.
-        $from = $removing->mapWithKeys(fn (TrafficBlock $block): array => [(int) $block->id => array_values(array_filter(
+        // not, as it was put there. Where lists go whole, each is written down before it goes: one that nothing says so of was never sent.
+        $from = $removing->mapWithKeys(fn (TrafficBlock $block): array => [(int) $block->id => $unanswered($block, array_values(array_filter(
             match (true) {
+                $connector instanceof ReplacesBlockLists => $block->listings->filter(fn (TrafficBlockListing $listing): bool => $listing->wasSent())->pluck('campaign_id')->map(fn (mixed $id): int => (int) $id)->all(),
                 $block->listings->isNotEmpty() => $block->listings->filter(fn (TrafficBlockListing $listing): bool => $listing->mayBeListed())->pluck('campaign_id')->map(fn (mixed $id): int => (int) $id)->all(),
                 $block->campaign_id !== null => [(int) $block->campaign_id],
                 default => $targets,
             },
             fn (int $id): bool => isset($external[$id]),
-        ))])->all();
+        )))])->all();
         $calls = array_values(array_unique([...array_merge([], ...array_values($to)), ...array_merge([], ...array_values($from))]));
         sort($calls);
 
         /** @var array<int, BlockDeltaResult|ConnectorException> $results */
         $results = [];
+        // The campaigns whose turn hasn't come, or came to nothing for now.
+        $later = [];
 
         foreach ($calls as $campaignId) {
+            if (! $mayGoOn()) {
+                $later[] = $campaignId;
+
+                continue;
+            }
+
             $add = $pending->filter(fn (TrafficBlock $block): bool => in_array($campaignId, $to[(int) $block->id], true))->map(fn (TrafficBlock $block): string => (string) $block->ref)->values()->all();
             $remove = $removing->filter(fn (TrafficBlock $block): bool => in_array($campaignId, $from[(int) $block->id], true))->map(fn (TrafficBlock $block): string => (string) $block->ref)->values()->all();
 
             try {
-                $results[$campaignId] = $connector->applyBlockDelta($session, $external[$campaignId], $first->level, $add, $remove);
+                $result = $connector instanceof ReplacesBlockLists
+                    ? $this->whole->handle($connector, $session, $campaignId, $first->level, $add, $remove, $everyMinutes)
+                    : $connector->applyBlockDelta($session, $external[$campaignId], $first->level, $add, $remove);
             } catch (ConnectorException $exception) {
-                $results[$campaignId] = $exception;
+                $result = $exception;
+            }
+
+            if ($result === null || ($everyMinutes !== null && $result instanceof ConnectorException && $result->failure->passes())) {
+                $later[] = $campaignId;
+            }
+
+            if ($result !== null) {
+                $results[$campaignId] = $result;
+            }
+        }
+
+        // The blocks that wait on as they are, a campaign still to have them. The batch is what the campaigns called now were sent.
+        $waits = $later === [] ? [] : $group->filter(fn (TrafficBlock $block): bool => array_intersect($to[(int) $block->id] ?? $from[(int) $block->id], $later) !== [])->pluck('id')->all();
+
+        if ($later !== []) {
+            $calls = array_keys($results);
+            $called = fn (array $ids): array => array_values(array_intersect($ids, $calls));
+            [$to, $from] = [array_map($called, $to), array_map($called, $from)];
+            $batch = fn (TrafficBlock $block): bool => ! in_array($block->id, $waits, true) || ($to[(int) $block->id] ?? $from[(int) $block->id]) !== [];
+            [$group, $pending, $removing] = [$group->filter($batch)->values(), $pending->filter($batch)->values(), $removing->filter($batch)->values()];
+
+            if ($group->isEmpty()) {
+                return;
             }
         }
 
         $listings = [];
         $now = now();
-        $row = fn (TrafficBlock $block, int $campaignId, bool $listed, ?string $error): array => ['block_id' => (int) $block->id, 'campaign_id' => $campaignId, 'listed' => $listed, 'error' => $error, 'checked_at' => $now];
+        $row = fn (TrafficBlock $block, int $campaignId, bool $listed, ?string $error): array => ['block_id' => (int) $block->id, 'campaign_id' => $campaignId, 'listed' => $listed, 'error' => $error, 'checked_at' => $now,
+            'request_version' => $everyMinutes === null || in_array($campaignId, $later, true) ? null : $block->request_version,
+            // Only an answer says what came of a list sent whole.
+            ...($results[$campaignId] instanceof BlockDeltaResult ? ['maybe_listed' => false] : [])];
 
         foreach ($pending as $block) {
             foreach ($to[(int) $block->id] as $campaignId) {
                 $result = $results[$campaignId];
+
+                // Marked for this campaign alone, it stays so until the campaign answers — and said to be there, maybe, beside that.
+                if (in_array($campaignId, $later, true) && $marked[(int) $block->id] !== []) {
+                    continue;
+                }
+
                 $listings[] = match (true) {
-                    $result instanceof BlockDeltaResult => in_array((string) $block->ref, $result->listed, true)
-                        ? $row($block, $campaignId, true, null)
-                        : $row($block, $campaignId, false, TrafficConnectorFailure::Rejected->value),
+                    $result instanceof BlockDeltaResult && in_array((string) $block->ref, $result->listed, true) => $row($block, $campaignId, true, null),
+                    // Not sent for now, and nothing said against it: QueueMissingTrafficBlocksAction sends it at the next turn of the sync.
+                    $result instanceof BlockDeltaResult && in_array((string) $block->ref, $result->unasked, true) => $row($block, $campaignId, false, null),
+                    $result instanceof BlockDeltaResult => $row($block, $campaignId, false, TrafficConnectorFailure::Rejected->value),
                     $block->listings->firstWhere('campaign_id', $campaignId)?->listed === true => $row($block, $campaignId, true, null),
                     default => $row($block, $campaignId, false, $result->failure->value),
                 };
@@ -216,9 +322,11 @@ final class ApplyTrafficBlocksAction
         $last = $results === [] ? null : $results[array_key_last($results)];
         $status = $last?->httpStatus;
         $done = count(array_filter($results, fn (BlockDeltaResult|ConnectorException $result): bool => $result instanceof BlockDeltaResult && $result->applied));
+        // On a list before, sent with it again, and gone from it by the network's answer: said in the log, and shown by the next read.
+        $dropped = array_unique(array_merge([], ...array_map(fn (BlockDeltaResult|ConnectorException $result): array => $result instanceof BlockDeltaResult ? $result->dropped : [], array_values($results))));
 
         // Where the blocks stand, their new states and the batch's line of the log, together: a log line that can't be written leaves the blocks waiting, to be sent again.
-        DB::transaction(function () use ($connection, $group, $first, $pending, $removing, $targets, $marked, $to, $from, $listings, $status, $done, $calls): void {
+        DB::transaction(function () use ($connection, $group, $first, $pending, $removing, $targets, $marked, $to, $from, $listings, $status, $done, $calls, $waits, $dropped): void {
             // The source, then its blocks, in the order every writer of blocks locks them (LocksTrafficRecords): an unblock, a push or a read
             // of the lists waits for this batch, or this batch for it, and none of them can delete a block under the listings written here.
             $this->lockSource((int) $connection->source_id);
@@ -230,8 +338,10 @@ final class ApplyTrafficBlocksAction
             // while the network was being called is in the state the batch read it in all the same, and waits for a batch of its own.
             $owned = fn (TrafficBlock $block): bool => ($asked[(int) $block->id] ?? null) === $block->request_version;
 
-            foreach (array_chunk($kept, 500) as $chunk) {
-                TrafficBlockListing::query()->upsert($chunk, ['block_id', 'campaign_id'], ['listed', 'error', 'checked_at']);
+            foreach (collect($kept)->groupBy(fn (array $listing): int => count($listing)) as $alike) {
+                foreach ($alike->chunk(500) as $chunk) {
+                    TrafficBlockListing::query()->upsert($chunk->values()->all(), ['block_id', 'campaign_id'], array_slice(array_keys($chunk->first()), 2));
+                }
             }
 
             // A block sent to every campaign is no longer for one it wasn't sent to that doesn't hold it; one sent to those it was missing from
@@ -240,10 +350,10 @@ final class ApplyTrafficBlocksAction
             $everywhere = $pending->filter(fn (TrafficBlock $block): bool => $marked[(int) $block->id] === [])->pluck('id')->all();
 
             if ($everywhere !== []) {
-                TrafficBlockListing::query()->whereIn('block_id', $everywhere)->whereNotIn('campaign_id', $targets)->where('listed', false)->delete();
+                TrafficBlockListing::query()->whereIn('block_id', $everywhere)->whereNotIn('campaign_id', $targets)->where('listed', false)->where('maybe_listed', false)->delete();
             }
 
-            TrafficBlockListing::query()->whereIn('block_id', $group->pluck('id')->all())->where('error', TrafficBlockListing::PENDING)->delete();
+            TrafficBlockListing::takeBackMarks($group->pluck('id')->diff($waits)->values()->all());
 
             $standing = TrafficBlockListing::query()->whereIn('block_id', $group->pluck('id')->all())->orderBy('campaign_id')->get()->groupBy('block_id');
             $outcomes = [];
@@ -253,14 +363,15 @@ final class ApplyTrafficBlocksAction
                 $listings = $standing->get($block->id, collect());
                 $stands = BlockStanding::of($listings);
                 // The batch is judged by what it sent: a block sent only where it was missing went all the way once those campaigns took it.
-                $sent = $marked[(int) $block->id] === [] || $to[(int) $block->id] === [] ? $stands : BlockStanding::of($listings->whereIn('campaign_id', $to[(int) $block->id]));
+                $goesOn = in_array($block->id, $waits, true);
+                $sent = ! $goesOn && ($marked[(int) $block->id] === [] || $to[(int) $block->id] === []) ? $stands : BlockStanding::of($listings->whereIn('campaign_id', $to[(int) $block->id]));
                 $outcomes[] = match ($sent['state']) {
                     TrafficBlockNetworkState::Applied => 'blocked',
                     TrafficBlockNetworkState::Partial => 'partly blocked',
                     default => 'not blocked',
                 };
 
-                if ($owned($block)) {
+                if ($owned($block) && ! $goesOn) {
                     $updates[TrafficBlockNetworkState::Pending->value][$stands['state']->value.'|'.$stands['error']][] = $block->id;
                 }
             }
@@ -268,7 +379,8 @@ final class ApplyTrafficBlocksAction
             $gone = [];
 
             foreach ($removing as $block) {
-                $held = $standing->get($block->id, collect())->where('listed', true);
+                $goesOn = in_array($block->id, $waits, true);
+                $held = $standing->get($block->id, collect())->where('listed', true)->when($goesOn, fn (Collection $lists): Collection => $lists->whereIn('campaign_id', $from[(int) $block->id]));
                 // Judged by the campaigns it was taken off, not those the batch called for another block.
                 $off = $standing->get($block->id, collect())->where('listed', false)->whereIn('campaign_id', $from[(int) $block->id])->isNotEmpty();
                 $outcomes[] = match (true) {
@@ -276,6 +388,10 @@ final class ApplyTrafficBlocksAction
                     $off => 'still on some lists',
                     default => 'still on the lists',
                 };
+
+                if ($goesOn) {
+                    continue;
+                }
 
                 // Off every list, it is gone, whichever unblock asked for it: nothing was sent for it in between.
                 if ($held->isEmpty()) {
@@ -309,7 +425,7 @@ final class ApplyTrafficBlocksAction
             }
 
             $whole = array_filter($outcomes, fn (string $outcome): bool => in_array($outcome, ['blocked', 'taken off'], true));
-            $ok = count($whole) === count($outcomes);
+            $ok = count($whole) === count($outcomes) && $dropped === [];
             $mixed = array_count_values($outcomes);
 
             TrafficBlockEvent::query()->create([
@@ -325,7 +441,9 @@ final class ApplyTrafficBlocksAction
                 'ok' => $ok,
                 'partial' => ! $ok && ($whole !== [] || in_array('partly blocked', $outcomes, true) || in_array('still on some lists', $outcomes, true)),
                 'http_status' => $status,
-                'note' => mb_substr($done.' of '.count($calls).' campaigns'.(count($mixed) > 1 ? ' · '.collect($mixed)->map(fn (int $count, string $outcome): string => $count.' '.$outcome)->implode(', ') : ''), 0, 300),
+                'note' => mb_substr($done.' of '.count($calls).' campaigns'.(count($mixed) > 1 ? ' · '.collect($mixed)->map(fn (int $count, string $outcome): string => $count.' '.$outcome)->implode(', ') : '')
+                    .($waits !== [] ? ' · other campaigns’ turns are still to come' : '')
+                    .($dropped !== [] ? ' · no longer on a list they were sent with again: '.implode(', ', $dropped) : ''), 0, 300),
                 'occurred_at' => now(),
             ]);
         });

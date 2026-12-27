@@ -5,8 +5,10 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * The short number a browser whose page ran is counted by in Analytics' cells
- * (AnalyticsCell): given once, kept while any of its visits is.
+ * The short number a browser is counted by in Analytics' cells (AnalyticsCell)
+ * — one whose page ran, or one whose visit no crawler made took a step a
+ * registration funnel counts (AnalyticsFunnelCell): given once, kept while
+ * any of its visits is.
  *
  * @property int $visitor_key
  * @property int $pid

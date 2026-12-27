@@ -5,8 +5,8 @@ return [
     'required' => ':attribute სავალდებულოა.',
     'string' => ':attribute უნდა იყოს ტექსტი.',
     'max' => [
-        'array' => ':attribute უნდა შეიცავდეს არაუმეტეს :max ელემენტს.',
-        'file' => ':attribute არ უნდა აღემატებოდეს :max კილობაიტს.',
+        'array' => 'ველში :attribute შეგიძლიათ აირჩიოთ არაუმეტეს :max.',
+        'file' => ':attribute არ უნდა აღემატებოდეს :max კბ-ს.',
         'string' => ':attribute არ უნდა აღემატებოდეს :max სიმბოლოს.',
     ],
     'min' => [
@@ -16,8 +16,8 @@ return [
     'unique' => ':attribute უკვე დაკავებულია.',
     'email' => ':attribute უნდა იყოს ელფოსტის სწორი მისამართი.',
     'confirmed' => ':attribute არ ემთხვევა დადასტურებას.',
-    'array' => ':attribute უნდა იყოს მასივი.',
-    'boolean' => ':attribute უნდა იყოს ჭეშმარიტი ან მცდარი.',
+    'array' => ':attribute უნდა იყოს სია.',
+    'boolean' => ':attribute უნდა იყოს „კი“ ან „არა“.',
     'current_password' => 'პაროლი არასწორია.',
     'dimensions' => 'ველში :attribute მითითებულ სურათს არასწორი ზომები აქვს.',
     'enum' => 'არჩეული :attribute არასწორია.',
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute არასწორი ფორმატითაა მითითებული.',
     'regex' => ':attribute არასწორი ფორმატითაა მითითებული.',
     'uploaded' => ':attribute ვერ აიტვირთა.',
-    'url' => ':attribute უნდა იყოს სწორი URL.',
+    'url' => ':attribute უნდა იყოს სწორი ბმული.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,29 @@ return [
         'password' => 'პაროლი',
         'profile_website_url' => 'ვებსაიტი',
         'reason' => 'მიზეზი',
-        'sourceUrl' => 'წყაროს URL',
+        'sourceUrl' => 'წყაროს ბმული',
         'subject' => 'თემა',
         'tagIds' => 'თეგები',
         'title' => 'სათაური',
         'url' => 'ბმული',
         'username' => 'მომხმარებლის სახელი',
+        'authorAnswers' => 'პასუხი',
+        'avatar' => 'ავატარი',
+        'importedImageUrl' => 'ბმული',
+        'tag' => 'თეგი',
+        'video' => 'ვიდეო',
+    ],
+    'file' => ':attribute უნდა იყოს ფაილი.',
+    'mimetypes' => ':attribute უნდა იყოს შემდეგი ტიპის ფაილი: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'პაროლები ერთმანეთს არ ემთხვევა.',
+        ],
+        'email' => [
+            'unique' => 'ამ ელფოსტით ანგარიში უკვე არსებობს.',
+        ],
+        'username' => [
+            'unique' => 'ეს მომხმარებლის სახელი უკვე დაკავებულია.',
+        ],
     ],
 ];

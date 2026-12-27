@@ -10,6 +10,7 @@ use App\Models\GameVersionPost;
 use App\Models\TrafficVisit;
 use App\Support\Games\Traffic\TrafficScope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Collection;
 
 /**
@@ -267,6 +268,46 @@ final class GameTrafficQuery
         }
 
         return array_map(fn (array $ids): array => array_values(array_unique($ids)), $byGame);
+    }
+
+    /**
+     * The active versions each of these games has a share for now, playable
+     * or not: in any open period, and in everyone's by audience — the period
+     * that says whether an audience plays the game at all, where a split
+     * serves one source's visitors alone. For every game asked of.
+     *
+     * @param  list<int>  $gameIds
+     * @return array<int, array{any: list<int>, everyone: array<string, list<int>>}>
+     */
+    public function sharesNow(array $gameIds): array
+    {
+        $now = array_fill_keys($gameIds, ['any' => [], 'everyone' => []]);
+
+        if ($gameIds === []) {
+            return $now;
+        }
+
+        $periods = GameTrafficPeriod::query()
+            ->whereIn('game_id', $gameIds)
+            ->whereNull('ended_at')
+            // Without their snapshots: only which they are and whether they are active is read.
+            ->with(['versions' => fn (Relation $versions) => $versions->select(['game_versions.id', 'game_versions.status'])])
+            ->orderByDesc('id')
+            ->get()
+            // The latest of a scope, where more than one were ever left open (currentPeriods()).
+            ->unique(fn (GameTrafficPeriod $period): string => "{$period->game_id}:{$period->audience->value}:{$period->scope()->key()}");
+
+        foreach ($periods as $period) {
+            $active = self::activeIds([$period]);
+            $game = (int) $period->game_id;
+            $now[$game]['any'] = array_values(array_unique([...$now[$game]['any'], ...$active]));
+
+            if ($period->scope()->isEveryone()) {
+                $now[$game]['everyone'][$period->audience->value] = $active;
+            }
+        }
+
+        return $now;
     }
 
     /** Whether any audience can be given a playable version now. */

@@ -5,8 +5,8 @@ return [
         'page_title' => 'გვერდი :page',
     ],
     'sfw_feed' => [
-        'title' => 'სამსახურისთვის უსაფრთხო',
-        'description' => ':site-ის პოსტები, რომლებიც სამსახურისთვის უსაფრთხოა.',
+        'title' => 'SFW პოსტები',
+        'description' => 'SFW პოსტები :site-ზე: 18+ კონტენტის გარეშე.',
     ],
     'post' => [
         'description' => ':title — ნახეთ და შეაფასეთ ეს პოსტი :site-ზე.',
