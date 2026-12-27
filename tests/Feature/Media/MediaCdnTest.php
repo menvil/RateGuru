@@ -48,11 +48,17 @@ beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
 });
 
+/** @return Collection<int, HttpRequest> each request asking Cloudflare to forget addresses, in order */
+function cloudflarePurges(): Collection
+{
+    return Http::recorded(fn (HttpRequest $request): bool => str_starts_with($request->url(), 'https://api.cloudflare.com/'))
+        ->map(fn (array $asked): HttpRequest => $asked[0])->values();
+}
+
 /** @return list<string> every address Cloudflare was asked to forget */
 function forgottenAddresses(): array
 {
-    return Http::recorded(fn (HttpRequest $request): bool => str_starts_with($request->url(), 'https://api.cloudflare.com/'))
-        ->flatMap(fn (array $asked): array => array_filter($asked[0]->data()['files'], is_string(...)))->unique()->values()->all();
+    return cloudflarePurges()->flatMap(fn (HttpRequest $request): array => array_filter($request->data()['files'], is_string(...)))->unique()->values()->all();
 }
 
 /** A picture at R2 with one size of it, and a hidden post that shows it. */
@@ -157,12 +163,11 @@ it('has Cloudflare forget a picture put back, whose address a look while it was 
     $media = app(MediaLifecycleService::class);
     expect($media->withdraw($asset))->toBeTrue();
     Post::query()->where('image_asset_id', $asset->id)->update(['status' => PostStatus::Published]);
-    $purges = fn (): Collection => Http::recorded(fn (HttpRequest $request): bool => str_contains($request->url(), 'purge_cache'));
-    $before = $purges()->count();
+    $before = cloudflarePurges()->count();
 
     expect($media->reinstate($asset))->toBeTrue()
-        ->and($purges()->count())->toBeGreaterThan($before)
-        ->and(array_filter($purges()->last()[0]['files'], is_string(...)))->toContain(...$open);
+        ->and(cloudflarePurges()->count())->toBeGreaterThan($before)
+        ->and(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain(...$open);
 });
 
 it('puts a picture back though Cloudflare does not forget it now, and asks again in the background', function () {
@@ -252,7 +257,7 @@ it('comes back for a size made after the erasure was recorded, should Cloudflare
 
     $this->cloudflareSays = ['success' => true];
     expect(app(MediaEraser::class)->finish($erasure))->toBeTrue()
-        ->and(collect(Http::recorded(fn (HttpRequest $request): bool => str_contains($request->url(), 'purge_cache'))->last()[0]['files']))->toContain("https://media.example.com/{$size->path}");
+        ->and(collect(cloudflarePurges()->last()['files']))->toContain("https://media.example.com/{$size->path}");
 });
 
 it('keeps the address a store’s pictures come from, whatever a page read before the move says', function () {

@@ -371,6 +371,8 @@ final class MediaLifecycleService
     {
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
         $lock = $this->purgeLock($asset->id);
+        /** @var list<string> $reinstated the public paths the rows name once they have moved */
+        $reinstated = [];
 
         if (! $lock->get()) {
             return false;
@@ -423,12 +425,7 @@ final class MediaLifecycleService
                 throw $exception;
             }
 
-            // Asked again in the background until it does; the picture is back all the same.
-            $unforgotten = $this->cdn->forgetOrLater(array_map(fn (array $move): string => $move[1]->path, $moves));
-
-            if ($unforgotten !== null) {
-                report($unforgotten);
-            }
+            $reinstated = array_column(array_column($moves, 1), 'path');
 
             try {
                 $this->remover->remove(array_column($moves, 0));
@@ -440,6 +437,33 @@ final class MediaLifecycleService
             return true;
         } finally {
             $lock->release();
+            // Out of the lock, which the purge and the sizes wait for: Cloudflare may take its time.
+            $this->forgetReinstated($reinstated);
+        }
+    }
+
+    /**
+     * Has the CDN forget the addresses of files put back on the public disk:
+     * one opened while they were hidden would go on answering "not found" from
+     * its cache. Asked again in the background when it does not answer, and
+     * nothing waits for it: the files are back all the same.
+     *
+     * @param  list<string>  $paths
+     */
+    private function forgetReinstated(array $paths): void
+    {
+        if ($paths === []) {
+            return;
+        }
+
+        try {
+            $unforgotten = $this->cdn->forgetOrLater($paths);
+        } catch (Throwable $exception) {
+            $unforgotten = $exception;
+        }
+
+        if ($unforgotten !== null) {
+            report($unforgotten);
         }
     }
 
