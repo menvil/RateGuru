@@ -146,6 +146,8 @@ it('measures an arriving page in the browser: on screen, used, and what the head
 
     $page = visit('/?rg_src=exo&cid=tag-presence')->withUserAgent(DESKTOP_CHROME_USER_AGENT);
     waitForScript($page, "document.querySelector('meta[name=\"rg-presence\"]') !== null");
+    // Once the page has painted: the browser names no largest paint for a page used before it.
+    $page->script('() => new Promise((painted) => new PerformanceObserver(() => painted(true)).observe({ type: "largest-contentful-paint", buffered: true }))');
     // A key the browser itself presses, which does nothing on the page but keep it busy for a while: a slow response.
     // A bare 'body' would be read as text to find, and waited for.
     $page->script('() => { document.addEventListener("keydown", () => { const from = performance.now(); while (performance.now() - from < 120) {} }); return true; }');
