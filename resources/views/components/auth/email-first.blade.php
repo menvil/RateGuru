@@ -105,16 +105,22 @@
         @endif
         {{-- Who knows already that the password is gone looks for this before Continue: the link goes to the
              address typed here (password-link-form), and the field says first when there is none yet. Its name marks
-             the request as this step's, so a refusal comes back here, under the field, and not on the password step. --}}
+             the request as this step's, so a refusal comes back here, under the field, and not on the password step;
+             the words of a Continue that went wrong go, since they are not about this.
+             The script is what puts the address into that other form: without one, the page that asks for it. --}}
         <div class="mt-2 flex justify-end">
             <x-auth.forgot-password-button
                 :form="$prefix.'-password-link'"
                 :name="EmailSignInRequest::STEP_FIELD"
                 value="1"
+                x-cloak
                 x-bind:disabled="checking"
-                x-on:click="$el.closest('form').elements.email.reportValidity() || $event.preventDefault()"
+                x-on:click="if ($el.closest('form').elements.email.reportValidity()) { error = '' } else { $event.preventDefault() }"
                 data-testid="{{ $prefix }}-email-first-forgot-password"
             />
+            @unless ($isModal)
+                <noscript><x-auth.forgot-password-button :href="route('password.request')" data-testid="page-email-first-forgot-password-page" /></noscript>
+            @endunless
         </div>
         <x-primary-button class="mt-6 w-full" x-bind:disabled="checking" data-testid="{{ $prefix }}-email-first-continue">
             {{ __('auth.email_first.continue') }}

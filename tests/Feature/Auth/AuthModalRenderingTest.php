@@ -325,23 +325,26 @@ it('emails the link from the standalone pages too, and leads back to them with a
 
     expect($login->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($login->evaluate('string(//form[@id=//button[@data-testid="page-email-first-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
+        // That button has the address only from the script, and shows with it: without one, the page that asks for it.
+        ->and($login->query('//button[@data-testid="page-email-first-forgot-password"][@x-cloak]')->length)->toBe(1)
+        ->and($login->evaluate('string(//noscript/a[@data-testid="page-email-first-forgot-password-page"]/@href)'))->toBe(route('password.request'))
         ->and($register->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($login->query('//*[@data-testid="auth-switch-to-register"]')->length)->toBe(0)
         ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)
         ->and($forgot->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'));
 });
 
-it('brings a reset link refused from the email step back on that step, under the field, and not on the password step', function () {
-    $this->from('/login')
+it('brings a reset link refused from the email step back on that step, under the field, and not on the password step', function (string $path) {
+    $this->from($path)
         ->post(route('password.email'), ['email' => 'nobody@rateguru.test', EmailSignInRequest::STEP_FIELD => '1'])
-        ->assertRedirect('/login');
-    $login = new DOMXPath(pageDocument($this->get('/login')->assertOk()->getContent()));
+        ->assertRedirect($path);
+    $page = new DOMXPath(pageDocument($this->get($path)->assertOk()->getContent()));
 
-    expect($login->evaluate('string(//*[@data-testid="page-email-first"]/@data-email-first-step)'))->toBe('email')
+    expect($page->evaluate('string(//*[@data-testid="page-email-first"]/@data-email-first-step)'))->toBe('email')
         // The screen starts from the address that was refused.
-        ->and($login->evaluate('string(//*[@data-testid="page-email-first"]/@x-data)'))->toContain('nobody@rateguru.test')
-        ->and(trim($login->evaluate('string(//form[@data-email-first-panel="email"]//*[@data-server-error])')))->toBe(trans('passwords.user'));
-});
+        ->and($page->evaluate('string(//*[@data-testid="page-email-first"]/@x-data)'))->toContain('nobody@rateguru.test')
+        ->and(trim($page->evaluate('string(//form[@data-email-first-panel="email"]//*[@data-server-error])')))->toBe(trans('passwords.user'));
+})->with(['/login', '/register']);
 
 it('does not open because some other form on the page has errors', function () {
     $this->from('/contact')->post('/contact', ['name' => '', 'email' => 'not-an-email', 'message' => ''])
