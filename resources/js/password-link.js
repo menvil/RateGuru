@@ -31,10 +31,15 @@ const placeOf = (dialog, form, pressed) => {
     return JSON.stringify([inDialog ? visit : null, window.Alpine.$data(pressed).email ?? form.elements.email.value]);
 };
 
-// Says what the server refused under the form's own field, drawn as the server would have drawn it. The button that sends
-// the link straight from the sign-in screen has no field, and nothing to say it in.
-const refuse = (form, status, answer) => {
-    const template = form.querySelector('template[data-refusal]');
+// Where what the server refused is said: under the form's own field, or, for a button that sends the form from inside
+// another one — the email step of the sign-in screen — under that one's field. The button of the password step stands
+// under no field, and has nothing to say it in.
+const refusalPlace = (form, button) => [form, button?.closest('form')].find((place) => place?.querySelector('template[data-refusal]')) ?? form;
+
+// Says what the server refused there, drawn as the server would have drawn it.
+const refuse = (form, button, status, answer) => {
+    const place = refusalPlace(form, button);
+    const template = place.querySelector('template[data-refusal]');
     const words = { [REFUSED]: answer?.errors?.email?.[0], [TOO_MANY]: template?.dataset.tooMany }[status];
 
     if (! template || ! words) {
@@ -46,7 +51,7 @@ const refuse = (form, status, answer) => {
     refusal.querySelector('li').textContent = words;
     template.before(refusal);
 
-    const field = form.querySelector('input[type="email"]');
+    const field = place.querySelector('input[type="email"]');
 
     // The address is what there is to put right: the words go once it is another than the one refused, its default value
     // as on a page that comes back with it (forgot-password-form.blade.php).
@@ -90,7 +95,7 @@ document.addEventListener('submit', async (event) => {
     const place = placeOf(dialog, form, button ?? form);
 
     latest.set(form, body);
-    form.querySelectorAll('[data-server-error]').forEach((element) => element.remove());
+    refusalPlace(form, button).querySelectorAll('[data-server-error]').forEach((element) => element.remove());
 
     let response = null;
     let answer = null;
@@ -118,7 +123,7 @@ document.addEventListener('submit', async (event) => {
     } else if (response?.ok && typeof answer?.panel === 'string') {
         letGo(form);
         window.dispatchEvent(new CustomEvent('auth-password-link-sent', { detail: answer }));
-    } else if (refuse(form, response?.status, answer)) {
+    } else if (refuse(form, button, response?.status, answer)) {
         letGo(form);
     } else {
         sendWithThePage(form, button);
