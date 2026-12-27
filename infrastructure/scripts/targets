@@ -321,7 +321,7 @@ fi
 #                     non-integer number, "A" absent, null or false, "o" other
 #   W SEP id SEP path the property's rendered value
 #   H SEP id SEP name public_hostnames facts: type, count, all, offending,
-#                     unique, entries
+#                     unique, breaks, entries
 #   C SEP jq-path     values shared by more than one target, one per line
 #   END               written last, so a jq failure leaves it absent
 
@@ -408,6 +408,7 @@ def file_host_sites: .nginx.site_name | strings | . + "-media", . + "-static";
                       | "\(type):\(tojson)"
                     ] | join(", "))),
                   rec($hk + "unique"; ($ph | unique | length | tostring)),
+                  rec($hk + "breaks"; ([ $ph[] | select(type == "string" and test("[\\r\\n]")) ] | length | tostring)),
                   rec($hk + "entries"; (if $all then ($ph | join("\n")) else "" end))
               else empty end
           ),
@@ -971,6 +972,17 @@ validate_target_network() {
 
     if [[ "${unique_count}" != "${count}" ]]; then
         problem "${target_id}: public_hostnames contains duplicates"
+    fi
+
+    # The entries are read a line each below, so a line break inside one would
+    # have its halves checked as two hostnames that each pass.
+    local breaks
+    snapshot_get breaks "${hostnames_key}breaks"
+
+    if [[ "${breaks}" != 0 ]]; then
+        problem "${target_id}: a public hostname holds a line break"
+
+        return
     fi
 
     # Safe to read as raw strings now that every element is known to be one.
