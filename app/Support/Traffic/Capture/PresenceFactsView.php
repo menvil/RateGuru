@@ -6,8 +6,9 @@ namespace App\Support\Traffic\Capture;
  * What a visit's landing page measured (PresenceFacts, kept on its details
  * for 90 days), as lines an administrator reads beside its signs: first
  * whether the visit looks like a person's (VisitQuality), then the page —
- * on screen when it began, how long until it was and until it loaded, how
- * long on screen, the first input and how many — then the browser: time
+ * on screen when it began, how long until it was and until it loaded, its
+ * first byte, first paint and largest paint, its slowest response to input,
+ * how long on screen, the first input and how many — then the browser: time
  * zone, languages, system, screen and window, touch, cores and memory,
  * plugins, graphics, WebDriver, automation marks, BotD, a frame. A fact
  * the report left out is left out; none at all is no lines.
@@ -19,6 +20,12 @@ final class PresenceFactsView
 
     /** @var array<string, string> each graphics class as read */
     private const array GRAPHICS = ['hw' => 'A graphics card', 'software' => 'Drawn by software', 'none' => 'None'];
+
+    /** @var array<string, string> what the largest paint was, as read */
+    private const array LARGEST_PAINTS = ['image' => 'a picture', 'video' => 'a video', 'background' => 'a background picture', 'text' => 'text'];
+
+    /** @var array<string, string> the host its file came from, as read after it */
+    private const array HOSTS = ['site' => 'from the site', 'media' => 'from the media host', 'static' => 'from the built files’ host', 'other' => 'from another host'];
 
     /**
      * @param  array<string, mixed>  $presence
@@ -53,6 +60,10 @@ final class PresenceFactsView
             ['On screen when it began', ($presence['visible_at_start'] ?? false) === true ? 'Yes' : 'No'],
             ['Until on screen', self::seconds($int('to_visible_ms'))],
             ['Until loaded', self::seconds($int('to_load_ms'))],
+            ['First byte', self::seconds($int('ttfb_ms'))],
+            ['First paint', self::seconds($int('fcp_ms'))],
+            ['Largest paint', self::largestPaint($presence)],
+            ['Slowest response to input', self::slowestResponse($presence)],
             ['On screen for', self::seconds($int('visible_ms'))],
             ['First input', $kind === null ? null : $kind.(($ms = $int('to_input_ms')) === null ? '' : ', '.self::seconds($ms).' after it was on screen')],
             ['Inputs', $inputs === null && $scripted === null ? null : implode(' · ', array_filter([
@@ -73,6 +84,59 @@ final class PresenceFactsView
             ['BotD', $text('botd') === null ? null : ($text('botd') === 'none' ? 'No bot found' : 'A bot: '.$text('botd'))],
             ['Inside another site’s frame', $yes('framed') ? 'Yes' : null],
         ], fn (array $line): bool => $line[1] !== null && $line[1] !== ''));
+    }
+
+    /**
+     * "2.1 s · a picture from the media host · its file 0.4–1.9 s · connecting 300 ms · the host’s answer 50 ms"
+     *
+     * @param  array<string, mixed>  $presence
+     */
+    private static function largestPaint(array $presence): ?string
+    {
+        $int = fn (string $key): ?int => is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
+
+        if (($at = $int('lcp_ms')) === null) {
+            return null;
+        }
+
+        $what = self::LARGEST_PAINTS[(string) ($presence['lcp_element'] ?? '')] ?? null;
+        $from = self::HOSTS[(string) ($presence['lcp_from'] ?? '')] ?? null;
+        $start = $int('lcp_load_start_ms');
+        $end = $int('lcp_load_end_ms');
+
+        return implode(' · ', array_filter([
+            self::seconds($at),
+            $what === null ? null : $what.($from === null ? '' : ' '.$from),
+            $start === null || $end === null ? null : 'its file '.number_format($start / 1000, 1).'–'.self::seconds($end),
+            ($connect = $int('lcp_connect_ms')) === null ? null : 'connecting '.number_format($connect).' ms',
+            ($wait = $int('lcp_wait_ms')) === null ? null : 'the host’s answer '.number_format($wait).' ms',
+            ($presence['lcp_cache'] ?? null) === 'browser' ? 'from the browser’s cache' : null,
+        ]));
+    }
+
+    /**
+     * "320 ms · a touch or click on button game-option-0 · waiting 200 ms · handlers 80 ms · drawing 40 ms"
+     *
+     * @param  array<string, mixed>  $presence
+     */
+    private static function slowestResponse(array $presence): ?string
+    {
+        $int = fn (string $key): ?int => is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
+
+        if (($ms = $int('inp_ms')) === null) {
+            return null;
+        }
+
+        $kind = ($presence['inp_kind'] ?? null) === 'key' ? 'a key' : 'a touch or click';
+        $target = is_string($presence['inp_target'] ?? null) && $presence['inp_target'] !== '' ? ' on '.$presence['inp_target'] : '';
+
+        return implode(' · ', array_filter([
+            number_format($ms).' ms',
+            $kind.$target,
+            ($wait = $int('inp_wait_ms')) === null ? null : 'waiting '.number_format($wait).' ms',
+            ($run = $int('inp_run_ms')) === null ? null : 'handlers '.number_format($run).' ms',
+            ($draw = $int('inp_draw_ms')) === null ? null : 'drawing '.number_format($draw).' ms',
+        ]));
     }
 
     private static function seconds(?int $milliseconds): ?string

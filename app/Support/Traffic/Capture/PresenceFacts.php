@@ -19,13 +19,40 @@ namespace App\Support\Traffic\Capture;
  *   class (hw, software or none — never the renderer's name), its time zone
  *   and offset, its first languages, navigator.platform, the screen and
  *   window sizes, the pixel ratio, touch points, cores and memory, and how
- *   many plugins it lists.
+ *   many plugins it lists;
+ * - speed, as Chrome counts it for PageSpeed: the window's first page's
+ *   first byte, first paint and largest paint — what that was, the host of
+ *   its file, when the file began and finished loading, and, where the host
+ *   lets the browser say, connecting, the host's answer and whether the
+ *   browser had it already — and the page's slowest response to input: in
+ *   all, waiting, its handlers and drawing, on which element, by a pointer or
+ *   a key.
  */
 final readonly class PresenceFacts
 {
     public const array INPUT_KINDS = ['pointer', 'touch', 'key', 'wheel'];
 
     public const array GRAPHICS = ['hw', 'software', 'none'];
+
+    public const array LARGEST_PAINTS = ['image', 'video', 'background', 'text'];
+
+    public const array HOSTS = ['site', 'media', 'static', 'other'];
+
+    public const array CACHES = ['browser', 'network'];
+
+    public const array RESPONSE_KINDS = ['pointer', 'key'];
+
+    /**
+     * Facts that go together, each set from one report: the one whose first
+     * fact is the larger, since the largest paint only comes later and the
+     * slowest response only grows — whichever order the reports came in.
+     *
+     * @var array<string, list<string>>
+     */
+    private const array TOGETHER = [
+        'lcp_ms' => ['lcp_element', 'lcp_from', 'lcp_load_start_ms', 'lcp_load_end_ms', 'lcp_connect_ms', 'lcp_wait_ms', 'lcp_cache'],
+        'inp_ms' => ['inp_wait_ms', 'inp_run_ms', 'inp_draw_ms', 'inp_target', 'inp_kind'],
+    ];
 
     private const int MOST_MS = 3_600_000;
 
@@ -72,6 +99,22 @@ final readonly class PresenceFacts
             'cores' => $int('hc', 1024),
             'memory_gb' => $int('dm', 1024),
             'plugins' => $int('plg', 100),
+            'ttfb_ms' => $int('ttfb', self::MOST_MS),
+            'fcp_ms' => $int('fcp', self::MOST_MS),
+            'lcp_ms' => $int('lcp', self::MOST_MS),
+            'lcp_element' => $word('lcpel', self::LARGEST_PAINTS),
+            'lcp_from' => $word('lcpfrom', self::HOSTS),
+            'lcp_load_start_ms' => $int('lcps', self::MOST_MS),
+            'lcp_load_end_ms' => $int('lcpe', self::MOST_MS),
+            'lcp_connect_ms' => $int('lcpconn', self::MOST_MS),
+            'lcp_wait_ms' => $int('lcpwait', self::MOST_MS),
+            'lcp_cache' => $word('lcpcache', self::CACHES),
+            'inp_ms' => $int('inp', self::MOST_MS),
+            'inp_wait_ms' => $int('inpwait', self::MOST_MS),
+            'inp_run_ms' => $int('inprun', self::MOST_MS),
+            'inp_draw_ms' => $int('inpdraw', self::MOST_MS),
+            'inp_target' => $text('inpel', 64),
+            'inp_kind' => $word('inpkind', self::RESPONSE_KINDS),
         ], fn (mixed $value): bool => $value !== null && $value !== false));
     }
 
@@ -90,7 +133,8 @@ final readonly class PresenceFacts
     /**
      * A later report of the same page over an earlier one: its counts and
      * times where they grew, its flags where they turned on, the earlier
-     * report's facts of the browser kept.
+     * report's facts of the browser kept, and the largest paint and the
+     * slowest response each whole, from the report with the larger one.
      *
      * @param  array<string, mixed>  $earlier
      * @return array<string, mixed>
@@ -111,6 +155,14 @@ final readonly class PresenceFacts
 
         foreach (['hidden_input', 'webdriver', 'framed'] as $flag) {
             $merged[$flag] = ($earlier[$flag] ?? false) === true || ($this->facts[$flag] ?? false) === true;
+        }
+
+        foreach (self::TOGETHER as $first => $rest) {
+            $from = isset($this->facts[$first]) && (int) $this->facts[$first] >= (int) ($earlier[$first] ?? 0) ? $this->facts : $earlier;
+
+            foreach ([$first, ...$rest] as $fact) {
+                $merged[$fact] = $from[$fact] ?? null;
+            }
         }
 
         return array_filter($merged, fn (mixed $value): bool => $value !== null && $value !== false);

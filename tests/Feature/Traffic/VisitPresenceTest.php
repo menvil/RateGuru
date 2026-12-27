@@ -36,7 +36,7 @@ function landing(string $clickId): array
     $page = (string) clickOn('/?rg_src=exo&cid='.$clickId, PRESENCE_BROWSER)->assertOk()->getContent();
     preg_match('/<meta name="rg-arrival" content="([^"]+)">/', $page, $meta);
 
-    return [html_entity_decode($meta[1] ?? ''), str_contains($page, '<meta name="rg-presence" content="1">')];
+    return [html_entity_decode($meta[1] ?? ''), (bool) preg_match('/<meta name="rg-presence" content="1"/', $page)];
 }
 
 function reportPresence(?string $arrival, array $fields, string $agent = DESKTOP_CHROME_USER_AGENT): void
@@ -235,4 +235,24 @@ it('refuses a report whose facts are too long, and records nothing for a browser
     $this->post(route('traffic.signal'), ['signal' => 'presence', 'arrival' => $arrival, 'vis0' => '1'])->assertNoContent();
 
     expect(TrafficVisit::query()->sole()->seen_at)->toBeNull();
+});
+
+it('keeps how fast the page came, each largest paint and slowest response whole from the report that has the larger, whatever order they came in', function () {
+    [$arrival] = landing('tag-speed');
+    $speed = fn (): array => array_intersect_key(TrafficVisit::query()->sole()->detail->presence, array_flip(['ttfb_ms', 'fcp_ms', 'lcp_ms', 'lcp_element', 'lcp_from', 'lcp_load_start_ms', 'lcp_load_end_ms', 'lcp_connect_ms', 'lcp_wait_ms', 'lcp_cache', 'inp_ms', 'inp_wait_ms', 'inp_run_ms', 'inp_draw_ms', 'inp_target', 'inp_kind']));
+
+    // The heading first; a picture later. Words the page cannot send are left out, and a number past an hour is an hour.
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '900', 'fcp' => '1500', 'lcp' => '1500', 'lcpel' => 'text', 'lcpfrom' => 'elsewhere', 'inp' => '96', 'inpwait' => '50', 'inprun' => '30', 'inpdraw' => '16', 'inpel' => 'button feed-vote', 'inpkind' => 'pointer']);
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '900', 'fcp' => '1500', 'lcp' => '2600', 'lcpel' => 'image', 'lcpfrom' => 'media', 'lcps' => '1700', 'lcpe' => '2500', 'lcpconn' => '9999999', 'lcpwait' => '40', 'lcpcache' => 'network', 'inp' => '200', 'inpwait' => '150', 'inprun' => '30', 'inpdraw' => '20', 'inpkind' => 'key']);
+
+    expect($speed())->toBe([
+        'ttfb_ms' => 900, 'fcp_ms' => 1500, 'lcp_ms' => 2600, 'lcp_element' => 'image', 'lcp_from' => 'media', 'lcp_load_start_ms' => 1700, 'lcp_load_end_ms' => 2500, 'lcp_connect_ms' => 3_600_000, 'lcp_wait_ms' => 40, 'lcp_cache' => 'network',
+        // A key on an element the page no longer had: the earlier response's target does not stay beside it.
+        'inp_ms' => 200, 'inp_wait_ms' => 150, 'inp_run_ms' => 30, 'inp_draw_ms' => 20, 'inp_kind' => 'key',
+    ]);
+
+    // A report the browser sent earlier, come last: it changes neither.
+    reportPresence($arrival, ['vis0' => '1', 'lcp' => '1500', 'lcpel' => 'text', 'inp' => '96', 'inpel' => 'button feed-vote', 'inpkind' => 'pointer']);
+
+    expect($speed())->toMatchArray(['lcp_ms' => 2600, 'lcp_element' => 'image', 'inp_ms' => 200, 'inp_kind' => 'key'])->not->toHaveKey('inp_target');
 });

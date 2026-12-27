@@ -146,14 +146,17 @@ it('measures an arriving page in the browser: on screen, used, and what the head
 
     $page = visit('/?rg_src=exo&cid=tag-presence')->withUserAgent(DESKTOP_CHROME_USER_AGENT);
     waitForScript($page, "document.querySelector('meta[name=\"rg-presence\"]') !== null");
-    // A key the browser itself presses, which does nothing on the page. A bare 'body' would be read as text to find, and waited for.
+    // A key the browser itself presses, which does nothing on the page but keep it busy for a while: a slow response.
+    // A bare 'body' would be read as text to find, and waited for.
+    $page->script('() => { document.addEventListener("keydown", () => { const from = performance.now(); while (performance.now() - from < 120) {} }); return true; }');
     $page->keys('html > body', 'Shift');
 
-    eventually(fn () => expect(TrafficVisit::query()->sole())->seen_at->not->toBeNull()->engaged_at->not->toBeNull());
+    eventually(fn () => expect(TrafficVisit::query()->sole())->seen_at->not->toBeNull()->engaged_at->not->toBeNull()->detail->presence->toHaveKey('inp_ms'), timeoutSeconds: 20);
     $visit = TrafficVisit::query()->sole();
 
-    expect($visit->detail->presence)->toHaveKeys(['visible_at_start', 'to_load_ms', 'to_input_ms', 'input_kind', 'graphics', 'platform', 'screen_width', 'window_width', 'time_zone'])
+    expect($visit->detail->presence)->toHaveKeys(['visible_at_start', 'to_load_ms', 'to_input_ms', 'input_kind', 'graphics', 'platform', 'screen_width', 'window_width', 'time_zone', 'ttfb_ms', 'fcp_ms', 'lcp_ms', 'lcp_element'])
         ->and($visit->detail->presence['input_kind'])->toBe('key')
+        ->and($visit->detail->presence)->inp_ms->toBeGreaterThanOrEqual(120)->inp_kind->toBe('key')->inp_target->toStartWith('body')
         // Playwright's Chromium says it is driven: WebDriver, or BotD naming it.
         ->and($visit->quality_flags & (PresenceChecks::WEBDRIVER | PresenceChecks::AUTOMATION))->not->toBe(0)
         // Opened as a page, with every header a browser sends; its hints are the Chromium it is, not the Windows Chrome its User-Agent names.

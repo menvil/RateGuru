@@ -153,8 +153,12 @@ one, the line says so.
   WebDriver, automation marks, a frame, BotD's verdict (bundled, calls no
   one), the graphics class (never the renderer), time zone, first two
   languages, `navigator.platform`, screen and window sizes, pixel ratio,
-  touch points, cores, memory, plugin count. Nothing stored in the browser.
-  To tell people from bots.
+  touch points, cores, memory, plugin count; and how fast the page came — its
+  first byte and paints, what its largest paint was and the host of its file,
+  that file's timings, and its slowest response to input, with the tag and
+  `data-testid` of the element it was on (never its text). Nothing stored in
+  the browser. To tell people from bots, and to see how fast the site is for
+  its visitors.
 - **Other tracking tables**: posts a browser opened (90 days); postbacks
   (90 days); account attribution and account browsers (no purge; the hash
   emptied, the browsers deleted, with the account); member activity days

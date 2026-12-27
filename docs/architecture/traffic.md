@@ -2000,12 +2000,27 @@ once a few browser facts (time zone and offset, languages, platform, screen
 and window — inner and outer — pixel ratio, touch points, cores, memory, plugins, webdriver,
 automation marks, a frame, the WebGL class `hw`/`software`/`none` — never the
 renderer string — and BotD's verdict; BotD 2.0.0 is bundled as a lazy chunk
-and loaded with `monitoring: false`, so it calls no one). It reports as
+and loaded with `monitoring: false`, so it calls no one), and its speed as
+Chrome counts it for PageSpeed (`rgSpeedFields()`): on the window's first page
+the first byte (`responseStart`), the first contentful paint and the largest
+(`largest-contentful-paint`, buffered) — its element (`image`, `video`,
+`background`, `text`), the host of its file (`site`, `media`, `static` or
+`other`, against the `data-media` and `data-static` hosts the meta carries),
+the file's `startTime` and `responseEnd`, and, only where the host sends
+`Timing-Allow-Origin` (`responseStart > 0`), its connection time
+(`connectEnd − domainLookupStart`), the host's answer (`responseStart −
+requestStart`) and whether the browser had it (`transferSize` 0) — all from
+the page's start; and on every page measured, its slowest interaction (`event`
+entries from 40 ms, by `interactionId`, from the page's own start on): its
+duration, input delay, processing and presentation, its kind (`pointer` or
+`key`), and its target read as the entry comes — the tag and the nearest
+`data-testid`, never text. It reports as
 `signal=presence` on `/visit/signal` 3 s after first visible, 0.5 s after the
 first input, at 15 s, and on hide or `pagehide` (by `sendBeacon` with
 `_token`, or the ordinary request when the browser will not queue the
 beacon), only when something changed, and past four reports only for
-something first seen (on screen, first input, BotD's verdict), eight at most;
+something first seen (on screen, first input, BotD's verdict, the largest
+paint) or a slower interaction than the last one sent, eight at most;
 no timer reports while the tab is hidden but the 15 s one. A page a
 `wire:navigate` move brings in is measured on its own — its own token, count
 and timers, its times counted from its own start — once the page it replaced
@@ -2032,7 +2047,9 @@ address's country — `DateTimeZone::listIdentifiers(PER_COUNTRY)`, an equal
 offset accepted — touch, screen by outer window size so page zoom never
 counts, software graphics, platform vs User-Agent, hidden input, and scripted
 input only where no trusted input came); and the facts on `traffic_visit_details.presence`,
-a later report merged over the first (`PresenceFacts::over()`). A crawler's
+a later report merged over the first (`PresenceFacts::over()`: the largest
+paint and the slowest interaction each whole, from the report with the larger,
+whatever order the reports came in). A crawler's
 report is no one's. These columns are not events (`TrafficEvent`) and send no
 postback; the report columns and a block reason built on them come later.
 
