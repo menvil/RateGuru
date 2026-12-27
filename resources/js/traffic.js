@@ -239,6 +239,8 @@ function rgPresenceFields(state) {
 }
 
 function rgPresenceReport(state, leaving) {
+    // What the browser has measured of the page's input and not handed over yet: a move may come before it would.
+    rgSpeedTakeWaiting();
     state.browser = state.browser || rgPresenceBrowser();
     var fields = rgPresenceFields(state);
     // Visible time alone moves on by itself: a report only for something new, rounded so a page left on screen isn't one.
@@ -440,18 +442,37 @@ document.addEventListener('visibilitychange', function (event) {
 function rgSpeedObserve(type, options, each) {
     try {
         if (!window.PerformanceObserver || (PerformanceObserver.supportedEntryTypes || []).indexOf(type) === -1) {
-            return;
+            return null;
         }
 
-        new PerformanceObserver(function (list) {
+        var observer = new PerformanceObserver(function (list) {
             list.getEntries().sort(function (a, b) { return a.startTime - b.startTime; }).forEach(each);
-        }).observe(Object.assign({ type: type, buffered: true }, options || {}));
+        });
+
+        observer.observe(Object.assign({ type: type, buffered: true }, options || {}));
+
+        return observer;
+    } catch (e) {
+        return null;
+    }
+}
+
+// The interactions observed, for a report to take what the browser has of them and has not handed over yet.
+var rgSpeedEvents = null;
+
+function rgSpeedTakeWaiting() {
+    try {
+        if (rgSpeedEvents) {
+            rgSpeedEvents.takeRecords().sort(function (a, b) { return a.startTime - b.startTime; }).forEach(rgSpeedInteraction);
+        }
     } catch (e) {}
 }
 
-// Whether each interaction began on the page measured now, by its first event, kept for the events after it: the keyup
-// of a key held across a move is not the next page's.
+// Which page each interaction began on, by its first event — the number of the page measured then, or 0 — kept for the
+// events after it: the keyup of a key held across a move is not the next page's. The last hundred, in the order seen.
 var rgSpeedOwners = {};
+var rgSpeedOwnersSeen = [];
+var rgSpeedPages = 0;
 
 function rgSpeedTarget(element) {
     if (!element || !element.tagName) {
@@ -481,10 +502,15 @@ function rgSpeedInteraction(entry) {
     }
 
     if (!(entry.interactionId in rgSpeedOwners)) {
-        rgSpeedOwners[entry.interactionId] = rgPresence && entry.startTime >= rgPresence.since ? rgPresence : null;
+        rgSpeedOwners[entry.interactionId] = rgPresence && entry.startTime >= rgPresence.since ? rgPresence.number : 0;
+        rgSpeedOwnersSeen.push(entry.interactionId);
+
+        if (rgSpeedOwnersSeen.length > 100) {
+            delete rgSpeedOwners[rgSpeedOwnersSeen.shift()];
+        }
     }
 
-    var state = rgSpeedOwners[entry.interactionId];
+    var state = rgPresence && rgPresence.number === rgSpeedOwners[entry.interactionId] ? rgPresence : null;
 
     if (!state) {
         return;
@@ -543,7 +569,7 @@ function rgSpeedListen() {
         rgSpeedLargest = { at: entry.startTime, url: entry.url || '', kind: tag === 'img' || tag === 'image' ? 'image' : (tag === 'video' ? 'video' : (entry.url ? 'background' : 'text')) };
     });
     // The shortest the browser reports, so that the count of uses holds what one does.
-    rgSpeedObserve('event', { durationThreshold: 16 }, rgSpeedInteraction);
+    rgSpeedEvents = rgSpeedObserve('event', { durationThreshold: 16 }, rgSpeedInteraction);
 }
 
 function rgSpeedFrom(url) {
@@ -676,6 +702,7 @@ function rgPresenceStart() {
         start: start,
         // Input on screen from here on is this page's.
         since: first ? 0 : performance.now(),
+        number: ++rgSpeedPages,
         lcpSent: 0,
         inpSent: 0,
         longest: [],
