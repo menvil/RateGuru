@@ -295,6 +295,9 @@ it('emails the link to the address on screen from the steps of the sign-in dialo
     ];
 
     expect($sent('auth-modal-login-forgot-password'))->toBe(['modal-password-link', ''])
+        // The email step has it too, under the field, before Continue.
+        ->and($sent('modal-email-first-forgot-password'))->toBe(['modal-password-link', ''])
+        ->and($xpath->query('.//form[@data-email-first-panel="email"]//button[@data-testid="modal-email-first-forgot-password"]', $modal)->length)->toBe(1)
         ->and($sent('modal-email-first-set-password'))->toBe(['modal-password-link', '_auth_set_password'])
         ->and($form->getAttribute('action'))->toBe(route('password.email'))
         ->and($xpath->evaluate('string(.//input[@name="_auth_surface"]/@value)', $form))->toBe('modal')
@@ -320,6 +323,7 @@ it('emails the link from the standalone pages too, and leads back to them with a
     $forgot = new DOMXPath(pageDocument($this->get('/forgot-password')->assertOk()->getContent()));
 
     expect($login->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
+        ->and($login->evaluate('string(//form[@id=//button[@data-testid="page-email-first-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($register->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($login->query('//*[@data-testid="auth-switch-to-register"]')->length)->toBe(0)
         ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)

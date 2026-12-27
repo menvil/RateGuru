@@ -14,7 +14,8 @@
     what was typed and its errors.
 
     "Forgot your password?" and "Set a password" email the link to that same
-    email at once (password-link-form). `email` is an address to start with,
+    email at once (password-link-form). "Forgot your password?" stands on the
+    email step too, under the field, for whoever knows before Continue. `email` is an address to start with,
     behind the screen that says where a link went.
 --}}
 @use('App\Enums\AuthModalMode')
@@ -49,6 +50,8 @@
     };
     $email = $failed !== null || $emailStepFailed ? (string) old('email', '') : (string) $email;
     $setPasswordClasses = 'cursor-pointer rounded-sm font-semibold text-rg-accent2 underline hover:text-rg-text focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
+    // As the password step's own link looks (login-form).
+    $forgotClasses = 'cursor-pointer rounded-md text-sm text-rg-muted underline hover:text-rg-text2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
     $messages = [
         'failed' => __('auth.email_first.failed'),
         'tooMany' => __('auth.email_first.too_many'),
@@ -93,6 +96,17 @@
         />
         <x-input-error :messages="$emailStepErrors" class="mt-2" x-show="error === ''" />
         <p class="mt-2 text-sm text-rg-danger" role="alert" x-show="error !== ''" x-text="error" style="display: none" data-testid="{{ $prefix }}-email-first-error"></p>
+        {{-- Who knows already that the password is gone looks for this before Continue: the link goes to the
+             address typed here (password-link-form), and the field says first when there is none yet. --}}
+        <div class="mt-2 flex justify-end">
+            <button
+                type="submit"
+                form="{{ $prefix }}-password-link"
+                class="{{ $forgotClasses }}"
+                x-on:click="$el.closest('form').elements.email.reportValidity() || $event.preventDefault()"
+                data-testid="{{ $prefix }}-email-first-forgot-password"
+            >{{ __('auth.login.forgot_password') }}</button>
+        </div>
         <x-primary-button class="mt-6 w-full" x-bind:disabled="checking" data-testid="{{ $prefix }}-email-first-continue">
             {{ __('auth.email_first.continue') }}
         </x-primary-button>

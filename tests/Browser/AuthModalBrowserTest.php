@@ -358,6 +358,26 @@ it('says where the reset link went without asking for the email again, and lets 
         ->assertScript($refusals.' - document.querySelectorAll(\'[data-testid="auth-modal-reset-link-wait"]\').length', 0);
 });
 
+it('emails the reset link from the email step as well, before Continue, once the field has an address', function () {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    // No address yet: the field says so, and nothing is asked for.
+    $page->click(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]')
+        ->assertVisible('[data-testid="modal-email-step"]')
+        ->assertMissing('[data-testid="auth-modal-reset-link-sent"]')
+        ->assertScript('document.querySelector(\'[data-testid="modal-email-first-email"]\').validity.valueMissing', true);
+    Notification::assertNothingSent();
+
+    $page->type('[data-testid="modal-email-first-email"]', 'forgetful@rateguru.test');
+
+    pressAndStayOnThePage($page, SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]', RESET_LINK_SENT)
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+});
+
 it('gives the focus on the page of its own to the words that the reset link was sent', function () {
     Notification::fake();
     User::factory()->create(['email' => 'forgetful@rateguru.test']);
