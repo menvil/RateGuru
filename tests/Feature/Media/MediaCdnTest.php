@@ -187,9 +187,11 @@ it('puts a picture back without waiting on Cloudflare, which is asked in the bac
 
     $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'try again later']]];
     expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'did not forget');
+    $refused = cloudflarePurges()->count();
     $this->cloudflareSays = ['success' => true];
     app()->call([$job, 'handle']);
-    expect(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain("https://media.example.com/{$open}");
+    expect(cloudflarePurges())->toHaveCount($refused + 1)
+        ->and(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain("https://media.example.com/{$open}");
 });
 
 it('forgets fifty addresses at a time, each once', function () {
