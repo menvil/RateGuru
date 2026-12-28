@@ -2200,9 +2200,55 @@ it('refuses an nginx from another source and never replaces it', function (strin
         bootstrapRuntimeCleanup($scratch);
     }
 })->with([
-    'nginx.org stable, one release short of the fix' => '1.30.6-1~jammy',
     'the Ubuntu 24.04 package' => '1.24.0-2ubuntu7.21',
+    'a PPA build' => '1.30.9-1ppa1~jammy',
 ]);
+
+it('passes an nginx of nginx.org\'s own packaging at or above host-nginx.json\'s minimum, and leaves it to install-host-nginx', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nginxVersion' => '1.30.9-1~jammy']);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($output)->toContain('PASS     nginx-version — nginx 1.30.9-1~jammy from nginx.org, at or above the minimum 1.30.9 (install-host-nginx owns its release)')
+            ->and($output)->not->toContain('CONFLICT nginx-version');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        // Never upgraded or restarted by this slice.
+        expect($exit)->toBe(0, $output)
+            ->and(bootstrapRuntimeAptLog($scratch))->not->toContain('nginx')
+            ->and(bootstrapRuntimeServiceLog($scratch))->not->toContain('nginx');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
+
+it('warns of an nginx.org build below host-nginx.json\'s minimum, leaves it to the host-nginx slice that upgrades it, and never replaces it itself', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        // One release short of the fixes nginx 1.30.7 brought, and below the minimum.
+        $env = bootstrapRuntimeFixture($scratch, ['nginxVersion' => '1.30.6-1~jammy']);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        // A conflict here would stop Prepare Host before the slice that upgrades it.
+        expect($exit)->toBe(0, $output)
+            ->and($output)->toContain('WARN     nginx-version — nginx 1.30.6-1~jammy from nginx.org, below the minimum 1.30.9 infrastructure/config/host-nginx.json sets — install-host-nginx, Prepare Host\'s next slice (host-nginx), upgrades it')
+            ->and($output)->not->toContain('CONFLICT nginx-version');
+
+        [$exit, $output] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output)
+            ->and(bootstrapRuntimeAptLog($scratch))->not->toContain('nginx')
+            ->and(bootstrapRuntimeServiceLog($scratch))->not->toContain('nginx');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
 
 it('upgrades an nginx below the floor during --apply, its packages only, then restarts it onto the new binary', function () {
     $scratch = bootstrapRuntimeScratchDir();

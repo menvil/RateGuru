@@ -192,7 +192,9 @@ final class RefreshAnalyticsMomentsAction
     public function ofMembers(string $day): int
     {
         $changed = 0;
-        $members = $this->moments->members($day);
+        // Past the days they are kept (traffic:purge-expired) nothing is written, though the account that did it stays, and whatever is left goes.
+        $kept = $day >= CarbonImmutable::now('UTC')->subDays((int) config('traffic.retention_days.visits'))->toDateString();
+        $members = $kept ? $this->moments->members($day) : [];
         $gone = array_fill_keys($this->moments->membersWritten($day), true);
 
         foreach (array_chunk($members, self::MEMBERS, true) as $block) {
@@ -414,6 +416,8 @@ final class RefreshAnalyticsMomentsAction
     private static function held(array $userIds): array
     {
         $deleted = [];
+        // One order for all of them, as a deletion of accounts that share a browser holds them.
+        sort($userIds);
 
         foreach (array_chunk($userIds, self::WRITE) as $ids) {
             $users = User::query()->whereKey($ids)->orderBy('id');

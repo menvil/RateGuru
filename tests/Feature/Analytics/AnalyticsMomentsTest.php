@@ -521,16 +521,23 @@ it('writes nothing of an account that never confirmed, purged while its day is r
 });
 
 it('goes with its visit, and past the visits’ days without one', function () {
-    config(['traffic.retention_days.visits' => 2]);
     analyticsVisit('ann', ['network_day' => '2026-11-14']);
     analyticsVisit('bob', ['network_day' => '2026-11-18']);
     memberOf('cid', '2026-11-14 10:10:00');
     memberOf('dan', '2026-11-17 10:10:00');
     writeMoments();
+    config(['traffic.retention_days.visits' => 2]);
 
     $this->artisan('traffic:purge-expired')->expectsOutputToContain('Deleted 2 moments of members.')->assertSuccessful();
 
-    expect(momentsWritten())->toBe(['17 10:10 signed_up', '17 10:10 confirmed', '18 10:00 arrived']);
+    expect(momentsWritten())->toBe(['17 10:10 signed_up', '17 10:10 confirmed', '18 10:00 arrived'])
+        // A day read again doesn't bring them back, though the account is there.
+        ->and(writeMoments())->toBe(0);
+
+    // Nor does it leave those of a day past its time since.
+    config(['traffic.retention_days.visits' => 0]);
+    writeMoments();
+    expect(momentsWritten())->toBe(['18 10:00 arrived']);
 });
 
 it('keeps what a visit did with a post no longer than the post itself is kept', function () {

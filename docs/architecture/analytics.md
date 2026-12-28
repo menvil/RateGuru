@@ -613,15 +613,17 @@ visitors before it can be named a campaign's best.
 
 #### The moments of each step
 
-The rows and the cells say whether a person took a step on a day, never in
-what order or how long after another. `analytics_moments` keeps that: one
-narrow row for each step a person took (`AnalyticsStep`) — who, which step, on
-what (a post, a game, a medal), which kind of it (what opened the sign-in
-dialog, which round of a game), the second it happened, the day it counts on,
-the visit it is counted with, the session it was done in, and of a game's step
-the version. It is worked out from what was recorded, wherever that is
-kept, and never the only place anything is: written wrong or lost, it is
-written again. No tab reads it yet.
+The rows and the cells say whether a person took a step on a day, never in what
+order or how long after another. `analytics_moments` keeps that: one narrow row
+for each step a person took (`AnalyticsStep`) — who, which step, on what (a
+post, a game, a medal), which kind of it (what opened the sign-in dialog, which
+round of a game), the second it happened, the day it counts on, the visit it is
+counted with, the session it was done in, and of a game's step the version. The
+same step on the same thing, in the same second and on the same visit, is one
+row. It is worked out from what was recorded, wherever that is kept, and is
+written again when written wrong or lost — but for the session of a paid
+click's steps once the posts that showed it going on are past their days
+(below). No tab reads it yet.
 
 - **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
   unless a crawler made it — as a visitor is counted everywhere —, and whether
@@ -683,16 +685,16 @@ other steps stay as they were written: with a post gone, a silence would show
 that was none. A member's step was recorded without a visit, so it is put on
 the session their other moments then were in, on whatever device, the latest of
 several, while no such silence lies between — a visit the site records itself
-is seen again on every page, which counts as no silence —; after one it has no
-session, and is counted with the paid click that held their browser then, or
-with none. What is done in a play gone on with after the visit it began on
-ended — a duel a week later — is counted with that visit, as Analytics counts a
-share of it, but in the session, and on the day, of the visit its browser — or,
-signed in, any browser of the member's — was then on, found the same way
-(`ofPlaysGoneOnWith()`: nothing marks the older day). It says nothing of whose
-the visit is: that stays by what was done in its own session. What the account
-itself reached is counted with the visit it is credited to, as everywhere, or
-with none.
+is seen again on every page, which counts as no silence —, looked for from the
+start of the day before; after one it has no session, and is counted with the
+paid click that held their browser then, or with none. What is done in a play
+gone on with after the visit it began on ended — a duel a week later — is
+counted with that visit, as Analytics counts a share of it, but in the session,
+and on the day, of the visit its browser — or, signed in, any browser of the
+member's — was then on, found the same way (`ofPlaysGoneOnWith()`: nothing
+marks the older day). It says nothing of whose the visit is: that stays by what
+was done in its own session. What the account itself reached is counted with
+the visit it is credited to, as everywhere, or with none.
 
 `RefreshAnalyticsMomentsAction` writes them on the days
 `analytics:refresh-visits` reads, after the rows and once those count as
