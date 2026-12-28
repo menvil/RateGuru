@@ -159,7 +159,8 @@ one, the line says so.
   `data-testid` of the element it was on (never its text). Nothing stored in
   the browser. To tell people from bots, and to see how fast the site is for
   its visitors.
-- **Other tracking tables**: posts a browser opened (90 days); postbacks
+- **Other tracking tables**: posts a browser opened, and when a guest's vote
+  on each was cast (90 days); postbacks
   (90 days); account attribution and account browsers (no purge; the hash
   emptied, the browsers deleted, with the account); member activity days
   (400 days, members only); Analytics' own copies (`docs/architecture/analytics.md`,

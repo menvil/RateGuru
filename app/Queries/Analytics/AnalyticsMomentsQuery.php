@@ -1,0 +1,366 @@
+<?php
+
+namespace App\Queries\Analytics;
+
+use App\Enums\AnalyticsStep;
+use App\Enums\PostStatus;
+use App\Enums\UserRole;
+use App\Models\AccountAttribution;
+use App\Models\AccountBrowser;
+use App\Models\AnalyticsMoment;
+use App\Models\Comment;
+use App\Models\Post;
+use App\Models\PostVote;
+use App\Models\RatingVote;
+use App\Models\TrafficVisit;
+use App\Models\TrafficVisitPost;
+use App\Models\UserActivityDay;
+use App\Support\Analytics\VisitSteps;
+use App\Support\Traffic\Presets\PresetSchema;
+use App\Support\Traffic\Reports\TrafficReportFilter;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * What RefreshAnalyticsMomentsAction reads to keep the moments of each step
+ * (analytics_moments): a network day's visits, a block at a time, with their
+ * posts and their browsers' accounts; what members' accounts did on a UTC day,
+ * and what is written of them around it; and the moments already written of
+ * either. Read-only.
+ */
+final class AnalyticsMomentsQuery
+{
+    /** @var list<string> the columns of a moment, in the order a new one is written in */
+    private const array COLUMNS = ['id', 'person_key', 'step', 'subject', 'detail', 'happened_at', 'day', 'visit_id', 'session_id'];
+
+    /**
+     * The visits of a network day after the id given, the first recorded
+     * first, at most so many, by id (VisitSteps::COLUMNS).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function visits(string $day, int $afterId, int $limit): array
+    {
+        $window = new TrafficReportFilter($day, $day);
+        $visits = [];
+
+        foreach (TrafficVisit::query()
+            ->where('network_day', $day)
+            ->where('arrived_at', '>=', $window->arrivedFrom())
+            ->where('arrived_at', '<', $window->arrivedBefore())
+            ->where('id', '>', $afterId)
+            ->orderBy('id')
+            ->limit($limit)
+            ->select(VisitSteps::COLUMNS)
+            ->toBase()
+            ->get() as $visit) {
+            $visits[(int) $visit->id] = (array) $visit;
+        }
+
+        return $visits;
+    }
+
+    /**
+     * The visits given, the first recorded first, by id (VisitSteps::COLUMNS).
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array<string, mixed>>
+     */
+    public function visitsById(array $ids): array
+    {
+        $visits = [];
+
+        foreach (TrafficVisit::query()->whereKey($ids)->orderBy('id')->select(VisitSteps::COLUMNS)->toBase()->get() as $visit) {
+            $visits[(int) $visit->id] = (array) $visit;
+        }
+
+        return $visits;
+    }
+
+    /**
+     * The posts of the visits given, by visit (VisitSteps::POST_COLUMNS).
+     *
+     * @param  list<int>  $visitIds
+     * @return array<int, list<array<string, mixed>>>
+     */
+    public function posts(array $visitIds): array
+    {
+        return self::grouped(TrafficVisitPost::query()->whereIn('visit_id', $visitIds)->select(VisitSteps::POST_COLUMNS), 'visit_id');
+    }
+
+    /**
+     * The accounts each of the browsers given signed up or signed in with,
+     * the first first, by browser hash.
+     *
+     * @param  list<string>  $hashes
+     * @return array<string, list<array{user_id: int, linked: int}>>
+     */
+    public function accountsOf(array $hashes): array
+    {
+        $accounts = [];
+
+        foreach (AccountBrowser::query()->whereIn('visitor_hash', $hashes)->orderBy('linked_at')->orderBy('id')
+            ->toBase()->get(['visitor_hash', 'user_id', 'linked_at']) as $link) {
+            $accounts[(string) $link->visitor_hash][] = ['user_id' => (int) $link->user_id, 'linked' => VisitSteps::seconds($link->linked_at)];
+        }
+
+        return $accounts;
+    }
+
+    /**
+     * When each of the sessions given was last seen, on any of its visits, by
+     * the id of the visit that began it.
+     *
+     * @param  list<int>  $sessionIds
+     * @return array<int, int>
+     */
+    public function sessionsSeen(array $sessionIds): array
+    {
+        $seen = [];
+
+        foreach (TrafficVisit::query()->whereIn('entry_visit_id', $sessionIds)->toBase()->get(['entry_visit_id', 'last_seen_at']) as $visit) {
+            $id = (int) $visit->entry_visit_id;
+            $seen[$id] = max($seen[$id] ?? 0, VisitSteps::seconds($visit->last_seen_at));
+        }
+
+        return $seen;
+    }
+
+    /**
+     * What is written of the persons given in a session known, from a day
+     * before the UTC day to its end, the earliest first, by their number:
+     * every step before the day, those a visit recorded on it. With each, how
+     * long its session is known to have gone on — a visit the site records
+     * itself is seen again on every page —, and the visit it was done on,
+     * which an account's own step doesn't tell.
+     *
+     * @param  list<int>  $persons
+     * @return array<int, list<array{at: int, until: int, visit: int|null, session: int}>>
+     */
+    public function trails(string $day, array $persons): array
+    {
+        [$from, $before] = self::utcDay($day);
+        $trails = [];
+
+        foreach (AnalyticsMoment::query()
+            ->leftJoin('traffic_visits', 'traffic_visits.id', '=', 'analytics_moments.visit_id')
+            ->whereIn('analytics_moments.person_key', $persons)
+            ->whereNotNull('analytics_moments.session_id')
+            ->where('analytics_moments.happened_at', '>=', $from->subDay()->getTimestamp())
+            ->where(fn (Builder $written) => $written
+                ->where('analytics_moments.happened_at', '<', $from->getTimestamp())
+                ->orWhere(fn (Builder $visits) => $visits->where('analytics_moments.happened_at', '<', $before->getTimestamp())->whereIn('analytics_moments.step', AnalyticsStep::ofVisits())))
+            ->orderBy('analytics_moments.happened_at')
+            ->orderBy('analytics_moments.visit_id')
+            ->toBase()
+            ->get(['analytics_moments.person_key', 'analytics_moments.step', 'analytics_moments.happened_at', 'analytics_moments.visit_id', 'analytics_moments.session_id', 'traffic_visits.last_seen_at', 'traffic_visits.holds_until']) as $moment) {
+            $at = (int) $moment->happened_at;
+            $visit = $moment->visit_id === null || AnalyticsStep::from((string) $moment->step)->isAccounts() ? null : (int) $moment->visit_id;
+            $trails[(int) $moment->person_key][] = [
+                'at' => $at,
+                'until' => $visit === null || $moment->holds_until !== null ? $at : max($at, VisitSteps::seconds($moment->last_seen_at)),
+                'visit' => $visit,
+                'session' => (int) $moment->session_id,
+            ];
+        }
+
+        return $trails;
+    }
+
+    /**
+     * The paid clicks of the persons given that held their browser at some
+     * moment of the UTC day, the first recorded first, by their number.
+     *
+     * @param  list<int>  $persons
+     * @return array<int, list<array{visit: int, from: int, until: int}>>
+     */
+    public function clicksHolding(string $day, array $persons): array
+    {
+        [$from, $before] = self::utcDay($day);
+        $clicks = [];
+
+        foreach (AnalyticsMoment::query()
+            ->join('traffic_visits', 'traffic_visits.id', '=', 'analytics_moments.visit_id')
+            ->whereIn('analytics_moments.person_key', $persons)
+            ->where('analytics_moments.step', AnalyticsStep::Arrived->value)
+            ->where('analytics_moments.happened_at', '>=', $from->subDays(max(PresetSchema::ATTRIBUTION_DAYS))->getTimestamp())
+            ->where('analytics_moments.happened_at', '<', $before->getTimestamp())
+            ->where('traffic_visits.holds_until', '>=', $from)
+            ->orderBy('analytics_moments.visit_id')
+            ->toBase()
+            ->get(['analytics_moments.person_key', 'analytics_moments.happened_at', 'analytics_moments.visit_id', 'traffic_visits.holds_until']) as $click) {
+            $clicks[(int) $click->person_key][] = ['visit' => (int) $click->visit_id, 'from' => (int) $click->happened_at, 'until' => VisitSteps::seconds($click->holds_until)];
+        }
+
+        return $clicks;
+    }
+
+    /**
+     * The members whose accounts reached a step on the UTC day, or who did
+     * something the day's activity names, by id: what each account's own
+     * steps of the day are, and whether to look for its votes and comments.
+     *
+     * @return array<int, array{steps: list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null}>, voted: bool, commented: bool}>
+     */
+    public function members(string $day): array
+    {
+        [$from, $before] = self::utcDay($day);
+        $columns = ['signed_up_at' => AnalyticsStep::SignedUp, 'confirmed_at' => AnalyticsStep::Confirmed, 'activated_at' => AnalyticsStep::Activated, 'first_post_at' => AnalyticsStep::FirstPost, 'returned_at' => AnalyticsStep::Returned];
+        $members = [];
+        $member = ['steps' => [], 'voted' => false, 'commented' => false];
+
+        $accounts = AccountAttribution::query()
+            ->join('users', 'users.id', '=', 'account_attributions.user_id')
+            ->where('users.role', UserRole::User->value)
+            ->where(function (Builder $reached) use ($columns, $from, $before): void {
+                foreach (array_keys($columns) as $column) {
+                    $reached->orWhere(fn (Builder $on) => $on->where('account_attributions.'.$column, '>=', $from)->where('account_attributions.'.$column, '<', $before));
+                }
+            })
+            ->toBase()
+            ->get(['account_attributions.user_id', 'account_attributions.credited_visit_id', ...array_map(fn (string $column): string => 'account_attributions.'.$column, array_keys($columns))]);
+
+        foreach ($accounts as $account) {
+            foreach ($columns as $column => $step) {
+                $at = $account->{$column} === null ? null : VisitSteps::seconds($account->{$column});
+
+                if ($at !== null && $at >= $from->getTimestamp() && $at < $before->getTimestamp()) {
+                    $members[(int) $account->user_id] ??= $member;
+                    $members[(int) $account->user_id]['steps'][] = ['step' => $step, 'at' => $at, 'subject' => 0, 'visit' => $account->credited_visit_id === null ? null : (int) $account->credited_visit_id];
+                }
+            }
+        }
+
+        // A post is a member's when its author has a day of activity it made one on: a Persona's never has, whatever its role is now.
+        $posts = Post::withTrashed()
+            ->whereIn('status', array_column(PostStatus::cases(), 'value'))
+            ->where('published_at', '>=', $from)
+            ->where('published_at', '<', $before)
+            ->whereIn('user_id', UserActivityDay::query()->where('posted', true)->select('user_id'))
+            ->toBase()
+            ->get(['id', 'user_id', 'published_at']);
+
+        foreach ($posts as $post) {
+            $members[(int) $post->user_id] ??= $member;
+            $members[(int) $post->user_id]['steps'][] = ['step' => AnalyticsStep::PostPublished, 'at' => VisitSteps::seconds($post->published_at), 'subject' => (int) $post->id, 'visit' => null];
+        }
+
+        $active = UserActivityDay::query()->where('day', $day)
+            ->where(fn (Builder $did) => $did->where('voted', true)->orWhere('commented', true))
+            ->get(['user_id', 'voted', 'commented']);
+
+        foreach ($active as $activity) {
+            $members[$activity->user_id] = [...$members[$activity->user_id] ?? $member, 'voted' => $activity->voted, 'commented' => $activity->commented];
+        }
+
+        ksort($members);
+
+        return $members;
+    }
+
+    /**
+     * The votes on posts, the rating answers and the comments the members
+     * given made on the UTC day, by member: a vote or an answer still there,
+     * a comment since deleted too.
+     *
+     * @param  list<int>  $voters
+     * @param  list<int>  $commenters
+     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, visit: null}>>
+     */
+    public function votesAndComments(string $day, array $voters, array $commenters): array
+    {
+        [$from, $before] = self::utcDay($day);
+        $done = [];
+        $reads = [
+            [AnalyticsStep::PostVoted, PostVote::query(), $voters],
+            [AnalyticsStep::PostRated, RatingVote::query(), $voters],
+            [AnalyticsStep::Commented, Comment::withTrashed(), $commenters],
+        ];
+
+        foreach ($reads as [$step, $rows, $userIds]) {
+            if ($userIds === []) {
+                continue;
+            }
+
+            foreach ($rows->whereIn('user_id', $userIds)->where('created_at', '>=', $from)->where('created_at', '<', $before)
+                ->toBase()->get(['user_id', 'post_id', 'created_at']) as $row) {
+                $done[(int) $row->user_id][] = ['step' => $step, 'at' => VisitSteps::seconds($row->created_at), 'subject' => (int) $row->post_id, 'visit' => null];
+            }
+        }
+
+        return $done;
+    }
+
+    /**
+     * The moments written of what the visits given recorded.
+     *
+     * @param  list<int>  $visitIds
+     * @return list<array<string, mixed>>
+     */
+    public function writtenOfVisits(array $visitIds): array
+    {
+        return self::rows(AnalyticsMoment::query()->whereIn('visit_id', $visitIds)->whereIn('step', AnalyticsStep::ofVisits()));
+    }
+
+    /**
+     * The moments written of what the members given did on the UTC day.
+     *
+     * @param  list<int>  $persons
+     * @return list<array<string, mixed>>
+     */
+    public function writtenOfMembers(string $day, array $persons): array
+    {
+        [$from, $before] = self::utcDay($day);
+
+        return self::rows(AnalyticsMoment::query()
+            ->whereIn('person_key', $persons)
+            ->whereIn('step', AnalyticsStep::ofMembers())
+            ->where('happened_at', '>=', $from->getTimestamp())
+            ->where('happened_at', '<', $before->getTimestamp()));
+    }
+
+    /**
+     * Everyone a moment of something a member did on the UTC day is written of.
+     *
+     * @return list<int>
+     */
+    public function membersWritten(string $day): array
+    {
+        return AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofMembers())->where('day', $day)->distinct()->pluck('person_key')->map(fn (mixed $key): int => (int) $key)->all();
+    }
+
+    /** @return array{0: CarbonImmutable, 1: CarbonImmutable} its first moment, and the first after it */
+    private static function utcDay(string $day): array
+    {
+        $from = CarbonImmutable::parse($day, 'UTC')->startOfDay();
+
+        return [$from, $from->addDay()];
+    }
+
+    /**
+     * @param  Builder<AnalyticsMoment>  $moments
+     * @return list<array<string, mixed>>
+     */
+    private static function rows(Builder $moments): array
+    {
+        return array_values($moments->orderBy('id')->toBase()->get(self::COLUMNS)->map(fn (object $row): array => (array) $row)->all());
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $rows
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private static function grouped(Builder $rows, string $key): array
+    {
+        $grouped = [];
+
+        foreach ($rows->toBase()->get() as $row) {
+            $grouped[(int) $row->{$key}][] = (array) $row;
+        }
+
+        return $grouped;
+    }
+}

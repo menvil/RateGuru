@@ -2,6 +2,7 @@
 
 namespace App\Actions\Users;
 
+use App\Actions\Analytics\ForgetMemberMomentsAction;
 use App\Actions\Analytics\MarkAnalyticsDayAction;
 use App\Actions\Analytics\MarkAnalyticsGameCellsAction;
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
@@ -163,8 +164,11 @@ final class PurgeUnconfirmedAccountAction
         // up on keeps its sign-up, as one that never confirmed. Its votes
         // that waited for the confirmation never counted either, and what it
         // gathered for Engagement goes with it.
-        AccountAttribution::query()->where('user_id', $id)->delete();
+        // The moments of what it did go between the two: found by the number its attribution keeps, and what its
+        // visits recorded given to whoever they are without it.
         AccountBrowser::query()->where('user_id', $id)->delete();
+        app(ForgetMemberMomentsAction::class)->erase($id);
+        AccountAttribution::query()->where('user_id', $id)->delete();
         UserActivityDay::query()->where('user_id', $id)->delete();
         WaitingVote::query()->where('user_id', $id)->delete();
         // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
