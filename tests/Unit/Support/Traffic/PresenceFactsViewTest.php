@@ -73,9 +73,13 @@ it('reads how fast the page came: its first byte and what it was made of, its pa
         ]);
 });
 
-it('reads every protocol a report may name', function () {
-    foreach (PresenceFacts::PROTOCOLS as $protocol) {
-        expect(PresenceFactsView::lines(['ttfb_ms' => 500, 'nav_protocol' => $protocol], humanLike: true)[2][1])->toMatch('/^0\\.5 s · HTTP\\/[123]/');
+it('reads every protocol a report may name, each by its own name', function () {
+    $named = ['h1' => 'HTTP/1', 'h2' => 'HTTP/2', 'h3' => 'HTTP/3'];
+
+    expect(array_keys($named))->toBe(PresenceFacts::PROTOCOLS);
+
+    foreach ($named as $protocol => $name) {
+        expect(PresenceFactsView::lines(['ttfb_ms' => 500, 'nav_protocol' => $protocol], humanLike: true)[2][1])->toBe('0.5 s · '.$name);
     }
 });
 

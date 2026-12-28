@@ -72,8 +72,9 @@ its own cache, sends none:
 | `server_ms` | `app` of `Server-Timing`: the server's own part of that wait |
 | `nav_protocol` | `h1`, `h2` or `h3` |
 
-`nav_wait_ms − server_ms` is the road there and back plus the server's
-queue. A proxy near the visitor, such as Cloudflare's, shortens
+`nav_wait_ms − server_ms` is the road there and back plus what the
+server did outside `app`, as the paragraphs above say: Nginx, the wait for a
+free PHP-FPM worker, and PHP work after the response was made. A proxy near the visitor, such as Cloudflare's, shortens
 `nav_connect_ms` most, since the connection and its encryption are then made
 with it; the same keys after the change show what it gave.
 
