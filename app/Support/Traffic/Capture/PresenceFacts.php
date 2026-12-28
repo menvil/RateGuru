@@ -21,7 +21,9 @@ namespace App\Support\Traffic\Capture;
  *   window sizes, the pixel ratio, touch points, cores and memory, and how
  *   many plugins it lists;
  * - speed, as Chrome counts it for PageSpeed: the window's first page's
- *   first byte, first paint and largest paint — what that was, the host of
+ *   first byte and what it was made of — finding the address, the
+ *   connection and its encryption, the wait for the answer and the server's
+ *   own part of it, the protocol — first paint and largest paint — what that was, the host of
  *   its file, when the file began and finished loading, and, where the host
  *   lets the browser say, connecting, the host's answer and whether the
  *   browser had it already — and the page's slowest response to input: in
@@ -42,6 +44,9 @@ final readonly class PresenceFacts
 
     public const array RESPONSE_KINDS = ['pointer', 'key'];
 
+    /** The page's own protocol, as traffic.js names it: HTTP/1 (1.0 or 1.1), HTTP/2, HTTP/3. */
+    public const array PROTOCOLS = ['h1', 'h2', 'h3'];
+
     /**
      * Facts that go together, each set from one report: the one whose first
      * fact is the larger, since the largest paint only comes later and the
@@ -55,6 +60,15 @@ final readonly class PresenceFacts
         'lcp_ms' => ['lcp_element', 'lcp_from', 'lcp_load_start_ms', 'lcp_load_end_ms', 'lcp_connect_ms', 'lcp_wait_ms', 'lcp_cache'],
         'inp_ms' => ['inp_wait_ms', 'inp_run_ms', 'inp_draw_ms', 'inp_target', 'inp_kind'],
     ];
+
+    /**
+     * The first byte and what it was made of, kept whole from the earliest
+     * report that has a first byte: a page's first byte does not grow, and a
+     * later report in the visit may be another page's.
+     *
+     * @var list<string>
+     */
+    private const array FIRST_BYTE = ['ttfb_ms', 'nav_dns_ms', 'nav_connect_ms', 'nav_tls_ms', 'nav_wait_ms', 'server_ms', 'nav_protocol'];
 
     private const int MOST_MS = 3_600_000;
 
@@ -102,6 +116,12 @@ final readonly class PresenceFacts
             'memory_gb' => $int('dm', 1024),
             'plugins' => $int('plg', 100),
             'ttfb_ms' => $int('ttfb', self::MOST_MS),
+            'nav_dns_ms' => $int('ndns', self::MOST_MS),
+            'nav_connect_ms' => $int('ncon', self::MOST_MS),
+            'nav_tls_ms' => $int('ntls', self::MOST_MS),
+            'nav_wait_ms' => $int('nwait', self::MOST_MS),
+            'server_ms' => $int('nsrv', self::MOST_MS),
+            'nav_protocol' => $word('nproto', self::PROTOCOLS),
             'fcp_ms' => $int('fcp', self::MOST_MS),
             'lcp_ms' => $int('lcp', self::MOST_MS),
             'lcp_element' => $word('lcpel', self::LARGEST_PAINTS),
@@ -135,8 +155,9 @@ final readonly class PresenceFacts
     /**
      * A later report of the same page over an earlier one: its counts and
      * times where they grew, its flags where they turned on, the earlier
-     * report's facts of the browser kept, and the largest paint and the
-     * slowest response each whole, from the report with the larger one.
+     * report's facts of the browser kept, the first byte whole from the
+     * earlier report, and the largest paint and the slowest response each
+     * whole, from the report with the larger one.
      *
      * @param  array<string, mixed>  $earlier
      * @return array<string, mixed>
@@ -157,6 +178,12 @@ final readonly class PresenceFacts
 
         foreach (['hidden_input', 'webdriver', 'framed'] as $flag) {
             $merged[$flag] = ($earlier[$flag] ?? false) === true || ($this->facts[$flag] ?? false) === true;
+        }
+
+        $firstByte = isset($earlier['ttfb_ms']) ? $earlier : $this->facts;
+
+        foreach (self::FIRST_BYTE as $fact) {
+            $merged[$fact] = $firstByte[$fact] ?? null;
         }
 
         foreach (self::TOGETHER as $first => $rest) {

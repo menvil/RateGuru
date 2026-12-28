@@ -7,7 +7,8 @@ namespace App\Support\Traffic\Capture;
  * for 90 days), as lines an administrator reads beside its signs: first
  * whether the visit looks like a person's (VisitQuality), then the page —
  * on screen when it began, how long until it was and until it loaded, its
- * first byte, first paint and largest paint, its slowest response to input,
+ * first byte and what it was made of, first paint and largest paint, its
+ * slowest response to input,
  * how long on screen, the first input and how many — then the browser: time
  * zone, languages, system, screen and window, touch, cores and memory,
  * plugins, graphics, WebDriver, automation marks, BotD, a frame. A fact
@@ -23,6 +24,9 @@ final class PresenceFactsView
 
     /** @var array<string, string> what the largest paint was, as read */
     private const array LARGEST_PAINTS = ['image' => 'a picture', 'video' => 'a video', 'background' => 'a background picture', 'text' => 'text'];
+
+    /** @var array<string, string> the page's protocol, as read */
+    private const array PROTOCOLS = ['h1' => 'HTTP/1', 'h2' => 'HTTP/2', 'h3' => 'HTTP/3'];
 
     /** @var array<string, string> the host its file came from, as read after it */
     private const array HOSTS = ['site' => 'from the site', 'media' => 'from the media host', 'static' => 'from the built files’ host', 'other' => 'from another host'];
@@ -60,7 +64,7 @@ final class PresenceFactsView
             ['On screen when it began', ($presence['visible_at_start'] ?? false) === true ? 'Yes' : 'No'],
             ['Until on screen', self::seconds($int('to_visible_ms'))],
             ['Until loaded', self::seconds($int('to_load_ms'))],
-            ['First byte', self::seconds($int('ttfb_ms'))],
+            ['First byte', self::firstByte($presence)],
             ['First paint', self::seconds($int('fcp_ms'))],
             ['Largest paint', self::largestPaint($presence)],
             ['Slowest response to input', self::slowestResponse($presence)],
@@ -87,6 +91,30 @@ final class PresenceFactsView
     }
 
     /**
+     * "1.6 s · the address 40 ms · connecting 450 ms, encryption 220 ms of it · the answer 900 ms, the server 180 ms of it · HTTP/2"
+     *
+     * @param  array<string, mixed>  $presence
+     */
+    private static function firstByte(array $presence): ?string
+    {
+        if (($at = self::int($presence, 'ttfb_ms')) === null) {
+            return null;
+        }
+
+        $ms = fn (string $key): ?string => self::milliseconds(self::int($presence, $key));
+        $connect = $ms('nav_connect_ms');
+        $wait = $ms('nav_wait_ms');
+
+        return implode(' · ', array_filter([
+            self::seconds($at),
+            ($dns = $ms('nav_dns_ms')) === null ? null : 'the address '.$dns,
+            $connect === null ? null : 'connecting '.$connect.(($tls = $ms('nav_tls_ms')) === null ? '' : ', encryption '.$tls.' of it'),
+            $wait === null ? null : 'the answer '.$wait.(($server = $ms('server_ms')) === null ? '' : ', the server '.$server.' of it'),
+            self::PROTOCOLS[(string) ($presence['nav_protocol'] ?? '')] ?? null,
+        ]));
+    }
+
+    /**
      * "2.1 s · a picture from the media host · its file 0.4–1.9 s · connecting 300 ms · the host’s answer 50 ms"
      *
      * @param  array<string, mixed>  $presence
@@ -107,8 +135,8 @@ final class PresenceFactsView
             self::seconds($at),
             $what === null ? null : $what.($from === null ? '' : ' '.$from),
             $start === null || $end === null ? null : 'its file '.number_format($start / 1000, 1).'–'.self::seconds($end),
-            ($connect = self::int($presence, 'lcp_connect_ms')) === null ? null : 'connecting '.number_format($connect).' ms',
-            ($wait = self::int($presence, 'lcp_wait_ms')) === null ? null : 'the host’s answer '.number_format($wait).' ms',
+            ($connect = self::milliseconds(self::int($presence, 'lcp_connect_ms'))) === null ? null : 'connecting '.$connect,
+            ($wait = self::milliseconds(self::int($presence, 'lcp_wait_ms'))) === null ? null : 'the host’s answer '.$wait,
             ($presence['lcp_cache'] ?? null) === 'browser' ? 'from the browser’s cache' : null,
         ]));
     }
@@ -129,11 +157,11 @@ final class PresenceFactsView
         $target = is_string($presence['inp_target'] ?? null) && $presence['inp_target'] !== '' ? ' on '.$presence['inp_target'] : '';
 
         return implode(' · ', array_filter([
-            number_format($ms).' ms',
+            self::milliseconds($ms),
             $kind.$target,
-            ($wait = self::int($presence, 'inp_wait_ms')) === null ? null : 'waiting '.number_format($wait).' ms',
-            ($run = self::int($presence, 'inp_run_ms')) === null ? null : 'handlers '.number_format($run).' ms',
-            ($draw = self::int($presence, 'inp_draw_ms')) === null ? null : 'drawing '.number_format($draw).' ms',
+            ($wait = self::milliseconds(self::int($presence, 'inp_wait_ms'))) === null ? null : 'waiting '.$wait,
+            ($run = self::milliseconds(self::int($presence, 'inp_run_ms'))) === null ? null : 'handlers '.$run,
+            ($draw = self::milliseconds(self::int($presence, 'inp_draw_ms'))) === null ? null : 'drawing '.$draw,
         ]));
     }
 
@@ -141,6 +169,11 @@ final class PresenceFactsView
     private static function int(array $presence, string $key): ?int
     {
         return is_numeric($presence[$key] ?? null) ? (int) $presence[$key] : null;
+    }
+
+    private static function milliseconds(?int $milliseconds): ?string
+    {
+        return $milliseconds === null ? null : number_format($milliseconds).' ms';
     }
 
     private static function seconds(?int $milliseconds): ?string

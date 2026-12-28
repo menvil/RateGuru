@@ -56,6 +56,27 @@ A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
 deciding between a faster server and one closer to people (a CDN).
 
+The speed counter (`traffic.js`) keeps the parts of a landing page's first
+byte on its visit's `presence`, so this is counted for real visitors by
+country and device. They come whole from the visit's earliest report with a
+first byte, and a page the browser loaded ahead of showing it, or took from
+its own cache, sends none:
+
+| Key | What it is |
+| --- | --- |
+| `ttfb_ms` | the first byte, from the page's start |
+| `nav_dns_ms` | finding the address (0 when the browser knew it) |
+| `nav_connect_ms` | the connection, its encryption included (0 when the browser kept one) |
+| `nav_tls_ms` | the encryption, part of the connection; 0 on a kept connection, absent over plain HTTP |
+| `nav_wait_ms` | from the request to the first byte: the road there and back, and the server |
+| `server_ms` | `app` of `Server-Timing`: the server's own part of that wait |
+| `nav_protocol` | `h1`, `h2` or `h3` |
+
+`nav_wait_ms − server_ms` is the road there and back plus the server's
+queue. A proxy near the visitor, such as Cloudflare's, shortens
+`nav_connect_ms` most, since the connection and its encryption are then made
+with it; the same keys after the change show what it gave.
+
 ## Warm web workers
 
 A page's time goes first on reaching the database: a new connection to
