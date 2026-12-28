@@ -9137,8 +9137,17 @@ function pageWiderThanScreen(mixed $page): string
                 const computed = getComputedStyle(element);
                 return `${element.tagName.toLowerCase()} width ${computed.width}, min-width ${computed.minWidth}, transform ${computed.transform}, animation ${computed.animationName}, display ${computed.display}, overflow-x ${computed.overflowX}`;
             };
+            // The page's own top-level blocks, where they stand now: what sits beside or pushes the rest.
+            const boxes = [...document.body.querySelectorAll(':scope > *, :scope > * > *')].filter(element => element.getBoundingClientRect().width > 0)
+                .slice(0, 12).map(element => {
+                    const box = element.getBoundingClientRect();
+                    const id = element.getAttribute('data-testid') || element.id;
+                    const name = id ? `#${id}` : [element.tagName.toLowerCase(), ...(typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [])].join('.');
+                    return `${name} ${Math.round(box.left)}–${Math.round(box.right)} ${getComputedStyle(element).position}`;
+                });
             return `${page}px wide on a ${screen}px screen: ` + past.slice(0, 8).map(([right, name]) => `${name} to ${right}px`).join('; ')
-                + (widest ? `; widest is ${style(widest)}; its parent ${style(widest.parentElement)}` : '');
+                + (widest ? `; widest is ${style(widest)}; its parent ${style(widest.parentElement)}` : '')
+                + `; body's blocks: ${boxes.join(', ')}; body padding ${getComputedStyle(document.body).padding}, html scrollLeft ${document.documentElement.scrollLeft}`;
         })()
         JS);
 
@@ -9146,9 +9155,13 @@ function pageWiderThanScreen(mixed $page): string
         return '';
     }
 
-    // Wider for a moment, while something moves in, or for good: measured again once that would be over.
-    usleep(1_500_000);
-    $wider .= '; 1.5 s later '.$page->script('document.documentElement.scrollWidth').'px';
+    // Wider for a moment, while something moves in, or for good: measured again as it would settle.
+    $widths = [];
+    foreach ([100_000, 200_000, 400_000, 800_000] as $wait) {
+        usleep($wait);
+        $widths[] = $page->script('document.documentElement.scrollWidth');
+    }
+    $wider .= '; then '.implode(', ', $widths).'px at 0.1, 0.3, 0.7 and 1.5 s';
 
     try {
         $name = 'wide-'.Str::slug(Str::limit((string) test()->name(), 80, '')).'-'.substr(md5((string) microtime(true)), 0, 6);
