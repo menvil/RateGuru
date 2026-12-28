@@ -1047,6 +1047,11 @@ function sourcedLibraryNames(): array
  * `watch-media-copy` asks Backblaze about a site's media copy from GitHub, and
  * is of no use on the host it watches: whoever has taken that would stop it.
  *
+ * `install-host-nginx` runs only as a slice of Prepare Host, from the bundle
+ * that carries the nginx release its runner resolved, and `nginx-org-release`,
+ * which it sources, resolves that release on the runner: neither is of use
+ * from an installed copy, which would carry no release.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -1055,7 +1060,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-host-nginx', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'nginx-org-release', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
 }
 
 /**

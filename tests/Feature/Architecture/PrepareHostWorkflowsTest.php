@@ -260,16 +260,25 @@ it('builds the Nginx brotli modules into the bundle, and never lets a failed bui
         ->and($build['run'])
         ->toContain('timeout --kill-after=60 900 "${GITHUB_ACTION_PATH}/build-nginx-brotli"')
         ->toContain('--config "${GITHUB_WORKSPACE}/infrastructure/config/nginx-brotli.json"')
+        ->toContain('--nginx-release "${release}"')
         ->toContain('output="${GITHUB_WORKSPACE}/infrastructure/build/nginx-brotli"')
         ->not->toContain('secrets.');
+
+    // Neither an unreachable nginx.org nor a failed build stops the preparation.
+    $resolve = $steps[array_search("Resolve the host's Nginx release", $names, true)];
+    expect($resolve['continue-on-error'] ?? false)->toBeTrue();
 });
 
-it('packs what the brotli build wrote, and packs none of it when the build failed', function (bool $builds) {
+it('packs what the brotli build wrote, and packs none of it when the build failed or no release was resolved', function (bool $builds, bool $resolved) {
     $scratch = restoreScratchDir();
 
     try {
         mkdir($scratch.'/action');
         mkdir($scratch.'/workspace/infrastructure/scripts', 0o755, true);
+        if ($resolved) {
+            mkdir($scratch.'/workspace/infrastructure/build/host-nginx', 0o755, true);
+            file_put_contents($scratch.'/workspace/infrastructure/build/host-nginx/release.json', '{"package_version": "1.30.9-1~jammy"}');
+        }
         file_put_contents($scratch.'/workspace/infrastructure/scripts/prepare-host', "#!/bin/bash\n");
         chmod($scratch.'/workspace/infrastructure/scripts/prepare-host', 0o755);
 
@@ -301,7 +310,7 @@ it('packs what the brotli build wrote, and packs none of it when the build faile
 
         expect($package['exit'])->toBe(0, $package['output']);
 
-        if ($builds) {
+        if ($builds && $resolved) {
             expect($build['exit'])->toBe(0, $build['output'])
                 // Both modules and their manifest: the host installs neither
                 // without all three.
@@ -313,6 +322,7 @@ it('packs what the brotli build wrote, and packs none of it when the build faile
         } else {
             expect($build['exit'])->not->toBe(0)
                 ->and($build['output'])->toContain('::warning title=Nginx brotli modules not built::')
+                ->and($build['output'])->toContain($resolved ? "The build step's log says why" : 'No nginx release was resolved')
                 ->and(file_exists($scratch.'/workspace/infrastructure/build/nginx-brotli'))->toBeFalse()
                 ->and(implode("\n", $bundled))->not->toContain('nginx-brotli')
                 ->and($package['output'])->toContain('The bundle carries no Nginx brotli modules: this preparation installs none.')
@@ -321,7 +331,11 @@ it('packs what the brotli build wrote, and packs none of it when the build faile
     } finally {
         removeScratchDir($scratch);
     }
-})->with(['a build that succeeds' => [true], 'a build that fails partway' => [false]]);
+})->with([
+    'a build that succeeds' => [true, true],
+    'a build that fails partway' => [false, true],
+    'no release resolved, so nothing to build for' => [true, false],
+]);
 
 it('packs the live-updates service when it was built, and prepares the host without it when it was not', function (bool $builds) {
     $names = array_column(phwAction()['runs']['steps'], 'name');
