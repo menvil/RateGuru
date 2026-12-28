@@ -1,0 +1,36 @@
+app/Http/Requests/Traffic/VisitSignalRequest.php
+  s_b888557d4d545d::t_0bb641f6cb6653 22-23
+app/Support/Traffic/Capture/PresenceFactsView.php
+  s_b888557d4d545d::t_3887866e694f63 94-116
+  s_b888557d4d545d::t_78ed4c4b58760f 67
+  s_b888557d4d545d::t_54f9ba095cf4ba 160
+  s_b888557d4d545d::t_b33aa277a8e31a 10-11
+resources/js/traffic.js
+  s_b888557d4d545d::t_4e2e7acf3fb733 681
+  s_b888557d4d545d::t_9d9864f2f8f1da 604-645
+tests/Browser/TrafficBeaconBrowserTest.php
+  s_b888557d4d545d::t_dd000c756869c8 160-161
+app/Support/Traffic/Capture/PresenceFacts.php
+  s_b888557d4d545d::t_7c0115b0fb795d 47-49
+  s_b888557d4d545d::t_ca5db7134db485 119-124
+  s_b888557d4d545d::t_964f5565412030 24
+  s_b888557d4d545d::t_b6ba57de12d3d2 158
+docs/architecture/performance.md
+  s_b888557d4d545d::t_04494b2715962d 59-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "42585bf93d882ae6f2378e862042151fb8a8d8bc",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
