@@ -618,9 +618,11 @@ what order or how long after another. `analytics_moments` keeps that: one
 narrow row for each step a person took (`AnalyticsStep`) — who, which step, on
 what post, which kind of it (what opened the sign-in dialog), the second it
 happened, the day it counts on, the visit it is counted with and the session
-it was done in. It is worked out from what was recorded, wherever that is
-kept, and never the only place anything is: written wrong or lost, it is
-written again. No tab reads it yet.
+it was done in. The same step of one person on the same post in the same
+second is one row. It is worked out from what was recorded, wherever that is
+kept, and is written again when written wrong or lost — but for the session of
+a paid click's steps once the posts that showed it going on are past their
+days (below). No tab reads it yet.
 
 - **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
   unless a crawler made it — as a visitor is counted everywhere —; each
@@ -656,18 +658,19 @@ it is taken for the second.
 **One session.** What an unpaid visit recorded was done in its session, and
 counts on its network day — but for a sign-in, which goes on a visit up to a
 day old, and one more than `analytics.session_minutes` (30) after that visit
-was last seen has no session. A paid click keeps what its browser does for
-days while no other visit of it is recorded: what came after a silence that
-long, and all after it, has no session either. Of no session known, a step
-counts on its own UTC day. Once a click's posts are past the days they are
-kept, its other steps stay as they were written: with a post gone, a silence
-would show that was none. A member's step was recorded without a visit, so it
-is put on the session their other moments then were in, on whatever device,
-the latest of several, while no such silence lies between — a visit the site
-records itself is seen again on every page, which counts as no silence —;
-after one it has no session, and is counted with the paid click that held
-their browser then, or with none. What the account itself reached is counted
-with the visit it is credited to, as everywhere, or with none.
+was last seen has no session. A paid click keeps what its browser does for days
+while no other visit of it is recorded: what came after a silence that long,
+and all after it, has no session either. Of no session known, a step counts on
+its own UTC day. Once a click's posts are past the days they are kept, its
+other steps stay as they were written: with a post gone, a silence would show
+that was none. A member's step was recorded without a visit, so it is put on
+the session their other moments then were in, on whatever device, the latest of
+several, while no such silence lies between — a visit the site records itself
+is seen again on every page, which counts as no silence —, looked for from the
+start of the day before; after one it has no session, and is counted with the
+paid click that held their browser then, or with none. What the account itself
+reached is counted with the visit it is credited to, as everywhere, or with
+none.
 
 `RefreshAnalyticsMomentsAction` writes them on the days
 `analytics:refresh-visits` reads, after the rows and once those count as
