@@ -29,7 +29,9 @@
 # so the same list in another order changes nothing and reloads nothing. A new
 # one is written beside the file and renamed over it, nginx -t judges the
 # result, and Nginx is reloaded only then, and only when it runs; whatever
-# fails puts the previous file back.
+# fails puts the previous file back. A file Nginx never took — the run that
+# wrote it stopped before its reload — is tested and reloaded by the next run,
+# even when its list is current.
 #
 # THE STATE. /var/lib/rateguru-trusted-proxies/state.json, root:root 0644,
 # written after every run: what install-trusted-proxies --verify reports, kept
@@ -44,8 +46,9 @@
 #                for no one
 #   ranges_v4, ranges_v6   the ranges the file holds after the run
 #   added, removed         the ranges of the last change, kept across runs
-#   applied      whether this run changed the file — and reloaded Nginx, when it
-#                runs
+#   applied      whether this run brought Nginx onto a list it had not taken:
+#                wrote the file, or reloaded Nginx onto it (when it runs)
+#   applied_sha  the SHA-256 of the file Nginx last took, kept across runs
 #
 # THE LOCK. The lists are fetched and judged holding nothing. Then the host's
 # infrastructure lock, exclusively and never waiting, for the comparison, the
@@ -88,6 +91,8 @@ TRUSTED_FILE="/etc/nginx/conf.d/rateguru-trusted-proxies.conf"
 STATE_DIR="/var/lib/rateguru-trusted-proxies"
 SETTINGS_FILE="${STATE_DIR}/settings.json"
 STATE_FILE="${STATE_DIR}/state.json"
+# Held for the moment the state is read and written, and nothing else.
+STATE_LOCK="${STATE_DIR}/state.lock"
 
 # The first line of a file RateGuru wrote: nothing else of that name is ever
 # taken over.
@@ -286,6 +291,10 @@ MIN_V4=""
 MIN_V6=""
 SOURCES=()
 PREVIOUS_STATE="{}"
+# The SHA-256 of the file Nginx has taken, when this run brought it there.
+APPLIED_SHA=""
+# Whether this run changed the list itself.
+CHANGED_LIST=false
 
 # load_previous_state — what the last run recorded, as one JSON object; an
 # absent, empty, truncated or other file is no previous state at all.
@@ -299,19 +308,43 @@ load_previous_state() {
     [[ -n "${PREVIOUS_STATE}" ]] || PREVIOUS_STATE="{}"
 }
 
+# previous_applied_sha — the SHA-256 of the file Nginx last took, as the last
+# run recorded it, or nothing.
+previous_applied_sha() {
+    jq -r '.applied_sha // empty | strings | select(test("^[0-9a-f]{64}$"))' <<<"${PREVIOUS_STATE}" 2>/dev/null || true
+}
+
+file_sha() {
+    sha256sum < "$1" | cut -c1-64
+}
+
 # write_state SOURCE_OK ERROR SKIPPED APPLIED [ADDED REMOVED] — the state as
-# this run leaves it; changed_at, added and removed stay as they were unless
-# this run changed the list.
+# this run leaves it. SOURCE_OK is true, false, or keep (what the last run
+# said). The last run's record is read again here, under the state file's own
+# lock, so a run that overlapped another never writes back an older change:
+# changed_at, added and removed stay as they are unless this run changed the
+# list, and applied_sha unless this run brought Nginx onto the file.
 write_state() {
     local source_ok="$1" error="$2" skipped="$3" applied="$4" added="${5-}" removed="${6-}"
-    local state ranges checked changed
+    local state ranges checked changed state_lock_fd
     state="$(physical "${STATE_FILE}")"
+    install -d -m 0755 "$(dirname "${state}")"
+
+    exec {state_lock_fd}>>"$(physical "${STATE_LOCK}")"
+    flock -x -w 30 "${state_lock_fd}" \
+        || { printf 'ERROR: %s stayed held for 30 seconds — the state of this run is not recorded\n' "${STATE_LOCK}" >&2; return 1; }
+    load_previous_state
+
     ranges="$(trusted_ranges "$(physical "${TRUSTED_FILE}")")"
     checked="$(now_utc)"
     changed="$(jq -r '.changed_at // empty | strings' <<<"${PREVIOUS_STATE}" 2>/dev/null || true)"
-    [[ "${applied}" != true ]] || changed="${checked}"
+    if [[ "${CHANGED_LIST}" == true ]]; then
+        changed="${checked}"
+    fi
+    if [[ "${source_ok}" == keep ]]; then
+        source_ok="$(jq -r 'if .source_ok == false then "false" else "true" end' <<<"${PREVIOUS_STATE}")"
+    fi
 
-    install -d -m 0755 "$(dirname "${state}")"
     jq -n \
         --arg provider "${PROVIDER}" \
         --arg checked "${checked}" \
@@ -320,6 +353,8 @@ write_state() {
         --arg error "${error}" \
         --argjson skipped "${skipped}" \
         --argjson applied "${applied}" \
+        --argjson changed_list "${CHANGED_LIST}" \
+        --arg applied_sha "${APPLIED_SHA:-$(previous_applied_sha)}" \
         --argjson v4 "$(count_family v4 <<<"${ranges}")" \
         --argjson v6 "$(count_family v6 <<<"${ranges}")" \
         --arg added "${added}" \
@@ -335,13 +370,32 @@ write_state() {
             skipped: $skipped,
             ranges_v4: $v4,
             ranges_v6: $v6,
-            added: (if $applied then ($added | split("\n") | map(select(length > 0))) else kept("added") end),
-            removed: (if $applied then ($removed | split("\n") | map(select(length > 0))) else kept("removed") end),
-            applied: $applied
+            added: (if $changed_list then ($added | split("\n") | map(select(length > 0))) else kept("added") end),
+            removed: (if $changed_list then ($removed | split("\n") | map(select(length > 0))) else kept("removed") end),
+            applied: $applied,
+            applied_sha: (if $applied_sha == "" then null else $applied_sha end)
         }' > "${state}.rateguru-tmp.$$"
     chown "${FILE_OWNER}:${FILE_GROUP}" "${state}.rateguru-tmp.$$"
     chmod 0644 "${state}.rateguru-tmp.$$"
     mv -f "${state}.rateguru-tmp.$$" "${state}"
+    exec {state_lock_fd}>&-
+}
+
+# record_applied_sha SHA — that Nginx has taken the file whose SHA-256 is SHA,
+# and nothing else of the record changed: what install-trusted-proxies says
+# after a reload of its own, so the next refresh has no reload to make up for.
+record_applied_sha() {
+    local state state_lock_fd
+    state="$(physical "${STATE_FILE}")"
+    install -d -m 0755 "$(dirname "${state}")"
+    exec {state_lock_fd}>>"$(physical "${STATE_LOCK}")"
+    flock -x -w 30 "${state_lock_fd}" || return 1
+    load_previous_state
+    jq --arg sha "$1" '. + {applied_sha: $sha}' <<<"${PREVIOUS_STATE}" > "${state}.rateguru-tmp.$$"
+    chown "${FILE_OWNER}:${FILE_GROUP}" "${state}.rateguru-tmp.$$"
+    chmod 0644 "${state}.rateguru-tmp.$$"
+    mv -f "${state}.rateguru-tmp.$$" "${state}"
+    exec {state_lock_fd}>&-
 }
 
 # refuse ERROR — the list is not taken: the file stays, and the state says why.
@@ -419,7 +473,6 @@ main() {
     [[ "${MIN_V4}" =~ ^[0-9]+$ && "${MIN_V6}" =~ ^[0-9]+$ ]] \
         || { printf 'ERROR: %s names no widest range for each family — install-trusted-proxies --apply writes it\n' "${SETTINGS_FILE}" >&2; exit 1; }
     mapfile -t SOURCES < <(jq -r '.sources[]' "${settings}")
-    load_previous_state
 
     WORK="$(mktemp -d)"
     trap 'rm -rf "${WORK}"' EXIT
@@ -435,11 +488,14 @@ main() {
     [[ -d "$(dirname "${lock}")" ]] || { printf 'ERROR: %s does not exist — this host has not been bootstrapped\n' "$(dirname "${lock}")" >&2; exit 1; }
     exec {lock_fd}>>"${lock}"
     if ! flock -n -x "${lock_fd}"; then
-        write_state "$(jq -r 'if .source_ok == false then "false" else "true" end' <<<"${PREVIOUS_STATE}")" \
-            "another operation holds this host (${lock}) — nothing was changed; the next run looks again" true false
+        write_state keep "another operation holds this host (${lock}) — nothing was changed; the next run looks again" true false
         say "skipped — another operation holds this host"
         exit 0
     fi
+
+    # What the last run recorded, read only now: a run that held the host
+    # before this one has written all it will.
+    load_previous_state
 
     file="$(physical "${TRUSTED_FILE}")"
     [[ -f "${file}" ]] || refuse "${TRUSTED_FILE} is missing — install-trusted-proxies --apply writes it first"
@@ -452,8 +508,22 @@ main() {
 
     render_trusted "${PROVIDER}" "${HEADER}" <<<"${fresh}" > "${WORK}/candidate"
     if cmp -s "${WORK}/candidate" "${file}"; then
-        write_state true "" false false
-        say "current — $(grep -c . <<<"${fresh}") ranges, unchanged; nothing reloaded"
+        if [[ "$(file_sha "${file}")" == "$(previous_applied_sha)" ]]; then
+            write_state true "" false false
+            say "current — $(grep -c . <<<"${fresh}") ranges, unchanged; nothing reloaded"
+            exit 0
+        fi
+        # The list is the file's, but Nginx never took the file: a run that
+        # wrote it stopped before its reload, or the installer wrote it.
+        if ! "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1; then
+            refuse "Nginx never took ${TRUSTED_FILE}, and nginx -t refuses it: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t")"
+        fi
+        if nginx_active && ! "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1; then
+            refuse "Nginx never took ${TRUSTED_FILE}, and systemctl reload nginx failed"
+        fi
+        APPLIED_SHA="$(file_sha "${file}")"
+        write_state true "" false true
+        say "current — $(grep -c . <<<"${fresh}") ranges, unchanged; $(nginx_active && printf 'Nginx reloaded onto them, which it had not taken' || printf 'Nginx not running, it reads them when it starts')"
         exit 0
     fi
 
@@ -477,6 +547,8 @@ main() {
         refuse "systemctl reload nginx failed with the new list — the previous list is back"
     fi
 
+    APPLIED_SHA="$(file_sha "${file}")"
+    CHANGED_LIST=true
     write_state true "" false true "${added}" "${removed}"
     say "changed — $(grep -c . <<<"${added}" || true) added, $(grep -c . <<<"${removed}" || true) removed; $(nginx_active && printf 'Nginx reloaded' || printf 'Nginx not running, nothing reloaded')"
 }

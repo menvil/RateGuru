@@ -654,17 +654,23 @@ It is one file for every site of the host, in Nginx's `http` block, owned by
   kept sorted, so the same list in another order is no change. Only then does
   it take the host's infrastructure lock, exclusively and never waiting, to
   compare, write, run `nginx -t` and reload; anything else keeps the list it
-  had;
+  had. A file Nginx never took — a run stopped between writing it and the
+  reload — is tested and reloaded by the next run, even with its list
+  current;
 - `/var/lib/rateguru-trusted-proxies/state.json` — what the last run found:
   `checked_at`, `changed_at`, `source_ok`, `last_error`, `skipped` (another
-  operation held the host; the refresh never waits), the ranges by family, and
-  the `added` and `removed` of the last change. **Verify** reports it; it is
+  operation held the host; the refresh never waits), the ranges by family,
+  the `added` and `removed` of the last change, and `applied_sha`, the SHA-256
+  of the file Nginx last took. It is read and written under a lock of its own,
+  so two runs that overlap never write back an older change. **Verify** reports it; it is
   kept for the admin dashboard to read as well, which is planned — nothing in
   the application reads it yet.
 
 **Verify** fails on a file that is not what `--apply` leaves, a timer that is
-not running, or a host without a program the refresh runs. A refresh that could not take the list, or none for seven days, is
-a WARN: the list the file holds still works. Direct access to the server is
+not running, or a host without a program the refresh runs. A refresh that could
+not take the list, none for seven days, or none in the seven days since it was
+installed (`installed_at` in `settings.json`), is a WARN: the list the file
+holds still works. Direct access to the server is
 never closed — a list that fell behind then reads the visitors of a new range
 of the proxy's by the proxy's address (a wrong country, a shared limit) rather
 than shutting them out.
@@ -681,10 +687,18 @@ names another header and other ranges, and no site's file changes.
 1. The host holds the list (**Verify** passes `trusted-proxies`), and the live
    site the current render (**Refresh tits.guru public site**).
 2. In Cloudflare, a Cache Rule for `http.host eq "tits.guru"` with **Bypass
-   cache**, first in order: the pages already say `no-store` and set cookies,
-   and the rule keeps any wider setting from ever caching one. The zone's
-   SSL/TLS mode is **Full (strict)**, so the proxy checks the host's own
-   certificate.
+   cache**: the pages already say `no-store` and set cookies, and the rule
+   keeps any wider setting from ever caching one. Cloudflare applies every
+   Cache Rule that matches a request, and where two set the same thing the
+   **last** in the list wins — so this rule goes last, below every rule that
+   could also match `tits.guru` (one for `*.tits.guru` or the whole zone),
+   or each of those excludes it with `and http.host ne "tits.guru"`. The
+   order is the list under **Caching → Cache Rules**, top to bottom, and a
+   rule is moved by dragging it. To check it, ask a page with a GET (a HEAD
+   says less):
+   `curl -s -o /dev/null -D - https://tits.guru/ | grep -i cf-cache-status`
+   answers `BYPASS` or `DYNAMIC`, never `HIT`. The zone's SSL/TLS mode is
+   **Full (strict)**, so the proxy checks the host's own certificate.
 3. The record of `tits.guru` in DNS to the orange cloud (proxied). The mail
    records (`mx1`, `mta1`) stay grey.
 4. Watch the site and its speed counter. A request to a page through the proxy

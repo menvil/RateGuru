@@ -33,6 +33,9 @@ function trustedProxiesHost(): array
             #!/bin/bash
             echo "nginx $*" >> "$LOG/nginx.log"
             [[ "$1" == -t ]] || exit 64
+            # A run stopped dead while Nginx tests what it wrote, before any reload.
+            [[ -f "$STATE/nginx-t-kill" ]] && { rm -f "$STATE/nginx-t-kill"; kill -KILL "$PPID"; exit 1; }
+            [[ -f "$STATE/nginx-t-fail-always" ]] && { echo "nginx: [emerg] a site of someone else's is refused" >&2; exit 1; }
             # The list refused while it is there, as a real nginx refuses a directive it cannot take.
             [[ -f "$STATE/nginx-t-fail" && -f "$FS/etc/nginx/conf.d/rateguru-trusted-proxies.conf" ]] && { echo "nginx: [emerg] invalid parameter in /etc/nginx/conf.d/rateguru-trusted-proxies.conf:12" >&2; exit 1; }
             echo "nginx: configuration file /etc/nginx/nginx.conf test is successful" >&2
@@ -46,6 +49,8 @@ function trustedProxiesHost(): array
                 is-enabled) [[ -f "$STATE/${unit}-enabled" ]] ;;
                 enable) touch "$STATE/${unit}-enabled"; [[ "$*" == *--now* ]] && touch "$STATE/${unit}-active"; true ;;
                 disable) rm -f "$STATE/${unit}-enabled"; [[ "$*" == *--now* ]] && rm -f "$STATE/${unit}-active"; true ;;
+                start) touch "$STATE/${unit}-active" ;;
+                stop) rm -f "$STATE/${unit}-active" ;;
                 daemon-reload) true ;;
                 reload) [[ -f "$STATE/reload-fail" ]] && exit 1; echo "reload $unit" >> "$LOG/reloads.log" ;;
                 *) exit 64 ;;
@@ -61,6 +66,10 @@ function trustedProxiesHost(): array
             if (exec 9>>"$LOCK_FILE" && flock -n -x 9) 2>/dev/null; then echo free >> "$LOG/lock-while-fetching.log"; else echo held >> "$LOG/lock-while-fetching.log"; fi
             [[ -f "$STATE/sources/${name}.fail" ]] && { echo "curl: (22) The requested URL returned error: 503" >&2; exit 22; }
             [[ -f "$STATE/sources/${name}" ]] || { echo "curl: (6) Could not resolve host" >&2; exit 6; }
+            # The first fetch of a run waits while the test holds it, so another run can overlap it.
+            if [[ -f "$STATE/hold-first-fetch" ]] && mkdir "$STATE/hold-claimed" 2>/dev/null; then
+                while [[ -f "$STATE/hold-first-fetch" ]]; do sleep 0.1; done
+            fi
             # A transfer that succeeds with a word of curl's own on the side.
             [[ -f "$STATE/sources/${name}.warn" ]] && echo "Warning: 192.0.2.0/24 is not where this was meant to go" >&2
             cat "$STATE/sources/${name}"
@@ -192,12 +201,16 @@ it('installs the proxy\'s addresses for every site from the seed, their refresh 
         ->toContain("OnCalendar=*-*-* 06:00:00\n")->toContain("RandomizedDelaySec=3h\n")->toContain("Persistent=true\n")->toContain("WantedBy=timers.target\n");
     expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SERVICE))
         ->toContain("Type=oneshot\n")->toContain('ExecStart='.TRUSTED_PROXIES_REFRESHER."\n");
-    expect(json_decode(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SETTINGS), true))->toBe([
+    $settings = json_decode(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SETTINGS), true);
+    expect($settings)->toMatchArray([
         'provider' => 'cloudflare',
         'header' => 'CF-Connecting-IP',
         'min_prefix' => ['v4' => 12, 'v6' => 24],
         'sources' => ['https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6'],
-    ]);
+    ])->and($settings['installed_at'])->toMatch('/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/');
+    // Nginx took the file it reloaded onto: the first refresh has nothing to make up for.
+    expect(json_decode(file_get_contents($this->host['fs'].TRUSTED_PROXIES_STATE), true))
+        ->toBe(['applied_sha' => hash_file('sha256', $this->host['fs'].TRUSTED_PROXIES_FILE)]);
 
     expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\n");
     expect(trustedProxiesLog($this->host, 'systemctl.log'))
@@ -213,7 +226,10 @@ it('installs the proxy\'s addresses for every site from the seed, their refresh 
     expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe('')->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
 
     [$exit, $output] = trustedProxiesInstall($this->host, 'verify');
-    expect($exit)->toBe(0, $output)->and($output)->toContain("PASS     file:/etc/nginx/conf.d/rateguru-trusted-proxies.conf cloudflare's 22 ranges, the visitor's address from CF-Connecting-IP");
+    expect($exit)->toBe(0, $output)->and($output)->toContain("PASS     file:/etc/nginx/conf.d/rateguru-trusted-proxies.conf cloudflare's 22 ranges, the visitor's address from CF-Connecting-IP")
+        ->and($output)->toContain('no refresh has run yet since it was installed ('.$settings['installed_at'].')');
+    // When it was installed is kept as it was.
+    expect(json_decode(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SETTINGS), true)['installed_at'])->toBe($settings['installed_at']);
 });
 
 it('keeps a list the refresh made current, and puts back only an owner or mode that is wrong', function () {
@@ -282,11 +298,69 @@ it('puts back everything it changed when Nginx refuses the list', function () {
         expect(file_exists($this->host['fs'].$path))->toBeFalse("{$path} stayed");
     }
     expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+    // A complete restore leaves nothing of its backup.
+    expect(glob($this->host['fs'].'/var/lib/rateguru-trusted-proxies/apply-backup-*'))->toBe([]);
 });
+
+it('keeps what it replaced, and says where, when the restore itself cannot be completed', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
+    $config = $this->host['root'].'/bunny.json';
+    file_put_contents($config, json_encode(['provider' => 'bunny', 'header' => 'X-Real-IP', 'min_prefix' => ['v4' => 16, 'v6' => 24],
+        'sources' => ['https://bunnycdn.com/api/system/edgeserverlist/plain'], 'ranges' => ['89.187.188.0/24']]));
+    // Nginx refuses the new list, and the old one put back as well.
+    touch($this->host['state'].'/nginx-t-fail-always');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply', ['RATEGURU_TRUSTEDPROXIES_SOURCE_CONFIG' => $config]);
+    expect($exit)->toBe(1, $output)->and($output)->toContain('ROLLBACK INCOMPLETE')->toContain('the rollback was INCOMPLETE');
+    preg_match('#what this run replaced is kept in (\S+)#', $output, $kept);
+    expect($kept[1] ?? null)->not->toBeNull()
+        ->and(file_get_contents($kept[1].TRUSTED_PROXIES_FILE))->toBe($before)
+        ->and(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before);
+});
+
+it('puts the timer back as it found it, stopped if this run started it', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    // Enabled, but not running; and the list to write again, which Nginx then will not reload.
+    unlink($this->host['state'].'/rateguru-trusted-proxies.timer-active');
+    unlink($this->host['fs'].TRUSTED_PROXIES_FILE);
+    touch($this->host['state'].'/reload-fail');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('systemctl reload nginx failed')->toContain('what it replaced was restored');
+    expect(trustedProxiesLog($this->host, 'systemctl.log'))->toContain("systemctl enable --now rateguru-trusted-proxies.timer\n")->toContain("systemctl stop rateguru-trusted-proxies.timer\n");
+    expect(file_exists($this->host['state'].'/rateguru-trusted-proxies.timer-active'))->toBeFalse()
+        ->and(file_exists($this->host['state'].'/rateguru-trusted-proxies.timer-enabled'))->toBeTrue()
+        ->and(file_exists($this->host['fs'].TRUSTED_PROXIES_FILE))->toBeFalse();
+});
+
+it('refuses, before anything changes, a destination that is not a file where one belongs', function (callable $arrange, string $said) {
+    $arrange($this->host);
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'check');
+    expect($exit)->toBe(1, $output)->and($output)->toContain($said);
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('Nothing was changed');
+    expect(file_exists($this->host['fs'].TRUSTED_PROXIES_FILE))->toBeFalse()
+        ->and(trustedProxiesLog($this->host, 'nginx.log'))->toBe('')
+        ->and(trustedProxiesLog($this->host, 'systemctl.log'))->not->toContain('systemctl enable');
+})->with([
+    'a directory where the timer belongs' => [fn (array $host) => mkdir($host['fs'].TRUSTED_PROXIES_TIMER), 'FAIL     path:/etc/systemd/system/rateguru-trusted-proxies.timer'],
+    'a file where the refresh\'s directory belongs' => [function (array $host): void {
+        rmdir($host['fs'].'/usr/local/sbin');
+        file_put_contents($host['fs'].'/usr/local/sbin', '');
+    }, 'FAIL     path:/usr/local/sbin'],
+]);
 
 it('says what the refresh last found as a WARN, never a failure', function (array $state, string $said) {
     trustedProxiesInstall($this->host, 'apply');
-    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, json_encode($state));
+    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, json_encode((object) $state));
+    if ($state === []) {
+        // Installed eight days ago, and no run since: the date set as jq writes the file.
+        $settings = $this->host['fs'].TRUSTED_PROXIES_SETTINGS;
+        (new Process(['bash', '-c', 'jq --arg at "$2" \'.installed_at = $at\' "$1" > "$1.new" && mv "$1.new" "$1"', 'x', $settings, gmdate('Y-m-d\TH:i:s\Z', time() - 8 * 86400)]))->mustRun();
+    }
 
     [$exit, $output] = trustedProxiesInstall($this->host, 'verify');
     expect($exit)->toBe(0, $output)->and($output)->toContain($said);
@@ -294,6 +368,7 @@ it('says what the refresh last found as a WARN, never a failure', function (arra
     'a list it could not take' => [['checked_at' => gmdate('Y-m-d\TH:i:s\Z'), 'last_error' => 'https://www.cloudflare.com/ips-v4 did not answer'], 'WARN     refresh:last'],
     'no refresh for days' => [['checked_at' => '2020-01-01T00:00:00Z', 'last_error' => null], 'days without a refresh'],
     'a current list' => [['checked_at' => gmdate('Y-m-d\TH:i:s\Z'), 'last_error' => null], 'the list was current'],
+    'no refresh in the days since it was installed' => [[], 'no refresh has run in the'],
 ]);
 
 it('refreshes the list only when it changed, and records what changed', function () {
@@ -487,4 +562,61 @@ it('keeps the committed seed a valid list of the provider\'s ranges, with its so
         [, $prefix] = explode('/', $range);
         expect((int) $prefix)->toBeGreaterThanOrEqual(str_contains($range, ':') ? $config['min_prefix']['v6'] : $config['min_prefix']['v4'], $range);
     }
+});
+
+it('reloads Nginx onto a file it never took, when the run that wrote it stopped before its reload', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    $fresh = [...trustedProxiesSeed(), '198.51.100.0/24'];
+    trustedProxiesPublish($this->host, $fresh);
+    touch($this->host['state'].'/nginx-t-kill');
+    trustedProxiesResetLogs($this->host);
+
+    // Stopped dead with the new list written and Nginx never reloaded onto it: run under a shell that
+    // outlives it and says how it ended.
+    $killed = new Process(['bash', '-c', '"$1"; echo "ended $?"', 'x', $this->host['fs'].TRUSTED_PROXIES_REFRESHER], null, trustedProxiesEnv($this->host));
+    $killed->run();
+    expect($killed->getOutput())->toContain('ended 137')
+        ->and(trustedProxiesRanges($this->host))->toBe(trustedProxiesSorted($fresh))
+        ->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+
+    // The next run finds the same list, and still brings Nginx onto it.
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('Nginx reloaded onto them, which it had not taken');
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\nnginx -t\n")->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe("reload nginx\n");
+    expect(trustedProxiesState($this->host))->toMatchArray(['applied' => true, 'applied_sha' => hash_file('sha256', $this->host['fs'].TRUSTED_PROXIES_FILE)]);
+
+    // And the one after it has nothing to do.
+    trustedProxiesResetLogs($this->host);
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('unchanged; nothing reloaded')
+        ->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+});
+
+it('never writes back an older change record when two runs overlap', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    trustedProxiesPublish($this->host, [...trustedProxiesSeed(), '198.51.100.0/24']);
+    touch($this->host['state'].'/hold-first-fetch');
+
+    // The first run waits in its first fetch, as one held up by a slow answer.
+    $first = new Process([$this->host['fs'].TRUSTED_PROXIES_REFRESHER], null, trustedProxiesEnv($this->host));
+    $first->start();
+    $deadline = microtime(true) + 20;
+    while (! is_dir($this->host['state'].'/hold-claimed') && microtime(true) < $deadline) {
+        usleep(50_000);
+    }
+    expect(is_dir($this->host['state'].'/hold-claimed'))->toBeTrue('the first run never reached its fetch');
+
+    // A second one takes the change meanwhile and records it.
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES changed — 1 added, 0 removed');
+    $recorded = trustedProxiesState($this->host);
+
+    // The first finishes after it: the list is current by then, and the change it did not make is kept as recorded.
+    unlink($this->host['state'].'/hold-first-fetch');
+    $first->wait();
+    expect($first->getExitCode())->toBe(0, $first->getOutput().$first->getErrorOutput())
+        ->and($first->getOutput())->toContain('unchanged; nothing reloaded');
+    expect(trustedProxiesState($this->host))->toMatchArray([
+        'changed_at' => $recorded['changed_at'], 'added' => ['198.51.100.0/24'], 'removed' => [], 'applied_sha' => $recorded['applied_sha'], 'applied' => false,
+    ]);
 });

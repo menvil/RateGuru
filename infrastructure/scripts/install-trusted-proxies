@@ -31,7 +31,8 @@
 #                      and nginx -t accepts it (its header says how)
 #   /var/lib/rateguru-trusted-proxies/settings.json
 #                      root:root 0644: provider, header, the widest range of each
-#                      family and the sources, what the refresh reads
+#                      family and the sources, what the refresh reads, and when
+#                      it was first installed (installed_at), kept as it was
 #   /var/lib/rateguru-trusted-proxies/state.json
 #                      root:root 0644, the refresh's own: what its last run
 #                      found, which --verify reports — kept for the admin
@@ -45,10 +46,12 @@
 #                      boot for a day the host was down
 #
 # --verify fails on a file that is not what --apply leaves, a timer that is not
-# enabled and running, or a host without a program the refresh runs. A refresh that could not take the list, or no
-# refresh for seven days, is a WARN: the list it holds still works, and a
+# enabled and running, or a host without a program the refresh runs. A refresh
+# that could not take the list, no refresh for seven days, or none in the seven
+# days since it was installed, is a WARN: the list it holds still works, and a
 # proxy's published list that cannot be reached for a while is no fault of the
-# host.
+# host. --check also refuses, before anything changes, a destination that is
+# not a file, or whose directory is not a directory.
 #
 # Nginx is tested before anything it reads is kept, and reloaded only when the
 # list changed and it runs; never started or restarted here —
@@ -57,7 +60,10 @@
 #
 # Host-wide, one file for every site: run by install-bootstrap-services in the
 # host run, once the sites have converged; a target-scoped repair never
-# touches it. Every mode needs root.
+# touches it. Like every installer an orchestrator invokes, it takes no lock of
+# its own: Prepare holds the host exclusively while it runs, and a refresh that
+# starts meanwhile finds it held and changes nothing. By hand, run it through
+# install-bootstrap-services. Every mode needs root.
 #
 # Test overrides: the RATEGURU_TRUSTEDPROXIES_* variables below and in
 # refresh-trusted-proxies are honoured only alongside
@@ -172,8 +178,20 @@ load_config() {
     done <<<"${SEED}"
 }
 
+# installed_at — when the settings were first written: as the installed ones
+# say, or now.
+installed_at() {
+    local installed
+    installed="$(jq -r '.installed_at // empty | strings' "$(physical "${SETTINGS_FILE}")" 2>/dev/null || true)"
+    if [[ -n "${installed}" ]] && date -u -d "${installed}" '+%s' >/dev/null 2>&1; then
+        printf '%s\n' "${installed}"
+    else
+        now_utc
+    fi
+}
+
 render_settings() {
-    jq '{provider, header, min_prefix, sources}' "${SRC_CONFIG}"
+    jq --arg installed "$(installed_at)" '{provider, header, min_prefix, sources, installed_at: $installed}' "${SRC_CONFIG}"
 }
 
 render_service() {
@@ -271,8 +289,31 @@ days_since() {
     printf '%d\n' $(( (now - since) / 86400 ))
 }
 
+# The paths --apply writes, and the one it keeps for the refresh.
+managed_paths() {
+    printf '%s\n' "${REFRESHER}" "${SETTINGS_FILE}" "${SERVICE_FILE}" "${TIMER_FILE}" "${TRUSTED_FILE}" "${STATE_FILE}"
+}
+
+# report_destinations — a FAIL for every managed path that is something other
+# than a regular file (a directory, a link), or whose directory is not one;
+# nothing for the rest. --apply would write into or over them.
+report_destinations() {
+    local logical path parent
+    while IFS= read -r logical; do
+        path="$(physical "${logical}")"
+        parent="$(dirname "${path}")"
+        if [[ -L "${parent}" || ( -e "${parent}" && ! -d "${parent}" ) ]]; then
+            item FAIL "path:$(dirname "${logical}")" "is not a directory, and ${logical} belongs in it — resolve it by hand"
+        elif [[ -L "${path}" || ( -e "${path}" && ! -f "${path}" ) ]]; then
+            item FAIL "path:${logical}" "is not a regular file — resolve it by hand; nothing writes into or over it"
+        fi
+    done < <(managed_paths)
+}
+
 report() {
     local state ranges path
+
+    report_destinations
 
     case "$(file_state "${REFRESHER}" "${WORK}/refresher" 755)" in
         PASS)    item PASS "file:${REFRESHER}" "exactly the bundle's refresh-trusted-proxies" ;;
@@ -322,16 +363,19 @@ report() {
 # report_refresh — what the refresh's last run found. Informative: the list
 # the file holds works whatever the last run could reach.
 report_refresh() {
-    local state checked error days
+    local state checked error days installed
     state="$(physical "${STATE_FILE}")"
-    if [[ ! -f "${state}" ]]; then
-        item PASS "refresh:last" "no refresh has run yet — the timer's first run looks"
-        return 0
-    fi
-    checked="$(jq -r '.checked_at // empty' "${state}" 2>/dev/null || true)"
-    error="$(jq -r '.last_error // empty' "${state}" 2>/dev/null || true)"
+    checked="$(jq -r '.checked_at // empty | strings' "${state}" 2>/dev/null || true)"
+    error="$(jq -r '.last_error // empty | strings' "${state}" 2>/dev/null || true)"
     if [[ -z "${checked}" ]]; then
-        item WARN "refresh:last" "${STATE_FILE} says nothing of a run"
+        installed="$(jq -r '.installed_at // empty | strings' "$(physical "${SETTINGS_FILE}")" 2>/dev/null || true)"
+        if [[ -z "${installed}" ]] || ! days="$(days_since "${installed}")"; then
+            item WARN "refresh:last" "no refresh has run, and when it was installed is not known"
+        elif (( days > STALE_DAYS )); then
+            item WARN "refresh:last" "no refresh has run in the ${days} days since it was installed (${installed}) — the timer may not be running"
+        else
+            item PASS "refresh:last" "no refresh has run yet since it was installed (${installed}) — the timer's first run looks"
+        fi
     elif [[ -n "${error}" ]]; then
         item WARN "refresh:last" "${checked}: ${error}"
     elif days="$(days_since "${checked}")" && (( days > STALE_DAYS )); then
@@ -372,6 +416,7 @@ run_verify() {
 BACKUP=""
 INSTALLED=()
 TIMER_WAS_ENABLED=false
+TIMER_WAS_ACTIVE=false
 TRUSTED_CHANGED=false
 NGINX_RELOADED=false
 
@@ -412,7 +457,10 @@ rollback() {
             rm -f "${path}" || incomplete=true
         fi
     done
-    [[ "${TIMER_WAS_ENABLED}" == true ]] || "${SYSTEMCTL_BIN}" disable --now "${TIMER_UNIT}" >/dev/null 2>&1
+    # The timer as it was: stopped if this run started it, and disabled if this
+    # run enabled it — each on its own.
+    [[ "${TIMER_WAS_ACTIVE}" == true ]] || "${SYSTEMCTL_BIN}" stop "${TIMER_UNIT}" >/dev/null 2>&1
+    [[ "${TIMER_WAS_ENABLED}" == true ]] || "${SYSTEMCTL_BIN}" disable "${TIMER_UNIT}" >/dev/null 2>&1
     "${SYSTEMCTL_BIN}" daemon-reload >/dev/null 2>&1
     if [[ "${TRUSTED_CHANGED}" == true ]]; then
         if ! "${NGINX_BIN}" -t >/dev/null 2>&1; then
@@ -422,10 +470,11 @@ rollback() {
         fi
     fi
     if [[ "${incomplete}" == true ]]; then
-        printf 'ROLLBACK INCOMPLETE: a replaced file could not be restored, or Nginx refused what is left — check %s, %s and %s by hand\n' \
-            "${TRUSTED_FILE}" "${REFRESHER}" "${TIMER_FILE}" >&2
+        printf 'ROLLBACK INCOMPLETE: a replaced file could not be restored, or Nginx refused what is left — check %s, %s and %s by hand; what this run replaced is kept in %s\n' \
+            "${TRUSTED_FILE}" "${REFRESHER}" "${TIMER_FILE}" "${BACKUP}" >&2
         return 1
     fi
+    rm -rf "${BACKUP}"
 }
 
 restored() {
@@ -447,14 +496,26 @@ run_apply() {
     load_config
     render_all
 
+    # Nothing is written over or into what is not a file where one belongs.
+    COUNT_FAIL=0
+    report_destinations >"${WORK}/destinations"
+    (( COUNT_FAIL == 0 )) || { cat "${WORK}/destinations" >&2; fail "a destination is not what --apply may write (above). Nothing was changed"; }
+    COUNT_PASS=0 COUNT_FAIL=0 COUNT_DRIFT=0 COUNT_WARN=0
+
     state="$(trusted_state)"
     [[ "${state}" != foreign:* ]] \
         || fail "${TRUSTED_FILE}: ${state#foreign:} — a file of that name RateGuru did not write is never taken over. Nothing was changed"
 
-    BACKUP="${WORK}/backup"
-    mkdir -p "${BACKUP}"
+    # Kept beside the state, not with the run's scratch: an incomplete
+    # rollback leaves it for a person to restore from.
+    install -d -m 0755 "$(physical "${STATE_DIR}")"
+    BACKUP="$(physical "${STATE_DIR}")/apply-backup-$(date -u '+%Y%m%dT%H%M%SZ')-$$"
+    install -d -m 0700 "${BACKUP}"
     if "${SYSTEMCTL_BIN}" is-enabled --quiet "${TIMER_UNIT}" 2>/dev/null; then
         TIMER_WAS_ENABLED=true
+    fi
+    if "${SYSTEMCTL_BIN}" is-active --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        TIMER_WAS_ACTIVE=true
     fi
     trap on_apply_error ERR
 
@@ -503,6 +564,14 @@ run_apply() {
     fi
 
     trap - ERR
+    rm -rf "${BACKUP}"
+
+    # Nginx has taken the file, or reads it when it starts: the next refresh
+    # has no reload to make up for.
+    if [[ "${TRUSTED_CHANGED}" == true ]]; then
+        record_applied_sha "$(file_sha "$(physical "${TRUSTED_FILE}")")" \
+            || printf 'WARN: %s could not record that Nginx took the list; the next refresh reloads it once\n' "${STATE_FILE}" >&2
+    fi
     COUNT_PASS=0 COUNT_FAIL=0 COUNT_DRIFT=0 COUNT_WARN=0
     report
     summary
