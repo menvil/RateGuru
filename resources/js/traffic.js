@@ -601,6 +601,48 @@ function rgSpeedFrom(url) {
     return meta && host === hostOf(meta.getAttribute('data-static')) ? 'static' : 'other';
 }
 
+/**
+ * What the page's first byte was made of: finding the address, the connection with its encryption, and the wait for
+ * the answer, of which the server's own part is its Server-Timing `app` (SendServerTiming). What is left of that wait
+ * is the road there and back. A part the browser skipped (an address it knew, a connection it kept, its encryption
+ * with it) is 0; one it does not tell, such as encryption over plain HTTP, is left out.
+ */
+function rgSpeedFirstByte(navigation) {
+    var parts = {};
+    var span = function (key, from, to) {
+        if (from >= 0 && to >= from) {
+            parts[key] = Math.round(to - from);
+        }
+    };
+
+    span('ndns', navigation.domainLookupStart, navigation.domainLookupEnd);
+    span('ncon', navigation.connectStart, navigation.connectEnd);
+
+    if (navigation.secureConnectionStart > 0) {
+        span('ntls', navigation.secureConnectionStart, navigation.connectEnd);
+    }
+
+    span('nwait', navigation.requestStart, navigation.responseStart);
+
+    var server = (navigation.serverTiming || []).filter(function (entry) {
+        return entry.name === 'app';
+    })[0];
+
+    if (server && server.duration >= 0) {
+        parts.nsrv = Math.round(server.duration);
+    }
+
+    // A draft of HTTP/3 (h3-29) is HTTP/3; HTTP/1.0 counts as HTTP/1.
+    var name = String(navigation.nextHopProtocol || '');
+    var protocol = /^h3/.test(name) ? 'h3' : /^h2/.test(name) ? 'h2' : /^http\/1\./.test(name) ? 'h1' : null;
+
+    if (protocol) {
+        parts.nproto = protocol;
+    }
+
+    return parts;
+}
+
 function rgSpeedFields(state) {
     var since = function (time) {
         return Math.max(0, Math.round(time - state.start));
@@ -629,6 +671,15 @@ function rgSpeedFields(state) {
 
     if (navigation && navigation.responseStart > 0) {
         fields.ttfb = since(navigation.responseStart);
+
+        // A page the browser loaded ahead and showed later waited for none of it, and one it took from its own cache
+        // went nowhere: neither has parts to tell.
+        var ahead = navigation.activationStart > 0;
+        var cached = navigation.transferSize === 0 && navigation.decodedBodySize > 0;
+
+        if (!ahead && !cached) {
+            Object.assign(fields, rgSpeedFirstByte(navigation));
+        }
     }
 
     if (paint && paint.startTime < rgSpeedHidden) {
