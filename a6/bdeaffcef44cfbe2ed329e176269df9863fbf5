@@ -1,0 +1,56 @@
+app/Livewire/Notifications/NoticeChoices.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 15,30
+tests/Browser/NotificationBellBrowserTest.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 77,85
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 69,71
+resources/views/livewire/push/notification-settings-page.blade.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 2-3,11-16,21-25,28,49
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 134
+resources/views/livewire/notifications/notice-choices.blade.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 4
+resources/views/profile/edit.blade.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 66-70
+tests/Feature/Views/PageScriptsTest.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 52,64
+  s_4b9dc6ab6b25d3::t_f754d6df62c157 13
+app/Livewire/Push/NotificationSettingsPage.php
+  s_4b9dc6ab6b25d3::t_d7398c6c7215ea 34,46
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 32-33,47-48
+docs/follows/phase-52-follow-authors-review.md
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 67
+resources/views/layouts/partials/app-sidebar-content.blade.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 78-79
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 204-205,207-210,261,282,290-291
+docs/architecture/notifications.md
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 87-89,113
+tests/Browser/PointerCursorBrowserTest.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 46,49
+tests/Feature/Notifications/NoticeChoicesTest.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 21,84,101-102,104-111
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 228-233
+  s_4b9dc6ab6b25d3::t_d7398c6c7215ea 234-236
+docs/follows/follow-authors.md
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 87
+tests/Browser/FocusFrameBrowserTest.php
+  s_4b9dc6ab6b25d3::t_d5def1cc397cea 18
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a6bdeaffcef44cfbe2ed329e176269df9863fbf5",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

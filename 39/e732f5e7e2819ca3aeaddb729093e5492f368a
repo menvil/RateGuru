@@ -1,0 +1,34 @@
+docs/architecture/studio-plans.md
+  s_4b9dc6ab6b25d3::t_6805bbac1e5d85 3065
+  s_4b9dc6ab6b25d3::t_fafaaace5adefd 3060,3062-3064,3083
+app/Livewire/Admin/StudioPlanTextSuggestionsCard.php
+  s_4b9dc6ab6b25d3::t_bd4944f25f9024 27,69,154-157,211,365-368,433-434,509,559,572,578,580,582-584,587,589,591-592,647
+  s_7f3b20ddfe5511::t_9808900b6ef21d 480-481
+  s_7f3b20ddfe5511::t_45bf86423ad84b 595
+  s_4b9dc6ab6b25d3::t_6805bbac1e5d85 145-152,369-370,429-432,477-479,495-496,581,585-586,588,590,593-594,596,654,840-841,843
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_6d2792b1fb7cf0 15951-15952,15954
+tests/Feature/Filament/StudioPostLanguageRewriteTest.php
+  s_4b9dc6ab6b25d3::t_6d2792b1fb7cf0 1008-1011,1013-1035,1037-1042,1044-1049,1052,1054-1057,1061-1062,1064-1070,1099-1100,1102-1112,1123-1129,1132
+  s_4b9dc6ab6b25d3::t_6805bbac1e5d85 94,99-100,102,218,287,481,499,507,799,1000,1053,1058-1060,1063,1071-1098,1101,1113-1122,1130-1131
+  s_4b9dc6ab6b25d3::t_fafaaace5adefd 38,86,101,103-104,186,274,782,987
+  s_4b9dc6ab6b25d3::t_4e04c4e623ddea 1007,1012,1036,1043,1050-1051
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_4b9dc6ab6b25d3::t_bd4944f25f9024 813
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "39e732f5e7e2819ca3aeaddb729093e5492f368a",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": null
+    }
+  }
+}

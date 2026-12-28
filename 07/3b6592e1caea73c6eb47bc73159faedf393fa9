@@ -1,0 +1,15 @@
+tests/Feature/Profile/AccountWithoutPasswordTest.php
+  ai_agent 78-80,87
+app/Http/Controllers/Auth/PasswordSetLinkController.php
+  ai_agent 18-19
+docs/dev/social-login.md
+  ai_agent 147-148
+tests/Feature/Auth/PasswordResetTest.php
+  ai_agent 81-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "073b6592e1caea73c6eb47bc73159faedf393fa9",
+  "prompts": {}
+}

@@ -1,0 +1,39 @@
+app/Services/Notifications/LifecycleSafeDatabaseNotifier.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 68-69,73
+tests/Feature/LiveUpdates/BellToldOfNoticesTest.php
+  s_4b9dc6ab6b25d3::t_98480c2371ac1e 74
+app/Livewire/Notifications/NotificationBell.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 90
+tests/Feature/LiveUpdates/LiveConnectionTest.php
+  s_4b9dc6ab6b25d3::t_98480c2371ac1e 106
+tests/Feature/Notifications/CommentsAndRepliesToldTest.php
+  s_4b9dc6ab6b25d3::t_98480c2371ac1e 5,19,21,82-84,86-108,111-139
+app/Queries/Notifications/BellNoticesQuery.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 18,41-43,76-79,81,83-84,86-94
+app/Http/Controllers/LiveUpdates/UnreadNoticesController.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 26
+app/Actions/Comments/AddCommentAction.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 159-160,165,172
+app/Actions/Notifications/TellUnreadNoticesAction.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 40
+app/Actions/Notifications/ReadNoticesAction.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 9,30-33,35-44,46-47
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_4b98b7b08f8dac 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6631af144a9ac78d744b1fa583ec370731ffcb5d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

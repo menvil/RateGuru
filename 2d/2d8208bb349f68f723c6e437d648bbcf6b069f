@@ -1,0 +1,87 @@
+resources/views/profile/partials/update-password-form.blade.php
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 28
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 16,27
+resources/views/auth/confirm-password.blade.php
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 72
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 13,44,63
+resources/views/components/auth/login-form.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 32
+app/Support/Auth/AuthSurfaceContext.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 58-62,65,210-212,214,216-221,223,226
+tests/Feature/Auth/ConfirmItIsYouTest.php
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 143-150
+tests/Browser/SubmitOnceBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 1-62
+app/Http/Controllers/Auth/PasswordResetLinkController.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 34,36-40
+resources/views/components/auth/reset-link-sent.blade.php
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 69
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 6-9,21,38,55
+resources/views/auth/reset-password.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 2
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 24
+app/Support/Auth/AuthModalState.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 28-29,39,47
+tests/Feature/Auth/AuthModalPasswordResetTest.php
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 6-7,51-53,56,61-66,69-95,101-111,114-117,138,142
+  s_4b9dc6ab6b25d3::t_a94e539165ce68 45-48,68,112-113
+resources/views/components/auth/modal.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 92
+resources/js/submit-once.js
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 1-31
+app/Actions/Auth/SendPasswordResetLinkAction.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 7,11-23,25-27,31,34-59
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 28-29
+resources/views/livewire/games/steps/signup.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 98
+resources/css/app.css
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 2156-2163
+docs/dev/auth-modal.md
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 123-139
+resources/js/auth-modal.js
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 36,42-46
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 160,163,212-234
+resources/views/components/auth/forgot-password-form.blade.php
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 5-6,26,52
+resources/views/profile/partials/update-profile-information-form.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 12
+resources/views/auth/verify-email.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 25
+resources/views/components/account-confirmation-notice.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 13
+resources/views/components/auth/panel.blade.php
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 34,48
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 114
+app/Http/Controllers/Auth/PasswordSetLinkController.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 29,36-37,40
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 38-39
+resources/views/auth/forgot-password.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 8
+resources/views/components/auth/link-wait.blade.php
+  s_4b9dc6ab6b25d3::t_2abde33cec72cf 1-16
+tests/Feature/Profile/AccountWithoutPasswordTest.php
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 48,53,55,57-61
+resources/views/components/auth/register-form.blade.php
+  s_4b9dc6ab6b25d3::t_b7169fde4f7154 25
+tests/Feature/Auth/SubmitOnceFormsTest.php
+  s_4b9dc6ab6b25d3::t_a46d53d651c479 1-35,43
+  s_4b9dc6ab6b25d3::t_a94e539165ce68 36-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2d2d8208bb349f68f723c6e437d648bbcf6b069f",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

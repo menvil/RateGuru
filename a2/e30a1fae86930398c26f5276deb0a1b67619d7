@@ -1,0 +1,41 @@
+resources/views/components/comments/comment-item.blade.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 153-154
+resources/js/comment-threads.js
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 14-19,21-47,97-123,142-143
+  s_4b9dc6ab6b25d3::t_9db628c553209b 20
+resources/views/livewire/comments/comments-section.blade.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 112
+resources/views/livewire/feed/feed-page.blade.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 59
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_f65c78f2d5a4ae 2069-2075
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 52
+resources/views/livewire/feed/post-drawer.blade.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 106,127-129
+resources/views/livewire/comments/comment-form.blade.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 16-17
+tests/Browser/CommentsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_9db628c553209b 80-139
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 76
+tests/Browser/ConversationJourneyBrowserTest.php
+  s_4b9dc6ab6b25d3::t_c150b4106c92fd 51
+tests/Feature/Livewire/CommentTombstonePresentationTest.php
+  s_4b9dc6ab6b25d3::t_9db628c553209b 56,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a2e30a1fae86930398c26f5276deb0a1b67619d7",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

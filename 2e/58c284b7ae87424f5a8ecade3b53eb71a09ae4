@@ -1,0 +1,34 @@
+resources/js/email-first.js
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 61
+tests/Browser/CommentsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 109-110,118-119,123-125,127,142-154
+tests/Feature/Auth/SubmitOnceFormsTest.php
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 43
+resources/js/comment-threads.js
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 1-2,48-55
+resources/views/profile/partials/update-password-form.blade.php
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 44
+resources/views/livewire/votes/waiting-votes-bar.blade.php
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 101
+tests/Browser/SubmitOnceBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 57
+  ai_agent 56
+tests/Feature/Actions/AuthBoundaryActionsTest.php
+  s_4b9dc6ab6b25d3::t_a6fa9e75626717 75-79
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2e58c284b7ae87424f5a8ecade3b53eb71a09ae4",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

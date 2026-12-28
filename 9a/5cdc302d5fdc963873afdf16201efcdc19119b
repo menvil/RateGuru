@@ -1,0 +1,35 @@
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 41-43,204,211,217-225,228-234,236-241,243-258
+  s_4b9dc6ab6b25d3::t_a4fe67b76bb6c1 300-306
+  s_4b9dc6ab6b25d3::t_3a4da8f117c199 242,259
+tests/Browser/SubmitOnceBrowserTest.php
+  s_4b9dc6ab6b25d3::t_a4fe67b76bb6c1 62
+resources/js/auth-modal.js
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 32,54-58,69-72,87-88,98-100,104-108
+resources/views/components/auth/modal.blade.php
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 43
+resources/views/livewire/games/steps/signup.blade.php
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 267
+resources/js/password-link.js
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 5,9-10,16-20,35-43,94-96,98
+docs/dev/auth-modal.md
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 138-143
+resources/js/submit-once.js
+  s_4b9dc6ab6b25d3::t_2c55df3b6f2dc4 40-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9a5cdc302d5fdc963873afdf16201efcdc19119b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

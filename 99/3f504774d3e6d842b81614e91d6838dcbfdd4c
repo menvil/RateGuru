@@ -1,0 +1,9 @@
+tests/Feature/Localization/NotificationMessageLocaleTest.php
+  s_621fa5f7d7c714::t_f5941b6cf6720f 98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "993f504774d3e6d842b81614e91d6838dcbfdd4c",
+  "prompts": {}
+}
