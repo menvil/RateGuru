@@ -211,7 +211,7 @@ it('signs a guest up before the result, the email opening in place under Continu
     $user = User::query()->where('email', 'before.result@example.test')->sole();
 
     expect(GameAttempt::query()->sole()->user_id)->toBe($user->id)
-        ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+        ->and(pageWiderThanScreen($page))->toBe('');
     $page->assertSeeIn('[data-testid="game-byline"]', '@'.$user->username);
     $page->assertNoJavaScriptErrors();
 });

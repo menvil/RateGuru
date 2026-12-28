@@ -9110,6 +9110,48 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
 }
 
 /**
+ * Nothing when the page is no wider than the screen; otherwise how much wider,
+ * the elements that reach furthest past its right edge (by test id, or tag and
+ * first classes), and a screenshot under tests/Browser/Screenshots, which CI
+ * uploads when the job fails — so a page too wide on another machine names
+ * what pushed it, not only that something did.
+ */
+function pageWiderThanScreen(mixed $page): string
+{
+    $wider = (string) $page->script(<<<'JS'
+        (() => {
+            const screen = window.innerWidth;
+            const page = document.documentElement.scrollWidth;
+            if (page <= screen) return '';
+            const past = [];
+            for (const element of document.querySelectorAll('body *')) {
+                const box = element.getBoundingClientRect();
+                if (box.width === 0 || box.right <= screen + 0.5) continue;
+                const id = element.getAttribute('data-testid');
+                const classes = typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 3) : [];
+                past.push([Math.round(box.right), id ? `[data-testid=${id}]` : [element.tagName.toLowerCase(), ...classes].join('.')]);
+            }
+            past.sort((a, b) => b[0] - a[0]);
+            return `${page}px wide on a ${screen}px screen: ` + past.slice(0, 8).map(([right, name]) => `${name} to ${right}px`).join('; ');
+        })()
+        JS);
+
+    if ($wider === '') {
+        return '';
+    }
+
+    try {
+        $name = 'wide-'.Str::slug(Str::limit((string) test()->name(), 80, '')).'-'.substr(md5((string) microtime(true)), 0, 6);
+        $page->screenshot(true, $name);
+        $wider .= "; screenshot tests/Browser/Screenshots/{$name}.png";
+    } catch (Throwable) {
+        // The widths above already say what is too wide.
+    }
+
+    return $wider;
+}
+
+/**
  * What a page that never reached its state can still tell about itself, for
  * waitForScript()'s failure: which of the site's scripts and stylesheets never
  * loaded (watchBrowserJavaScriptErrors() keeps them on the page), and a
