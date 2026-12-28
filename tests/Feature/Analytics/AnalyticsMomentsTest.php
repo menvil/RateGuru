@@ -602,6 +602,11 @@ it('goes with its visit, and past the visits’ days without one', function () {
     expect(momentsWritten())->toBe(['17 10:10 signed_up', '17 10:10 confirmed', '18 10:00 arrived'])
         // A day read again doesn't bring them back, though the account is there.
         ->and(writeMoments())->toBe(0);
+
+    // Nor does it leave those of a day past its time since.
+    config(['traffic.retention_days.visits' => 0]);
+    writeMoments();
+    expect(momentsWritten())->toBe(['18 10:00 arrived']);
 });
 
 it('keeps what a visit did with a post no longer than the post itself is kept', function () {

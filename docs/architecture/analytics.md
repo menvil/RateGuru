@@ -613,16 +613,16 @@ visitors before it can be named a campaign's best.
 
 #### The moments of each step
 
-The rows and the cells say whether a person took a step on a day, never in
-what order or how long after another. `analytics_moments` keeps that: one
-narrow row for each step a person took (`AnalyticsStep`) — who, which step, on
-what post, which kind of it (what opened the sign-in dialog), the second it
-happened, the day it counts on, the visit it is counted with and the session
-it was done in. The same step of one person on the same post in the same
-second is one row. It is worked out from what was recorded, wherever that is
-kept, and is written again when written wrong or lost — but for the session of
-a paid click's steps once the posts that showed it going on are past their
-days (below). No tab reads it yet.
+The rows and the cells say whether a person took a step on a day, never in what
+order or how long after another. `analytics_moments` keeps that: one narrow row
+for each step a person took (`AnalyticsStep`) — who, which step, on what post,
+which kind of it (what opened the sign-in dialog), the second it happened, the
+day it counts on, the visit it is counted with and the session it was done in.
+The same step on the same post, in the same second and on the same visit, is
+one row. It is worked out from what was recorded, wherever that is kept, and is
+written again when written wrong or lost — but for the session of a paid
+click's steps once the posts that showed it going on are past their days
+(below). No tab reads it yet.
 
 - **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
   unless a crawler made it — as a visitor is counted everywhere —; each

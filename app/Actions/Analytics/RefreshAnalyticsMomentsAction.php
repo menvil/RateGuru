@@ -121,13 +121,10 @@ final class RefreshAnalyticsMomentsAction
 
     public function ofMembers(string $day): int
     {
-        // Past the days they are kept (traffic:purge-expired), though the account that did them stays.
-        if ($day < CarbonImmutable::now('UTC')->subDays((int) config('traffic.retention_days.visits'))->toDateString()) {
-            return 0;
-        }
-
         $changed = 0;
-        $members = $this->moments->members($day);
+        // Past the days they are kept (traffic:purge-expired) nothing is written, though the account that did it stays, and whatever is left goes.
+        $kept = $day >= CarbonImmutable::now('UTC')->subDays((int) config('traffic.retention_days.visits'))->toDateString();
+        $members = $kept ? $this->moments->members($day) : [];
         $gone = array_fill_keys($this->moments->membersWritten($day), true);
 
         foreach (array_chunk($members, self::MEMBERS, true) as $block) {
