@@ -55,7 +55,7 @@ it('tells a read of a header or of REMOTE_ADDR by hand, and lets a comment name 
         ->and(visitorAddressReads('<?php $ip = request()->server(\'HTTP_X_FORWARDED_FOR\');'))->toBe(['HTTP_X_FORWARDED_FOR'])
         ->and(visitorAddressReads("<?php \$ip = \$request->headers->get('x-real-ip');"))->toBe(['x-real-ip'])
         ->and(visitorAddressReads("<?php \$by = \$request->header('Forwarded');"))->toBe(['Forwarded'])
-        ->and(visitorAddressReads("<?php \$by = \$request->headers->get(\"forwarded\");"))->toBe(['forwarded'])
+        ->and(visitorAddressReads('<?php $by = $request->headers->get("forwarded");'))->toBe(['forwarded'])
         ->and(visitorAddressReads("<?php \$by = request()->server('HTTP_FORWARDED');"))->toBe(['HTTP_FORWARDED'])
         ->and(visitorAddressReads("<?php \$by = \$_SERVER['HTTP_FORWARDED'] ?? null;"))->toBe(['HTTP_FORWARDED'])
         // A word in a string that only begins the same is not the header.
