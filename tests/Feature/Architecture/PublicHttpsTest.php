@@ -58,8 +58,11 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->toContain("    location ^~ /storage/media/ {\n        add_header Cache-Control \"public, max-age=604800\";\n")
         ->toContain("        location ~ /\\. {\n            deny all;\n        }\n\n")
         ->toContain("        location ~ \\.avif\$ {\n            types { }\n            default_type image/avif;\n            try_files \$uri =404;\n        }\n\n        try_files \$uri =404;\n    }\n")
-        ->toContain("    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {\n        client_max_body_size 128m;\n")
+        // The upload endpoint takes a 95 MB video and its envelope: under the 100 MB Cloudflare's proxy lets one request carry.
+        ->toContain("    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {\n        client_max_body_size 96m;\n")
         ->toContain("        fastcgi_param SCRIPT_FILENAME \$realpath_root/index.php;\n")
+        // The render's own word, which --refresh reads to prove the change was taken.
+        ->toContain("    location = /.well-known/rateguru-render {\n        add_header Cache-Control \"no-store\" always;\n        default_type text/plain;\n        return 200 \"proxy-upload-limit\\n\";\n    }\n")
         ->not->toContain($target['staging-main']['application_root'])
         ->not->toContain($target['staging-main']['php_fpm']['socket'])
         ->not->toContain('default_server')
@@ -858,7 +861,7 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
     // must recognise to replace — and is not the current render.
     preg_match('/^EARLIER_PUBLIC_ACTIVE_RENDERS=\(([^)]*)\)$/m', File::get(infraScript('prepare-public-https')), $list);
     $names = preg_split('/\s+/', trim($list[1]));
-    expect($names)->toContain('no-media-locations')->toContain('no-avif-type')->toContain('no-live-updates');
+    expect($names)->toContain('no-media-locations')->toContain('no-avif-type')->toContain('no-live-updates')->toContain('no-proxy-upload-limit');
     foreach ($names as $name) {
         expect(publicHttpsRender('public-active', $name))
             ->toBe(File::get(base_path("tests/Fixtures/public-https/public-active-{$name}.conf")), "the earlier render {$name}")
@@ -870,7 +873,7 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
 
     // The render GO LIVE first wrote had no compression, and no build file, media or upload location.
     $current = publicHttpsRender('public-active');
-    expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 128m;')->toContain('    gzip on;')->toContain('    location /build/assets/ {');
+    expect($current)->toContain('    location ^~ /storage/media/ {')->toContain('        client_max_body_size 96m;')->toContain('    gzip on;')->toContain('    location /build/assets/ {');
     expect(publicHttpsRender('public-active', 'no-media-locations'))
         ->not->toContain('/storage/media/')
         ->not->toContain('upload-file')
@@ -878,12 +881,28 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
         ->not->toContain('/build/assets/')
         ->toContain("    client_max_body_size 64m;\n");
 
-    // The render before live updates differs from the current one by their count and their location alone.
-    preg_match('/^# Every live-updates connection .*?\n\n/ms', $current, $zone);
-    preg_match('/^    # Live updates: .*?^    location \^~ \/live\/app\/ \{\n.*?^    \}\n\n/ms', $current, $live);
+    // The render before an upload had to fit Cloudflare's proxy differs from the current one by the upload
+    // location's comment and limit, and the render's own word, alone.
+    preg_match('/^    # Livewire\'s file upload endpoint .*?^        client_max_body_size 96m;\n/ms', $current, $upload);
+    preg_match('/^    # Which render this is: .*?^    location = \/\.well-known\/rateguru-render \{\n.*?^    \}\n\n/ms', $current, $word);
+    expect([$upload[0] ?? null, $word[0] ?? null])->not->toContain(null);
+    $proxied = publicHttpsRender('public-active', 'no-proxy-upload-limit');
+    expect($proxied)->toBe(str_replace([$upload[0], $word[0]], [implode("\n", [
+        "    # Livewire's file upload endpoint alone takes a 100 MB video plus its",
+        "    # multipart envelope; every other request keeps the server's limit. It is",
+        '    # handed to the front controller here, since the limit that counts is the',
+        '    # one of the location that finally reads the body.',
+        '    location ~ ^/livewire(-[0-9a-f]+)?/upload-file$ {',
+        '        client_max_body_size 128m;',
+        '',
+    ]), ''], $current));
+
+    // The render before live updates differs from that one by their count and their location alone.
+    preg_match('/^# Every live-updates connection .*?\n\n/ms', $proxied, $zone);
+    preg_match('/^    # Live updates: .*?^    location \^~ \/live\/app\/ \{\n.*?^    \}\n\n/ms', $proxied, $live);
     expect([$zone[0] ?? null, $live[0] ?? null])->not->toContain(null);
     $before = publicHttpsRender('public-active', 'no-live-updates');
-    expect($before)->toBe(str_replace([$zone[0], $live[0]], '', $current));
+    expect($before)->toBe(str_replace([$zone[0], $live[0]], '', $proxied));
 
     // The render before AVIF pictures were typed differs from that one by their location and its comment alone.
     preg_match('/^        # AVIF copies of pictures\..*?^        location ~ \\\\\.avif\$ \{\n.*?^        \}\n\n/ms', $before, $avif);
@@ -909,9 +928,9 @@ it('refreshes a live site from an earlier render to the current one with one val
     expect($output)
         ->toContain("WARN     file:/etc/nginx/sites-available/rateguru-tits-guru-public the earlier public-active render {$earlier}")
         ->toContain('PASS     application:health')
-        ->toContain('/live/app/which-render is not HTTP 426, as an earlier render serves it — the change, and any return from it, can be proved')
+        ->toContain("/.well-known/rateguru-render is not the current render's word, as an earlier render serves it — the change, and any return from it, can be proved")
         ->toContain('PASS     https:tits.guru@127.0.0.1                    a verified certificate, and / is HTTP 200 from the application')
-        ->toContain('PASS     https:tits.guru@127.0.0.1:render             /live/app/which-render is HTTP 426 — the current render is served')
+        ->toContain("PASS     https:tits.guru@127.0.0.1:render             /.well-known/rateguru-render is HTTP 200 with the current render's word (proxy-upload-limit) — the current render is served")
         ->toContain('REFRESH: PASS');
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
 
@@ -925,7 +944,7 @@ it('refreshes a live site from an earlier render to the current one with one val
 
     [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
     expect($exit)->toBe(0, $output);
-})->with(['no-media-locations', 'no-avif-type', 'no-live-updates']);
+})->with(['no-media-locations', 'no-avif-type', 'no-live-updates', 'no-proxy-upload-limit']);
 
 it('tells a live site whose Nginx still serves the earlier render, and reloads it', function () {
     // The current render written and Nginx never told, as a refresh killed before its reload leaves it.
@@ -942,7 +961,7 @@ it('tells a live site whose Nginx still serves the earlier render, and reloads i
     expect($exit)->toBe(1, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true]);
 
-    file_put_contents($this->host['state'].'/live-public', publicHttpsRender('public-active', 'no-live-updates'));
+    file_put_contents($this->host['state'].'/live-public', publicHttpsRender('public-active', 'no-proxy-upload-limit'));
     publicHttpResetLogs($this->host);
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(0, $output);
@@ -956,7 +975,7 @@ it('tells a live site whose Nginx still serves the earlier render, and reloads i
 it('takes no refresh for done where nothing says which render Nginx serves', function () {
     $env = publicHttpsLiveWithEarlierRender($this->host);
     expect(publicHttpsRun($this->host, 'refresh', $env)[0])->toBe(0);
-    publicHttpToggle($this->host, 'live-address-silent');
+    publicHttpToggle($this->host, 'render-proof-silent');
 
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->not->toBe(0)->and($output)->not->toContain('no-op')->toContain('Nginx does not serve the current render');
@@ -970,21 +989,21 @@ it('puts a live site\'s earlier render back when its refresh fails', function (s
     expect($exit)->toBe(1, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true, 'changed' => false]);
     expect($output)->toContain($reported)->toContain('RESTORED: the public site is public-active again');
-    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-live-updates'));
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-proxy-upload-limit'));
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe($mutations);
 })->with([
-    'nginx -t refuses the current render' => ['nginx-t-fail-with-live-updates', 'nginx -t fails with public-active in place', ''],
+    'nginx -t refuses the current render' => ['nginx-t-fail-with-current-render', 'nginx -t fails with public-active in place', ''],
     'the reload fails' => ['reload-fail-once', 'systemctl reload nginx failed', "systemctl reload nginx\nsystemctl reload nginx\n"],
     'the reload never takes effect' => ['reload-ignored', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
-    'the current render does not answer as it says' => ['live-address-refused', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
+    'the current render does not answer as it says' => ['render-proof-refused', 'Nginx does not serve the current render', "systemctl reload nginx\nsystemctl reload nginx\n"],
 ]);
 
 it('says CRITICAL, and exits 2, when a failed refresh cannot prove the earlier render is served again', function () {
     // The application stops answering under the current render, and the reload
     // that would put the earlier one back is not taken. Both answer as
-    // public-active: only the live updates' address tells them apart.
+    // public-active: only the render's own word tells them apart.
     $env = publicHttpsLiveWithEarlierRender($this->host);
-    publicHttpToggle($this->host, 'app-down-with-live-updates');
+    publicHttpToggle($this->host, 'app-down-with-current-render');
     publicHttpToggle($this->host, 'reload-ignored-after-one');
 
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
@@ -992,20 +1011,20 @@ it('says CRITICAL, and exits 2, when a failed refresh cannot prove the earlier r
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'critical', 'state' => 'unknown']);
     expect($output)
         ->toContain('/ answered HTTP 502 — not the application')
-        ->toContain('restore: /live/app/which-render does not answer as before this run — Nginx may still serve the render this run wrote')
+        ->toContain('restore: /.well-known/rateguru-render does not answer as before this run — Nginx may still serve the render this run wrote')
         ->toContain('CRITICAL: the refresh of the public site failed AND the return to public-active could not be proved')
         ->not->toContain('RESTORED');
 });
 
 it('puts the earlier render back when the application stops answering under the current one', function () {
     $env = publicHttpsLiveWithEarlierRender($this->host);
-    publicHttpToggle($this->host, 'app-down-with-live-updates');
+    publicHttpToggle($this->host, 'app-down-with-current-render');
 
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(1, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true]);
     expect($output)->toContain('/ answered HTTP 502 — not the application')->toContain('RESTORED: the public site is public-active again');
-    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-live-updates'));
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-proxy-upload-limit'));
 });
 
 it('holds a failed refresh\'s return to the answers its proof judged, not to a later look', function () {
@@ -1013,7 +1032,7 @@ it('holds a failed refresh\'s return to the answers its proof judged, not to a l
     // later look would find no answer before and none after, and call any
     // return proved.
     $env = publicHttpsLiveWithEarlierRender($this->host);
-    publicHttpToggle($this->host, 'live-address-silent-after-one');
+    publicHttpToggle($this->host, 'render-proof-silent-after-one');
 
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(2, $output);
@@ -1021,7 +1040,7 @@ it('holds a failed refresh\'s return to the answers its proof judged, not to a l
     expect($output)
         ->toContain('the change, and any return from it, can be proved')
         ->toContain('Nginx does not serve the current render')
-        ->toContain('restore: /live/app/which-render does not answer as before this run')
+        ->toContain('restore: /.well-known/rateguru-render does not answer as before this run')
         ->not->toContain('RESTORED');
 });
 
@@ -1031,8 +1050,8 @@ it('closes a live site that holds an earlier render, and keeps GO LIVE from open
     // Already open: GO LIVE is not the way to change its render.
     [$exit, $output] = publicHttpsRun($this->host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(1, $output);
-    expect($output)->toContain('public-active with the earlier render no-live-updates — the site is already open; --refresh takes it to the current render');
-    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-live-updates'));
+    expect($output)->toContain('public-active with the earlier render no-proxy-upload-limit — the site is already open; --refresh takes it to the current render');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-proxy-upload-limit'));
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
 
     // Closing it never waits on its render.
@@ -1077,12 +1096,12 @@ it('refreshes only a live site it knows, of an active, deployed and healthy targ
         file_put_contents($host['state'].'/live-public', publicHttpsRender('public-active'));
 
         return $env;
-    }, '/live/app/which-render is HTTP 426 already — Nginx serves the current render while the file holds an earlier one'],
+    }, "/.well-known/rateguru-render is the current render's word already — Nginx serves the current render while the file holds an earlier one"],
     'an address that does not answer' => [function (array $host, array $env): array {
-        publicHttpToggle($host, 'live-address-silent');
+        publicHttpToggle($host, 'render-proof-silent');
 
         return $env;
-    }, '/live/app/which-render is not answered — neither the change nor a return from it could be proved'],
+    }, '/.well-known/rateguru-render is not answered — neither the change nor a return from it could be proved'],
 ]);
 
 it('keeps --confirm-public for --activate alone, and runs as root only', function () {

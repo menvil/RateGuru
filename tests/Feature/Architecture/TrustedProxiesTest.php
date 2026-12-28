@@ -1,0 +1,412 @@
+<?php
+
+use Illuminate\Support\Facades\File;
+use Symfony\Component\Process\Process;
+
+/*
+ * The visitor's own address behind a proxy: install-trusted-proxies, which
+ * writes the proxy's addresses into Nginx's http block for every site and
+ * installs their daily refresh, and refresh-trusted-proxies, which takes a new
+ * list only once it is whole and valid and nginx -t accepts it
+ * (infrastructure/runbooks/public-site.md, "The visitor's address behind a
+ * proxy").
+ */
+
+const TRUSTED_PROXIES_FILE = '/etc/nginx/conf.d/rateguru-trusted-proxies.conf';
+const TRUSTED_PROXIES_STATE = '/var/lib/rateguru-trusted-proxies/state.json';
+const TRUSTED_PROXIES_SETTINGS = '/var/lib/rateguru-trusted-proxies/settings.json';
+const TRUSTED_PROXIES_REFRESHER = '/usr/local/sbin/rateguru-refresh-trusted-proxies';
+const TRUSTED_PROXIES_TIMER = '/etc/systemd/system/rateguru-trusted-proxies.timer';
+const TRUSTED_PROXIES_SERVICE = '/etc/systemd/system/rateguru-trusted-proxies.service';
+
+/** A simulated host: Nginx's conf.d, systemd's unit directory, the operations lock directory, and stubs. */
+function trustedProxiesHost(): array
+{
+    $root = makeScratchDir('trusted-proxies', [
+        '', '/fs/etc/nginx/conf.d', '/fs/etc/systemd/system', '/fs/usr/local/sbin', '/fs/var/lib',
+        '/fs/home/www/rateguru/run', '/bin', '/state', '/state/sources', '/log',
+    ]);
+    touch($root.'/state/nginx-active');
+
+    $stubs = [
+        'nginx' => <<<'SH'
+            #!/bin/bash
+            echo "nginx $*" >> "$LOG/nginx.log"
+            [[ "$1" == -t ]] || exit 64
+            # The list refused while it is there, as a real nginx refuses a directive it cannot take.
+            [[ -f "$STATE/nginx-t-fail" && -f "$FS/etc/nginx/conf.d/rateguru-trusted-proxies.conf" ]] && { echo "nginx: [emerg] invalid parameter in /etc/nginx/conf.d/rateguru-trusted-proxies.conf:12" >&2; exit 1; }
+            echo "nginx: configuration file /etc/nginx/nginx.conf test is successful" >&2
+            SH,
+        'systemctl' => <<<'SH'
+            #!/bin/bash
+            echo "systemctl $*" >> "$LOG/systemctl.log"
+            unit="${*: -1}"
+            case "$1" in
+                is-active) [[ -f "$STATE/${unit}-active" ]] ;;
+                is-enabled) [[ -f "$STATE/${unit}-enabled" ]] ;;
+                enable) touch "$STATE/${unit}-enabled"; [[ "$*" == *--now* ]] && touch "$STATE/${unit}-active"; true ;;
+                disable) rm -f "$STATE/${unit}-enabled"; [[ "$*" == *--now* ]] && rm -f "$STATE/${unit}-active"; true ;;
+                daemon-reload) true ;;
+                reload) [[ -f "$STATE/reload-fail" ]] && exit 1; echo "reload $unit" >> "$LOG/reloads.log" ;;
+                *) exit 64 ;;
+            esac
+            SH,
+        // The proxy's published lists, from the files a test lays out by their URL's last part.
+        'curl' => <<<'SH'
+            #!/bin/bash
+            echo "curl $*" >> "$LOG/curl.log"
+            url="${*: -1}"
+            name="${url##*/}"
+            [[ -f "$STATE/sources/${name}.fail" ]] && { echo "curl: (22) The requested URL returned error: 503" >&2; exit 22; }
+            [[ -f "$STATE/sources/${name}" ]] || { echo "curl: (6) Could not resolve host" >&2; exit 6; }
+            cat "$STATE/sources/${name}"
+            SH,
+    ];
+
+    foreach ($stubs as $name => $body) {
+        file_put_contents($root.'/bin/'.$name, preg_replace('/^ {4}/m', '', $body)."\n");
+        chmod($root.'/bin/'.$name, 0o755);
+    }
+
+    return ['root' => $root, 'fs' => $root.'/fs', 'state' => $root.'/state', 'log' => $root.'/log', 'bin' => $root.'/bin'];
+}
+
+/** The committed config's ranges, by family. */
+function trustedProxiesSeed(): array
+{
+    return json_decode(File::get(base_path('infrastructure/config/trusted-proxies.json')), true)['ranges'];
+}
+
+/** The published lists as the stub serves them: RANGES split by family into ips-v4 and ips-v6. */
+function trustedProxiesPublish(array $host, array $ranges): void
+{
+    $v4 = array_values(array_filter($ranges, fn (string $range): bool => ! str_contains($range, ':')));
+    $v6 = array_values(array_filter($ranges, fn (string $range): bool => str_contains($range, ':')));
+    file_put_contents($host['state'].'/sources/ips-v4', implode("\n", $v4)."\n");
+    file_put_contents($host['state'].'/sources/ips-v6', implode("\n", $v6));
+}
+
+function trustedProxiesEnv(array $host, array $extra = []): array
+{
+    return [
+        'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
+        'RATEGURU_TRUSTEDPROXIES_EUID' => '0',
+        'RATEGURU_TRUSTEDPROXIES_FS_ROOT' => $host['fs'],
+        'RATEGURU_TRUSTEDPROXIES_NGINX_BIN' => $host['bin'].'/nginx',
+        'RATEGURU_TRUSTEDPROXIES_SYSTEMCTL_BIN' => $host['bin'].'/systemctl',
+        'RATEGURU_TRUSTEDPROXIES_CURL_BIN' => $host['bin'].'/curl',
+        'RATEGURU_TRUSTEDPROXIES_FILE_OWNER' => posix_getpwuid(posix_geteuid())['name'],
+        'RATEGURU_TRUSTEDPROXIES_FILE_GROUP' => posix_getgrgid(posix_getegid())['name'],
+        'RATEGURU_HOST_LOCK_ROOT' => $host['fs'].'/home/www/rateguru/run',
+        'FS' => $host['fs'],
+        'STATE' => $host['state'],
+        'LOG' => $host['log'],
+        ...$extra,
+    ];
+}
+
+/** @return array{int, string} */
+function trustedProxiesInstall(array $host, string $mode, array $extra = []): array
+{
+    $process = new Process([base_path('infrastructure/scripts/install-trusted-proxies'), '--'.$mode], null, trustedProxiesEnv($host, $extra));
+    $process->run();
+
+    return [$process->getExitCode(), $process->getOutput().$process->getErrorOutput()];
+}
+
+/** @return array{int, string} the installed refresh, as the timer runs it */
+function trustedProxiesRefresh(array $host): array
+{
+    $process = new Process([$host['fs'].TRUSTED_PROXIES_REFRESHER], null, trustedProxiesEnv($host));
+    $process->run();
+
+    return [$process->getExitCode(), $process->getOutput().$process->getErrorOutput()];
+}
+
+function trustedProxiesLog(array $host, string $name): string
+{
+    return is_file($host['log'].'/'.$name) ? (string) file_get_contents($host['log'].'/'.$name) : '';
+}
+
+function trustedProxiesResetLogs(array $host): void
+{
+    foreach (glob($host['log'].'/*') ?: [] as $log) {
+        unlink($log);
+    }
+}
+
+/** @return list<string> the ranges the host's file holds, in its order */
+function trustedProxiesRanges(array $host): array
+{
+    preg_match_all('/^set_real_ip_from ([^;]+);$/m', (string) @file_get_contents($host['fs'].TRUSTED_PROXIES_FILE), $ranges);
+
+    return $ranges[1];
+}
+
+function trustedProxiesState(array $host): array
+{
+    return json_decode((string) file_get_contents($host['fs'].TRUSTED_PROXIES_STATE), true);
+}
+
+beforeEach(function () {
+    $this->host = trustedProxiesHost();
+});
+
+afterEach(function () {
+    removeScratchDir($this->host['root']);
+});
+
+it('installs the proxy\'s addresses for every site from the seed, their refresh and its timer, then changes nothing', function () {
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(0, $output);
+
+    $file = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
+    expect($file)
+        ->toStartWith("# RateGuru trusted proxies — written by install-trusted-proxies and kept current by\n")
+        ->toContain("# provider: cloudflare\n")
+        ->toContain("\nreal_ip_header CF-Connecting-IP;\n")
+        // Nothing that would hand a visitor's own header the power to name an address.
+        ->not->toContain('real_ip_recursive')
+        ->not->toContain('0.0.0.0/0');
+    expect(trustedProxiesRanges($this->host))->toBe(trustedProxiesSeed());
+    expect(substr(sprintf('%o', fileperms($this->host['fs'].TRUSTED_PROXIES_FILE)), -3))->toBe('644');
+
+    // The refresh is the bundle's own script; the timer runs it once a day, catching up a day the host was down.
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_REFRESHER))->toBe(File::get(base_path('infrastructure/scripts/refresh-trusted-proxies')))
+        ->and(substr(sprintf('%o', fileperms($this->host['fs'].TRUSTED_PROXIES_REFRESHER)), -3))->toBe('755');
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_TIMER))
+        ->toContain("OnCalendar=*-*-* 06:00:00\n")->toContain("RandomizedDelaySec=3h\n")->toContain("Persistent=true\n")->toContain("WantedBy=timers.target\n");
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SERVICE))
+        ->toContain("Type=oneshot\n")->toContain('ExecStart='.TRUSTED_PROXIES_REFRESHER."\n");
+    expect(json_decode(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SETTINGS), true))->toBe([
+        'provider' => 'cloudflare',
+        'header' => 'CF-Connecting-IP',
+        'sources' => ['https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6'],
+    ]);
+
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\n");
+    expect(trustedProxiesLog($this->host, 'systemctl.log'))
+        ->toContain("systemctl daemon-reload\n")
+        ->toContain("systemctl enable --now rateguru-trusted-proxies.timer\n");
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe("reload nginx\n");
+    expect($output)->toContain('SUMMARY  pass=7 fail=0 drift=0 warn=0');
+
+    // Run again: nothing written, nothing tested, nothing reloaded; Verify passes.
+    trustedProxiesResetLogs($this->host);
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and($output)->not->toContain('[apply] installing')->not->toContain('[apply] writing');
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe('')->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'verify');
+    expect($exit)->toBe(0, $output)->and($output)->toContain("PASS     file:/etc/nginx/conf.d/rateguru-trusted-proxies.conf cloudflare's 22 ranges, the visitor's address from CF-Connecting-IP");
+});
+
+it('keeps a list the refresh made current, and puts back only an owner or mode that is wrong', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    $refreshed = ['173.245.48.0/20', '2400:cb00::/32', '198.51.100.0/24'];
+    trustedProxiesPublish($this->host, $refreshed);
+    // A list that lost more than half at once is a refresh's to refuse; the installer's own check is only of form.
+    $process = new Process(['bash', '-c', 'source "$1"; render_trusted cloudflare CF-Connecting-IP <<<"$2" > "$3"', 'x',
+        base_path('infrastructure/scripts/refresh-trusted-proxies'), implode("\n", $refreshed), $this->host['fs'].TRUSTED_PROXIES_FILE], null, trustedProxiesEnv($this->host));
+    $process->mustRun();
+    chmod($this->host['fs'].TRUSTED_PROXIES_FILE, 0o600);
+    trustedProxiesResetLogs($this->host);
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('--apply keeps its ranges and puts that right');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(0, $output);
+    expect(trustedProxiesRanges($this->host))->toBe($refreshed)
+        ->and(substr(sprintf('%o', fileperms($this->host['fs'].TRUSTED_PROXIES_FILE)), -3))->toBe('644');
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+});
+
+it('writes another proxy\'s seed when the bundle names another provider, without a site\'s file changing', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    $config = $this->host['root'].'/bunny.json';
+    file_put_contents($config, json_encode([
+        'provider' => 'bunny',
+        'header' => 'X-Real-IP',
+        'sources' => ['https://bunnycdn.com/api/system/edgeserverlist/plain'],
+        'ranges' => ['89.187.188.0/24', '2a02:6ea0::/32'],
+    ]));
+    trustedProxiesResetLogs($this->host);
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'verify', ['RATEGURU_TRUSTEDPROXIES_SOURCE_CONFIG' => $config]);
+    expect($exit)->toBe(1, $output)->and($output)->toContain('it names the provider cloudflare, not bunny');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply', ['RATEGURU_TRUSTEDPROXIES_SOURCE_CONFIG' => $config]);
+    expect($exit)->toBe(0, $output);
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toContain("# provider: bunny\n")->toContain("\nreal_ip_header X-Real-IP;\n");
+    expect(trustedProxiesRanges($this->host))->toBe(['89.187.188.0/24', '2a02:6ea0::/32']);
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\n")->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe("reload nginx\n");
+});
+
+it('never takes over a file of that name RateGuru did not write', function () {
+    file_put_contents($this->host['fs'].TRUSTED_PROXIES_FILE, "set_real_ip_from 0.0.0.0/0;\nreal_ip_header X-Forwarded-For;\n");
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'check');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('FAIL     file:/etc/nginx/conf.d/rateguru-trusted-proxies.conf not written by RateGuru');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('is never taken over. Nothing was changed');
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe("set_real_ip_from 0.0.0.0/0;\nreal_ip_header X-Forwarded-For;\n");
+    expect(is_file($this->host['fs'].TRUSTED_PROXIES_REFRESHER))->toBeFalse();
+});
+
+it('puts back everything it changed when Nginx refuses the list', function () {
+    touch($this->host['state'].'/nginx-t-fail');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('nginx -t refuses /etc/nginx/conf.d/rateguru-trusted-proxies.conf: nginx: [emerg] invalid parameter')
+        ->and($output)->toContain('what it replaced was restored');
+    foreach ([TRUSTED_PROXIES_FILE, TRUSTED_PROXIES_REFRESHER, TRUSTED_PROXIES_SETTINGS, TRUSTED_PROXIES_TIMER] as $path) {
+        expect(file_exists($this->host['fs'].$path))->toBeFalse("{$path} stayed");
+    }
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+});
+
+it('says what the refresh last found as a WARN, never a failure', function (array $state, string $said) {
+    trustedProxiesInstall($this->host, 'apply');
+    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, json_encode($state));
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'verify');
+    expect($exit)->toBe(0, $output)->and($output)->toContain($said);
+})->with([
+    'a list it could not take' => [['checked_at' => gmdate('Y-m-d\TH:i:s\Z'), 'last_error' => 'https://www.cloudflare.com/ips-v4 did not answer'], 'WARN     refresh:last'],
+    'no refresh for days' => [['checked_at' => '2020-01-01T00:00:00Z', 'last_error' => null], 'days without a refresh'],
+    'a current list' => [['checked_at' => gmdate('Y-m-d\TH:i:s\Z'), 'last_error' => null], 'the list was current'],
+]);
+
+it('refreshes the list only when it changed, and records what changed', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    $seed = trustedProxiesSeed();
+
+    // The same list: nothing written, nothing reloaded.
+    trustedProxiesPublish($this->host, $seed);
+    trustedProxiesResetLogs($this->host);
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES current — 22 ranges, unchanged');
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+    expect(trustedProxiesState($this->host))->toMatchArray([
+        'provider' => 'cloudflare', 'changed_at' => null, 'source_ok' => true, 'last_error' => null, 'skipped' => false,
+        'ranges_v4' => 15, 'ranges_v6' => 7, 'added' => [], 'removed' => [], 'applied' => false,
+    ]);
+
+    // One range added, one gone, the published file with Windows line ends and no final one.
+    $fresh = [...array_slice($seed, 1), '198.51.100.0/24'];
+    trustedProxiesPublish($this->host, $fresh);
+    file_put_contents($this->host['state'].'/sources/ips-v4', str_replace("\n", "\r\n", file_get_contents($this->host['state'].'/sources/ips-v4')));
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES changed — 1 added, 1 removed; Nginx reloaded');
+    expect(trustedProxiesRanges($this->host))->toEqualCanonicalizing($fresh);
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\n")->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe("reload nginx\n");
+    $state = trustedProxiesState($this->host);
+    expect($state)->toMatchArray(['source_ok' => true, 'last_error' => null, 'applied' => true, 'added' => ['198.51.100.0/24'], 'removed' => [$seed[0]], 'ranges_v4' => 15, 'ranges_v6' => 7])
+        ->and($state['changed_at'])->toBe($state['checked_at']);
+    expect(substr(sprintf('%o', fileperms($this->host['fs'].TRUSTED_PROXIES_STATE)), -3))->toBe('644');
+
+    // The next run keeps when and what last changed.
+    [$exit] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0)->and(trustedProxiesState($this->host))->toMatchArray(['applied' => false, 'added' => ['198.51.100.0/24'], 'changed_at' => $state['changed_at']]);
+
+    // Verify holds the installed file as its own, whatever ranges the refresh gave it.
+    expect(trustedProxiesInstall($this->host, 'verify')[0])->toBe(0);
+});
+
+it('refuses a list that is not whole and valid, and keeps the one it had', function (callable $arrange, string $said) {
+    trustedProxiesInstall($this->host, 'apply');
+    $arrange($this->host);
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
+    trustedProxiesResetLogs($this->host);
+
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(1, $output)->and($output)->toContain($said);
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before);
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+    expect(trustedProxiesState($this->host))->toMatchArray(['source_ok' => false, 'applied' => false])
+        ->and(trustedProxiesState($this->host)['last_error'])->toContain($said);
+})->with([
+    'a source that does not answer' => [function (array $host): void {
+        trustedProxiesPublish($host, trustedProxiesSeed());
+        touch($host['state'].'/sources/ips-v6.fail');
+    }, 'https://www.cloudflare.com/ips-v6 did not answer: curl: (22)'],
+    'a line that is not a range' => [function (array $host): void {
+        trustedProxiesPublish($host, [...trustedProxiesSeed(), '<html>Service Unavailable</html>']);
+    }, 'which is not a range'],
+    'an address with no prefix' => [function (array $host): void {
+        trustedProxiesPublish($host, [...trustedProxiesSeed(), '203.0.113.7']);
+    }, '"203.0.113.7", which is not a range'],
+    'nothing at all' => [function (array $host): void {
+        trustedProxiesPublish($host, []);
+    }, 'the sources answered no range at all'],
+    'more than half gone at once' => [function (array $host): void {
+        trustedProxiesPublish($host, array_slice(trustedProxiesSeed(), 0, 10));
+    }, 'the new list lost 12 of the 22 ranges the file holds'],
+]);
+
+it('puts the previous list back when Nginx refuses the new one', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
+    trustedProxiesPublish($this->host, [...trustedProxiesSeed(), '198.51.100.0/24']);
+    touch($this->host['state'].'/nginx-t-fail');
+    trustedProxiesResetLogs($this->host);
+
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(1, $output)->and($output)->toContain('nginx -t refused the new list: nginx: [emerg] invalid parameter')->toContain('the previous list is back');
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before);
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+});
+
+it('looks at nothing while another operation holds the host, and says so', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    trustedProxiesPublish($this->host, [...trustedProxiesSeed(), '198.51.100.0/24']);
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
+    trustedProxiesResetLogs($this->host);
+
+    // The host's infrastructure lock, held as a Prepare holds it.
+    $lock = fopen($this->host['fs'].'/home/www/rateguru/run/host-infrastructure.lock', 'c');
+    expect(flock($lock, LOCK_EX))->toBeTrue();
+
+    try {
+        [$exit, $output] = trustedProxiesRefresh($this->host);
+    } finally {
+        flock($lock, LOCK_UN);
+        fclose($lock);
+    }
+
+    expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES skipped — another operation holds this host');
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before);
+    expect(trustedProxiesLog($this->host, 'curl.log'))->toBe('');
+    expect(trustedProxiesState($this->host))->toMatchArray(['skipped' => true, 'applied' => false])
+        ->and(trustedProxiesState($this->host)['last_error'])->toContain('another operation holds this host');
+});
+
+it('takes IPv4 and IPv6 ranges in CIDR form, and nothing else', function () {
+    $ranges = [
+        '173.245.48.0/20' => true, '0.0.0.0/0' => true, '10.0.0.1/32' => true, '2400:cb00::/32' => true,
+        '2a06:98c0::/29' => true, '::/0' => true, '2001:db8:0:0:0:0:0:1/128' => true, 'fe80::1/64' => true,
+        '256.1.1.1/8' => false, '1.2.3/24' => false, '1.2.3.4/33' => false, '1.2.3.4' => false, '2400:cb00::/129' => false,
+        '2400:::1/32' => false, '1::2::3/64' => false, '12345::/32' => false, ':1:2/32' => false, '1:2:/32' => false,
+        '1:2:3:4:5:6:7:8:9/64' => false, '1:2:3:4:5:6:7/64' => false, 'example.com/24' => false, '' => false,
+    ];
+
+    foreach ($ranges as $range => $taken) {
+        $process = new Process(['bash', '-c', 'source "$1"; is_range "$2"', 'x', base_path('infrastructure/scripts/refresh-trusted-proxies'), $range]);
+        $process->run();
+        expect($process->getExitCode() === 0)->toBe($taken, "{$range} should ".($taken ? '' : 'not ').'be taken');
+    }
+});
+
+it('keeps the committed seed a valid list of the provider\'s ranges, with its sources over HTTPS', function () {
+    $config = json_decode(File::get(base_path('infrastructure/config/trusted-proxies.json')), true);
+
+    expect($config)->toHaveKeys(['provider', 'header', 'sources', 'ranges'])
+        ->and($config['provider'])->toBe('cloudflare')
+        ->and($config['header'])->toBe('CF-Connecting-IP')
+        ->and($config['sources'])->each->toStartWith('https://')
+        ->and(count($config['ranges']))->toBeGreaterThan(10)
+        ->and($config['ranges'])->toBe(array_values(array_unique($config['ranges'])));
+});

@@ -62,7 +62,7 @@ it('takes the largest video upload, with room for the multipart envelope, at the
     // The limit that counts is the one of the location that reads the body,
     // so the endpoint is handed to the front controller right there.
     expect($upload[1])
-        ->toContain("        client_max_body_size 128m;\n")
+        ->toContain("        client_max_body_size 96m;\n")
         ->toContain('fastcgi_pass unix:/run/php/rateguru-staging.sock;')
         ->toContain('fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;')
         ->toContain('fastcgi_param HTTPS on;');
