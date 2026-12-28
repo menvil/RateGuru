@@ -647,22 +647,30 @@ It is one file for every site of the host, in Nginx's `http` block, owned by
   06:00 and 09:00, clear of the night's backups (which hold the host while they
   run), it runs `/usr/local/sbin/rateguru-refresh-trusted-proxies`,
   which fetches the proxy's published lists (`cloudflare.com/ips-v4` and
-  `ips-v6`), takes a new list only when every line is a range, it is not empty,
-  and it did not lose more than half of the ranges at once, and keeps it only
-  once `nginx -t` accepts it; anything else keeps the list it had;
+  `ips-v6`) holding nothing, and takes a new list only when every source
+  answers at least one range, every line is a range no wider than the
+  provider's widest (`min_prefix`: `/12` for IPv4, `/24` for IPv6), and
+  neither family lost more than half of its own ranges at once. The ranges are
+  kept sorted, so the same list in another order is no change. Only then does
+  it take the host's infrastructure lock, exclusively and never waiting, to
+  compare, write, run `nginx -t` and reload; anything else keeps the list it
+  had;
 - `/var/lib/rateguru-trusted-proxies/state.json` — what the last run found:
   `checked_at`, `changed_at`, `source_ok`, `last_error`, `skipped` (another
   operation held the host; the refresh never waits), the ranges by family, and
-  the `added` and `removed` of the last change. The admin dashboard reads it.
+  the `added` and `removed` of the last change. **Verify** reports it; it is
+  kept for the admin dashboard to read as well, which is planned — nothing in
+  the application reads it yet.
 
-**Verify** fails on a file that is not what `--apply` leaves, or a timer that is
-not running. A refresh that could not take the list, or none for seven days, is
+**Verify** fails on a file that is not what `--apply` leaves, a timer that is
+not running, or a host without a program the refresh runs. A refresh that could not take the list, or none for seven days, is
 a WARN: the list the file holds still works. Direct access to the server is
 never closed — a list that fell behind then reads the visitors of a new range
 of the proxy's by the proxy's address (a wrong country, a shared limit) rather
 than shutting them out.
 
-**Another proxy.** The provider, its header and its sources are
+**Another proxy.** The provider, its header, the widest range it is taken to
+publish for each family and its sources are
 `infrastructure/config/trusted-proxies.json`, with the ranges of the day as
 the seed. A move to another CDN is a change there and a **Prepare**: the file
 names another header and other ranges, and no site's file changes.

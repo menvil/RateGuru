@@ -57,8 +57,12 @@ function trustedProxiesHost(): array
             echo "curl $*" >> "$LOG/curl.log"
             url="${*: -1}"
             name="${url##*/}"
+            # Whether the host was held while the list was fetched: free, unless the refresh itself held it.
+            if (exec 9>>"$LOCK_FILE" && flock -n -x 9) 2>/dev/null; then echo free >> "$LOG/lock-while-fetching.log"; else echo held >> "$LOG/lock-while-fetching.log"; fi
             [[ -f "$STATE/sources/${name}.fail" ]] && { echo "curl: (22) The requested URL returned error: 503" >&2; exit 22; }
             [[ -f "$STATE/sources/${name}" ]] || { echo "curl: (6) Could not resolve host" >&2; exit 6; }
+            # A transfer that succeeds with a word of curl's own on the side.
+            [[ -f "$STATE/sources/${name}.warn" ]] && echo "Warning: 192.0.2.0/24 is not where this was meant to go" >&2
             cat "$STATE/sources/${name}"
             SH,
     ];
@@ -71,10 +75,19 @@ function trustedProxiesHost(): array
     return ['root' => $root, 'fs' => $root.'/fs', 'state' => $root.'/state', 'log' => $root.'/log', 'bin' => $root.'/bin'];
 }
 
-/** The committed config's ranges, by family. */
+/** The committed config's ranges, as committed. */
 function trustedProxiesSeed(): array
 {
     return json_decode(File::get(base_path('infrastructure/config/trusted-proxies.json')), true)['ranges'];
+}
+
+/** RANGES as the file holds them: sorted byte by byte, each once. */
+function trustedProxiesSorted(array $ranges): array
+{
+    $ranges = array_values(array_unique($ranges));
+    sort($ranges, SORT_STRING);
+
+    return $ranges;
 }
 
 /** The published lists as the stub serves them: RANGES split by family into ips-v4 and ips-v6. */
@@ -99,6 +112,7 @@ function trustedProxiesEnv(array $host, array $extra = []): array
         'RATEGURU_TRUSTEDPROXIES_FILE_GROUP' => posix_getgrgid(posix_getegid())['name'],
         'RATEGURU_HOST_LOCK_ROOT' => $host['fs'].'/home/www/rateguru/run',
         'FS' => $host['fs'],
+        'LOCK_FILE' => $host['fs'].'/home/www/rateguru/run/host-infrastructure.lock',
         'STATE' => $host['state'],
         'LOG' => $host['log'],
         ...$extra,
@@ -168,7 +182,7 @@ it('installs the proxy\'s addresses for every site from the seed, their refresh 
         // Nothing that would hand a visitor's own header the power to name an address.
         ->not->toContain('real_ip_recursive')
         ->not->toContain('0.0.0.0/0');
-    expect(trustedProxiesRanges($this->host))->toBe(trustedProxiesSeed());
+    expect(trustedProxiesRanges($this->host))->toBe(trustedProxiesSorted(trustedProxiesSeed()));
     expect(substr(sprintf('%o', fileperms($this->host['fs'].TRUSTED_PROXIES_FILE)), -3))->toBe('644');
 
     // The refresh is the bundle's own script; the timer runs it once a day, catching up a day the host was down.
@@ -181,6 +195,7 @@ it('installs the proxy\'s addresses for every site from the seed, their refresh 
     expect(json_decode(file_get_contents($this->host['fs'].TRUSTED_PROXIES_SETTINGS), true))->toBe([
         'provider' => 'cloudflare',
         'header' => 'CF-Connecting-IP',
+        'min_prefix' => ['v4' => 12, 'v6' => 24],
         'sources' => ['https://www.cloudflare.com/ips-v4', 'https://www.cloudflare.com/ips-v6'],
     ]);
 
@@ -217,7 +232,7 @@ it('keeps a list the refresh made current, and puts back only an owner or mode t
 
     [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
     expect($exit)->toBe(0, $output);
-    expect(trustedProxiesRanges($this->host))->toBe($refreshed)
+    expect(trustedProxiesRanges($this->host))->toBe(trustedProxiesSorted($refreshed))
         ->and(substr(sprintf('%o', fileperms($this->host['fs'].TRUSTED_PROXIES_FILE)), -3))->toBe('644');
     expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
 });
@@ -228,6 +243,7 @@ it('writes another proxy\'s seed when the bundle names another provider, without
     file_put_contents($config, json_encode([
         'provider' => 'bunny',
         'header' => 'X-Real-IP',
+        'min_prefix' => ['v4' => 16, 'v6' => 24],
         'sources' => ['https://bunnycdn.com/api/system/edgeserverlist/plain'],
         'ranges' => ['89.187.188.0/24', '2a02:6ea0::/32'],
     ]));
@@ -239,7 +255,7 @@ it('writes another proxy\'s seed when the bundle names another provider, without
     [$exit, $output] = trustedProxiesInstall($this->host, 'apply', ['RATEGURU_TRUSTEDPROXIES_SOURCE_CONFIG' => $config]);
     expect($exit)->toBe(0, $output);
     expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toContain("# provider: bunny\n")->toContain("\nreal_ip_header X-Real-IP;\n");
-    expect(trustedProxiesRanges($this->host))->toBe(['89.187.188.0/24', '2a02:6ea0::/32']);
+    expect(trustedProxiesRanges($this->host))->toBe(['2a02:6ea0::/32', '89.187.188.0/24']);
     expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\n")->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe("reload nginx\n");
 });
 
@@ -284,12 +300,17 @@ it('refreshes the list only when it changed, and records what changed', function
     trustedProxiesInstall($this->host, 'apply');
     $seed = trustedProxiesSeed();
 
-    // The same list: nothing written, nothing reloaded.
-    trustedProxiesPublish($this->host, $seed);
+    // The same list, in another order and with a word of curl's own on the side: nothing written, nothing reloaded.
+    trustedProxiesPublish($this->host, array_reverse($seed));
+    touch($this->host['state'].'/sources/ips-v4.warn');
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
     trustedProxiesResetLogs($this->host);
     [$exit, $output] = trustedProxiesRefresh($this->host);
     expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES current — 22 ranges, unchanged');
-    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before);
+    expect(trustedProxiesLog($this->host, 'reloads.log'))->toBe('')->and(trustedProxiesLog($this->host, 'nginx.log'))->toBe('');
+    // The lists are fetched holding nothing: a deployment never finds the host held through them.
+    expect(trustedProxiesLog($this->host, 'lock-while-fetching.log'))->toBe("free\nfree\n");
     expect(trustedProxiesState($this->host))->toMatchArray([
         'provider' => 'cloudflare', 'changed_at' => null, 'source_ok' => true, 'last_error' => null, 'skipped' => false,
         'ranges_v4' => 15, 'ranges_v6' => 7, 'added' => [], 'removed' => [], 'applied' => false,
@@ -335,16 +356,59 @@ it('refuses a list that is not whole and valid, and keeps the one it had', funct
     }, 'https://www.cloudflare.com/ips-v6 did not answer: curl: (22)'],
     'a line that is not a range' => [function (array $host): void {
         trustedProxiesPublish($host, [...trustedProxiesSeed(), '<html>Service Unavailable</html>']);
-    }, 'which is not a range'],
+    }, '"<html>ServiceUnavailable</html>" is not a range'],
     'an address with no prefix' => [function (array $host): void {
         trustedProxiesPublish($host, [...trustedProxiesSeed(), '203.0.113.7']);
-    }, '"203.0.113.7", which is not a range'],
+    }, '"203.0.113.7" is not a range'],
     'nothing at all' => [function (array $host): void {
         trustedProxiesPublish($host, []);
-    }, 'the sources answered no range at all'],
-    'more than half gone at once' => [function (array $host): void {
-        trustedProxiesPublish($host, array_slice(trustedProxiesSeed(), 0, 10));
-    }, 'the new list lost 12 of the 22 ranges the file holds'],
+    }, 'https://www.cloudflare.com/ips-v4 answered no range'],
+    // A family's list that answers 200 with nothing in it is no list: the other's must not pass for the whole.
+    'one source answering an empty body' => [function (array $host): void {
+        trustedProxiesPublish($host, trustedProxiesSeed());
+        file_put_contents($host['state'].'/sources/ips-v6', '');
+    }, 'https://www.cloudflare.com/ips-v6 answered no range'],
+    'more than half of IPv4 gone at once' => [function (array $host): void {
+        $seed = trustedProxiesSeed();
+        trustedProxiesPublish($host, [...array_slice($seed, 0, 7), ...array_slice($seed, 15)]);
+    }, 'the new list lost 8 of the 15 IPv4 ranges the file holds'],
+    'more than half of IPv6 gone, with the total down by a fifth' => [function (array $host): void {
+        $seed = trustedProxiesSeed();
+        trustedProxiesPublish($host, [...array_slice($seed, 0, 15), ...array_slice($seed, 15, 3)]);
+    }, 'the new list lost 4 of the 7 IPv6 ranges the file holds'],
+    'every IPv4 address' => [function (array $host): void {
+        trustedProxiesPublish($host, [...trustedProxiesSeed(), '0.0.0.0/0']);
+    }, '0.0.0.0/0 is wider than /12'],
+    'every IPv6 address' => [function (array $host): void {
+        trustedProxiesPublish($host, [...trustedProxiesSeed(), '::/0']);
+    }, '::/0 is wider than /24'],
+    'half of IPv4' => [function (array $host): void {
+        trustedProxiesPublish($host, [...trustedProxiesSeed(), '128.0.0.0/1']);
+    }, '128.0.0.0/1 is wider than /12'],
+    'half of IPv6' => [function (array $host): void {
+        trustedProxiesPublish($host, [...trustedProxiesSeed(), '8000::/1']);
+    }, '8000::/1 is wider than /24'],
+]);
+
+it('takes a state file it cannot read as no previous state, and writes a whole one', function (string $state) {
+    trustedProxiesInstall($this->host, 'apply');
+    trustedProxiesPublish($this->host, [...trustedProxiesSeed(), '198.51.100.0/24']);
+    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, $state);
+
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES changed — 1 added, 0 removed');
+    expect(trustedProxiesState($this->host))->toMatchArray(['source_ok' => true, 'applied' => true, 'added' => ['198.51.100.0/24'], 'removed' => []]);
+
+    // And the next run, with nothing to change, keeps what it wrote.
+    [$exit, $output] = trustedProxiesRefresh($this->host);
+    expect($exit)->toBe(0, $output)->and(trustedProxiesState($this->host))->toMatchArray(['applied' => false, 'added' => ['198.51.100.0/24']]);
+})->with([
+    'empty' => [''],
+    'cut off mid-way' => ['{"checked_at": "2026-12-28T06:00:00Z", "added": ['],
+    'a list, not an object' => ['[1, 2, 3]'],
+    'a word' => ['"current"'],
+    'two objects' => ['{} {}'],
+    'an object of the wrong shapes' => ['{"changed_at": 7, "added": "198.51.100.0/24", "removed": {"a": 1}}'],
 ]);
 
 it('puts the previous list back when Nginx refuses the new one', function () {
@@ -379,7 +443,7 @@ it('looks at nothing while another operation holds the host, and says so', funct
 
     expect($exit)->toBe(0, $output)->and($output)->toContain('TRUSTED-PROXIES skipped — another operation holds this host');
     expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before);
-    expect(trustedProxiesLog($this->host, 'curl.log'))->toBe('');
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe('')->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
     expect(trustedProxiesState($this->host))->toMatchArray(['skipped' => true, 'applied' => false])
         ->and(trustedProxiesState($this->host)['last_error'])->toContain('another operation holds this host');
 });
@@ -400,13 +464,27 @@ it('takes IPv4 and IPv6 ranges in CIDR form, and nothing else', function () {
     }
 });
 
+it('fails Verify on a host without a program the refresh runs', function () {
+    trustedProxiesInstall($this->host, 'apply');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'verify', ['RATEGURU_TRUSTEDPROXIES_CURL_BIN' => $this->host['bin'].'/no-curl-here']);
+    expect($exit)->toBe(1, $output)->and($output)->toContain('required tool not found: '.$this->host['bin'].'/no-curl-here — the refresh of the proxy\'s addresses runs it');
+});
+
 it('keeps the committed seed a valid list of the provider\'s ranges, with its sources over HTTPS', function () {
     $config = json_decode(File::get(base_path('infrastructure/config/trusted-proxies.json')), true);
 
-    expect($config)->toHaveKeys(['provider', 'header', 'sources', 'ranges'])
+    expect($config)->toHaveKeys(['provider', 'header', 'min_prefix', 'sources', 'ranges'])
         ->and($config['provider'])->toBe('cloudflare')
         ->and($config['header'])->toBe('CF-Connecting-IP')
+        ->and($config['min_prefix'])->toBe(['v4' => 12, 'v6' => 24])
         ->and($config['sources'])->each->toStartWith('https://')
         ->and(count($config['ranges']))->toBeGreaterThan(10)
         ->and($config['ranges'])->toBe(array_values(array_unique($config['ranges'])));
+
+    // No range of the seed is wider than the widest the provider is taken to publish.
+    foreach ($config['ranges'] as $range) {
+        [, $prefix] = explode('/', $range);
+        expect((int) $prefix)->toBeGreaterThanOrEqual(str_contains($range, ':') ? $config['min_prefix']['v6'] : $config['min_prefix']['v4'], $range);
+    }
 });

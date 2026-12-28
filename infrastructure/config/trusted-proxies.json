@@ -1,6 +1,10 @@
 {
   "provider": "cloudflare",
   "header": "CF-Connecting-IP",
+  "min_prefix": {
+    "v4": 12,
+    "v6": 24
+  },
   "sources": [
     "https://www.cloudflare.com/ips-v4",
     "https://www.cloudflare.com/ips-v6"

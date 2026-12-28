@@ -9,10 +9,11 @@
 #   install-trusted-proxies --apply    install it, or bring it back to what this bundle renders (root)
 #   install-trusted-proxies --verify   read-only: installed, current, and refreshed
 #
-# Which proxy, the header it names the visitor in and where it publishes its
-# addresses are the bundle's infrastructure/config/trusted-proxies.json, with
-# its addresses of the day the bundle was made as the seed. Another proxy is
-# another provider there and a Prepare: no site's file names it.
+# Which proxy, the header it names the visitor in, where it publishes its
+# addresses and the widest range it is taken to publish for each family
+# (min_prefix) are the bundle's infrastructure/config/trusted-proxies.json,
+# with its addresses of the day the bundle was made as the seed. Another proxy
+# is another provider there and a Prepare: no site's file names it.
 #
 #   /etc/nginx/conf.d/rateguru-trusted-proxies.conf
 #                      root:root 0644, in Nginx's http block for every site of
@@ -29,11 +30,13 @@
 #                      which takes a new list only once it is whole and valid
 #                      and nginx -t accepts it (its header says how)
 #   /var/lib/rateguru-trusted-proxies/settings.json
-#                      root:root 0644: provider, header and sources, what the
-#                      refresh reads
+#                      root:root 0644: provider, header, the widest range of each
+#                      family and the sources, what the refresh reads
 #   /var/lib/rateguru-trusted-proxies/state.json
 #                      root:root 0644, the refresh's own: what its last run
-#                      found, for --verify and the admin dashboard
+#                      found, which --verify reports — kept for the admin
+#                      dashboard to read as well (planned; nothing in the
+#                      application reads it yet)
 #   /etc/systemd/system/rateguru-trusted-proxies.service
 #   /etc/systemd/system/rateguru-trusted-proxies.timer
 #                      root:root 0644: the refresh once a day, at a random time
@@ -41,8 +44,8 @@
 #                      which hold the host while they run — and at the next
 #                      boot for a day the host was down
 #
-# --verify fails on a file that is not what --apply leaves, or a timer that is
-# not enabled and running. A refresh that could not take the list, or no
+# --verify fails on a file that is not what --apply leaves, a timer that is not
+# enabled and running, or a host without a program the refresh runs. A refresh that could not take the list, or no
 # refresh for seven days, is a WARN: the list it holds still works, and a
 # proxy's published list that cannot be reached for a while is no fault of the
 # host.
@@ -130,10 +133,14 @@ require_root() {
     [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--${MODE} must run as root"
 }
 
+# require_tools — this installer's, and every program the installed refresh
+# runs: a host where the timer could not work fails here, not on its first
+# night.
 require_tools() {
     local tool
-    for tool in jq cmp stat install sha256sum date "${NGINX_BIN}" "${SYSTEMCTL_BIN}"; do
-        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
+    for tool in jq cmp stat install date mktemp cp mv rm chown chmod sed head grep sort comm flock \
+        "${CURL_BIN}" "${NGINX_BIN}" "${SYSTEMCTL_BIN}"; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool} — the refresh of the proxy's addresses runs it"
     done
 }
 
@@ -142,25 +149,31 @@ require_tools() {
 SEED=""
 
 load_config() {
-    local range
+    local range problem
     [[ -f "${SRC_CONFIG}" ]] || fail "the bundle's ${SRC_CONFIG} is missing — run from a full repository checkout"
     jq -e '(.provider | type == "string" and test("^[a-z0-9-]+$"))
         and (.header | type == "string" and test("^[A-Za-z0-9-]+$"))
+        and (.min_prefix | type == "object"
+            and (.v4 | type == "number" and . == floor and . >= 1 and . <= 32)
+            and (.v6 | type == "number" and . == floor and . >= 1 and . <= 128))
         and (.sources | type == "array" and length > 0 and all(type == "string" and startswith("https://")))
         and (.ranges | type == "array" and length > 0 and all(type == "string"))' "${SRC_CONFIG}" >/dev/null 2>&1 \
-        || fail "${SRC_CONFIG} must name a provider, a header, its sources over https:// and at least one range"
+        || fail "${SRC_CONFIG} must name a provider, a header, the widest range of each family (min_prefix v4 and v6), its sources over https:// and at least one range"
 
     PROVIDER="$(jq -r '.provider' "${SRC_CONFIG}")"
     HEADER="$(jq -r '.header' "${SRC_CONFIG}")"
+    MIN_V4="$(jq -r '.min_prefix.v4' "${SRC_CONFIG}")"
+    MIN_V6="$(jq -r '.min_prefix.v6' "${SRC_CONFIG}")"
     mapfile -t SOURCES < <(jq -r '.sources[]' "${SRC_CONFIG}")
     SEED="$(jq -r '.ranges[]' "${SRC_CONFIG}")"
     while IFS= read -r range; do
-        is_range "${range}" || fail "${SRC_CONFIG} holds ${range}, which is not an IPv4 or IPv6 range"
+        problem="$(range_problem "${range}" "${MIN_V4}" "${MIN_V6}")"
+        [[ -z "${problem}" ]] || fail "${SRC_CONFIG}'s seed holds ${problem}"
     done <<<"${SEED}"
 }
 
 render_settings() {
-    jq '{provider, header, sources}' "${SRC_CONFIG}"
+    jq '{provider, header, min_prefix, sources}' "${SRC_CONFIG}"
 }
 
 render_service() {
@@ -232,7 +245,7 @@ trusted_state() {
         printf 'absent\n'
         return 0
     fi
-    problem="$(trusted_file_problem "${path}" "${PROVIDER}" "${HEADER}")"
+    problem="$(trusted_file_problem "${path}" "${PROVIDER}" "${HEADER}" "${MIN_V4}" "${MIN_V6}")"
     case "${problem}" in
         '') ;;
         'not a regular file'|'not written by RateGuru') printf 'foreign:%s\n' "${problem}"; return 0 ;;

@@ -67,6 +67,13 @@ it('takes the largest video upload, with room for the multipart envelope, at the
         ->toContain('fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;')
         ->toContain('fastcgi_param HTTPS on;');
 
+    // It holds a browser's largest video (which itself fits one request through Cloudflare's proxy) and its
+    // envelope, with a megabyte to spare and no more.
+    preg_match('/client_max_body_size (\d+)m;/', $upload[1], $limit);
+    expect((int) ($limit[1] ?? 0) * 1024 * 1024)
+        ->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes') * 1024 + 64 * 1024)
+        ->toBeLessThanOrEqual(((int) config('uploads.videos.max_upload_kilobytes') + 1024) * 1024);
+
     // The URL Livewire really serves uploads at matches it.
     expect(preg_match('#^/livewire(-[0-9a-f]+)?/upload-file$#', parse_url(route('livewire.upload-file'), PHP_URL_PATH)))->toBe(1);
 

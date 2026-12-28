@@ -165,6 +165,8 @@ LIVE_UPDATES_CONNECTIONS=860
 RENDER_PROOF_PATH="/.well-known/rateguru-render"
 RENDER_PROOF_CODE=200
 RENDER_PROOF_BODY="proxy-upload-limit"
+# What that answer's body hashes to, as https_probe reports it.
+RENDER_PROOF_SHA="$(printf '%s\n' "${RENDER_PROOF_BODY}" | sha256sum | cut -c1-64)"
 
 # The largest body the upload endpoint takes: a 95 MB video
 # (uploads.videos.max_upload_kilobytes) and its multipart envelope, under the
@@ -1109,13 +1111,12 @@ judge_answers() {
 # render's own word, "other" for any other answer of the site, or "none" when
 # it gives none.
 render_probe() {
-    local answer code sha word
+    local answer code sha
     answer="$(https_probe "$1" "${PUBLIC_HOSTNAMES[0]}" "${RENDER_PROOF_PATH}" "$2")"
     IFS='|' read -r code _ _ sha _ <<<"${answer}"
-    word="$(printf '%s\n' "${RENDER_PROOF_BODY}" | sha256sum | cut -c1-64)"
     if [[ "${answer##*|}" != 0 ]]; then
         printf 'none\n'
-    elif [[ "${code}" == "${RENDER_PROOF_CODE}" && "${sha}" == "${word}" ]]; then
+    elif [[ "${code}" == "${RENDER_PROOF_CODE}" && "${sha}" == "${RENDER_PROOF_SHA}" ]]; then
         printf 'current\n'
     else
         printf 'other\n'

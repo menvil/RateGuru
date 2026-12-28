@@ -68,6 +68,13 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->not->toContain('default_server')
         ->not->toContain('auth_basic')
         ->not->toContain('Strict-Transport-Security');
+
+    // The upload endpoint holds a browser's largest video (which itself fits one request through Cloudflare's
+    // proxy) and its envelope, with a megabyte to spare and no more.
+    preg_match('/upload-file\$ \{\n        client_max_body_size (\d+)m;/', $render, $limit);
+    expect((int) ($limit[1] ?? 0) * 1024 * 1024)
+        ->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes') * 1024 + 64 * 1024)
+        ->toBeLessThanOrEqual(((int) config('uploads.videos.max_upload_kilobytes') + 1024) * 1024);
 });
 
 it('types AVIF post media as staging does, behind the dotfile rule and with the week\'s cache', function () {
