@@ -1502,6 +1502,29 @@ function prepRecoveryArguments(string $scratch): array
     return ['--apply', '--target', 'staging-main', '--material-dir', prepSeedDir($scratch), '--recovery-backup', '20260115-023000'];
 }
 
+it('converges the host\'s Nginx on a replacement host too, after the backup\'s material and before anything writes a site', function () {
+    $scratch = prepScratchDir();
+
+    try {
+        $env = prepFixture($scratch);
+        touch($scratch.'/toggles/host-nginx-not-converged');
+
+        [$exit, $output] = prepRun(prepRecoveryArguments($scratch), $env);
+
+        $order = array_map(static fn (string $line): string => explode(' ', $line)[0], prepLog($scratch, 'mutations'));
+        $children = prepLog($scratch, 'children');
+        $fetch = array_key_first(array_filter($children, static fn (string $line): bool => str_starts_with($line, 'fetch ')));
+        $nginx = array_key_first(array_filter($children, static fn (string $line): bool => $line === 'host-nginx --apply'));
+
+        // A recovered host meets the same minimum as any other.
+        expect($exit)->toBe(0, $output)
+            ->and($order)->toBe(['runtime', 'host-nginx', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database'])
+            ->and($nginx)->toBeGreaterThan($fetch);
+    } finally {
+        prepCleanup($scratch);
+    }
+});
+
 it('prepares a replacement host in the only order that can succeed: runtime, material from the backup, host material, bootstrap, the hold, target material, database', function () {
     $scratch = prepScratchDir();
 

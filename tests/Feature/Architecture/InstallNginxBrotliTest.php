@@ -1448,7 +1448,7 @@ it('refuses to build for a package that is not the release it claims, or one not
     ]);
 
     try {
-        $process = new Process([nginxBrotliBuildScript(), '--in-container', '--config', base_path('infrastructure/config/nginx-brotli.json'), '--output', $scratch.'/out', '--owner', '1000:1000', '--nginx-package', '1.30.9-1~jammy'], null, [
+        $process = new Process([nginxBrotliBuildScript(), '--in-container', '--config', base_path('infrastructure/config/nginx-brotli.json'), '--output', $scratch.'/out', '--owner', '1000:1000', '--nginx-package', '1.30.9-1~jammy', '--nginx-repository', 'https://nginx.org/packages/ubuntu', '--nginx-suite', 'jammy'], null, [
             'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
             'RATEGURU_BROTLIBUILD_EUID' => '0',
             'RATEGURU_BROTLIBUILD_CONTAINER_KEY' => base_path('infrastructure/config/nginx-org/signing-key.asc'),

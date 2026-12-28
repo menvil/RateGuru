@@ -114,7 +114,7 @@ it('refuses when the branch offers nothing at or above the minimum, or the minim
  * A simulated host for install-host-nginx: the Debian layout of /etc/nginx
  * under a scratch root, and stand-ins answering from a state directory.
  *
- * @param  array{installed?: string, offered?: list<string>, release?: string|false, ufw?: bool}  $options
+ * @param  array{installed?: string, offered?: list<string>, archive?: string, release?: string|false, ufw?: bool, leftovers?: bool}  $options
  */
 function hostNginxHost(array $options = []): array
 {
@@ -140,7 +140,12 @@ function hostNginxHost(array $options = []): array
     $dpkg = str_contains($installed, 'ubuntu')
         ? "nginx {$installed}\nnginx-common {$installed}\nnginx-core {$installed}\nlibnginx-mod-stream {$installed}\n"
         : "nginx {$installed}\n";
+    if ($options['leftovers'] ?? false) {
+        $dpkg .= "libnginx-mod-stream 1.18.0-6ubuntu14.25\n";
+    }
     file_put_contents($root.'/state/dpkg', $dpkg);
+    // The revision of Ubuntu's nginx its archive offers now.
+    file_put_contents($root.'/state/archive', ($options['archive'] ?? '1.18.0-6ubuntu14.25')."\n");
     file_put_contents($root.'/state/offered', implode("\n", $options['offered'] ?? ['1.28.3-1~jammy', '1.30.9-1~jammy'])."\n");
     touch($root.'/state/active');
     file_put_contents($root.'/fs/run/nginx.pid', "4242\n");
@@ -179,8 +184,11 @@ function hostNginxHost(array $options = []): array
             echo "apt-cache $*" >> "$LOG/apt.log"
             case "$1" in
                 show) shift; [[ "$1" == -- ]] && shift; want="${1#*=}"; grep -qx -- "${want}" "$STATE/offered" || grep -q " ${want}\$" "$STATE/dpkg" ;;
-                madison) while read -r v; do [[ -n "$v" ]] && printf ' nginx | %s | https://nginx.org/packages/ubuntu jammy/nginx amd64 Packages\n' "$v"; done < "$STATE/offered"
-                    printf ' nginx | 1.18.0-6ubuntu14.25 | http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 Packages\n' ;;
+                madison) shift; [[ "$1" == -- ]] && shift; name="$1"
+                    if [[ "${name}" == nginx ]]; then
+                        while read -r v; do [[ -n "$v" ]] && printf ' nginx | %s | https://nginx.org/packages/ubuntu jammy/nginx amd64 Packages\n' "$v"; done < "$STATE/offered"
+                    fi
+                    while read -r v; do [[ -n "$v" ]] && printf ' %s | %s | http://archive.ubuntu.com/ubuntu jammy-updates/main amd64 Packages\n' "${name}" "$v"; done < "$STATE/archive" ;;
             esac
             SH,
         // install switches the state to nginx.org's package, or back to the saved debs.
@@ -188,10 +196,16 @@ function hostNginxHost(array $options = []): array
             #!/bin/bash
             echo "apt-get $*" >> "$LOG/apt.log"
             [[ -e "$FS/usr/sbin/policy-rc.d" ]] && echo "held" >> "$LOG/policy-rc.log"
+            # nginx.org's repository must never be there without a pin that holds apt back.
+            if [[ -e "$FS/etc/apt/sources.list.d/rateguru-nginx-org.sources" ]] && ! grep -q '^Pin-Priority: -1$' "$FS/etc/apt/preferences.d/rateguru-nginx-org" 2>/dev/null; then
+                echo "apt-get $* ran with nginx.org's repository and no pin" >> "$LOG/unpinned.log"
+            fi
             case " $* " in
-                *" update "*) exit 0 ;;
+                *" update "*) [[ -e "$STATE/update-fail" ]] && exit 100; exit 0 ;;
                 *" download "*) for a in "$@"; do [[ "$a" == *=* ]] && touch "${a%%=*}_${a#*=}_amd64.deb"; done; exit 0 ;;
-                *" remove "*) : > "$STATE/dpkg"; exit 0 ;;
+                *" remove "*)
+                    if grep -q ' nginx ' <<<" $* "; then : > "$STATE/dpkg"; exit 0; fi
+                    for a in "$@"; do [[ "$a" == -* || "$a" == remove ]] && continue; sed -i.bak "/^${a} /d" "$STATE/dpkg"; done; exit 0 ;;
                 *" install "*)
                     [[ -e "$STATE/install-fail" ]] && exit 100
                     debs=(); target=""
@@ -200,7 +214,10 @@ function hostNginxHost(array $options = []): array
                         : > "$STATE/dpkg"
                         for d in "${debs[@]}"; do b="$(basename "$d" _amd64.deb)"; echo "${b%%_*} ${b#*_}" >> "$STATE/dpkg"; done
                         mkdir -p "$FS/usr/share/nginx/modules-available" && touch "$FS/usr/share/nginx/modules-available/mod-stream.conf"
+                        # Putting back disarms what a test planted, unless it means the way back to fail too.
+                        [[ -e "$STATE/fail-always" ]] || rm -f "$STATE/armed"
                     else
+                        touch "$STATE/armed"
                         echo "nginx ${target}" > "$STATE/dpkg"
                         # Ubuntu's module packages go, and their configuration with them.
                         rm -f "$FS/usr/share/nginx/modules-available/mod-stream.conf"
@@ -242,7 +259,14 @@ function hostNginxHost(array $options = []): array
         'curl' => <<<'SH'
             #!/bin/bash
             version="$(awk '$1 == "nginx" { print $2 }' "$STATE/dpkg")"
-            if [[ "${version}" == *~jammy && -e "$STATE/new-nginx-answers-500" ]]; then printf 500; else printf 200; fi
+            if [[ "${version}" == *~jammy && -e "$STATE/new-nginx-answers-500" ]]; then printf 500; exit 0; fi
+            if [[ "${version}" == *~jammy && -e "$STATE/new-nginx-answers-404" ]]; then printf 404; exit 0; fi
+            # A backend that answers 502 a few times, then again as before.
+            if [[ "${version}" == *~jammy && -s "$STATE/transient-502" ]]; then
+                n="$(cat "$STATE/transient-502")"; echo $((n - 1)) > "$STATE/transient-502"
+                (( n > 0 )) && { printf 502; exit 0; }
+            fi
+            printf 200
             SH,
         'ufw' => <<<'SH'
             #!/bin/bash
@@ -265,6 +289,21 @@ function hostNginxHost(array $options = []): array
         chmod($root.'/bin/'.$name, 0o755);
     }
 
+    // The tools the steps after the package change use, each failing on a
+    // test's word once the package has changed ("armed") — for the arguments
+    // that hold what fail-<tool> names, or any — and the real one otherwise.
+    mkdir($root.'/wrap');
+    foreach (['rsync', 'install', 'jq'] as $tool) {
+        $real = trim((string) shell_exec('command -v '.escapeshellarg($tool)));
+        file_put_contents($root.'/wrap/'.$tool, "#!/bin/bash\n"
+            ."if [[ -e \"\$STATE/armed\" && -e \"\$STATE/fail-{$tool}\" ]]; then\n"
+            ."    match=\"\$(cat \"\$STATE/fail-{$tool}\")\"\n"
+            ."    if [[ -z \"\$match\" || \"\$*\" == *\"\$match\"* ]]; then echo \"{$tool}: planted failure\" >&2; exit 1; fi\n"
+            ."fi\n"
+            .'exec '.escapeshellarg($real)." \"\$@\"\n");
+        chmod($root.'/wrap/'.$tool, 0o755);
+    }
+
     return ['root' => $root, 'fs' => $root.'/fs', 'state' => $root.'/state', 'log' => $root.'/log', 'bin' => $root.'/bin', 'release' => $root.'/bundle/release.json'];
 }
 
@@ -284,10 +323,11 @@ function runHostNginx(array $host, string $mode): array
         'RATEGURU_HOSTNGINX_CURL_BIN' => $host['bin'].'/curl',
         'RATEGURU_HOSTNGINX_BROTLI_INSTALLER_BIN' => $host['bin'].'/install-nginx-brotli',
         'RATEGURU_HOSTNGINX_START_WAIT' => '2',
+        'RATEGURU_HOSTNGINX_PROBE_WAIT' => '0',
         'STATE' => $host['state'],
         'LOG' => $host['log'],
         'FS' => $host['fs'],
-        'PATH' => getenv('PATH'),
+        'PATH' => $host['root'].'/wrap:'.getenv('PATH'),
     ], null, 120);
     $process->run();
 
@@ -440,10 +480,164 @@ it('fails verification while the host still runs Ubuntu\'s nginx', function () {
     }
 });
 
+it('rolls back when any step after the package change fails, not only the ones it checks', function (string $tool, string $match, string $step) {
+    $host = hostNginxHost();
+    file_put_contents($host['state'].'/fail-'.$tool, $match);
+    $before = (string) file_get_contents($host['fs'].'/etc/nginx/nginx.conf');
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(1, $run['output'])
+            ->and($run['output'])->toContain('a step failed')
+            ->and($run['output'])->toContain($step)
+            ->and($run['output'])->toContain('the host runs 1.18.0-6ubuntu14.25 again, and every site answers as it did')
+            ->and(hostNginxInstalled($host))->toContain('nginx-core 1.18.0-6ubuntu14.25')
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/nginx.conf'))->toBe($before)
+            ->and(glob($host['fs'].'/etc/apt/preferences.d/*'))->toBe([])
+            ->and(glob($host['fs'].'/etc/apt/sources.list.d/*'))->toBe([]);
+    } finally {
+        removeScratchDir($host['root']);
+    }
+})->with([
+    'putting /etc/nginx back' => ['rsync', '', 'a step failed: putting /etc/nginx back'],
+    'the layout' => ['install', 'logrotate', 'a step failed: Ubuntu\'s layout of /etc/nginx'],
+    'the state record' => ['jq', '', 'a step failed: the state record'],
+]);
+
+it('says CRITICAL and exits 2 when the way back fails too', function () {
+    $host = hostNginxHost();
+    file_put_contents($host['state'].'/fail-rsync', '');
+    touch($host['state'].'/fail-always');
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(2, $run['output'])
+            ->and($run['output'])->toContain('CRITICAL: /etc/nginx could not be put back');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('writes nginx.org\'s repository only inside the switch, never without a pin that holds apt back, and takes it out on a refusal', function () {
+    $host = hostNginxHost();
+    touch($host['state'].'/update-fail');
+
+    try {
+        $refused = runHostNginx($host, 'apply');
+
+        // apt-get update could not run: nothing changed, and no apt file of nginx.org's stays.
+        expect($refused['exit'])->not->toBe(0)
+            ->and($refused['output'])->toContain('apt-get update failed — nothing was changed')
+            ->and(hostNginxInstalled($host))->toContain('nginx-core 1.18.0-6ubuntu14.25')
+            ->and(glob($host['fs'].'/etc/apt/sources.list.d/*'))->toBe([])
+            ->and(glob($host['fs'].'/etc/apt/keyrings/*'))->toBe([])
+            ->and(glob($host['fs'].'/etc/apt/preferences.d/*'))->toBe([]);
+
+        // Through a whole switch, no apt run ever met the repository without the pin.
+        unlink($host['state'].'/update-fail');
+        $switched = runHostNginx($host, 'apply');
+        expect($switched['exit'])->toBe(0, $switched['output'])
+            ->and(file_exists($host['log'].'/unpinned.log'))->toBeFalse();
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('puts back the revision Ubuntu\'s archive still offers when the installed one is gone from it', function () {
+    $host = hostNginxHost(['installed' => '1.18.0-6ubuntu14.24', 'archive' => '1.18.0-6ubuntu14.25']);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        $apt = (string) file_get_contents($host['log'].'/apt.log');
+        expect($run['exit'])->toBe(0, $run['output'])
+            ->and($apt)->toContain('download -q nginx=1.18.0-6ubuntu14.25')
+            ->and($apt)->toContain('download -q nginx-core=1.18.0-6ubuntu14.25')
+            ->and($apt)->not->toContain('=1.18.0-6ubuntu14.24')
+            ->and($run['output'])->toContain('nginx 1.18.0-6ubuntu14.24 is no longer in the archive: a failure puts back 1.18.0-6ubuntu14.25');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('refuses to switch when the archive no longer offers the installed release at all', function () {
+    $host = hostNginxHost(['installed' => '1.18.0-6ubuntu14.24', 'archive' => '1.20.2-1ubuntu1']);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->not->toBe(0)
+            ->and($run['output'])->toContain('cannot be had again from the archive')
+            ->and(hostNginxInstalled($host))->toContain('nginx 1.18.0-6ubuntu14.24')
+            ->and(glob($host['fs'].'/etc/apt/sources.list.d/*'))->toBe([]);
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('takes a backend\'s passing 502 for what it is, and a real regression for one', function (string $toggle, string $content, int $exit) {
+    $host = hostNginxHost();
+    file_put_contents($host['state'].'/'.$toggle, $content);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe($exit, $run['output']);
+        if ($exit === 0) {
+            expect(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy');
+        } else {
+            expect($run['output'])->toContain('answered 200 before')
+                ->and(hostNginxInstalled($host))->toContain('nginx-core 1.18.0-6ubuntu14.25');
+        }
+    } finally {
+        removeScratchDir($host['root']);
+    }
+})->with([
+    'a 502 twice, then 200' => ['transient-502', '2', 0],
+    'a site that answered gone to 404' => ['new-nginx-answers-404', '', 1],
+]);
+
+it('takes out Ubuntu\'s nginx packages left beside nginx.org\'s, even when the release already matches', function () {
+    $host = hostNginxHost(['installed' => '1.30.9-1~jammy', 'release' => '1.30.9-1~jammy', 'leftovers' => true]);
+
+    try {
+        expect(runHostNginx($host, 'verify')['output'])->toMatch('/^  DRIFT +ubuntu-packages +still installed beside nginx\.org\'s: libnginx-mod-stream/m');
+
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(0, $run['output'])
+            ->and((string) file_get_contents($host['log'].'/apt.log'))->toContain('remove -y -q libnginx-mod-stream')
+            ->and(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy')
+            ->and($run['output'])->toContain('HOST_NGINX nginx.org 1.30.9-1~jammy');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('says once that nginx is missing, not again as a binary that did not answer', function () {
+    $host = hostNginxHost(['release' => false]);
+    file_put_contents($host['state'].'/dpkg', '');
+
+    try {
+        $run = runHostNginx($host, 'verify');
+
+        expect($run['exit'])->toBe(1)
+            ->and($run['output'])->toMatch('/^  MISSING +nginx +not installed/m')
+            ->and($run['output'])->not->toContain('nginx -V did not answer')
+            ->and(substr_count($run['output'], "\n  FAIL "))->toBe(0);
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
 it('is a slice of Prepare Host, after the base runtime and before anything writes a site', function () {
     $prepare = (string) file_get_contents(base_path('infrastructure/scripts/prepare-host'));
 
     expect($prepare)->toContain('SLICE_IDS=(runtime host-nginx host-prerequisites bootstrap target-prerequisites database live-updates)')
+        // A recovered host meets the same minimum.
+        ->and($prepare)->toContain('SLICE_IDS=(runtime host-nginx host-prerequisites bootstrap target-prerequisites database)')
         ->and($prepare)->toContain('HOST_NGINX_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_HOST_NGINX_INSTALLER_BIN "${SCRIPT_DIR}/install-host-nginx")"');
 
     // The release is resolved on the runner before the brotli build, which builds for it.
@@ -451,4 +645,12 @@ it('is a slice of Prepare Host, after the base runtime and before anything write
     $resolve = array_search("Resolve the host's Nginx release", $steps, true);
     expect($resolve)->not->toBeFalse()
         ->and(array_search('Build the Nginx brotli modules', $steps, true))->toBeGreaterThan($resolve);
+
+    // CI's real Nginx is switched by the installer itself, never by a copy of its steps.
+    $ci = Symfony\Component\Yaml\Yaml::parseFile(base_path('.github/workflows/ci.yml'));
+    $install = collect($ci['jobs']['public-http-real-nginx']['steps'])->firstWhere('name', 'Install Nginx, its service stopped');
+    expect($install['run'])->toContain('infrastructure/scripts/install-host-nginx --apply')
+        ->toContain('infrastructure/scripts/nginx-org-release --resolve')
+        ->not->toContain('rsync')
+        ->not->toContain('policy-rc.d');
 });

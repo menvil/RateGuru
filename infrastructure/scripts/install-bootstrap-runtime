@@ -543,6 +543,11 @@ PG_RESTORE_BIN="$(gated_default RATEGURU_BOOTSTRAP_PG_RESTORE_BIN pg_restore)"
 # Used only to finish an nginx upgrade this run made (see
 # reconcile_nginx_security_floor).
 NGINX_BIN="$(gated_default RATEGURU_BOOTSTRAP_NGINX_BIN nginx)"
+# The one minimum an nginx of nginx.org's packaging must meet, the one
+# install-host-nginx holds the host to.
+HOST_NGINX_CONFIG="$(gated_default RATEGURU_BOOTSTRAP_HOST_NGINX_CONFIG "${REPO_ROOT}/infrastructure/config/host-nginx.json")"
+# shellcheck source=nginx-org-release
+source "${SCRIPT_DIR}/nginx-org-release"
 SYSTEMCTL_BIN="$(gated_default RATEGURU_BOOTSTRAP_SYSTEMCTL_BIN systemctl)"
 # Where the running nginx master's PID and executable are read
 # (nginx_runs_replaced_binary).
@@ -1943,7 +1948,7 @@ nginx_runs_replaced_binary() {
 
 # report_nginx_package — the nginx security floor, by package revision.
 report_nginx_package() {
-    local version
+    local version minimum
 
     if ! package_installed "${NGINX_PACKAGE}"; then
         item MISSING "nginx-version" "${NGINX_PACKAGE} not installed" \
@@ -1955,9 +1960,18 @@ report_nginx_package() {
     version="$(nginx_package_version)"
 
     if [[ "${version}" =~ ${NGINX_ORG_PACKAGE_PATTERN} ]]; then
-        # nginx.org's own build: install-host-nginx, the next slice, owns it —
-        # its release, its minimum and its pin.
-        item PASS "nginx-version" "${NGINX_PACKAGE} ${version} from nginx.org (install-host-nginx owns its release and minimum)"
+        # nginx.org's own build: install-host-nginx, the next slice, owns its
+        # release and its pin — and both hold it to the same minimum.
+        minimum="$(jq -r '.minimum_version // empty' "${HOST_NGINX_CONFIG}" 2>/dev/null || true)"
+        if ! nginx_org_is_version "${minimum}"; then
+            item CONFLICT "nginx-version" "${NGINX_PACKAGE} ${version} from nginx.org, but no minimum can be read from ${HOST_NGINX_CONFIG}" \
+                "restore infrastructure/config/host-nginx.json from the repository"
+        elif ! nginx_org_at_least "${version}" "${minimum}"; then
+            item CONFLICT "nginx-version" "${NGINX_PACKAGE} ${version} from nginx.org, below the minimum ${minimum} infrastructure/config/host-nginx.json sets" \
+                "run Prepare Host: its host-nginx slice installs the release its runner resolves (never replaced by this slice)"
+        else
+            item PASS "nginx-version" "${NGINX_PACKAGE} ${version} from nginx.org, at or above the minimum ${minimum} (install-host-nginx owns its release)"
+        fi
     elif [[ "${version}" != "${NGINX_PACKAGE_SERIES}"* ]]; then
         item CONFLICT "nginx-version" "${NGINX_PACKAGE} ${version:-unknown} is not the Ubuntu ${SUPPORTED_OS_CODENAME} series ${NGINX_PACKAGE_SERIES}*" \
             "install nginx from the Ubuntu ${SUPPORTED_OS_CODENAME} archive — another source numbers its releases differently, so no floor is known for it (never replaced by --apply)"

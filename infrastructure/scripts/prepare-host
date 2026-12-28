@@ -1316,6 +1316,9 @@ run_recovery_slices() {
 
     stage_recovery_material
 
+    # Before any site is written; it installs no mail.
+    converge_slice host-nginx
+
     converge_slice host-prerequisites
     converge_slice bootstrap
 
@@ -1566,9 +1569,11 @@ main() {
     parse_args "$@"
 
     # A site works without the live-updates service, so a recovery neither
-    # installs it nor asks for it: the next ordinary preparation does.
+    # installs it nor asks for it: the next ordinary preparation does. The
+    # host's Nginx it does: a recovered host meets the same minimum, and the
+    # sites the bootstrap writes rely on its layout.
     if recovery_mode; then
-        SLICE_IDS=(runtime host-prerequisites bootstrap target-prerequisites database)
+        SLICE_IDS=(runtime host-nginx host-prerequisites bootstrap target-prerequisites database)
     fi
 
     require_root

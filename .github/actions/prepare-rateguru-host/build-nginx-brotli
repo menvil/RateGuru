@@ -5,7 +5,8 @@
 # never on the host itself.
 #
 #   build-nginx-brotli --output DIR [--nginx-release FILE]
-#   build-nginx-brotli --in-container --output DIR --owner UID:GID --nginx-package VERSION
+#   build-nginx-brotli --in-container --output DIR --owner UID:GID --nginx-package VERSION \
+#       --nginx-repository URI --nginx-suite SUITE
 #
 # nginx.org's packages ship no brotli module, and a host carries no compiler.
 # So the two dynamic modules of google/ngx_brotli are built here, in a
@@ -127,10 +128,11 @@ CONTAINER_KEY_MOUNT="/rateguru/nginx-org-signing-key.asc"
 CONTAINER_KEY="$(gated_default RATEGURU_BROTLIBUILD_CONTAINER_KEY "${CONTAINER_KEY_MOUNT}")"
 CONTAINER_OUTPUT="/rateguru/out"
 
-# nginx.org's stable branch for the host's release, where the package and its
-# source come from inside the container.
-NGINX_ORG_SOURCES_URI="https://nginx.org/packages/ubuntu"
-NGINX_ORG_SOURCES_SUITE="jammy"
+# nginx.org's repository for the host's release, where the package and its
+# source come from inside the container: infrastructure/config/host-nginx.json's,
+# which the runner reads and hands in (--nginx-repository, --nginx-suite).
+NGINX_ORG_SOURCES_URI=""
+NGINX_ORG_SOURCES_SUITE=""
 CONTAINER_KEYRING="$(gated_default RATEGURU_BROTLIBUILD_CONTAINER_KEYRING /etc/apt/keyrings/rateguru-nginx-org.gpg)"
 CONTAINER_SOURCES="$(gated_default RATEGURU_BROTLIBUILD_CONTAINER_SOURCES /etc/apt/sources.list.d/rateguru-nginx-org.sources)"
 
@@ -157,7 +159,8 @@ usage() {
     cat <<'USAGE'
 Usage:
   build-nginx-brotli --output DIR [--config FILE] [--nginx-release FILE]
-  build-nginx-brotli --in-container --output DIR --owner UID:GID --nginx-package VERSION [--config FILE]
+  build-nginx-brotli --in-container --output DIR --owner UID:GID --nginx-package VERSION
+                     --nginx-repository URI --nginx-suite SUITE [--config FILE]
 
 Builds google/ngx_brotli's two dynamic modules for the nginx.org release the
 preparation resolved (infrastructure/build/host-nginx/release.json), in the
@@ -284,6 +287,8 @@ run_on_runner() {
     nginx_org_load_config "${HOST_NGINX_CONFIG}" || exit 1
     [[ -f "${release}" ]] || fail "no nginx release to build for: ${release} is missing — the preparation's resolution step writes it"
     nginx_org_read_release "${release}" || exit 1
+    NGINX_ORG_SOURCES_URI="${NGINX_ORG_URI}"
+    NGINX_ORG_SOURCES_SUITE="${NGINX_ORG_SUITE}"
     set_nginx_package "${NGINX_ORG_RELEASE_PACKAGE}"
     key="${NGINX_ORG_KEY_FILE}"
     nginx_org_key_matches_pins "${key}" || fail "${key} does not hold exactly the keys ${HOST_NGINX_CONFIG} pins"
@@ -319,7 +324,9 @@ run_on_runner() {
                 --config "${CONTAINER_CONFIG}" \
                 --output "${CONTAINER_OUTPUT}" \
                 --owner "$(id -u):$(id -g)" \
-                --nginx-package "${NGINX_PACKAGE}" &
+                --nginx-package "${NGINX_PACKAGE}" \
+                --nginx-repository "${NGINX_ORG_SOURCES_URI}" \
+                --nginx-suite "${NGINX_ORG_SOURCES_SUITE}" &
     BUILD_PID=$!
     wait "${BUILD_PID}" || status=$?
     BUILD_PID=""
@@ -411,11 +418,16 @@ apt_bounded() {
 }
 
 run_in_container() {
-    local output="$1" owner="$2" package="$3" version_line version flags src ngx_brotli gitlink module installed dynamic exported
+    local output="$1" owner="$2" package="$3" repository="$4" suite="$5" version_line version flags src ngx_brotli gitlink module installed dynamic exported
 
     [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--in-container runs as the container's root"
     [[ "${owner}" =~ ^[0-9]+:[0-9]+$ ]] || fail "--owner must be UID:GID, got: ${owner}"
     [[ -d "${output}" ]] || fail "--output is not a directory: ${output}"
+    # The runner judged it against host-nginx.json; here only its shape.
+    [[ "${repository}" =~ ^https://nginx\.org/packages(/[a-z]+)+$ ]] || fail "--nginx-repository is not one of nginx.org's repositories: ${repository}"
+    [[ "${suite}" =~ ^[a-z]+$ ]] || fail "--nginx-suite is not an Ubuntu suite: ${suite}"
+    NGINX_ORG_SOURCES_URI="${repository}"
+    NGINX_ORG_SOURCES_SUITE="${suite}"
     set_nginx_package "${package}"
 
     export DEBIAN_FRONTEND=noninteractive
@@ -535,7 +547,7 @@ run_in_container() {
 # --- Entry point --------------------------------------------------------------------------
 
 main() {
-    local in_container=false output="" owner="" release="${DEFAULT_RELEASE}" package=""
+    local in_container=false output="" owner="" release="${DEFAULT_RELEASE}" package="" repository="" suite=""
 
     CONFIG="${DEFAULT_CONFIG}"
 
@@ -545,7 +557,7 @@ main() {
                 in_container=true
                 shift
                 ;;
-            --output|--owner|--config|--nginx-release|--nginx-package)
+            --output|--owner|--config|--nginx-release|--nginx-package|--nginx-repository|--nginx-suite)
                 [[ $# -ge 2 && -n "${2:-}" ]] || { usage >&2; fail "$1 requires a value"; }
                 case "$1" in
                     --output)        output="$2" ;;
@@ -553,6 +565,8 @@ main() {
                     --config)        CONFIG="$2" ;;
                     --nginx-release) release="$2" ;;
                     --nginx-package) package="$2" ;;
+                    --nginx-repository) repository="$2" ;;
+                    --nginx-suite) suite="$2" ;;
                 esac
                 shift 2
                 ;;
@@ -571,10 +585,12 @@ main() {
 
     if [[ "${in_container}" == true ]]; then
         [[ -n "${owner}" ]] || { usage >&2; fail "--in-container requires --owner"; }
-        [[ -n "${package}" ]] || { usage >&2; fail "--in-container requires --nginx-package"; }
-        run_in_container "${output}" "${owner}" "${package}"
+        [[ -n "${package}" && -n "${repository}" && -n "${suite}" ]] \
+            || { usage >&2; fail "--in-container requires --nginx-package, --nginx-repository and --nginx-suite"; }
+        run_in_container "${output}" "${owner}" "${package}" "${repository}" "${suite}"
     else
-        [[ -z "${owner}" && -z "${package}" ]] || { usage >&2; fail "--owner and --nginx-package are only for --in-container"; }
+        [[ -z "${owner}" && -z "${package}" && -z "${repository}" && -z "${suite}" ]] \
+            || { usage >&2; fail "--owner, --nginx-package, --nginx-repository and --nginx-suite are only for --in-container"; }
         run_on_runner "${output}" "${release}"
     fi
 }

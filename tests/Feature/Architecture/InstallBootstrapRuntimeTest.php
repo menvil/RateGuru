@@ -2204,17 +2204,15 @@ it('refuses an nginx from another source and never replaces it', function (strin
     'a PPA build' => '1.30.9-1ppa1~jammy',
 ]);
 
-it('leaves an nginx of nginx.org\'s own packaging to install-host-nginx, which owns its release and minimum', function (string $version) {
+it('passes an nginx of nginx.org\'s own packaging at or above host-nginx.json\'s minimum, and leaves it to install-host-nginx', function () {
     $scratch = bootstrapRuntimeScratchDir();
 
     try {
-        $env = bootstrapRuntimeFixture($scratch, ['nginxVersion' => $version]);
+        $env = bootstrapRuntimeFixture($scratch, ['nginxVersion' => '1.30.9-1~jammy']);
 
         [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
 
-        // Passed as it is here, even below nginx.org's minimum: install-host-nginx,
-        // the next slice of Prepare Host, fails that one.
-        expect($output)->toContain("PASS     nginx-version — nginx {$version} from nginx.org (install-host-nginx owns its release and minimum)")
+        expect($output)->toContain('PASS     nginx-version — nginx 1.30.9-1~jammy from nginx.org, at or above the minimum 1.30.9 (install-host-nginx owns its release)')
             ->and($output)->not->toContain('CONFLICT nginx-version');
 
         bootstrapRuntimeRun(['--apply'], $env);
@@ -2225,10 +2223,29 @@ it('leaves an nginx of nginx.org\'s own packaging to install-host-nginx, which o
     } finally {
         bootstrapRuntimeCleanup($scratch);
     }
-})->with([
-    'the minimum' => '1.30.9-1~jammy',
-    'a release below it' => '1.30.6-1~jammy',
-]);
+});
+
+it('refuses an nginx.org build below host-nginx.json\'s minimum, and never replaces it itself', function () {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        // One release short of the fixes nginx 1.30.7 brought, and below the minimum.
+        $env = bootstrapRuntimeFixture($scratch, ['nginxVersion' => '1.30.6-1~jammy']);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        expect($exit)->toBe(1)
+            ->and($output)->toContain('CONFLICT nginx-version — nginx 1.30.6-1~jammy from nginx.org, below the minimum 1.30.9 infrastructure/config/host-nginx.json sets');
+
+        [$exit] = bootstrapRuntimeRun(['--apply'], $env);
+
+        expect($exit)->not->toBe(0)
+            ->and(bootstrapRuntimeAptLog($scratch))->toBe('')
+            ->and(bootstrapRuntimeServiceLog($scratch))->toBe('');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+});
 
 it('upgrades an nginx below the floor during --apply, its packages only, then restarts it onto the new binary', function () {
     $scratch = bootstrapRuntimeScratchDir();

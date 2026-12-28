@@ -29,7 +29,12 @@
 # THE REPOSITORY. nginx.org's stable branch for Ubuntu 22.04, as a deb822
 # .sources file with a keyring of its own, written from the signing key
 # committed beside the configuration only when it holds exactly the keys the
-# configuration pins. Nothing is fetched to trust it.
+# configuration pins. Nothing is fetched to trust it. On a host still on
+# Ubuntu's nginx it is written only inside the switch, never before a pin that
+# holds apt to nothing of nginx.org's (Pin-Priority -1): install-bootstrap-
+# runtime's security upgrade of Ubuntu's packages, or an operator's apt run,
+# can never take nginx.org's nginx outside the switch. A refusal before the
+# package changes removes it again.
 #
 # THE LAYOUT. Ubuntu's nginx-common gave /etc/nginx its shape: nginx.conf
 # running the workers as www-data, loading modules-enabled, conf.d and
@@ -56,17 +61,24 @@
 # go when nginx.org's nginx replaces them. Before anything changes: nginx -t
 # must pass; every site's answer is recorded (each name each server lists,
 # on each port it listens on, and an unlisted name per port); the packages
-# being replaced are downloaded, so the way back never depends on what the
-# archive still offers; and /etc/nginx, the brotli files and the log rotation
-# are saved. Then the package is installed, /etc/nginx is put back as it was,
-# a brotli the new binary would refuse is taken out (install-nginx-brotli
-# --disable-unfit; the preparation's later --apply brings brotli for the new
-# release), nginx -t runs, nginx restarts — a new binary needs a restart, a
-# reload keeps the old one — and every site must answer as it did. Any failure
-# puts the saved packages, /etc/nginx, brotli, the log rotation and the apt
-# files back, restarts and proves the answers again; when that cannot be
-# proved, it says CRITICAL and exits 2. An upgrade within nginx.org's branch
-# is the same transaction. Run again with nothing to change, --apply is a
+# being replaced are downloaded — the installed revision while Ubuntu's
+# archive offers it, otherwise the newest of the same release — so the way
+# back never depends on what the archive offers later; and /etc/nginx, the
+# brotli files and the log rotation are saved. Then the package is installed,
+# /etc/nginx is put back as it was, a brotli the new binary would refuse is
+# taken out (install-nginx-brotli --disable-unfit; the preparation's later
+# --apply brings brotli for the new release), nginx -t runs, nginx restarts —
+# a new binary needs a restart, a reload keeps the old one — and every site
+# must answer as it did: one that answered (2xx, 3xx) still answers, a 4xx
+# stays the same 4xx, one that failed or did not answer before is not judged,
+# and each is asked again a few times before it is judged, so a backend's
+# passing 502 is no regression. From the package change on, every step runs
+# under one guard: any failure, of any step, puts the saved packages,
+# /etc/nginx, brotli, the log rotation and the apt files back, restarts and
+# proves the answers again; when that cannot be done or proved, it says
+# CRITICAL and exits 2. An upgrade within nginx.org's branch is the same
+# transaction. Ubuntu's nginx packages still installed beside nginx.org's are
+# taken out the same way. Run again with nothing to change, --apply is a
 # no-op.
 #
 # Run by prepare-host, under its host lock, after the base runtime and
@@ -538,7 +550,9 @@ report() {
     fi
 
     printf '\nBINARY\n'
-    if [[ -n "${installed}" ]] && flags="$("${NGINX_BIN}" -V 2>&1)"; then
+    if [[ -z "${installed}" ]]; then
+        info binary "no nginx installed (above)"
+    elif flags="$("${NGINX_BIN}" -V 2>&1)"; then
         for flag in "${REQUIRED_CONFIGURE_FLAGS[@]}"; do
             if grep -q -- "${flag}" <<<"${flags}"; then
                 item PASS "configure${flag#--with}" "nginx -V carries ${flag}"
@@ -621,24 +635,29 @@ test_finding() {
 
 CHANGED_CONFIG=false
 
+# Every helper below returns non-zero on any failure of its own, so it holds
+# whether it is called plainly (inside the transaction, where the ERR trap
+# turns a failure into a rollback) or in a condition (where it does not).
+
 install_file() {
     local logical="$1" source="$2" mode="${3:-0644}" target
-    target="$(physical "${logical}")"
+    target="$(physical "${logical}")" || return 1
     if [[ -f "${target}" ]] && cmp -s -- "${target}" "${source}"; then
         return 0
     fi
-    install -d -m 0755 -- "$(dirname -- "${target}")"
-    install -m "${mode}" -- "${source}" "${target}.rateguru-new"
-    mv -f -- "${target}.rateguru-new" "${target}"
+    install -d -m 0755 -- "$(dirname -- "${target}")" || return 1
+    install -m "${mode}" -- "${source}" "${target}.rateguru-new" || return 1
+    mv -f -- "${target}.rateguru-new" "${target}" || return 1
     action "wrote ${logical}"
 }
 
 install_content() {
-    local logical="$1" content="$2" work
-    work="$(mktemp)"
-    printf '%s\n' "${content}" > "${work}"
-    install_file "${logical}" "${work}"
+    local logical="$1" content="$2" work status=0
+    work="$(mktemp)" || return 1
+    printf '%s\n' "${content}" > "${work}" || status=1
+    (( status != 0 )) || install_file "${logical}" "${work}" || status=1
     rm -f -- "${work}"
+    return "${status}"
 }
 
 converge_firewall() {
@@ -654,20 +673,29 @@ converge_firewall() {
 
 APT_FILES_CHANGED=false
 
-converge_repository() {
+# write_repository — nginx.org's keyring and sources, each only when it is not
+# what it must be. The pin is always in place first (write_blocking_pin or the
+# release's own), so the repository is never there without one.
+write_repository() {
     local work
-    work="$(mktemp -d)"
+    work="$(mktemp -d)" || return 1
     if [[ "$(keyring_state)" != ok ]]; then
-        GNUPGHOME="${work}" "${NGINX_ORG_GPG_BIN}" --batch --quiet --dearmor --output "${work}/keyring.gpg" "${NGINX_ORG_KEY_FILE}" \
-            || { rm -rf -- "${work}"; fail "could not read the committed signing key ${NGINX_ORG_KEY_FILE}"; }
-        nginx_org_key_matches_pins "${work}/keyring.gpg" \
-            || { rm -rf -- "${work}"; fail "${NGINX_ORG_KEY_FILE} does not hold exactly the keys ${CONFIG_FILE} pins — nothing was changed"; }
-        install_file "${KEYRING}" "${work}/keyring.gpg"
+        if ! GNUPGHOME="${work}" "${NGINX_ORG_GPG_BIN}" --batch --quiet --dearmor --output "${work}/keyring.gpg" "${NGINX_ORG_KEY_FILE}"; then
+            rm -rf -- "${work}"
+            printf 'ERROR: could not read the committed signing key %s\n' "${NGINX_ORG_KEY_FILE}" >&2
+            return 1
+        fi
+        if ! nginx_org_key_matches_pins "${work}/keyring.gpg"; then
+            rm -rf -- "${work}"
+            printf 'ERROR: %s does not hold exactly the keys %s pins\n' "${NGINX_ORG_KEY_FILE}" "${CONFIG_FILE}" >&2
+            return 1
+        fi
+        install_file "${KEYRING}" "${work}/keyring.gpg" || { rm -rf -- "${work}"; return 1; }
         APT_FILES_CHANGED=true
     fi
     rm -rf -- "${work}"
     if ! content_is "${SOURCES}" "$(sources_content)"$'\n'; then
-        install_content "${SOURCES}" "$(sources_content)"
+        install_content "${SOURCES}" "$(sources_content)" || return 1
         APT_FILES_CHANGED=true
     fi
 }
@@ -677,61 +705,101 @@ write_pin() {
     install_content "${PREFERENCES}" "$(preferences_content "$1")"
 }
 
+# blocking_preferences_content — the pin while a host still runs Ubuntu's
+# nginx: nothing at all from nginx.org. Neither install-bootstrap-runtime's
+# security upgrade of Ubuntu's packages nor an operator's apt run can then take
+# nginx.org's nginx outside this installer's transaction.
+blocking_preferences_content() {
+    printf '%s\n' \
+        "# RateGuru — written by install-host-nginx. Do not edit." \
+        "# The host still runs Ubuntu's nginx: nothing is taken from nginx.org but by" \
+        "# install-host-nginx, which writes the release's own pin when it installs it." \
+        "Package: *" \
+        "Pin: release o=${NGINX_ORG_ORIGIN}" \
+        "Pin-Priority: -1"
+}
+
+# write_blocking_pin — that pin, unless a pin of this installer's is already
+# in place.
+write_blocking_pin() {
+    if [[ -f "$(physical "${PREFERENCES}")" ]] \
+        && grep -qx "Pin: release o=${NGINX_ORG_ORIGIN}" "$(physical "${PREFERENCES}")" \
+        && grep -qx 'Pin-Priority: -1' "$(physical "${PREFERENCES}")"; then
+        return 0
+    fi
+    install_content "${PREFERENCES}" "$(blocking_preferences_content)"
+}
+
 # converge_layout — Ubuntu's shape of /etc/nginx and the log rotation, changing
 # only what is not that already.
 converge_layout() {
-    local dir link
+    local dir link links
     for dir in "${LAYOUT_DIRS[@]}"; do
         [[ -d "$(physical "${dir}")" ]] && continue
-        install -d -m 0755 -- "$(physical "${dir}")"
+        install -d -m 0755 -- "$(physical "${dir}")" || return 1
         action "created ${dir}"
         CHANGED_CONFIG=true
     done
     if ! debian_layout_conf "$(physical "${NGINX_CONF}")"; then
-        install_file "${NGINX_CONF}" "${LAYOUT_DIR}/nginx.conf"
+        install_file "${NGINX_CONF}" "${LAYOUT_DIR}/nginx.conf" || return 1
         CHANGED_CONFIG=true
     fi
-    if ! file_is "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf"; then install_file "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf"; CHANGED_CONFIG=true; fi
-    if ! file_is "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf"; then install_file "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf"; CHANGED_CONFIG=true; fi
+    if ! file_is "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf"; then
+        install_file "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf" || return 1
+        CHANGED_CONFIG=true
+    fi
+    if ! file_is "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf"; then
+        install_file "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf" || return 1
+        CHANGED_CONFIG=true
+    fi
     if [[ -e "$(physical "${PACKAGE_DEFAULT_SITE}")" ]]; then
-        rm -f -- "$(physical "${PACKAGE_DEFAULT_SITE}")"
+        rm -f -- "$(physical "${PACKAGE_DEFAULT_SITE}")" || return 1
         action "removed ${PACKAGE_DEFAULT_SITE}, nginx.org's own default site"
         CHANGED_CONFIG=true
     fi
+    links="$(removed_module_links)" || return 1
     while IFS= read -r link; do
         [[ -n "${link}" ]] || continue
-        rm -f -- "$(physical "${link}")"
+        rm -f -- "$(physical "${link}")" || return 1
         action "removed ${link}, left by a removed module package"
-    done < <(removed_module_links)
-    install_file "${LOGROTATE}" "${LAYOUT_DIR}/logrotate"
+        CHANGED_CONFIG=true
+    done <<<"${links}"
+    install_file "${LOGROTATE}" "${LAYOUT_DIR}/logrotate" || return 1
 }
 
 write_state() {
-    install -d -m 0755 -- "$(physical "${STATE_DIR}")"
+    local target
+    target="$(physical "${STATE_FILE}")"
+    install -d -m 0755 -- "$(physical "${STATE_DIR}")" || return 1
     jq -n --arg version "$1" --arg from "$2" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
         '{schema_version: 1, source: "nginx.org", version: $version, previous: $from, changed_at: $at}' \
-        > "$(physical "${STATE_FILE}").rateguru-new"
-    mv -f -- "$(physical "${STATE_FILE}").rateguru-new" "$(physical "${STATE_FILE}")"
+        > "${target}.rateguru-new" || return 1
+    mv -f -- "${target}.rateguru-new" "${target}" || return 1
 }
 
 # --- --apply: the package transaction ---------------------------------------------------------
 
 TX_DIR=""
+TX_KIND=""
 TX_HAD_NGINX=false
 TX_PREVIOUS=""
+TX_PACKAGES_TOUCHED=false
+TX_OPEN=false
+# The step of the open transaction, named in what a failure of it says.
+TX_STEP=
 APT_SNAPSHOT=""
 declare -A APT_HAD=()
 
 # snapshot_apt_files — the keyring, sources and pin as they were before this
-# run wrote any of them: what a failure puts back.
+# run wrote any of them: what a refusal or a failure puts back.
 snapshot_apt_files() {
     local path
-    APT_SNAPSHOT="$(mktemp -d)"
+    APT_SNAPSHOT="$(mktemp -d)" || return 1
     for path in "${KEYRING}" "${SOURCES}" "${PREFERENCES}"; do
         if [[ -e "$(physical "${path}")" ]]; then
             APT_HAD["${path}"]=true
-            install -d -m 0700 -- "${APT_SNAPSHOT}$(dirname -- "${path}")"
-            cp -p -- "$(physical "${path}")" "${APT_SNAPSHOT}${path}"
+            install -d -m 0700 -- "${APT_SNAPSHOT}$(dirname -- "${path}")" || return 1
+            cp -p -- "$(physical "${path}")" "${APT_SNAPSHOT}${path}" || return 1
         else
             APT_HAD["${path}"]=false
         fi
@@ -739,14 +807,24 @@ snapshot_apt_files() {
 }
 
 restore_apt_files() {
-    local path
-    for path in "${KEYRING}" "${SOURCES}" "${PREFERENCES}"; do
+    local path status=0
+    [[ -n "${APT_SNAPSHOT}" ]] || return 0
+    # The pin last: it is what holds apt back while the repository is there.
+    for path in "${SOURCES}" "${KEYRING}" "${PREFERENCES}"; do
         if [[ "${APT_HAD[${path}]:-false}" == true ]]; then
-            cp -p -- "${APT_SNAPSHOT}${path}" "$(physical "${path}")"
+            cp -p -- "${APT_SNAPSHOT}${path}" "$(physical "${path}")" || status=1
         else
-            rm -f -- "$(physical "${path}")"
+            rm -f -- "$(physical "${path}")" || status=1
         fi
     done
+    return "${status}"
+}
+
+# refuse WHY — a refusal before any package changed: the apt files as they
+# were, and nothing else to put back.
+refuse() {
+    restore_apt_files || printf 'ERROR: the apt files could not all be put back as they were\n' >&2
+    fail "$1 — nothing was changed"
 }
 
 apt_env() {
@@ -759,12 +837,13 @@ POLICY_RC_OURS=false
 # hold_services / release_services — while packages change, no package script
 # starts, stops or restarts a service: the running nginx goes on serving the
 # sites, and nginx.org's package never starts with its own nginx.conf before
-# /etc/nginx is put back. This run restarts nginx itself once it is ready.
+# /etc/nginx is put back. This run restarts nginx itself once it is ready. A
+# policy-rc.d that is already there is left as it is.
 hold_services() {
     [[ ! -e "$(physical "${POLICY_RC}")" ]] || return 0
-    install -d -m 0755 -- "$(dirname -- "$(physical "${POLICY_RC}")")"
-    printf '%s\n' '#!/bin/sh' '# RateGuru — install-host-nginx, while it changes the nginx packages.' 'exit 101' > "$(physical "${POLICY_RC}")"
-    chmod 0755 -- "$(physical "${POLICY_RC}")"
+    install -d -m 0755 -- "$(dirname -- "$(physical "${POLICY_RC}")")" || return 1
+    printf '%s\n' '#!/bin/sh' '# RateGuru — install-host-nginx, while it changes the nginx packages.' 'exit 101' > "$(physical "${POLICY_RC}")" || return 1
+    chmod 0755 -- "$(physical "${POLICY_RC}")" || return 1
     POLICY_RC_OURS=true
 }
 
@@ -774,186 +853,278 @@ release_services() {
     POLICY_RC_OURS=false
 }
 
-apt_install() {
+apt_with_services_held() {
     local status=0
-    hold_services
+    hold_services || return 1
     apt_env "${APT_GET_BIN}" -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef \
-        install -y -q --no-install-recommends --allow-downgrades "$@" || status=$?
+        "$@" || status=$?
     release_services
     return "${status}"
 }
 
-# ubuntu_rollback_version NAME INSTALLED — the version of NAME to put back:
-# the one installed if the archive still has it, otherwise the newest of
-# Ubuntu's own series it offers.
-ubuntu_rollback_version() {
-    local name="$1" installed="$2" version
-    if "${APT_CACHE_BIN}" show -- "${name}=${installed}" >/dev/null 2>&1; then
-        printf '%s\n' "${installed}"
-        return 0
-    fi
-    while read -r _ _ version _; do
-        is_nginx_org_version "${version}" && continue
-        [[ "${version%%-*}" == "${installed%%-*}" ]] || continue
-        printf '%s\n' "${version}"
-        return 0
-    done < <("${APT_CACHE_BIN}" madison -- "${name}" 2>/dev/null)
+apt_install() {
+    apt_with_services_held install -y -q --no-install-recommends --allow-downgrades "$@"
 }
 
-# prepare_rollback — everything a failure puts back, saved before anything
-# changes: the packages being replaced, /etc/nginx, brotli, the log rotation
-# and the apt files. Refuses — nothing changed — when a package cannot be had.
-prepare_rollback() {
-    local name version put_back path
-
-    TX_DIR="$(physical "${ROLLBACK_DIR}")"
-    rm -rf -- "${TX_DIR}"
-    install -d -m 0700 -- "${TX_DIR}" "${TX_DIR}/debs"
-
-    if [[ "${TX_HAD_NGINX}" == true ]]; then
-        (
-            cd "${TX_DIR}/debs"
-            if is_nginx_org_version "${TX_PREVIOUS}"; then
-                "${APT_GET_BIN}" download -q "nginx=${TX_PREVIOUS}" >/dev/null 2>&1
-            else
-                while read -r name version; do
-                    put_back="$(ubuntu_rollback_version "${name}" "${version}")"
-                    [[ -n "${put_back}" ]] || { printf 'ERROR: %s %s cannot be had again from the archive\n' "${name}" "${version}" >&2; exit 1; }
-                    "${APT_GET_BIN}" download -q "${name}=${put_back}" >/dev/null 2>&1 \
-                        || { printf 'ERROR: could not download %s %s\n' "${name}" "${put_back}" >&2; exit 1; }
-                done < <(ubuntu_packages)
-            fi
-        ) || fail "the packages a failure would put back cannot be downloaded (above) — nothing was changed but the repository files"
-        compgen -G "${TX_DIR}/debs/*.deb" >/dev/null || fail "no package to put back was downloaded — nothing was changed but the repository files"
-
-        tar -C "${FS_ROOT:-/}" -cpf "${TX_DIR}/etc-nginx.tar" "${NGINX_DIR#/}"
-        local saved=()
-        [[ -e "$(physical "${LOGROTATE}")" ]] && saved+=("${LOGROTATE#/}")
-        [[ -d "$(physical "${BROTLI_STATE_DIR}")" ]] && saved+=("${BROTLI_STATE_DIR#/}")
-        for path in "$(physical "${BROTLI_MODULES_DIR}")"/ngx_http_brotli_*.so; do
-            [[ -e "${path}" ]] && saved+=("${path#"${FS_ROOT}"/}")
-        done
-        if (( ${#saved[@]} > 0 )); then
-            tar -C "${FS_ROOT:-/}" -cpf "${TX_DIR}/other.tar" "${saved[@]}"
+# ubuntu_rollback_version NAME INSTALLED — the version of NAME to put back: the
+# one installed while Ubuntu's archive still offers it, otherwise the newest
+# revision of the same release the archive offers. Asked of the archive's own
+# indexes (apt-cache madison), never of what dpkg knows is installed: the
+# archive drops a revision from its index once a newer one is out.
+ubuntu_rollback_version() {
+    local name="$1" installed="$2" version source newest=""
+    while IFS='|' read -r _ version source; do
+        version="${version//[[:space:]]/}"
+        [[ "${source}" == *Packages* && "${source}" != *dpkg/status* && "${source}" != *"${NGINX_ORG_URI}"* ]] || continue
+        is_nginx_org_version "${version}" && continue
+        [[ "${version%%-*}" == "${installed%%-*}" ]] || continue
+        if [[ "${version}" == "${installed}" ]]; then
+            printf '%s\n' "${installed}"
+            return 0
         fi
+        # madison lists a package's versions newest first.
+        [[ -n "${newest}" ]] || newest="${version}"
+    done < <("${APT_CACHE_BIN}" madison -- "${name}" 2>/dev/null || true)
+    [[ -z "${newest}" ]] || printf '%s\n' "${newest}"
+}
+
+# download_rollback_packages — the packages a failure puts back, into DIR.
+download_rollback_packages() {
+    local dir="$1" name version put_back packages
+    if is_nginx_org_version "${TX_PREVIOUS}"; then
+        ( cd "${dir}" && "${APT_GET_BIN}" download -q "nginx=${TX_PREVIOUS}" >/dev/null 2>&1 ) \
+            || { printf 'ERROR: could not download nginx %s\n' "${TX_PREVIOUS}" >&2; return 1; }
+        return 0
     fi
-    action "saved what a failure puts back in ${ROLLBACK_DIR}"
+    packages="$(ubuntu_packages)" || return 1
+    while read -r name version; do
+        [[ -n "${name}" ]] || continue
+        put_back="$(ubuntu_rollback_version "${name}" "${version}")"
+        [[ -n "${put_back}" ]] || { printf 'ERROR: %s %s cannot be had again from the archive\n' "${name}" "${version}" >&2; return 1; }
+        ( cd "${dir}" && "${APT_GET_BIN}" download -q "${name}=${put_back}" >/dev/null 2>&1 ) \
+            || { printf 'ERROR: could not download %s %s\n' "${name}" "${put_back}" >&2; return 1; }
+        [[ "${put_back}" == "${version}" ]] || printf '[apply] %s %s is no longer in the archive: a failure puts back %s\n' "${name}" "${version}" "${put_back}"
+    done <<<"${packages}"
+}
+
+# save_rollback — everything else a failure puts back: /etc/nginx, brotli and
+# the log rotation.
+save_rollback() {
+    local path saved=()
+    tar -C "${FS_ROOT:-/}" -cpf "${TX_DIR}/etc-nginx.tar" "${NGINX_DIR#/}" || return 1
+    [[ ! -e "$(physical "${LOGROTATE}")" ]] || saved+=("${LOGROTATE#/}")
+    [[ ! -d "$(physical "${BROTLI_STATE_DIR}")" ]] || saved+=("${BROTLI_STATE_DIR#/}")
+    for path in "$(physical "${BROTLI_MODULES_DIR}")"/ngx_http_brotli_*.so; do
+        [[ ! -e "${path}" ]] || saved+=("${path#"${FS_ROOT}"/}")
+    done
+    if (( ${#saved[@]} > 0 )); then
+        tar -C "${FS_ROOT:-/}" -cpf "${TX_DIR}/other.tar" "${saved[@]}" || return 1
+    fi
 }
 
 # restore_etc_nginx [EXCLUDE...] — /etc/nginx exactly as saved, but for the
 # paths named.
 restore_etc_nginx() {
-    local work excludes=() path
-    work="$(mktemp -d)"
-    tar -C "${work}" -xpf "${TX_DIR}/etc-nginx.tar"
+    local work excludes=() path status=0
+    work="$(mktemp -d)" || return 1
+    tar -C "${work}" -xpf "${TX_DIR}/etc-nginx.tar" || status=1
     for path in "$@"; do
         excludes+=(--exclude="/${path}")
     done
-    rsync -a --delete "${excludes[@]}" -- "${work}${NGINX_DIR}/" "$(physical "${NGINX_DIR}")/"
+    if (( status == 0 )); then
+        rsync -a --delete "${excludes[@]}" -- "${work}${NGINX_DIR}/" "$(physical "${NGINX_DIR}")/" || status=1
+    fi
     rm -rf -- "${work}"
+    return "${status}"
 }
+
+# --- Every site's answer, before and after ----------------------------------------------------
 
 PROBES_BEFORE=""
 
+# How often, and how far apart, an answer that does not hold is asked again
+# before it is judged: a backend's passing 502 or 429 is not a regression.
+PROBE_ATTEMPTS="$(gated_default RATEGURU_HOSTNGINX_PROBE_ATTEMPTS 4)"
+PROBE_WAIT_SECONDS="$(gated_default RATEGURU_HOSTNGINX_PROBE_WAIT 2)"
+
 record_answers() {
     PROBES_BEFORE="$(physical "${STATE_DIR}")/answers-before"
-    install -d -m 0755 -- "$(physical "${STATE_DIR}")"
-    site_endpoints > "${PROBES_BEFORE}.endpoints"
-    site_answers "${PROBES_BEFORE}.endpoints" > "${PROBES_BEFORE}"
+    install -d -m 0755 -- "$(physical "${STATE_DIR}")" || return 1
+    site_endpoints > "${PROBES_BEFORE}.endpoints" || return 1
+    site_answers "${PROBES_BEFORE}.endpoints" > "${PROBES_BEFORE}" || return 1
     action "recorded $(wc -l < "${PROBES_BEFORE}" | tr -d ' ') answers of the sites"
 }
 
-# answers_hold — every recorded answer is the same now.
+# answer_holds BEFORE AFTER — what the switch must not change. A site that
+# answered (2xx or 3xx) still answers; a 4xx stays the same 4xx (a 401 that
+# became a 200 would be a lock gone); a site that failed (5xx) or did not
+# answer before is not judged.
+answer_holds() {
+    local before="$1" after="$2"
+    case "${before}" in
+        2??|3??) [[ "${after}" =~ ^[23][0-9][0-9]$ ]] ;;
+        4??) [[ "${after}" == "${before}" ]] ;;
+        *) return 0 ;;
+    esac
+}
+
+# answers_hold — every recorded answer holds now, each asked again a few times
+# before it is judged.
 answers_hold() {
-    local now
+    local address port scheme name before after attempt failed="" endpoint
     [[ -n "${PROBES_BEFORE}" ]] || return 0
-    now="$(physical "${STATE_DIR}")/answers-after"
-    site_answers "${PROBES_BEFORE}.endpoints" > "${now}"
-    if ! cmp -s -- "${PROBES_BEFORE}" "${now}"; then
-        printf 'ERROR: the sites do not answer as they did:\n' >&2
-        diff -- "${PROBES_BEFORE}" "${now}" | sed -n 's/^\([<>]\) /  \1 /p' >&2 || true
+    while read -r address port scheme name before; do
+        [[ -n "${name}" ]] || continue
+        endpoint="$(mktemp)" || return 1
+        printf '%s %s %s %s\n' "${address}" "${port}" "${scheme}" "${name}" > "${endpoint}"
+        attempt=1
+        while :; do
+            after="$(site_answers "${endpoint}" | awk '{ print $5 }')"
+            answer_holds "${before}" "${after}" && break
+            if (( attempt >= PROBE_ATTEMPTS )); then
+                failed+="  ${scheme}://${name}:${port}/ answered ${before} before, ${after} now"$'\n'
+                break
+            fi
+            attempt=$((attempt + 1))
+            sleep "${PROBE_WAIT_SECONDS}"
+        done
+        rm -f -- "${endpoint}"
+    done < "${PROBES_BEFORE}"
+    if [[ -n "${failed}" ]]; then
+        printf 'ERROR: the sites do not answer as they did:\n%s' "${failed}" >&2
         return 1
     fi
 }
 
+# --- Putting it back ----------------------------------------------------------------------------
+
+critical() {
+    printf 'CRITICAL: %s\n' "$*" >&2
+    exit 2
+}
+
+# on_transaction_error — the ERR trap while the transaction is open: any step
+# that fails rolls back. In a subshell it only ends the subshell, whose failure
+# the step around it then meets.
+on_transaction_error() {
+    local status="$1" line="$2"
+    (( BASH_SUBSHELL == 0 )) || exit "${status}"
+    [[ "${TX_OPEN}" == true ]] || exit "${status}"
+    roll_back "a step failed: ${TX_STEP:-the switch} (line ${line}, exit ${status})"
+}
+
+open_transaction() {
+    TX_OPEN=true
+    trap 'on_transaction_error "$?" "${LINENO}"' ERR
+}
+
+close_transaction() {
+    trap - ERR
+    TX_OPEN=false
+}
+
 # roll_back WHY — put everything saved back, restart, and prove the answers.
 roll_back() {
-    local why="$1"
+    local why="$1" test_output
+    close_transaction
     printf 'ERROR: %s — putting back what was there\n' "${why}" >&2
 
     "${SYSTEMCTL_BIN}" stop nginx >/dev/null 2>&1 || true
 
-    # The pin first: it would hold apt to the release being taken out.
-    restore_apt_files
-
-    if [[ "${TX_HAD_NGINX}" == true ]]; then
-        apt_install "${TX_DIR}"/debs/*.deb >/dev/null 2>&1 \
-            || { printf 'CRITICAL: the saved packages in %s could not be installed again — the host may run no Nginx\n' "${ROLLBACK_DIR}" >&2; exit 2; }
-        restore_etc_nginx
-        [[ ! -f "${TX_DIR}/other.tar" ]] || tar -C "${FS_ROOT:-/}" -xpf "${TX_DIR}/other.tar"
+    if [[ "${TX_KIND}" == leftovers ]]; then
+        restore_etc_nginx || critical "/etc/nginx could not be put back from ${ROLLBACK_DIR}"
     else
-        hold_services
-        apt_env "${APT_GET_BIN}" remove -y -q nginx >/dev/null 2>&1 || true
-        release_services
+        # The pin first: it would hold apt to the release being taken out.
+        restore_apt_files || critical "the apt files could not be put back as they were — check ${PREFERENCES} and ${SOURCES} before any apt run"
+        if [[ "${TX_HAD_NGINX}" != true ]]; then
+            if [[ "${TX_PACKAGES_TOUCHED}" == true ]]; then
+                apt_with_services_held remove -y -q nginx >/dev/null 2>&1 \
+                    || critical "nginx.org's nginx could not be taken out again"
+            fi
+            fail "${why}; the host has no Nginx, as before"
+        fi
+        if [[ "${TX_PACKAGES_TOUCHED}" == true ]]; then
+            apt_install "${TX_DIR}"/debs/*.deb >/dev/null 2>&1 \
+                || critical "the saved packages in ${ROLLBACK_DIR} could not be installed again — the host may run no Nginx"
+        fi
+        restore_etc_nginx || critical "/etc/nginx could not be put back from ${ROLLBACK_DIR}"
+        if [[ -f "${TX_DIR}/other.tar" ]]; then
+            tar -C "${FS_ROOT:-/}" -xpf "${TX_DIR}/other.tar" || critical "brotli and the log rotation could not be put back from ${ROLLBACK_DIR}"
+        fi
     fi
 
-    [[ "${TX_HAD_NGINX}" == true ]] || fail "${why}; nginx.org's package was taken out again, and the host has no Nginx as before"
-
-    local test_output
-    if ! test_output="$("${NGINX_BIN}" -t 2>&1)"; then
-        printf 'CRITICAL: after putting back what was there, nginx -t fails: %s\n' "$(test_finding "${test_output}")" >&2
-        exit 2
-    fi
+    test_output="$("${NGINX_BIN}" -t 2>&1)" || critical "after putting back what was there, nginx -t fails: $(test_finding "${test_output}")"
     "${SYSTEMCTL_BIN}" daemon-reload >/dev/null 2>&1 || true
-    "${SYSTEMCTL_BIN}" restart nginx >/dev/null 2>&1 \
-        || { printf 'CRITICAL: after putting back what was there, nginx does not start\n' >&2; exit 2; }
-    wait_until_answering || { printf 'CRITICAL: after putting back what was there, nginx does not run\n' >&2; exit 2; }
-    answers_hold || { printf 'CRITICAL: after putting back what was there, the sites do not answer as they did\n' >&2; exit 2; }
+    "${SYSTEMCTL_BIN}" restart nginx >/dev/null 2>&1 || critical "after putting back what was there, nginx does not start"
+    wait_until_answering || critical "after putting back what was there, nginx does not run"
+    answers_hold || critical "after putting back what was there, the sites do not answer as they did"
 
-    printf 'ERROR: %s; the host runs %s again, and every site answers as it did\n' "${why}" "${TX_PREVIOUS}" >&2
+    if [[ "${TX_KIND}" == leftovers ]]; then
+        printf "ERROR: %s; /etc/nginx is as it was and every site answers as it did. Ubuntu's leftover packages stay removed: nginx.org's nginx cannot load them\n" "${why}" >&2
+    else
+        printf 'ERROR: %s; the host runs %s again, and every site answers as it did\n' "${why}" "${TX_PREVIOUS}" >&2
+    fi
     exit 1
 }
 
-# change_package — from what is installed to TARGET_VERSION, whole or not at all.
+# --- The transactions -----------------------------------------------------------------------------
+
+# change_package — from what is installed to TARGET_VERSION, whole or not at
+# all. Until the package changes, a refusal leaves the host as it was, the apt
+# files included; from the package change on, any failed step rolls back.
 change_package() {
     local test_output
 
+    TX_KIND=switch
     TX_PREVIOUS="$(installed_version nginx)"
     if [[ -n "${TX_PREVIOUS}" ]]; then
         TX_HAD_NGINX=true
         test_output="$("${NGINX_BIN}" -t 2>&1)" \
             || fail "nginx -t fails before anything changed: $(test_finding "${test_output}") — fix the configuration first; nothing was changed"
         if nginx_active; then
-            record_answers
+            record_answers || fail "the sites' answers could not be recorded — nothing was changed"
         fi
     fi
 
+    # nginx.org's repository, never without a pin that holds apt to nothing of it.
+    write_blocking_pin || refuse "the pin that holds apt back could not be written"
+    write_repository || refuse "nginx.org's repository could not be written"
+
     if [[ "${APT_FILES_CHANGED}" == true ]] || ! "${APT_CACHE_BIN}" show -- "nginx=${TARGET_VERSION}" >/dev/null 2>&1; then
-        apt_env "${APT_GET_BIN}" -o Acquire::Retries=3 update -q >/dev/null \
-            || fail "apt-get update failed — nothing was changed but the repository files"
-        "${APT_CACHE_BIN}" show -- "nginx=${TARGET_VERSION}" >/dev/null 2>&1 \
-            || fail "nginx.org's index offers no nginx ${TARGET_VERSION} — nothing was changed but the repository files"
+        apt_env "${APT_GET_BIN}" -o Acquire::Retries=3 update -q >/dev/null || refuse "apt-get update failed"
+        "${APT_CACHE_BIN}" show -- "nginx=${TARGET_VERSION}" >/dev/null 2>&1 || refuse "nginx.org's index offers no nginx ${TARGET_VERSION}"
     fi
 
-    prepare_rollback
+    TX_DIR="$(physical "${ROLLBACK_DIR}")"
+    { rm -rf -- "${TX_DIR}" && install -d -m 0700 -- "${TX_DIR}" "${TX_DIR}/debs"; } || refuse "${ROLLBACK_DIR} could not be made"
+    if [[ "${TX_HAD_NGINX}" == true ]]; then
+        download_rollback_packages "${TX_DIR}/debs" || refuse "the packages a failure would put back cannot be downloaded (above)"
+        compgen -G "${TX_DIR}/debs/*.deb" >/dev/null || refuse "no package to put back was downloaded"
+        save_rollback || refuse "/etc/nginx, brotli and the log rotation could not be saved"
+    fi
+    action "saved what a failure puts back in ${ROLLBACK_DIR}"
 
-    # The pin moves first: it holds apt to the release installed, and to
-    # nothing else of nginx.org's.
+    open_transaction
+
+    # The release's own pin: nginx at it, and nothing else of nginx.org's.
+    TX_STEP="the release's pin"
     write_pin "${TARGET_VERSION}"
     action "installing nginx ${TARGET_VERSION} from nginx.org${TX_PREVIOUS:+ in place of ${TX_PREVIOUS}}"
-    apt_install "nginx=${TARGET_VERSION}" >/dev/null \
-        || roll_back "apt-get could not install nginx ${TARGET_VERSION}"
+    TX_PACKAGES_TOUCHED=true
+    apt_install "nginx=${TARGET_VERSION}" >/dev/null || roll_back "apt-get could not install nginx ${TARGET_VERSION}"
 
     if [[ "${TX_HAD_NGINX}" == true ]]; then
         # The package's /etc/nginx/modules link stays; everything else is as it was.
+        TX_STEP="putting /etc/nginx back"
         restore_etc_nginx modules
         action "put /etc/nginx back as it was, but for the package's modules link"
     fi
+    TX_STEP="Ubuntu's layout of /etc/nginx"
     converge_layout
 
+    TX_STEP="brotli"
     if [[ -x "${BROTLI_INSTALLER_BIN}" ]]; then
-        "${BROTLI_INSTALLER_BIN}" --disable-unfit >/dev/null 2>&1 \
-            || roll_back "install-nginx-brotli --disable-unfit failed"
+        "${BROTLI_INSTALLER_BIN}" --disable-unfit >/dev/null 2>&1 || roll_back "install-nginx-brotli --disable-unfit failed"
     fi
 
     test_output="$("${NGINX_BIN}" -t 2>&1)" || roll_back "nginx -t fails on nginx ${TARGET_VERSION}: $(test_finding "${test_output}")"
@@ -964,38 +1135,84 @@ change_package() {
     wait_until_answering || roll_back "nginx ${TARGET_VERSION} does not run"
     answers_hold || roll_back "the sites do not answer on nginx ${TARGET_VERSION} as they did"
 
+    TX_STEP="the state record"
     write_state "${TARGET_VERSION}" "${TX_PREVIOUS}"
+    close_transaction
     action "nginx ${TARGET_VERSION} runs${TX_PREVIOUS:+ in place of ${TX_PREVIOUS}}, and every site answers as it did"
 }
 
+# remove_leftovers PACKAGES — Ubuntu's nginx packages still installed beside
+# nginx.org's (verify calls them drift), taken out in the same guarded way.
+# nginx.org's nginx cannot load them, so a failure puts /etc/nginx back and
+# leaves them removed.
+remove_leftovers() {
+    local packages="$1" test_output names=()
+    mapfile -t names < <(awk 'NF { print $1 }' <<<"${packages}")
+    (( ${#names[@]} > 0 )) || return 0
+
+    TX_KIND=leftovers
+    TX_PREVIOUS="$(installed_version nginx)"
+    test_output="$("${NGINX_BIN}" -t 2>&1)" \
+        || fail "nginx -t fails before anything changed: $(test_finding "${test_output}") — fix the configuration first; nothing was changed"
+    if nginx_active; then
+        record_answers || fail "the sites' answers could not be recorded — nothing was changed"
+    fi
+    TX_DIR="$(physical "${ROLLBACK_DIR}")"
+    { rm -rf -- "${TX_DIR}" && install -d -m 0700 -- "${TX_DIR}"; } || fail "${ROLLBACK_DIR} could not be made — nothing was changed"
+    save_rollback || fail "/etc/nginx could not be saved — nothing was changed"
+
+    open_transaction
+    action "removing Ubuntu's nginx packages left beside nginx.org's: ${names[*]}"
+    apt_with_services_held remove -y -q "${names[@]}" >/dev/null || roll_back "apt-get could not remove ${names[*]}"
+    TX_STEP="putting /etc/nginx back"
+    restore_etc_nginx modules
+    TX_STEP="Ubuntu's layout of /etc/nginx"
+    converge_layout
+    test_output="$("${NGINX_BIN}" -t 2>&1)" || roll_back "nginx -t fails: $(test_finding "${test_output}")"
+    if nginx_active; then
+        "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1 || roll_back "nginx did not reload"
+        answers_hold || roll_back "the sites do not answer as they did"
+    fi
+    close_transaction
+    action "removed ${names[*]}"
+}
+
 run_apply() {
-    local installed test_output
+    local installed test_output leftovers
 
     decide_target
     [[ -n "${TARGET_VERSION}" ]] || fail "${TARGET_SOURCE} — nothing was changed. Run the preparation again: its runner resolves the release"
 
-    snapshot_apt_files
+    snapshot_apt_files || fail "the apt files could not be saved — nothing was changed"
     converge_firewall
-    converge_repository
 
     installed="$(installed_version nginx)"
     if [[ "${installed}" != "${TARGET_VERSION}" ]]; then
         change_package
-    else
-        CHANGED_CONFIG=false
-        converge_layout
-        write_pin "${installed}"
-        if nginx_runs_replaced_binary; then
-            test_output="$("${NGINX_BIN}" -t 2>&1)" || fail "nginx -t fails: $(test_finding "${test_output}")"
-            "${SYSTEMCTL_BIN}" restart nginx || fail "nginx did not restart onto the installed binary"
-            action "restarted nginx onto the installed binary"
-        elif [[ "${CHANGED_CONFIG}" == true ]] && nginx_active; then
-            test_output="$("${NGINX_BIN}" -t 2>&1)" || fail "nginx -t fails: $(test_finding "${test_output}")"
-            "${SYSTEMCTL_BIN}" reload nginx || fail "nginx did not reload"
-            action "reloaded nginx"
-        fi
-        [[ -f "$(physical "${STATE_FILE}")" ]] || write_state "${installed}" ""
+        return 0
     fi
+
+    # The release is installed: its pin, the repository and the layout, and
+    # nothing of Ubuntu's nginx left beside it.
+    write_pin "${installed}" || fail "the pin could not be written"
+    write_repository || fail "nginx.org's repository could not be written"
+    leftovers="$(ubuntu_packages)"
+    if [[ -n "${leftovers}" ]]; then
+        remove_leftovers "${leftovers}"
+    fi
+
+    CHANGED_CONFIG=false
+    converge_layout || fail "the layout of /etc/nginx could not be converged"
+    if nginx_runs_replaced_binary; then
+        test_output="$("${NGINX_BIN}" -t 2>&1)" || fail "nginx -t fails: $(test_finding "${test_output}")"
+        "${SYSTEMCTL_BIN}" restart nginx || fail "nginx did not restart onto the installed binary"
+        action "restarted nginx onto the installed binary"
+    elif [[ "${CHANGED_CONFIG}" == true ]] && nginx_active; then
+        test_output="$("${NGINX_BIN}" -t 2>&1)" || fail "nginx -t fails: $(test_finding "${test_output}")"
+        "${SYSTEMCTL_BIN}" reload nginx || fail "nginx did not reload"
+        action "reloaded nginx"
+    fi
+    [[ -f "$(physical "${STATE_FILE}")" ]] || write_state "${installed}" "" || fail "the state could not be written"
 }
 
 # --- Entry point --------------------------------------------------------------------------

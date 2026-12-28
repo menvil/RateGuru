@@ -33,7 +33,16 @@ right after the base runtime and before anything writes a site.
    brotli modules would stop loading and the next restart would fail.
 
 `--verify` FAILs a release below the minimum. It WARNs when apt knows of a newer
-release of the branch than the installed one; the next Prepare takes it. Nothing
+release of the branch than the installed one; the next Prepare takes it.
+`install-bootstrap-runtime` holds an nginx of nginx.org's packaging to the same
+minimum, read from the same file.
+
+On a host still on Ubuntu's nginx, nginx.org's repository is written only inside
+the switch. Before it, a pin is written that takes nothing from nginx.org
+(priority -1). So neither the base runtime's security upgrade of Ubuntu's nginx
+nor an operator's apt run can pull nginx.org's nginx outside the switch. A
+refusal before the package changes removes the repository, its keyring and the
+pin again. Nothing
 in the repository names a release: raising the **minimum** is the one change a
 security release can require, made in `host-nginx.json`.
 
@@ -85,7 +94,10 @@ Every other rule is left alone.
 2. **The way back is saved** in `/var/lib/rateguru-host-nginx/rollback`:
    - Ubuntu's packages as `.deb` files, so going back never depends on what the
      archive still offers. Ubuntu drops a version from its index once a newer
-     one is out;
+     one is out. The installer asks the archive's index, not dpkg: if the
+     installed revision is gone from the archive, the newest revision of the
+     same release is saved instead. If the archive offers none, the switch is
+     refused;
    - `/etc/nginx`, the brotli files and the log rotation;
    - the apt files as they were before this run.
 3. **The packages change.** While they do, `/usr/sbin/policy-rc.d` stops every
@@ -95,12 +107,25 @@ Every other rule is left alone.
    would refuse is taken out by `install-nginx-brotli --disable-unfit`.
    `nginx -t` runs.
 5. **One restart.** Nginx restarts: a new binary needs a restart, a reload keeps
-   the old one. Every recorded answer must be the same as before.
+   the old one. Every recorded answer must still hold:
+   - a site that answered with 2xx or 3xx still answers with 2xx or 3xx;
+   - a 4xx stays the same 4xx (a 401 that became a 200 would mean a password
+     prompt is gone);
+   - a site that failed (5xx) or did not answer before is not judged.
 
-On any failure everything saved goes back, in this order: the apt files first,
-then the packages, `/etc/nginx`, brotli and the log rotation. Nginx restarts and
-the answers are proved again. When that cannot be proved, the installer says
-CRITICAL and exits 2. An upgrade within the branch is the same transaction.
+   Each answer is asked again a few times, a couple of seconds apart, before it
+   is judged. A backend's passing 502 or 429 does not force a rollback, but a
+   refused connection, a TLS failure or a 404 for a site that answered does.
+
+From the package change on, every step runs under one guard. A failure of any
+step puts everything saved back, in this order: the apt files first, then the
+packages, `/etc/nginx`, brotli and the log rotation. Nginx restarts and the
+answers are proved again. When that cannot be done or proved, the installer
+says CRITICAL and exits 2. An upgrade within the branch is the same transaction.
+
+Ubuntu's nginx packages still installed beside nginx.org's, which `--verify`
+calls drift, are removed the same guarded way, even when the release already
+matches.
 
 The bootstrap slice that follows runs `install-nginx-brotli --apply`, which
 brings the modules built for the new release.
@@ -116,6 +141,14 @@ site, during the first Prepare after the change.
 2. **Verify Staging Infrastructure** and **Verify Production Infrastructure.**
 3. **Prepare tits.guru host** (Prepare Production Host), when the release asks
    for it. It finds Nginx already switched, and the slice is a no-op.
+
+A recovery preparation (Recover staging or production) runs the same slice. It
+runs after the backup's material is fetched and before anything writes a site,
+so a replacement host meets the same minimum.
+
+CI's "Public HTTP on a real Nginx" job runs `install-host-nginx --apply` itself
+on the runner. It uses the committed configuration with the runner's Ubuntu
+suite.
 
 The public site's own render (`prepare-public-https --refresh`, workflow
 "Refresh tits.guru public site") runs on either Nginx. It may come before or
