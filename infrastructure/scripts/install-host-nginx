@@ -14,10 +14,13 @@
 # written to infrastructure/build/host-nginx/release.json in the bundle this
 # runs from. The brotli modules in the same bundle are built for exactly that
 # release, and --apply installs exactly that release, so the modules and the
-# binary that loads them are one release. A bundle with no release (its
-# resolution failed) changes no package: a host already on nginx.org at or
-# above the minimum keeps its release; one that is not is refused, and the
-# preparation stops there.
+# binary that loads them are one release. A host on another release than the
+# bundle's is drift: --check and --verify say so, and the preparation's
+# --apply moves it there, by the same transaction as a switch. A bundle with
+# no release (its resolution failed, or a verification run from the
+# repository) changes no package: a host already on nginx.org at or above the
+# minimum keeps its release; one that is not is refused, and the preparation
+# stops there.
 #
 # WHAT HOLDS IT THERE. An apt preference pins the package nginx to the version
 # installed (Pin-Priority 1001): apt upgrade, unattended-upgrades or a plain
@@ -64,22 +67,29 @@
 # being replaced are downloaded — the installed revision while Ubuntu's
 # archive offers it, otherwise the newest of the same release — so the way
 # back never depends on what the archive offers later; and /etc/nginx, the
-# brotli files and the log rotation are saved. Then the package is installed,
-# /etc/nginx is put back as it was, a brotli the new binary would refuse is
-# taken out (install-nginx-brotli --disable-unfit; the preparation's later
-# --apply brings brotli for the new release), nginx -t runs, nginx restarts —
+# brotli files, the log rotation and the apt files are saved. Then the
+# package is installed, with a policy-rc.d of this installer's own holding
+# every package script from starting or stopping a service (a policy-rc.d the
+# host had is kept aside and put back after). /etc/nginx is put back as it
+# was. Every module loader the new binary cannot load comes out: a module
+# built for another release stops nginx from starting. Each loader in
+# modules-enabled is tried on the new binary, in the order nginx reads them;
+# brotli's own installer then takes brotli out, recording why
+# (install-nginx-brotli --disable-unfit; the preparation's later --apply
+# brings brotli built for the new release). nginx -t runs, nginx restarts —
 # a new binary needs a restart, a reload keeps the old one — and every site
 # must answer as it did: one that answered (2xx, 3xx) still answers, a 4xx
-# stays the same 4xx, one that failed or did not answer before is not judged,
-# and each is asked again a few times before it is judged, so a backend's
-# passing 502 is no regression. From the package change on, every step runs
-# under one guard: any failure, of any step, puts the saved packages,
-# /etc/nginx, brotli, the log rotation and the apt files back, restarts and
-# proves the answers again; when that cannot be done or proved, it says
-# CRITICAL and exits 2. An upgrade within nginx.org's branch is the same
-# transaction. Ubuntu's nginx packages still installed beside nginx.org's are
-# taken out the same way. Run again with nothing to change, --apply is a
-# no-op.
+# stays the same 4xx, one that failed or did not answer before is not
+# judged, and each is asked again a few times before it is judged, so a
+# backend's passing 502 is no regression. From the package change on, every
+# step runs under one guard, and so does a TERM, INT, HUP or PIPE (a
+# cancelled job, a dropped SSH session): any of them puts the saved
+# packages, /etc/nginx, brotli, the log rotation and the apt files back,
+# exactly as they were, restarts and proves the answers again; when that
+# cannot be done or proved, it says CRITICAL and exits 2. An upgrade within
+# nginx.org's branch is the same transaction.
+# Ubuntu's nginx packages still installed beside nginx.org's are taken out
+# the same way. Run again with nothing to change, --apply is a no-op.
 #
 # Run by prepare-host, under its host lock, after the base runtime and
 # before the host bootstrap writes any site; it takes no lock of its own and
@@ -122,6 +132,7 @@ LAYOUT_DIR="$(gated_default RATEGURU_HOSTNGINX_LAYOUT_DIR "${REPO_ROOT}/infrastr
 APT_GET_BIN="$(gated_default RATEGURU_HOSTNGINX_APT_GET_BIN apt-get)"
 APT_CACHE_BIN="$(gated_default RATEGURU_HOSTNGINX_APT_CACHE_BIN apt-cache)"
 DPKG_QUERY_BIN="$(gated_default RATEGURU_HOSTNGINX_DPKG_QUERY_BIN dpkg-query)"
+DPKG_BIN="$(gated_default RATEGURU_HOSTNGINX_DPKG_BIN dpkg)"
 NGINX_BIN="$(gated_default RATEGURU_HOSTNGINX_NGINX_BIN nginx)"
 SYSTEMCTL_BIN="$(gated_default RATEGURU_HOSTNGINX_SYSTEMCTL_BIN systemctl)"
 UFW_BIN="$(gated_default RATEGURU_HOSTNGINX_UFW_BIN ufw)"
@@ -146,6 +157,7 @@ LOGROTATE="/etc/logrotate.d/nginx"
 NGINX_PID_FILE="/run/nginx.pid"
 
 BROTLI_MODULES_DIR="/usr/lib/nginx/modules"
+BROTLI_LOAD_LINK="${MODULES_ENABLED}/50-rateguru-brotli.conf"
 BROTLI_STATE_DIR="/var/lib/rateguru-nginx-brotli"
 
 STATE_DIR="/var/lib/rateguru-host-nginx"
@@ -539,14 +551,19 @@ report() {
             item PASS newer-release "${installed} is the newest release apt knows nginx.org offers"
         fi
     fi
-    if [[ -n "${TARGET_VERSION}" ]]; then
-        if [[ "${TARGET_VERSION}" == "${installed}" ]]; then
-            info release "${TARGET_VERSION} (${TARGET_SOURCE})"
-        else
-            info release "${TARGET_VERSION} (${TARGET_SOURCE}) — --apply installs it"
-        fi
-    else
+    if [[ -z "${TARGET_VERSION}" ]]; then
         info release "${TARGET_SOURCE}"
+    elif [[ "${TARGET_VERSION}" == "${installed}" ]]; then
+        info release "${TARGET_VERSION} (${TARGET_SOURCE})"
+    elif is_nginx_org_version "${installed}"; then
+        # Another release of nginx.org's than the one this bundle's brotli
+        # was built for: what the preparation's --apply is there to change.
+        item DRIFT release "this bundle resolved ${TARGET_VERSION}, the host runs ${installed} — --apply installs ${TARGET_VERSION}, by the same transaction as a switch"
+    else
+        info release "${TARGET_VERSION} (${TARGET_SOURCE}) — --apply installs it"
+    fi
+    if policy_rc_is_ours; then
+        item DRIFT service-hold "${POLICY_RC} is still this installer's hold, left by a run that was stopped: no package script can start or stop a service — --apply puts back what was there"
     fi
 
     printf '\nBINARY\n'
@@ -784,6 +801,9 @@ TX_KIND=""
 TX_HAD_NGINX=false
 TX_PREVIOUS=""
 TX_PACKAGES_TOUCHED=false
+# Before the package changes, a refusal puts the apt files back; after,
+# the transaction is open and a failure rolls back.
+TX_REFUSABLE=false
 TX_OPEN=false
 # The step of the open transaction, named in what a failure of it says.
 TX_STEP=
@@ -832,34 +852,73 @@ apt_env() {
 }
 
 POLICY_RC="/usr/sbin/policy-rc.d"
-POLICY_RC_OURS=false
+# The line that tells this installer's hold from a policy of the host's own.
+POLICY_RC_MARK="# RateGuru — install-host-nginx holds every service while the nginx packages change."
+# Where a policy of the host's own waits while the hold is in place.
+POLICY_RC_SAVED="${STATE_DIR}/policy-rc.d.original"
+POLICY_RC_HELD=false
 
-# hold_services / release_services — while packages change, no package script
-# starts, stops or restarts a service: the running nginx goes on serving the
-# sites, and nginx.org's package never starts with its own nginx.conf before
-# /etc/nginx is put back. This run restarts nginx itself once it is ready. A
-# policy-rc.d that is already there is left as it is.
+policy_rc_is_ours() {
+    [[ -f "$(physical "${POLICY_RC}")" ]] && grep -qxF -- "${POLICY_RC_MARK}" "$(physical "${POLICY_RC}")"
+}
+
+# hold_services — while packages change, no package script starts, stops or
+# restarts a service: the running nginx goes on serving the sites, and
+# nginx.org's package never starts with its own nginx.conf before /etc/nginx
+# is put back. This run restarts nginx itself once it is ready. The hold is
+# always this installer's own policy, denying every action: a policy-rc.d the
+# host already has may allow some, so it is kept aside in POLICY_RC_SAVED and
+# put back by release_services. One this installer left behind — a run that
+# was killed — is not kept as though it were the host's.
 hold_services() {
-    [[ ! -e "$(physical "${POLICY_RC}")" ]] || return 0
-    install -d -m 0755 -- "$(dirname -- "$(physical "${POLICY_RC}")")" || return 1
-    printf '%s\n' '#!/bin/sh' '# RateGuru — install-host-nginx, while it changes the nginx packages.' 'exit 101' > "$(physical "${POLICY_RC}")" || return 1
-    chmod 0755 -- "$(physical "${POLICY_RC}")" || return 1
-    POLICY_RC_OURS=true
+    local policy saved
+    policy="$(physical "${POLICY_RC}")"
+    saved="$(physical "${POLICY_RC_SAVED}")"
+    if [[ -e "${policy}" || -L "${policy}" ]] && ! policy_rc_is_ours; then
+        install -d -m 0755 -- "$(dirname -- "${saved}")" || return 1
+        cp -P -p -- "${policy}" "${saved}.rateguru-new" || return 1
+        mv -f -- "${saved}.rateguru-new" "${saved}" || return 1
+    fi
+    install -d -m 0755 -- "$(dirname -- "${policy}")" || return 1
+    printf '%s\n' '#!/bin/sh' "${POLICY_RC_MARK}" 'exit 101' > "${policy}.rateguru-new" || return 1
+    chmod 0755 -- "${policy}.rateguru-new" || return 1
+    mv -f -- "${policy}.rateguru-new" "${policy}" || return 1
+    POLICY_RC_HELD=true
+}
+
+# put_back_policy_rc — the host's own policy-rc.d where the hold was, or none
+# when it had none.
+put_back_policy_rc() {
+    local policy saved
+    policy="$(physical "${POLICY_RC}")"
+    saved="$(physical "${POLICY_RC_SAVED}")"
+    if [[ -e "${saved}" || -L "${saved}" ]]; then
+        cp -P -p -- "${saved}" "${policy}.rateguru-new" || return 1
+        mv -f -- "${policy}.rateguru-new" "${policy}" || return 1
+        rm -f -- "${saved}" || return 1
+    elif policy_rc_is_ours; then
+        rm -f -- "${policy}" || return 1
+    fi
 }
 
 release_services() {
-    [[ "${POLICY_RC_OURS}" == true ]] || return 0
-    rm -f -- "$(physical "${POLICY_RC}")"
-    POLICY_RC_OURS=false
+    [[ "${POLICY_RC_HELD}" == true ]] || return 0
+    put_back_policy_rc || { printf 'ERROR: %s could not be put back as it was before the hold (%s)\n' "${POLICY_RC}" "${POLICY_RC_SAVED}" >&2; return 1; }
+    POLICY_RC_HELD=false
+}
+
+# with_services_held COMMAND... — COMMAND under the hold, the hold released
+# whatever it does.
+with_services_held() {
+    local status=0
+    hold_services || { printf 'ERROR: the hold on services (%s) could not be put in place\n' "${POLICY_RC}" >&2; return 1; }
+    apt_env "$@" || status=$?
+    release_services || status=1
+    return "${status}"
 }
 
 apt_with_services_held() {
-    local status=0
-    hold_services || return 1
-    apt_env "${APT_GET_BIN}" -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef \
-        "$@" || status=$?
-    release_services
-    return "${status}"
+    with_services_held "${APT_GET_BIN}" -o Acquire::Retries=3 -o Dpkg::Options::=--force-confold -o Dpkg::Options::=--force-confdef "$@"
 }
 
 apt_install() {
@@ -907,19 +966,54 @@ download_rollback_packages() {
     done <<<"${packages}"
 }
 
+# brotli_module_files — every brotli module file on the host, of any build,
+# under its <name>-<sha12>.so.
+brotli_module_files() {
+    local path
+    for path in "$(physical "${BROTLI_MODULES_DIR}")"/ngx_http_brotli_*.so; do
+        [[ -e "${path}" || -L "${path}" ]] || continue
+        printf '%s\n' "${path}"
+    done
+}
+
 # save_rollback — everything else a failure puts back: /etc/nginx, brotli and
-# the log rotation.
+# the log rotation; and the apt files as they were before this run, beside
+# them, for a rollback by hand (the runbook's).
 save_rollback() {
-    local path saved=()
+    local path saved=() apt=() files
     tar -C "${FS_ROOT:-/}" -cpf "${TX_DIR}/etc-nginx.tar" "${NGINX_DIR#/}" || return 1
     [[ ! -e "$(physical "${LOGROTATE}")" ]] || saved+=("${LOGROTATE#/}")
     [[ ! -d "$(physical "${BROTLI_STATE_DIR}")" ]] || saved+=("${BROTLI_STATE_DIR#/}")
-    for path in "$(physical "${BROTLI_MODULES_DIR}")"/ngx_http_brotli_*.so; do
-        [[ ! -e "${path}" ]] || saved+=("${path#"${FS_ROOT}"/}")
-    done
+    files="$(brotli_module_files)" || return 1
+    while IFS= read -r path; do
+        [[ -z "${path}" ]] || saved+=("${path#"${FS_ROOT}"/}")
+    done <<<"${files}"
     if (( ${#saved[@]} > 0 )); then
         tar -C "${FS_ROOT:-/}" -cpf "${TX_DIR}/other.tar" "${saved[@]}" || return 1
     fi
+    for path in "${KEYRING}" "${SOURCES}" "${PREFERENCES}"; do
+        [[ "${APT_HAD[${path}]:-false}" != true ]] || apt+=("${path#/}")
+    done
+    if (( ${#apt[@]} > 0 )); then
+        tar -C "${APT_SNAPSHOT}" -cpf "${TX_DIR}/apt-files.tar" "${apt[@]}" || return 1
+    fi
+}
+
+# restore_other_paths — brotli and the log rotation exactly as saved: what is
+# there now goes first, so nothing the transaction added (a record, a module
+# of another build) stays beside what comes back under its own name.
+restore_other_paths() {
+    local path files status=0
+    files="$(brotli_module_files)" || return 1
+    while IFS= read -r path; do
+        [[ -z "${path}" ]] || rm -f -- "${path}" || status=1
+    done <<<"${files}"
+    rm -rf -- "$(physical "${BROTLI_STATE_DIR}")" || status=1
+    rm -f -- "$(physical "${LOGROTATE}")" || status=1
+    if (( status == 0 )) && [[ -f "${TX_DIR}/other.tar" ]]; then
+        tar -C "${FS_ROOT:-/}" -xpf "${TX_DIR}/other.tar" || status=1
+    fi
+    return "${status}"
 }
 
 # restore_etc_nginx [EXCLUDE...] — /etc/nginx exactly as saved, but for the
@@ -1013,7 +1107,32 @@ on_transaction_error() {
     roll_back "a step failed: ${TX_STEP:-the switch} (line ${line}, exit ${status})"
 }
 
+# on_signal NAME — TERM, INT, HUP or PIPE during --apply. While the
+# transaction is open, the run rolls back as it would for a failed step: a
+# cancelled job or a dropped SSH session never leaves a half-changed nginx.
+# Before it opens, the apt files go back, as on a refusal; bash runs this once
+# the command it was waiting for has finished.
+on_signal() {
+    local name="$1"
+    if [[ "${TX_OPEN}" == true ]]; then
+        roll_back "interrupted by SIG${name} during ${TX_STEP:-the switch}"
+    fi
+    if [[ "${TX_REFUSABLE}" == true ]]; then
+        refuse "interrupted by SIG${name}"
+    fi
+    fail "interrupted by SIG${name}"
+}
+
+trap_signals() {
+    local name
+    for name in TERM INT HUP PIPE; do
+        # shellcheck disable=SC2064 # the name is fixed when the trap is set
+        trap "on_signal ${name}" "${name}"
+    done
+}
+
 open_transaction() {
+    TX_REFUSABLE=false
     TX_OPEN=true
     trap 'on_transaction_error "$?" "${LINENO}"' ERR
 }
@@ -1024,18 +1143,26 @@ close_transaction() {
 }
 
 # roll_back WHY — put everything saved back, restart, and prove the answers.
+# Nothing cuts the way back short: no signal stops it, a closed output does
+# not end it, and each step's own check decides what comes next.
 roll_back() {
     local why="$1" test_output
+    trap '' TERM INT HUP PIPE
+    set +e
     close_transaction
     printf 'ERROR: %s — putting back what was there\n' "${why}" >&2
 
-    "${SYSTEMCTL_BIN}" stop nginx >/dev/null 2>&1 || true
+    "${SYSTEMCTL_BIN}" stop nginx >/dev/null 2>&1
 
     if [[ "${TX_KIND}" == leftovers ]]; then
         restore_etc_nginx || critical "/etc/nginx could not be put back from ${ROLLBACK_DIR}"
     else
         # The pin first: it would hold apt to the release being taken out.
         restore_apt_files || critical "the apt files could not be put back as they were — check ${PREFERENCES} and ${SOURCES} before any apt run"
+        if [[ "${TX_PACKAGES_TOUCHED}" == true ]]; then
+            # A package change a signal cut short leaves dpkg to finish first.
+            with_services_held "${DPKG_BIN}" --configure -a >/dev/null 2>&1
+        fi
         if [[ "${TX_HAD_NGINX}" != true ]]; then
             if [[ "${TX_PACKAGES_TOUCHED}" == true ]]; then
                 apt_with_services_held remove -y -q nginx >/dev/null 2>&1 \
@@ -1048,9 +1175,7 @@ roll_back() {
                 || critical "the saved packages in ${ROLLBACK_DIR} could not be installed again — the host may run no Nginx"
         fi
         restore_etc_nginx || critical "/etc/nginx could not be put back from ${ROLLBACK_DIR}"
-        if [[ -f "${TX_DIR}/other.tar" ]]; then
-            tar -C "${FS_ROOT:-/}" -xpf "${TX_DIR}/other.tar" || critical "brotli and the log rotation could not be put back from ${ROLLBACK_DIR}"
-        fi
+        restore_other_paths || critical "brotli and the log rotation could not be put back from ${ROLLBACK_DIR}"
     fi
 
     test_output="$("${NGINX_BIN}" -t 2>&1)" || critical "after putting back what was there, nginx -t fails: $(test_finding "${test_output}")"
@@ -1076,6 +1201,7 @@ change_package() {
     local test_output
 
     TX_KIND=switch
+    TX_REFUSABLE=true
     TX_PREVIOUS="$(installed_version nginx)"
     if [[ -n "${TX_PREVIOUS}" ]]; then
         TX_HAD_NGINX=true
@@ -1100,7 +1226,7 @@ change_package() {
     if [[ "${TX_HAD_NGINX}" == true ]]; then
         download_rollback_packages "${TX_DIR}/debs" || refuse "the packages a failure would put back cannot be downloaded (above)"
         compgen -G "${TX_DIR}/debs/*.deb" >/dev/null || refuse "no package to put back was downloaded"
-        save_rollback || refuse "/etc/nginx, brotli and the log rotation could not be saved"
+        save_rollback || refuse "/etc/nginx, brotli, the log rotation and the apt files could not be saved"
     fi
     action "saved what a failure puts back in ${ROLLBACK_DIR}"
 
@@ -1110,6 +1236,7 @@ change_package() {
     TX_STEP="the release's pin"
     write_pin "${TARGET_VERSION}"
     action "installing nginx ${TARGET_VERSION} from nginx.org${TX_PREVIOUS:+ in place of ${TX_PREVIOUS}}"
+    TX_STEP="the package change"
     TX_PACKAGES_TOUCHED=true
     apt_install "nginx=${TARGET_VERSION}" >/dev/null || roll_back "apt-get could not install nginx ${TARGET_VERSION}"
 
@@ -1122,23 +1249,74 @@ change_package() {
     TX_STEP="Ubuntu's layout of /etc/nginx"
     converge_layout
 
+    # Nothing the new binary cannot load stays in modules-enabled: every
+    # loader but brotli's, then brotli by its own installer, which records why
+    # (and whose nginx -t then meets nothing else that fails).
+    TX_STEP="the module loaders"
+    take_out_unfit_loaders
     TX_STEP="brotli"
     if [[ -x "${BROTLI_INSTALLER_BIN}" ]]; then
-        "${BROTLI_INSTALLER_BIN}" --disable-unfit >/dev/null 2>&1 || roll_back "install-nginx-brotli --disable-unfit failed"
+        "${BROTLI_INSTALLER_BIN}" --disable-unfit >"${TX_DIR}/brotli-disable-unfit.log" 2>&1 \
+            || roll_back "install-nginx-brotli --disable-unfit failed: $(log_finding "${TX_DIR}/brotli-disable-unfit.log")"
+        action "brotli: $(log_finding "${TX_DIR}/brotli-disable-unfit.log")"
     fi
 
+    TX_STEP="nginx -t on nginx ${TARGET_VERSION}"
     test_output="$("${NGINX_BIN}" -t 2>&1)" || roll_back "nginx -t fails on nginx ${TARGET_VERSION}: $(test_finding "${test_output}")"
 
+    TX_STEP="the restart onto nginx ${TARGET_VERSION}"
     "${SYSTEMCTL_BIN}" daemon-reload >/dev/null 2>&1 || true
     "${SYSTEMCTL_BIN}" enable --quiet nginx >/dev/null 2>&1 || true
     "${SYSTEMCTL_BIN}" restart nginx >/dev/null 2>&1 || roll_back "nginx ${TARGET_VERSION} did not start"
     wait_until_answering || roll_back "nginx ${TARGET_VERSION} does not run"
+    TX_STEP="the sites' answers"
     answers_hold || roll_back "the sites do not answer on nginx ${TARGET_VERSION} as they did"
 
     TX_STEP="the state record"
     write_state "${TARGET_VERSION}" "${TX_PREVIOUS}"
     close_transaction
     action "nginx ${TARGET_VERSION} runs${TX_PREVIOUS:+ in place of ${TX_PREVIOUS}}, and every site answers as it did"
+}
+
+# log_finding FILE — what a child's log says that matters: its first ERROR
+# line, or its last line, without the child's own [apply] prefix.
+log_finding() {
+    local line
+    line="$(grep -m 1 '^ERROR' "$1" 2>/dev/null || true)"
+    [[ -n "${line}" ]] || line="$(tail -n 1 "$1" 2>/dev/null || true)"
+    printf '%s\n' "${line#\[apply\] }"
+}
+
+# take_out_unfit_loaders — every module loader in modules-enabled that the
+# installed binary cannot load comes out: a module built for another release
+# stops nginx from starting at all. Each is tried as nginx.conf reads them —
+# in order, with the ones before it that load — in a configuration of its
+# own, on the new binary. Brotli's is left to brotli's own installer, which
+# runs next. What comes out is in the rollback's copy of /etc/nginx, and a
+# failure puts it back.
+take_out_unfit_loaders() {
+    local work entry entries kept=() output status=0
+    work="$(mktemp -d)" || return 1
+    # nginx reads an include's matches in byte order.
+    mapfile -t entries < <(printf '%s\n' "$(physical "${MODULES_ENABLED}")"/*.conf | LC_ALL=C sort)
+    for entry in "${entries[@]}"; do
+        [[ -e "${entry}" ]] || continue
+        if [[ "${entry}" == "$(physical "${BROTLI_LOAD_LINK}")" && -x "${BROTLI_INSTALLER_BIN}" ]]; then
+            continue
+        fi
+        if ! { printf 'include %s;\n' "${kept[@]}" "${entry}" && printf 'events {}\n'; } > "${work}/loaders.conf"; then
+            status=1
+            break
+        fi
+        if output="$("${NGINX_BIN}" -t -q -c "${work}/loaders.conf" 2>&1)"; then
+            kept+=("${entry}")
+            continue
+        fi
+        rm -f -- "${entry}" || { status=1; break; }
+        action "took out ${entry#"${FS_ROOT}"}: nginx ${TARGET_VERSION} cannot load it ($(test_finding "${output}")); a failure puts it back"
+    done
+    rm -rf -- "${work}"
+    return "${status}"
 }
 
 # remove_leftovers PACKAGES — Ubuntu's nginx packages still installed beside
@@ -1183,7 +1361,15 @@ run_apply() {
     decide_target
     [[ -n "${TARGET_VERSION}" ]] || fail "${TARGET_SOURCE} — nothing was changed. Run the preparation again: its runner resolves the release"
 
+    # A hold a stopped run left behind keeps every service of the host from
+    # starting: it goes first, whatever else this run does.
+    if policy_rc_is_ours; then
+        put_back_policy_rc || fail "${POLICY_RC}, a hold a stopped run left, could not be put back as it was (${POLICY_RC_SAVED})"
+        action "put back ${POLICY_RC}: a stopped run had left its hold on every service in place"
+    fi
+
     snapshot_apt_files || fail "the apt files could not be saved — nothing was changed"
+    trap_signals
     converge_firewall
 
     installed="$(installed_version nginx)"
@@ -1217,6 +1403,11 @@ run_apply() {
 
 # --- Entry point --------------------------------------------------------------------------
 
+on_exit() {
+    release_services || true
+    [[ -z "${APT_SNAPSHOT}" ]] || rm -rf -- "${APT_SNAPSHOT}"
+}
+
 main() {
     case "${1:-}" in
         --check|--apply|--verify) MODE="${1#--}" ;;
@@ -1232,7 +1423,7 @@ main() {
     case "${MODE}" in
         apply)
             # However the run ends, no package script stays held.
-            trap release_services EXIT
+            trap on_exit EXIT
             run_apply
             COUNT_PASS=0 COUNT_FAIL=0 COUNT_DRIFT=0 COUNT_WARN=0
             TARGET_VERSION=""

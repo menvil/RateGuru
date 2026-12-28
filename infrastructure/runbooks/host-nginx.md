@@ -32,10 +32,17 @@ right after the base runtime and before anything writes a site.
    unattended-upgrades never move it between preparations. If they did, the
    brotli modules would stop loading and the next restart would fail.
 
-`--verify` FAILs a release below the minimum. It WARNs when apt knows of a newer
-release of the branch than the installed one; the next Prepare takes it.
-`install-bootstrap-runtime` holds an nginx of nginx.org's packaging to the same
-minimum, read from the same file.
+`--verify` FAILs a release below the minimum. A host on another release than
+the one its bundle resolved is DRIFT, for `--check` and `--verify` alike, so
+Prepare's `--apply` moves it there, by the same transaction as a switch. With no
+resolved release in the bundle (a verification run from the repository),
+`--verify` only WARNs when apt knows of a newer release of the branch than the
+installed one; the next Prepare takes it.
+
+`install-bootstrap-runtime` reads the same minimum from the same file. Below
+it, an nginx of nginx.org's packaging is a WARN there, naming the `host-nginx`
+slice: a conflict in the runtime slice would stop Prepare before the slice that
+upgrades it. The runtime slice never replaces it.
 
 On a host still on Ubuntu's nginx, nginx.org's repository is written only inside
 the switch. Before it, a pin is written that takes nothing from nginx.org
@@ -99,13 +106,22 @@ Every other rule is left alone.
      same release is saved instead. If the archive offers none, the switch is
      refused;
    - `/etc/nginx`, the brotli files and the log rotation;
-   - the apt files as they were before this run.
-3. **The packages change.** While they do, `/usr/sbin/policy-rc.d` stops every
-   package script from starting or stopping a service. The old Nginx keeps
-   serving, and nginx.org's package never starts with its own `nginx.conf`.
-4. **The layout comes back.** `/etc/nginx` is restored. A brotli the new binary
-   would refuse is taken out by `install-nginx-brotli --disable-unfit`.
-   `nginx -t` runs.
+   - the apt files as they were before this run, as `apt-files.tar` (absent
+     when there were none).
+3. **The packages change.** While they do, a `/usr/sbin/policy-rc.d` of the
+   installer's own denies every action, so no package script starts or stops
+   a service. A `policy-rc.d` the host already has may allow some, so it is
+   kept aside in `/var/lib/rateguru-host-nginx/policy-rc.d.original` and put
+   back afterwards; the installer's own is removed only when there was none.
+   The old Nginx keeps serving, and nginx.org's package never starts with its
+   own `nginx.conf`. A hold a killed run left behind is put back by the next
+   `--apply` before anything else, and `--verify` calls it drift.
+4. **The layout comes back.** `/etc/nginx` is restored. Then every module
+   loader the new binary cannot load comes out, since a module built for
+   another release stops Nginx from starting. Each loader in `modules-enabled`
+   but brotli's is tried on the new binary, in the order `nginx.conf` reads
+   them. Brotli's own installer then takes brotli out and records why
+   (`install-nginx-brotli --disable-unfit`). `nginx -t` runs.
 5. **One restart.** Nginx restarts: a new binary needs a restart, a reload keeps
    the old one. Every recorded answer must still hold:
    - a site that answered with 2xx or 3xx still answers with 2xx or 3xx;
@@ -117,11 +133,18 @@ Every other rule is left alone.
    is judged. A backend's passing 502 or 429 does not force a rollback, but a
    refused connection, a TLS failure or a 404 for a site that answered does.
 
-From the package change on, every step runs under one guard. A failure of any
-step puts everything saved back, in this order: the apt files first, then the
-packages, `/etc/nginx`, brotli and the log rotation. Nginx restarts and the
-answers are proved again. When that cannot be done or proved, the installer
-says CRITICAL and exits 2. An upgrade within the branch is the same transaction.
+From the package change on, every step runs under one guard, and so does a
+TERM, INT, HUP or PIPE: a cancelled job or a dropped SSH session rolls back like
+a failed step. A signal waits for the command it arrives during, so a TERM while
+apt runs rolls back once apt is done; a `dpkg --configure -a` comes first, in
+case the signal reached dpkg too. A failure of any step puts everything saved
+back, in this order: the apt files first, then the packages, `/etc/nginx`,
+brotli and the log rotation. They come back exactly: `/etc/nginx` whole, and
+the brotli modules under their own `<name>-<sha12>.so` names, with nothing the
+transaction added left beside them. Nginx restarts and the answers are proved
+again. When that cannot be done or proved, the installer says CRITICAL and
+exits 2. No signal interrupts the way back. An upgrade within the branch is the
+same transaction.
 
 Ubuntu's nginx packages still installed beside nginx.org's, which `--verify`
 calls drift, are removed the same guarded way, even when the release already
@@ -174,11 +197,32 @@ site; the default site; ufw active with "Nginx Full"; the worker limits raised.
 | A site with `ssl on;` (1.18 accepts it, 1.25.1 and later refuse it) | `nginx -t` failed on 1.30.9; Ubuntu's nine packages, `/etc/nginx` and the apt files came back; every site answered as before |
 | Brotli | `build-nginx-brotli` built both modules for 1.30.9-1~jammy (its own load test: a 23,384-byte stylesheet answered with 2,269 bytes of brotli); `install-nginx-brotli --apply` enabled them on the switched container, and a site answered `Content-Encoding: br` |
 
-Two things were not shown in the container:
+A second rehearsal started from the host as it is now: Ubuntu's 1.18.0 with
+brotli built for 1.18.0 and enabled (a stylesheet answered with
+`Content-Encoding: br`), and a module loader of the operator's own, built for
+1.18.0, in `modules-enabled`:
+
+| Check | Result |
+|---|---|
+| A site 1.30.9 refuses (`ssl on;`) | The operator's loader came out ("version 1018000 instead of 1030009"), brotli was disabled for "module built for nginx 1.18.0, host now runs nginx 1.30.9", then `nginx -t` failed on the site and the switch rolled back. Every path of `/etc/nginx`, the apt files, `/usr/lib/nginx/modules`, brotli's record and `policy-rc.d` came back byte for byte, the modules under their `-<sha12>` names; the stylesheet answered `br` on 1.18.0 again |
+| A TERM while apt changed the packages | The rollback ran once apt was done ("interrupted by SIGTERM during the package change"); everything came back byte for byte, and `br` again |
+| The switch | Both loaders out before `nginx -t`; every site answered as before; brotli's record says why it is disabled; the bootstrap's `install-nginx-brotli --apply` then enabled brotli built for 1.30.9, and `br` again |
+| `policy-rc.d` | The image's own (`exit 101`) was kept aside: dpkg ran under the installer's own hold, and the image's came back byte for byte |
+
+A third started from nginx.org's 1.28.3 with brotli built for it, and a bundle
+that resolved 1.30.9:
+
+| Check | Result |
+|---|---|
+| `--check` | `DRIFT release: this bundle resolved 1.30.9-1~jammy, the host runs 1.28.3-1~jammy` |
+| `rsync` failing once after the package change | The upgrade rolled back to 1.28.3-1~jammy. The pin, the repository and the keyring came back byte for byte (apt's candidate stays 1.28.3-1~jammy), and so did brotli built for 1.28.3; `br` again |
+| The upgrade | 1.30.9-1~jammy; brotli for 1.28.3 out before `nginx -t`, then brotli for 1.30.9 enabled; `--verify` passes |
+
+Two things were not shown in a container:
 
 - **systemd.** A stand-in `systemctl` ran Nginx directly.
-- **A real `policy-rc.d` hold.** The Ubuntu container image carries its own
-  `policy-rc.d`, so the installer left it in place.
+- **ufw.** The first rehearsal's container ran ufw with "Nginx Full"; the later
+  ones could not enable it.
 
 HTTP/3 on nginx.org's 1.30.9 with Ubuntu 22.04's OpenSSL 3.0.2 was shown
 separately. A `listen 443 quic` server answered a real HTTP/3 request
@@ -189,21 +233,50 @@ separately. A `listen 443 quic` server answered a real HTTP/3 request
 Check it with `install-host-nginx --verify`, from a bundle. Prepare runs it as
 its `host-nginx` slice.
 
-If an applied switch has to be undone by hand, the files a failure would have
-used are in `/var/lib/rateguru-host-nginx/rollback`:
+If the last applied change has to be undone by hand, the files a failure would
+have used are in `/var/lib/rateguru-host-nginx/rollback`. Each transaction
+replaces them, so they undo exactly the last one, whichever it was:
+
+- **a switch from Ubuntu's nginx.** The host gets Ubuntu's 1.18.0 back, and no
+  apt file of nginx.org's (there were none before);
+- **an upgrade within nginx.org's branch.** The host gets the previous release
+  back, with its pin, repository and keyring exactly as they were, so the
+  release and the brotli modules built for it stay together;
+- **the removal of Ubuntu's packages left beside nginx.org's.** Only
+  `/etc/nginx` comes back. There is no `debs` directory: nginx.org's nginx
+  cannot load those packages, so they stay removed.
+
+The steps are the same for both:
 
 ```bash
-printf '#!/bin/sh\nexit 101\n' > /usr/sbin/policy-rc.d && chmod 0755 /usr/sbin/policy-rc.d
+r=/var/lib/rateguru-host-nginx/rollback
+saved=/var/lib/rateguru-host-nginx/policy-rc.d.original
+# Hold every service, keeping the host's own policy-rc.d aside. One the
+# installer left behind (its marker line) is not the host's.
+if [ -e /usr/sbin/policy-rc.d ] && ! grep -q 'install-host-nginx holds every service' /usr/sbin/policy-rc.d; then
+    cp -p /usr/sbin/policy-rc.d "${saved}"
+fi
+printf '#!/bin/sh\n# RateGuru — install-host-nginx holds every service while the nginx packages change.\nexit 101\n' \
+    > /usr/sbin/policy-rc.d && chmod 0755 /usr/sbin/policy-rc.d
+# The apt files as they were before the transaction.
 rm -f /etc/apt/preferences.d/rateguru-nginx-org /etc/apt/sources.list.d/rateguru-nginx-org.sources \
       /etc/apt/keyrings/rateguru-nginx-org.gpg
-apt-get install -y --allow-downgrades -o Dpkg::Options::=--force-confold \
-      /var/lib/rateguru-host-nginx/rollback/debs/*.deb
-work="$(mktemp -d)" && tar -C "${work}" -xpf /var/lib/rateguru-host-nginx/rollback/etc-nginx.tar
+if [ -f "${r}/apt-files.tar" ]; then tar -C / -xpf "${r}/apt-files.tar"; fi
+dpkg --configure -a
+if [ -d "${r}/debs" ]; then
+    apt-get install -y --allow-downgrades -o Dpkg::Options::=--force-confold "${r}"/debs/*.deb
+fi
+# /etc/nginx exactly as it was.
+work="$(mktemp -d)" && tar -C "${work}" -xpf "${r}/etc-nginx.tar"
 rsync -a --delete "${work}/etc/nginx/" /etc/nginx/
-tar -C / -xpf /var/lib/rateguru-host-nginx/rollback/other.tar
-rm -f /usr/sbin/policy-rc.d
+# Brotli and the log rotation exactly as they were.
+rm -f /usr/lib/nginx/modules/ngx_http_brotli_*.so /etc/logrotate.d/nginx
+rm -rf /var/lib/rateguru-nginx-brotli
+if [ -f "${r}/other.tar" ]; then tar -C / -xpf "${r}/other.tar"; fi
+# The host's own policy-rc.d back, or none.
+if [ -e "${saved}" ]; then mv -f "${saved}" /usr/sbin/policy-rc.d; else rm -f /usr/sbin/policy-rc.d; fi
 nginx -t && systemctl daemon-reload && systemctl restart nginx
 ```
 
-The next Prepare switches it again. Until a reviewed change says otherwise,
-`--verify` fails a host on Ubuntu's nginx.
+The next Prepare switches or upgrades it again. Until a reviewed change says
+otherwise, `--verify` fails a host on Ubuntu's nginx.

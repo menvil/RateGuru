@@ -1,6 +1,7 @@
 <?php
 
 use Symfony\Component\Process\Process;
+use Symfony\Component\Yaml\Yaml;
 
 /**
  * The host's Nginx from nginx.org: the release a preparation resolves
@@ -122,19 +123,20 @@ function hostNginxHost(array $options = []): array
         '', '/fs/etc/nginx/sites-available', '/fs/etc/nginx/sites-enabled', '/fs/etc/nginx/modules-available',
         '/fs/etc/nginx/modules-enabled', '/fs/etc/nginx/conf.d', '/fs/etc/nginx/snippets', '/fs/etc/logrotate.d',
         '/fs/etc/apt/keyrings', '/fs/etc/apt/sources.list.d', '/fs/etc/apt/preferences.d', '/fs/run', '/fs/usr/sbin',
-        '/bin', '/state', '/log', '/bundle',
+        '/fs/usr/lib/nginx/modules', '/bin', '/state', '/log', '/bundle',
     ]);
     $layout = base_path('infrastructure/config/nginx-org/host-layout');
     copy($layout.'/nginx.conf', $root.'/fs/etc/nginx/nginx.conf');
     copy($layout.'/fastcgi.conf', $root.'/fs/etc/nginx/fastcgi.conf');
     copy($layout.'/fastcgi-php.conf', $root.'/fs/etc/nginx/snippets/fastcgi-php.conf');
     file_put_contents($root.'/fs/etc/nginx/sites-available/site', "server { listen 80; server_name site.test; }\n");
-    symlink('/etc/nginx/sites-available/site', $root.'/fs/etc/nginx/sites-enabled/site');
+    // Every link resolves inside the scratch root, never against this machine's own /etc or /usr.
+    symlink('../sites-available/site', $root.'/fs/etc/nginx/sites-enabled/site');
     file_put_contents($root.'/fs/etc/logrotate.d/nginx', "/var/log/nginx/*.log { postrotate invoke-rc.d nginx rotate; endscript }\n");
     // Ubuntu's stream module, loaded through its link as the host has it.
     mkdir($root.'/fs/usr/share/nginx/modules-available', 0o755, true);
     touch($root.'/fs/usr/share/nginx/modules-available/mod-stream.conf');
-    symlink('/usr/share/nginx/modules-available/mod-stream.conf', $root.'/fs/etc/nginx/modules-enabled/50-mod-stream.conf');
+    symlink('../../../usr/share/nginx/modules-available/mod-stream.conf', $root.'/fs/etc/nginx/modules-enabled/50-mod-stream.conf');
 
     $installed = $options['installed'] ?? '1.18.0-6ubuntu14.25';
     $dpkg = str_contains($installed, 'ubuntu')
@@ -156,11 +158,7 @@ function hostNginxHost(array $options = []): array
 
     $release = $options['release'] ?? '1.30.9-1~jammy';
     if ($release !== false) {
-        preg_match('/^([0-9.]+)-/', $release, $upstream);
-        file_put_contents($root.'/bundle/release.json', json_encode([
-            'schema_version' => 1, 'branch' => 'stable', 'minimum_version' => HOST_NGINX_MINIMUM, 'suite' => 'jammy',
-            'architecture' => 'amd64', 'package_version' => $release, 'upstream_version' => $upstream[1], 'index_date' => 'Thu, 10 Dec 2026 20:56:27 UTC',
-        ]));
+        hostNginxResolve(['root' => $root, 'state' => $root.'/state'], $release);
     }
 
     $stubs = [
@@ -195,7 +193,8 @@ function hostNginxHost(array $options = []): array
         'apt-get' => <<<'SH'
             #!/bin/bash
             echo "apt-get $*" >> "$LOG/apt.log"
-            [[ -e "$FS/usr/sbin/policy-rc.d" ]] && echo "held" >> "$LOG/policy-rc.log"
+            # What held the services while this ran: the policy-rc.d in place, or none.
+            printf '%s | %s\n' "$*" "$({ tr '\n' ' ' < "$FS/usr/sbin/policy-rc.d"; } 2>/dev/null || echo none)" >> "$LOG/policy-rc.log"
             # nginx.org's repository must never be there without a pin that holds apt back.
             if [[ -e "$FS/etc/apt/sources.list.d/rateguru-nginx-org.sources" ]] && ! grep -q '^Pin-Priority: -1$' "$FS/etc/apt/preferences.d/rateguru-nginx-org" 2>/dev/null; then
                 echo "apt-get $* ran with nginx.org's repository and no pin" >> "$LOG/unpinned.log"
@@ -211,9 +210,12 @@ function hostNginxHost(array $options = []): array
                     debs=(); target=""
                     for a in "$@"; do case "$a" in *.deb) debs+=("$a") ;; nginx=*) target="${a#nginx=}" ;; esac; done
                     if (( ${#debs[@]} > 0 )); then
+                        [[ -e "$STATE/debs-install-fail" ]] && exit 100
                         : > "$STATE/dpkg"
                         for d in "${debs[@]}"; do b="$(basename "$d" _amd64.deb)"; echo "${b%%_*} ${b#*_}" >> "$STATE/dpkg"; done
-                        mkdir -p "$FS/usr/share/nginx/modules-available" && touch "$FS/usr/share/nginx/modules-available/mod-stream.conf"
+                        if grep -q ubuntu "$STATE/dpkg"; then
+                            mkdir -p "$FS/usr/share/nginx/modules-available" && touch "$FS/usr/share/nginx/modules-available/mod-stream.conf"
+                        fi
                         # Putting back disarms what a test planted, unless it means the way back to fail too.
                         [[ -e "$STATE/fail-always" ]] || rm -f "$STATE/armed"
                     else
@@ -224,7 +226,7 @@ function hostNginxHost(array $options = []): array
                         # The package takes over what nginx-common held, as nginx.org's does.
                         printf 'user  nginx;\n' > "$FS/etc/nginx/nginx.conf"
                         printf 'server { listen 80; server_name localhost; }\n' > "$FS/etc/nginx/conf.d/default.conf"
-                        ln -sfn /usr/lib/nginx/modules "$FS/etc/nginx/modules"
+                        ln -sfn ../../usr/lib/nginx/modules "$FS/etc/nginx/modules"
                     fi ;;
             esac
             SH,
@@ -232,14 +234,37 @@ function hostNginxHost(array $options = []): array
             #!/bin/bash
             echo "nginx $*" >> "$LOG/nginx.log"
             version="$(awk '$1 == "nginx" { print $2 }' "$STATE/dpkg")"
+            # A module loads only into the release it was built for ("built-for X" in it).
+            loaders_load() {
+                local file path
+                for file in "$@"; do
+                    [[ -e "$file" ]] || continue
+                    while read -r path; do
+                        grep -qx "built-for ${version%%-*}" "$FS$path" 2>/dev/null && continue
+                        echo "nginx: [emerg] module \"$path\" is not binary compatible in ${file#"$FS"}:1" >&2
+                        return 1
+                    done < <(sed -n 's/^load_module \(.*\);$/\1/p' "$file")
+                done
+            }
+            config=""; previous=""
+            for a in "$@"; do [[ "$previous" == -c ]] && config="$a"; previous="$a"; done
             case "$1" in
                 -v) echo "nginx version: nginx/${version%%-*}" >&2 ;;
                 -V) echo "nginx version: nginx/${version%%-*}" >&2
                     if [[ "${version}" == *~jammy ]]; then echo "configure arguments: --with-compat --with-http_realip_module --with-http_v2_module --with-http_v3_module" >&2
                     else echo "configure arguments: --with-compat --with-http_realip_module --with-http_v2_module" >&2; fi ;;
-                -t) if [[ "${version}" == *~jammy && -e "$STATE/new-nginx-refuses" ]]; then echo 'nginx: [emerg] unknown directive "ssl" in /etc/nginx/sites-enabled/old:3' >&2; exit 1; fi
+                -t) if [[ -n "$config" ]]; then
+                        while read -r included; do loaders_load "$included" || exit 1; done < <(sed -n 's/^include \(.*\);$/\1/p' "$config")
+                        exit 0
+                    fi
+                    # A site the new release refuses: any of nginx.org's, or the one named.
+                    if [[ -e "$STATE/new-nginx-refuses" ]]; then
+                        refuses="$(cat "$STATE/new-nginx-refuses")"
+                        if [[ -z "$refuses" && "${version}" == *~jammy ]] || [[ "${version}" == "$refuses" ]]; then echo 'nginx: [emerg] unknown directive "ssl" in /etc/nginx/sites-enabled/old:3' >&2; exit 1; fi
+                    fi
                     grep -q '^user  nginx;' "$FS/etc/nginx/nginx.conf" && { echo "nginx: [emerg] the package's own nginx.conf" >&2; exit 1; }
-                    for link in "$FS"/etc/nginx/modules-enabled/*.conf; do [[ -L "$link" && ! -e "$FS$(readlink "$link")" ]] && { echo "nginx: [emerg] open() \"$(readlink "$link")\" failed" >&2; exit 1; }; done
+                    for link in "$FS"/etc/nginx/modules-enabled/*.conf; do [[ -L "$link" && ! -e "$link" ]] && { echo "nginx: [emerg] open() \"$(readlink "$link")\" failed" >&2; exit 1; }; done
+                    loaders_load "$FS"/etc/nginx/modules-enabled/*.conf || exit 1
                     echo "nginx: configuration file /etc/nginx/nginx.conf test is successful" >&2 ;;
                 -T) printf '# configuration file /etc/nginx/nginx.conf:\nhttp {\n}\n# configuration file /etc/nginx/sites-enabled/site:\nserver {\n    listen 80;\n    server_name site.test;\n}\n' ;;
             esac
@@ -255,17 +280,16 @@ function hostNginxHost(array $options = []): array
             esac
             exit 0
             SH,
-        // A site answers 200, or 500 on nginx.org's package when the test says so.
+        // Every site answers what answer-<installed version> says, 200 when there is none.
         'curl' => <<<'SH'
             #!/bin/bash
             version="$(awk '$1 == "nginx" { print $2 }' "$STATE/dpkg")"
-            if [[ "${version}" == *~jammy && -e "$STATE/new-nginx-answers-500" ]]; then printf 500; exit 0; fi
-            if [[ "${version}" == *~jammy && -e "$STATE/new-nginx-answers-404" ]]; then printf 404; exit 0; fi
-            # A backend that answers 502 a few times, then again as before.
+            # A backend that answers 502 a few times once nginx.org's package is in, then again as before.
             if [[ "${version}" == *~jammy && -s "$STATE/transient-502" ]]; then
                 n="$(cat "$STATE/transient-502")"; echo $((n - 1)) > "$STATE/transient-502"
-                (( n > 0 )) && { printf 502; exit 0; }
+                if (( n > 0 )); then printf 502; exit 0; fi
             fi
+            if [[ -f "$STATE/answer-${version}" ]]; then cat "$STATE/answer-${version}"; exit 0; fi
             printf 200
             SH,
         'ufw' => <<<'SH'
@@ -278,9 +302,29 @@ function hostNginxHost(array $options = []): array
                 allow) echo "$2" >> "$STATE/ufw-rules" ;;
             esac
             SH,
+        // --disable-unfit as the real one does it: brotli built for another
+        // release out, with its record saying so.
         'install-nginx-brotli' => <<<'SH'
             #!/bin/bash
             echo "install-nginx-brotli $*" >> "$LOG/brotli.log"
+            [[ "$1" == --disable-unfit ]] || exit 0
+            # A TERM to the installer while it waits on this step, after the package changed.
+            if [[ -e "$STATE/term-in-brotli" ]]; then rm -f "$STATE/term-in-brotli"; kill -TERM "$PPID"; fi
+            version="$(awk '$1 == "nginx" { print $2 }' "$STATE/dpkg")"
+            conf="$FS/etc/nginx/modules-available/rateguru-brotli.conf"
+            [[ -f "$conf" ]] || { echo "[apply] no brotli file is installed — nothing to take out"; exit 0; }
+            while read -r path; do
+                grep -qx "built-for ${version%%-*}" "$FS$path" 2>/dev/null && continue
+                rm -f "$FS/etc/nginx/conf.d/rateguru-brotli.conf" "$FS/etc/nginx/modules-enabled/50-rateguru-brotli.conf" "$conf" "$FS"/usr/lib/nginx/modules/ngx_http_brotli_*.so
+                echo '{"state": "disabled"}' > "$FS/var/lib/rateguru-nginx-brotli/state.json"
+                echo "BROTLI disabled (module built for another nginx, host now runs nginx ${version%%-*}) — nginx serves gzip"
+                exit 0
+            done < <(sed -n 's/^load_module \(.*\);$/\1/p' "$conf")
+            echo "[apply] the installed brotli modules fit nginx ${version%%-*} — nothing taken out"
+            SH,
+        'dpkg' => <<<'SH'
+            #!/bin/bash
+            echo "dpkg $*" >> "$LOG/dpkg.log"
             SH,
     ];
 
@@ -317,6 +361,7 @@ function runHostNginx(array $host, string $mode): array
         'RATEGURU_HOSTNGINX_APT_GET_BIN' => $host['bin'].'/apt-get',
         'RATEGURU_HOSTNGINX_APT_CACHE_BIN' => $host['bin'].'/apt-cache',
         'RATEGURU_HOSTNGINX_DPKG_QUERY_BIN' => $host['bin'].'/dpkg-query',
+        'RATEGURU_HOSTNGINX_DPKG_BIN' => $host['bin'].'/dpkg',
         'RATEGURU_HOSTNGINX_NGINX_BIN' => $host['bin'].'/nginx',
         'RATEGURU_HOSTNGINX_SYSTEMCTL_BIN' => $host['bin'].'/systemctl',
         'RATEGURU_HOSTNGINX_UFW_BIN' => $host['bin'].'/ufw',
@@ -334,9 +379,92 @@ function runHostNginx(array $host, string $mode): array
     return ['exit' => $process->getExitCode(), 'output' => $process->getOutput().$process->getErrorOutput()];
 }
 
+/** The policy-rc.d each apt run that changed packages ran under, by its run. */
+function hostNginxHeldRuns(array $host): array
+{
+    $runs = [];
+    foreach (explode("\n", trim((string) @file_get_contents($host['log'].'/policy-rc.log'))) as $line) {
+        [$run, $policy] = array_pad(explode(' | ', $line, 2), 2, '');
+        if (str_contains(" {$run} ", ' install ') || str_contains(" {$run} ", ' remove ')) {
+            $runs[$run] = $policy;
+        }
+    }
+
+    return $runs;
+}
+
 function hostNginxInstalled(array $host): string
 {
     return trim((string) file_get_contents($host['state'].'/dpkg'));
+}
+
+/** The release this bundle resolved, and nginx.org's index offering it. */
+function hostNginxResolve(array $host, string $release): void
+{
+    preg_match('/^([0-9.]+)-/', $release, $upstream);
+    file_put_contents($host['root'].'/bundle/release.json', json_encode([
+        'schema_version' => 1, 'branch' => 'stable', 'minimum_version' => HOST_NGINX_MINIMUM, 'suite' => 'jammy',
+        'architecture' => 'amd64', 'package_version' => $release, 'upstream_version' => $upstream[1], 'index_date' => 'Thu, 10 Dec 2026 20:56:27 UTC',
+    ]));
+    $offered = file_exists($host['state'].'/offered') ? array_filter(explode("\n", (string) file_get_contents($host['state'].'/offered'))) : [];
+    if (! in_array($release, $offered, true)) {
+        file_put_contents($host['state'].'/offered', $release."\n", FILE_APPEND);
+    }
+}
+
+/**
+ * Brotli as install-nginx-brotli --apply leaves it, for modules built for
+ * $builtFor: each module under its <name>-<sha12>.so, the load configuration
+ * and its link, the http configuration and the record.
+ */
+function hostNginxBrotli(array $host, string $builtFor): array
+{
+    $fs = $host['fs'];
+    @mkdir($fs.'/var/lib/rateguru-nginx-brotli', 0o755, true);
+    $load = "# RateGuru — rendered by install-nginx-brotli. Do not edit.\n";
+    $files = [];
+    $record = [];
+    foreach (['ngx_http_brotli_filter_module', 'ngx_http_brotli_static_module'] as $name) {
+        $content = "built-for {$builtFor}\n{$name}\n";
+        $sha = hash('sha256', $content);
+        $file = "/usr/lib/nginx/modules/{$name}-".substr($sha, 0, 12).'.so';
+        file_put_contents($fs.$file, $content);
+        $files[] = $file;
+        $load .= "load_module {$file};\n";
+        $record[$name.'.so'] = $sha;
+    }
+    file_put_contents($fs.'/etc/nginx/modules-available/rateguru-brotli.conf', $load);
+    symlink('../modules-available/rateguru-brotli.conf', $fs.'/etc/nginx/modules-enabled/50-rateguru-brotli.conf');
+    file_put_contents($fs.'/etc/nginx/conf.d/rateguru-brotli.conf', "brotli on;\n");
+    file_put_contents($fs.'/var/lib/rateguru-nginx-brotli/state.json', json_encode(['state' => 'enabled', 'nginx_version' => $builtFor, 'modules' => $record])."\n");
+
+    return $files;
+}
+
+/**
+ * What a rollback must put back exactly: every path of /etc/nginx, the apt
+ * files, the log rotation, the module directory, brotli's record and the
+ * service policy — a link by its target, a file by its mode and SHA-256.
+ */
+function hostNginxDigest(array $host): array
+{
+    $digest = [];
+    foreach (['/etc/nginx', '/etc/apt', '/etc/logrotate.d', '/usr/lib/nginx/modules', '/var/lib/rateguru-nginx-brotli', '/usr/sbin'] as $top) {
+        if (! file_exists($host['fs'].$top)) {
+            continue;
+        }
+        $paths = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($host['fs'].$top, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST);
+        foreach ($paths as $path => $info) {
+            $digest[substr($path, strlen($host['fs']))] = match (true) {
+                is_link($path) => 'link '.readlink($path),
+                is_dir($path) => sprintf('dir %o', fileperms($path) & 0o777),
+                default => sprintf('file %o %s', fileperms($path) & 0o777, hash_file('sha256', $path)),
+            };
+        }
+    }
+    ksort($digest);
+
+    return $digest;
 }
 
 it('switches a host from Ubuntu\'s nginx to the release this bundle resolved, keeps /etc/nginx as it was, and pins it there', function () {
@@ -369,7 +497,8 @@ it('switches a host from Ubuntu\'s nginx to the release this bundle resolved, ke
         expect($apt)->toContain('install -y -q --no-install-recommends --allow-downgrades nginx=1.30.9-1~jammy')
             ->toContain('-o Dpkg::Options::=--force-confold')
             ->toContain('download -q nginx=1.18.0-6ubuntu14.25')
-            ->and((string) @file_get_contents($host['log'].'/policy-rc.log'))->toContain('held')
+            ->and(hostNginxHeldRuns($host))->not->toBeEmpty()
+            ->and(array_filter(hostNginxHeldRuns($host), fn (string $policy): bool => ! str_contains($policy, 'install-host-nginx holds every service') || ! str_contains($policy, 'exit 101')))->toBe([])
             ->and(file_exists($host['fs'].'/usr/sbin/policy-rc.d'))->toBeFalse()
             ->and((string) file_get_contents($host['log'].'/brotli.log'))->toContain('--disable-unfit')
             ->and((string) file_get_contents($host['log'].'/systemctl.log'))->toContain('restart nginx');
@@ -386,9 +515,9 @@ it('switches a host from Ubuntu\'s nginx to the release this bundle resolved, ke
     }
 });
 
-it('puts Ubuntu\'s packages, /etc/nginx and the apt files back when the new nginx refuses a site, or a site answers otherwise', function (string $toggle, string $finding) {
+it('puts Ubuntu\'s packages, /etc/nginx and the apt files back when the new nginx refuses a site, or a site answers otherwise', function (string $toggle, string $content, string $finding) {
     $host = hostNginxHost();
-    touch($host['state'].'/'.$toggle);
+    file_put_contents($host['state'].'/'.$toggle, $content);
     $before = (string) file_get_contents($host['fs'].'/etc/nginx/nginx.conf');
 
     try {
@@ -412,8 +541,8 @@ it('puts Ubuntu\'s packages, /etc/nginx and the apt files back when the new ngin
         removeScratchDir($host['root']);
     }
 })->with([
-    'nginx -t refuses a site' => ['new-nginx-refuses', 'nginx -t fails on nginx 1.30.9-1~jammy'],
-    'a site answers otherwise' => ['new-nginx-answers-500', 'the sites do not answer on nginx 1.30.9-1~jammy as they did'],
+    'nginx -t refuses a site' => ['new-nginx-refuses', '', 'nginx -t fails on nginx 1.30.9-1~jammy'],
+    'a site answers otherwise' => ['answer-1.30.9-1~jammy', '500', 'the sites do not answer on nginx 1.30.9-1~jammy as they did'],
 ]);
 
 it('refuses a release below the minimum, and changes nothing', function () {
@@ -577,9 +706,11 @@ it('refuses to switch when the archive no longer offers the installed release at
     }
 });
 
-it('takes a backend\'s passing 502 for what it is, and a real regression for one', function (string $toggle, string $content, int $exit) {
+it('takes a backend\'s passing 502 for what it is, keeps every 4xx exactly, and rolls a real regression back', function (array $state, int $exit, string $finding) {
     $host = hostNginxHost();
-    file_put_contents($host['state'].'/'.$toggle, $content);
+    foreach ($state as $file => $content) {
+        file_put_contents($host['state'].'/'.$file, $content);
+    }
 
     try {
         $run = runHostNginx($host, 'apply');
@@ -588,15 +719,20 @@ it('takes a backend\'s passing 502 for what it is, and a real regression for one
         if ($exit === 0) {
             expect(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy');
         } else {
-            expect($run['output'])->toContain('answered 200 before')
+            expect($run['output'])->toContain($finding)
                 ->and(hostNginxInstalled($host))->toContain('nginx-core 1.18.0-6ubuntu14.25');
         }
     } finally {
         removeScratchDir($host['root']);
     }
 })->with([
-    'a 502 twice, then 200' => ['transient-502', '2', 0],
-    'a site that answered gone to 404' => ['new-nginx-answers-404', '', 1],
+    'a 502 twice, then 200' => [['transient-502' => '2'], 0, ''],
+    'a site that answered gone to 404' => [['answer-1.30.9-1~jammy' => '404'], 1, 'answered 200 before, 404 now'],
+    // A password prompt gone is a lock gone.
+    'a 401 that became a 200' => [['answer-1.18.0-6ubuntu14.25' => '401', 'answer-1.30.9-1~jammy' => '200'], 1, 'answered 401 before, 200 now'],
+    'a 401 that stays a 401' => [['answer-1.18.0-6ubuntu14.25' => '401', 'answer-1.30.9-1~jammy' => '401'], 0, ''],
+    'a 401 that became a 403' => [['answer-1.18.0-6ubuntu14.25' => '401', 'answer-1.30.9-1~jammy' => '403'], 1, 'answered 401 before, 403 now'],
+    'a 404 that became a 200' => [['answer-1.18.0-6ubuntu14.25' => '404', 'answer-1.30.9-1~jammy' => '200'], 1, 'answered 404 before, 200 now'],
 ]);
 
 it('takes out Ubuntu\'s nginx packages left beside nginx.org\'s, even when the release already matches', function () {
@@ -632,6 +768,179 @@ it('says once that nginx is missing, not again as a binary that did not answer',
     }
 });
 
+it('takes out brotli built for the release it replaces before nginx -t, and a rollback puts it back byte for byte', function () {
+    $host = hostNginxHost();
+    $modules = hostNginxBrotli($host, '1.18.0');
+    $before = hostNginxDigest($host);
+
+    try {
+        // The new release refuses a site: everything comes back exactly, the
+        // modules under their own <name>-<sha12>.so, their loader and record.
+        touch($host['state'].'/new-nginx-refuses');
+        $refused = runHostNginx($host, 'apply');
+
+        expect($refused['exit'])->toBe(1, $refused['output'])
+            ->and($refused['output'])->toContain('brotli: BROTLI disabled')
+            ->and($refused['output'])->toContain('the host runs 1.18.0-6ubuntu14.25 again')
+            ->and(hostNginxDigest($host))->toBe($before)
+            ->and(array_keys($before))->toContain(...$modules)
+            ->and($before['/etc/nginx/modules-enabled/50-rateguru-brotli.conf'])->toBe('link ../modules-available/rateguru-brotli.conf');
+
+        // Nothing refused: the switch holds, and nginx -t on the new binary
+        // never met a module built for 1.18.0 — it would have refused it.
+        unlink($host['state'].'/new-nginx-refuses');
+        $switched = runHostNginx($host, 'apply');
+
+        expect($switched['exit'])->toBe(0, $switched['output'])
+            ->and(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy')
+            ->and(glob($host['fs'].'/usr/lib/nginx/modules/ngx_http_brotli_*'))->toBe([])
+            ->and(is_link($host['fs'].'/etc/nginx/modules-enabled/50-rateguru-brotli.conf'))->toBeFalse()
+            ->and((string) file_get_contents($host['log'].'/brotli.log'))->toContain('--disable-unfit');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('takes out any other module loader the new release cannot load, and a rollback puts it back', function (bool $refuses) {
+    $host = hostNginxHost();
+    file_put_contents($host['fs'].'/usr/lib/nginx/modules/ngx_http_operator_module.so', "built-for 1.18.0\n");
+    file_put_contents($host['fs'].'/etc/nginx/modules-available/operator-module.conf', "load_module /usr/lib/nginx/modules/ngx_http_operator_module.so;\n");
+    symlink('../modules-available/operator-module.conf', $host['fs'].'/etc/nginx/modules-enabled/60-operator-module.conf');
+    if ($refuses) {
+        touch($host['state'].'/new-nginx-refuses');
+    }
+    $before = hostNginxDigest($host);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['output'])->toContain('took out /etc/nginx/modules-enabled/60-operator-module.conf: nginx 1.30.9-1~jammy cannot load it (nginx: [emerg] module "/usr/lib/nginx/modules/ngx_http_operator_module.so" is not binary compatible')
+            // Tried on the new binary in a configuration of its own.
+            ->and((string) file_get_contents($host['log'].'/nginx.log'))->toContain('-t -q -c ');
+        if ($refuses) {
+            expect($run['exit'])->toBe(1, $run['output'])
+                ->and(hostNginxDigest($host))->toBe($before);
+        } else {
+            expect($run['exit'])->toBe(0, $run['output'])
+                ->and(is_link($host['fs'].'/etc/nginx/modules-enabled/60-operator-module.conf'))->toBeFalse()
+                ->and(file_exists($host['fs'].'/etc/nginx/modules-available/operator-module.conf'))->toBeTrue();
+        }
+    } finally {
+        removeScratchDir($host['root']);
+    }
+})->with([
+    'the switch holds' => false,
+    'the switch rolls back' => true,
+]);
+
+it('moves a host on another nginx.org release to the one this bundle resolved: drift for --check, one transaction for --apply', function (bool $refuses) {
+    $host = hostNginxHost();
+
+    try {
+        expect(runHostNginx($host, 'apply')['exit'])->toBe(0);
+        // What the bootstrap's brotli --apply then leaves: modules built for 1.30.9.
+        hostNginxBrotli($host, '1.30.9');
+        hostNginxResolve($host, '1.30.10-1~jammy');
+
+        $check = runHostNginx($host, 'check');
+        expect($check['exit'])->toBe(1, $check['output'])
+            ->and($check['output'])->toMatch('/^  DRIFT +release +this bundle resolved 1\.30\.10-1~jammy, the host runs 1\.30\.9-1~jammy — --apply installs 1\.30\.10-1~jammy/m');
+
+        if ($refuses) {
+            file_put_contents($host['state'].'/new-nginx-refuses', '1.30.10-1~jammy');
+        }
+        $before = hostNginxDigest($host);
+        $run = runHostNginx($host, 'apply');
+
+        expect((string) file_get_contents($host['log'].'/apt.log'))->toContain('download -q nginx=1.30.9-1~jammy')
+            ->and($run['output'])->toContain('brotli: BROTLI disabled');
+        if ($refuses) {
+            // 1.30.9 back, with its pin, repository and keyring as they were,
+            // and the brotli built for it byte for byte.
+            expect($run['exit'])->toBe(1, $run['output'])
+                ->and($run['output'])->toContain('the host runs 1.30.9-1~jammy again, and every site answers as it did')
+                ->and(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy')
+                ->and(hostNginxDigest($host))->toBe($before);
+        } else {
+            expect($run['exit'])->toBe(0, $run['output'])
+                ->and(hostNginxInstalled($host))->toBe('nginx 1.30.10-1~jammy')
+                ->and((string) file_get_contents($host['fs'].'/etc/apt/preferences.d/rateguru-nginx-org'))->toContain("Pin: version 1.30.10-1~jammy\n")
+                ->and(glob($host['fs'].'/usr/lib/nginx/modules/ngx_http_brotli_*'))->toBe([])
+                ->and($run['output'])->toContain('HOST_NGINX nginx.org 1.30.10-1~jammy');
+        }
+    } finally {
+        removeScratchDir($host['root']);
+    }
+})->with([
+    'the upgrade holds' => false,
+    'the upgrade rolls back' => true,
+]);
+
+it('holds every service with a policy of its own while packages change, and puts the host\'s own policy-rc.d back', function () {
+    $host = hostNginxHost();
+    // A policy that lets every action through: no hold at all.
+    $own = "#!/bin/sh\n# the host's own\nexit 0\n";
+    file_put_contents($host['fs'].'/usr/sbin/policy-rc.d', $own);
+    chmod($host['fs'].'/usr/sbin/policy-rc.d', 0o755);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(0, $run['output'])
+            ->and(hostNginxHeldRuns($host))->not->toBeEmpty()
+            ->and(array_filter(hostNginxHeldRuns($host), fn (string $policy): bool => ! str_contains($policy, 'install-host-nginx holds every service') || ! str_contains($policy, 'exit 101')))->toBe([])
+            ->and((string) file_get_contents($host['fs'].'/usr/sbin/policy-rc.d'))->toBe($own)
+            ->and(fileperms($host['fs'].'/usr/sbin/policy-rc.d') & 0o777)->toBe(0o755)
+            ->and(file_exists($host['fs'].'/var/lib/rateguru-host-nginx/policy-rc.d.original'))->toBeFalse();
+
+        // A run killed under the hold left it, and the host's own aside: verify
+        // says so, and the next --apply puts the host's own back first.
+        file_put_contents($host['fs'].'/var/lib/rateguru-host-nginx/policy-rc.d.original', $own);
+        file_put_contents($host['fs'].'/usr/sbin/policy-rc.d', "#!/bin/sh\n# RateGuru — install-host-nginx holds every service while the nginx packages change.\nexit 101\n");
+        $verify = runHostNginx($host, 'verify');
+        expect($verify['exit'])->toBe(1, $verify['output'])
+            ->and($verify['output'])->toMatch('/^  DRIFT +service-hold +\/usr\/sbin\/policy-rc\.d is still this installer\'s hold/m');
+
+        $again = runHostNginx($host, 'apply');
+        expect($again['exit'])->toBe(0, $again['output'])
+            ->and($again['output'])->toContain('put back /usr/sbin/policy-rc.d: a stopped run had left its hold on every service in place')
+            ->and((string) file_get_contents($host['fs'].'/usr/sbin/policy-rc.d'))->toBe($own)
+            ->and(file_exists($host['fs'].'/var/lib/rateguru-host-nginx/policy-rc.d.original'))->toBeFalse();
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('rolls back like a failed step when a TERM arrives after the package change, and says CRITICAL when the way back fails too', function (bool $wayBackFails, int $exit, string $finding) {
+    $host = hostNginxHost();
+    hostNginxBrotli($host, '1.18.0');
+    touch($host['state'].'/term-in-brotli');
+    if ($wayBackFails) {
+        touch($host['state'].'/debs-install-fail');
+    }
+    $before = hostNginxDigest($host);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe($exit, $run['output'])
+            ->and($run['output'])->toContain('interrupted by SIGTERM during brotli — putting back what was there')
+            ->and($run['output'])->toContain($finding)
+            // A package change a signal cut short is finished before the way back.
+            ->and((string) file_get_contents($host['log'].'/dpkg.log'))->toContain('dpkg --configure -a')
+            ->and(file_exists($host['fs'].'/usr/sbin/policy-rc.d'))->toBeFalse();
+        if (! $wayBackFails) {
+            expect(hostNginxInstalled($host))->toContain('nginx-core 1.18.0-6ubuntu14.25')
+                ->and(hostNginxDigest($host))->toBe($before);
+        }
+    } finally {
+        removeScratchDir($host['root']);
+    }
+})->with([
+    'the way back holds' => [false, 1, 'the host runs 1.18.0-6ubuntu14.25 again, and every site answers as it did'],
+    'the way back fails too' => [true, 2, 'CRITICAL: the saved packages in /var/lib/rateguru-host-nginx/rollback could not be installed again'],
+]);
+
 it('is a slice of Prepare Host, after the base runtime and before anything writes a site', function () {
     $prepare = (string) file_get_contents(base_path('infrastructure/scripts/prepare-host'));
 
@@ -641,13 +950,13 @@ it('is a slice of Prepare Host, after the base runtime and before anything write
         ->and($prepare)->toContain('HOST_NGINX_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_HOST_NGINX_INSTALLER_BIN "${SCRIPT_DIR}/install-host-nginx")"');
 
     // The release is resolved on the runner before the brotli build, which builds for it.
-    $steps = array_column(Symfony\Component\Yaml\Yaml::parseFile(base_path('.github/actions/prepare-rateguru-host/action.yml'))['runs']['steps'], 'name');
+    $steps = array_column(Yaml::parseFile(base_path('.github/actions/prepare-rateguru-host/action.yml'))['runs']['steps'], 'name');
     $resolve = array_search("Resolve the host's Nginx release", $steps, true);
     expect($resolve)->not->toBeFalse()
         ->and(array_search('Build the Nginx brotli modules', $steps, true))->toBeGreaterThan($resolve);
 
     // CI's real Nginx is switched by the installer itself, never by a copy of its steps.
-    $ci = Symfony\Component\Yaml\Yaml::parseFile(base_path('.github/workflows/ci.yml'));
+    $ci = Yaml::parseFile(base_path('.github/workflows/ci.yml'));
     $install = collect($ci['jobs']['public-http-real-nginx']['steps'])->firstWhere('name', 'Install Nginx, its service stopped');
     expect($install['run'])->toContain('infrastructure/scripts/install-host-nginx --apply')
         ->toContain('infrastructure/scripts/nginx-org-release --resolve')
