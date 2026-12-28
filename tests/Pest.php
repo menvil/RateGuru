@@ -662,6 +662,32 @@ function operationalFiles(): array
 }
 
 /**
+ * What no operational file may say, so recovery and restore never automate DNS
+ * or a CDN: a DNS provider's or CDN's name, a DNS record API, a forced
+ * certificate renewal. The scope guards of recovery and restore ask it of
+ * every file of operationalFiles().
+ *
+ * One file is let off one word: infrastructure/config/trusted-proxies.json
+ * names cloudflare as the proxy whose published, read-only lists of address
+ * ranges Nginx trusts its header from, and those lists' addresses. It changes
+ * no DNS and calls no API, and the scripts that read it never name the
+ * provider themselves: they take it, and its addresses, from that file. Every
+ * other word stays forbidden in it too.
+ *
+ * @return list<string>
+ */
+function operationalFileForbiddenWords(string $path): array
+{
+    $words = ['cloudflare', 'route53', 'dns_record', 'certbot --force-renewal'];
+
+    if (realpath($path) === realpath(base_path('infrastructure/config/trusted-proxies.json'))) {
+        return array_values(array_diff($words, ['cloudflare']));
+    }
+
+    return $words;
+}
+
+/**
  * Is this run measuring a `develop → main` promotion?
  *
  * Every diff-based scope guard asks "what did THIS change touch", and answers it

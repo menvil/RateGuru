@@ -45,8 +45,10 @@
 #                      which hold the host while they run — and at the next
 #                      boot for a day the host was down
 #
-# --verify fails on a file that is not what --apply leaves, a timer that is not
-# enabled and running, or a host without a program the refresh runs. A refresh
+# --verify fails on a file that is not what --apply leaves, a list Nginx has
+# not taken as it stands (the state records the SHA-256 of the file it last
+# took, applied_sha), a timer that is not enabled and running, or a host
+# without a program the refresh runs; --apply tests and reloads such a list. A refresh
 # that could not take the list, no refresh for seven days, or none in the seven
 # days since it was installed, is a WARN: the list it holds still works, and a
 # proxy's published list that cannot be reached for a while is no fault of the
@@ -276,6 +278,19 @@ trusted_state() {
     printf 'ours\n'
 }
 
+# applied_sha_now — the SHA-256 of the file Nginx last took, as the state
+# records it, or nothing.
+applied_sha_now() {
+    load_previous_state
+    previous_applied_sha
+}
+
+# trusted_taken — whether Nginx has taken the file as it stands: the state
+# records its SHA-256 as the one Nginx last took.
+trusted_taken() {
+    [[ "$(file_sha "$(physical "${TRUSTED_FILE}")")" == "$(applied_sha_now)" ]]
+}
+
 timer_running() {
     "${SYSTEMCTL_BIN}" is-enabled --quiet "${TIMER_UNIT}" 2>/dev/null \
         && "${SYSTEMCTL_BIN}" is-active --quiet "${TIMER_UNIT}" 2>/dev/null
@@ -350,7 +365,11 @@ report() {
     case "${state}" in
         ours)
             ranges="$(trusted_ranges "${path}")"
-            item PASS "file:${TRUSTED_FILE}" "${PROVIDER}'s $(grep -c . <<<"${ranges}") ranges, the visitor's address from ${HEADER}" ;;
+            if trusted_taken; then
+                item PASS "file:${TRUSTED_FILE}" "${PROVIDER}'s $(grep -c . <<<"${ranges}") ranges, the visitor's address from ${HEADER}"
+            else
+                item DRIFT "file:${TRUSTED_FILE}" "Nginx has not taken it as it stands (${STATE_FILE} records no reload onto it) — --apply tests it and reloads"
+            fi ;;
         absent)  item MISSING "file:${TRUSTED_FILE}" "absent — --apply writes the bundle's seed" ;;
         mode:*)  item DRIFT "file:${TRUSTED_FILE}" "${state#mode:} — --apply keeps its ranges and puts that right" ;;
         stale:*) item DRIFT "file:${TRUSTED_FILE}" "${state#stale:} — --apply writes the bundle's seed" ;;
@@ -418,6 +437,9 @@ INSTALLED=()
 TIMER_WAS_ENABLED=false
 TIMER_WAS_ACTIVE=false
 TRUSTED_CHANGED=false
+# The file was already this bundle's, but Nginx never took it: a run stopped
+# between writing it and its reload.
+TRUSTED_PENDING=false
 NGINX_RELOADED=false
 
 # install_file CANDIDATE LOGICAL MODE — atomically, owner and mode first; the
@@ -459,9 +481,13 @@ rollback() {
     done
     # The timer as it was: stopped if this run started it, and disabled if this
     # run enabled it — each on its own.
-    [[ "${TIMER_WAS_ACTIVE}" == true ]] || "${SYSTEMCTL_BIN}" stop "${TIMER_UNIT}" >/dev/null 2>&1
-    [[ "${TIMER_WAS_ENABLED}" == true ]] || "${SYSTEMCTL_BIN}" disable "${TIMER_UNIT}" >/dev/null 2>&1
-    "${SYSTEMCTL_BIN}" daemon-reload >/dev/null 2>&1
+    if [[ "${TIMER_WAS_ACTIVE}" != true ]] && "${SYSTEMCTL_BIN}" is-active --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        "${SYSTEMCTL_BIN}" stop "${TIMER_UNIT}" >/dev/null 2>&1 || incomplete=true
+    fi
+    if [[ "${TIMER_WAS_ENABLED}" != true ]] && "${SYSTEMCTL_BIN}" is-enabled --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        "${SYSTEMCTL_BIN}" disable "${TIMER_UNIT}" >/dev/null 2>&1 || incomplete=true
+    fi
+    "${SYSTEMCTL_BIN}" daemon-reload >/dev/null 2>&1 || incomplete=true
     if [[ "${TRUSTED_CHANGED}" == true ]]; then
         if ! "${NGINX_BIN}" -t >/dev/null 2>&1; then
             incomplete=true
@@ -539,6 +565,12 @@ run_apply() {
         "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1 \
             || fail "nginx -t refuses ${TRUSTED_FILE}: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t") — $(restored)"
     fi
+    if [[ "${TRUSTED_CHANGED}" != true ]] && ! trusted_taken; then
+        action "testing ${TRUSTED_FILE}, which Nginx has not taken as it stands"
+        TRUSTED_PENDING=true
+        "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1 \
+            || fail "nginx -t refuses ${TRUSTED_FILE}, which Nginx never took: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t") — $(restored)"
+    fi
 
     if [[ "$(file_state "${SERVICE_FILE}" "${WORK}/service" 644)" != PASS ]]; then
         install_file "${WORK}/service" "${SERVICE_FILE}" 644
@@ -557,7 +589,7 @@ run_apply() {
         "${SYSTEMCTL_BIN}" enable --now "${TIMER_UNIT}" >/dev/null
     fi
 
-    if [[ "${TRUSTED_CHANGED}" == true ]] && nginx_active; then
+    if [[ "${TRUSTED_CHANGED}" == true || "${TRUSTED_PENDING}" == true ]] && nginx_active; then
         action "reloading Nginx: every site reads the visitor's address from ${HEADER} for ${PROVIDER}'s addresses"
         "${SYSTEMCTL_BIN}" reload nginx || fail "systemctl reload nginx failed — $(restored)"
         NGINX_RELOADED=true
@@ -568,7 +600,7 @@ run_apply() {
 
     # Nginx has taken the file, or reads it when it starts: the next refresh
     # has no reload to make up for.
-    if [[ "${TRUSTED_CHANGED}" == true ]]; then
+    if [[ "${TRUSTED_CHANGED}" == true || "${TRUSTED_PENDING}" == true ]]; then
         record_applied_sha "$(file_sha "$(physical "${TRUSTED_FILE}")")" \
             || printf 'WARN: %s could not record that Nginx took the list; the next refresh reloads it once\n' "${STATE_FILE}" >&2
     fi

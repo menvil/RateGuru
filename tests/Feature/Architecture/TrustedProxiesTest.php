@@ -50,9 +50,10 @@ function trustedProxiesHost(): array
                 enable) touch "$STATE/${unit}-enabled"; [[ "$*" == *--now* ]] && touch "$STATE/${unit}-active"; true ;;
                 disable) rm -f "$STATE/${unit}-enabled"; [[ "$*" == *--now* ]] && rm -f "$STATE/${unit}-active"; true ;;
                 start) touch "$STATE/${unit}-active" ;;
-                stop) rm -f "$STATE/${unit}-active" ;;
+                stop) [[ -f "$STATE/stop-fail" ]] && exit 1; rm -f "$STATE/${unit}-active" ;;
                 daemon-reload) true ;;
-                reload) [[ -f "$STATE/reload-fail" ]] && exit 1; echo "reload $unit" >> "$LOG/reloads.log" ;;
+                reload) [[ -f "$STATE/reload-kill" ]] && { rm -f "$STATE/reload-kill"; kill -KILL "$PPID"; exit 1; }
+                    [[ -f "$STATE/reload-fail" ]] && exit 1; echo "reload $unit" >> "$LOG/reloads.log" ;;
                 *) exit 64 ;;
             esac
             SH,
@@ -240,6 +241,8 @@ it('keeps a list the refresh made current, and puts back only an owner or mode t
     $process = new Process(['bash', '-c', 'source "$1"; render_trusted cloudflare CF-Connecting-IP <<<"$2" > "$3"', 'x',
         base_path('infrastructure/scripts/refresh-trusted-proxies'), implode("\n", $refreshed), $this->host['fs'].TRUSTED_PROXIES_FILE], null, trustedProxiesEnv($this->host));
     $process->mustRun();
+    // As the refresh leaves it: written, and taken by Nginx.
+    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, json_encode(['applied_sha' => hash_file('sha256', $this->host['fs'].TRUSTED_PROXIES_FILE)]));
     chmod($this->host['fs'].TRUSTED_PROXIES_FILE, 0o600);
     trustedProxiesResetLogs($this->host);
 
@@ -355,8 +358,9 @@ it('refuses, before anything changes, a destination that is not a file where one
 
 it('says what the refresh last found as a WARN, never a failure', function (array $state, string $said) {
     trustedProxiesInstall($this->host, 'apply');
-    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, json_encode((object) $state));
-    if ($state === []) {
+    $state += ['applied_sha' => hash_file('sha256', $this->host['fs'].TRUSTED_PROXIES_FILE)];
+    file_put_contents($this->host['fs'].TRUSTED_PROXIES_STATE, json_encode($state));
+    if (array_keys($state) === ['applied_sha']) {
         // Installed eight days ago, and no run since: the date set as jq writes the file.
         $settings = $this->host['fs'].TRUSTED_PROXIES_SETTINGS;
         (new Process(['bash', '-c', 'jq --arg at "$2" \'.installed_at = $at\' "$1" > "$1.new" && mv "$1.new" "$1"', 'x', $settings, gmdate('Y-m-d\TH:i:s\Z', time() - 8 * 86400)]))->mustRun();
@@ -619,4 +623,104 @@ it('never writes back an older change record when two runs overlap', function ()
     expect(trustedProxiesState($this->host))->toMatchArray([
         'changed_at' => $recorded['changed_at'], 'added' => ['198.51.100.0/24'], 'removed' => [], 'applied_sha' => $recorded['applied_sha'], 'applied' => false,
     ]);
+});
+
+it('reloads Nginx onto a list an apply wrote and was stopped before reloading, and says so until then', function () {
+    touch($this->host['state'].'/reload-kill');
+
+    // Stopped dead at its reload, with the list written.
+    $killed = new Process(['bash', '-c', '"$1" --apply; echo "ended $?"', 'x', base_path('infrastructure/scripts/install-trusted-proxies')], null, trustedProxiesEnv($this->host));
+    $killed->run();
+    expect($killed->getOutput())->toContain('ended 137')
+        ->and(trustedProxiesRanges($this->host))->toBe(trustedProxiesSorted(trustedProxiesSeed()))
+        ->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('Nginx has not taken it as it stands');
+
+    trustedProxiesResetLogs($this->host);
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and($output)->toContain('which Nginx has not taken as it stands');
+    expect(trustedProxiesLog($this->host, 'nginx.log'))->toBe("nginx -t\n")->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe("reload nginx\n");
+    expect(trustedProxiesState($this->host)['applied_sha'])->toBe(hash_file('sha256', $this->host['fs'].TRUSTED_PROXIES_FILE));
+    expect(trustedProxiesInstall($this->host, 'verify')[0])->toBe(0);
+});
+
+it('keeps its backup and says the restore is incomplete when the timer cannot be put back', function () {
+    trustedProxiesInstall($this->host, 'apply');
+    unlink($this->host['state'].'/rateguru-trusted-proxies.timer-active');
+    unlink($this->host['fs'].TRUSTED_PROXIES_FILE);
+    touch($this->host['state'].'/reload-fail');
+    touch($this->host['state'].'/stop-fail');
+
+    [$exit, $output] = trustedProxiesInstall($this->host, 'apply');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('the rollback was INCOMPLETE')->not->toContain('what it replaced was restored');
+    preg_match('#what this run replaced is kept in (\S+)#', $output, $kept);
+    expect(is_dir($kept[1] ?? ''))->toBeTrue($output);
+});
+
+it('keeps the last state, says so and ends non-zero, when the new state cannot be made whole', function (string $answer) {
+    trustedProxiesInstall($this->host, 'apply');
+    trustedProxiesPublish($this->host, [...trustedProxiesSeed(), '198.51.100.0/24']);
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_STATE);
+    // jq, failing or answering something else for the state alone.
+    $jq = $this->host['bin'].'/jq-for-state';
+    file_put_contents($jq, "#!/bin/bash\nif [[ \"\$*\" == *'--argjson previous'* ]]; then {$answer}; fi\nexec ".trim((string) shell_exec('command -v jq'))." \"\$@\"\n");
+    chmod($jq, 0o755);
+
+    $process = new Process([$this->host['fs'].TRUSTED_PROXIES_REFRESHER], null, trustedProxiesEnv($this->host, ['RATEGURU_TRUSTEDPROXIES_JQ_BIN' => $jq]));
+    $process->run();
+
+    expect($process->getExitCode())->toBe(1, $process->getOutput().$process->getErrorOutput())
+        ->and($process->getOutput())->toContain('TRUSTED-PROXIES changed')->toContain('could not be recorded; it stays as the last run left it');
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_STATE))->toBe($before);
+    expect(glob($this->host['fs'].'/var/lib/rateguru-trusted-proxies/state.json.rateguru-tmp.*'))->toBe([]);
+})->with([
+    'jq fails' => ['exit 5'],
+    'jq writes a list, not an object' => ['echo "[]"; exit 0'],
+]);
+
+it('judges a list by the settings as they are once the host is held', function (callable $change, int $exitCode, string $said) {
+    trustedProxiesInstall($this->host, 'apply');
+    trustedProxiesPublish($this->host, [...trustedProxiesSeed(), '198.51.100.0/24']);
+    $before = file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE);
+    touch($this->host['state'].'/hold-first-fetch');
+    trustedProxiesResetLogs($this->host);
+
+    $run = new Process([$this->host['fs'].TRUSTED_PROXIES_REFRESHER], null, trustedProxiesEnv($this->host));
+    $run->start();
+    $deadline = microtime(true) + 20;
+    while (! is_dir($this->host['state'].'/hold-claimed') && microtime(true) < $deadline) {
+        usleep(50_000);
+    }
+    expect(is_dir($this->host['state'].'/hold-claimed'))->toBeTrue('the run never reached its fetch');
+
+    // The settings change while the lists are fetched, as a Prepare by hand would change them.
+    $change($this->host['fs'].TRUSTED_PROXIES_SETTINGS);
+    unlink($this->host['state'].'/hold-first-fetch');
+    $run->wait();
+
+    expect($run->getExitCode())->toBe($exitCode, $run->getOutput().$run->getErrorOutput())->and($run->getOutput())->toContain($said);
+    expect(file_get_contents($this->host['fs'].TRUSTED_PROXIES_FILE))->toBe($before)
+        ->and(trustedProxiesLog($this->host, 'reloads.log'))->toBe('');
+})->with([
+    'a narrower widest IPv4 range' => [function (string $settings): void {
+        (new Process(['bash', '-c', 'jq \'.min_prefix.v4 = 21\' "$1" > "$1.new" && mv "$1.new" "$1"', 'x', $settings]))->mustRun();
+    }, 1, 'by the settings as they are now, the list holds 104.16.0.0/13 is wider than /21'],
+    'another provider' => [function (string $settings): void {
+        (new Process(['bash', '-c', 'jq \'.provider = "bunny" | .header = "X-Real-IP"\' "$1" > "$1.new" && mv "$1.new" "$1"', 'x', $settings]))->mustRun();
+    }, 0, 'skipped — the settings changed while the lists were fetched'],
+]);
+
+it('lets only the proxy config name its provider, and nothing else of what recovery never automates', function () {
+    $config = base_path('infrastructure/config/trusted-proxies.json');
+
+    expect(operationalFileForbiddenWords($config))->toBe(['route53', 'dns_record', 'certbot --force-renewal']);
+    foreach (['install-trusted-proxies', 'refresh-trusted-proxies', 'recover-host', 'restore-target'] as $script) {
+        expect(operationalFileForbiddenWords(base_path("infrastructure/scripts/{$script}")))->toContain('cloudflare');
+    }
+    // The scripts take the provider and its addresses from the config: they never name it themselves.
+    foreach (['install-trusted-proxies', 'refresh-trusted-proxies'] as $script) {
+        expect(File::get(base_path("infrastructure/scripts/{$script}")))->not->toContain('cloudflare');
+    }
 });
