@@ -190,7 +190,8 @@ one, the line says so.
   whom (`engagement_board_scores`, `engagement_board_places`, `engagement_board_overtakes`), the titles they
   hold and the one they show (`engagement_title_holders`, `users.shown_title_id`) — as do the medals it was
   given (`engagement_medal_awards`, with who gave or took one back by hand and
-  why). An account's are kept
+  why). When each medal was given and each day of a streak was counted is copied for
+  Analytics (`analytics_moments`, 400 days) and goes with them. An account's are kept
   while the account is, and deleted when it is deleted or purged unconfirmed;
   a guest browser's go when the browser's hash is replaced.
 - **Postbacks to ad networks** (`app/Support/Traffic/Postbacks/PostbackTemplate.php`;

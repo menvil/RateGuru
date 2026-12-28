@@ -7,6 +7,7 @@ use App\Models\AccountAttribution;
 use App\Models\AnalyticsMoment;
 use App\Queries\Analytics\AnalyticsMomentsQuery;
 use App\Support\Analytics\AnalyticsVisitRow;
+use App\Support\Analytics\VisitSteps;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -37,6 +38,21 @@ final class ForgetMemberMomentsAction
 
         $this->steps($number)->delete();
         $this->releaseVisits($number);
+    }
+
+    /**
+     * The medals and the streak of an account whose Engagement is forgotten
+     * (ForgetAccountEngagementAction): deleted, never confirmed, or taken
+     * back by the owner of its address from whoever created it.
+     */
+    public function forgetEngagement(int $userId): void
+    {
+        $number = AccountAttribution::query()->where('user_id', $userId)->value('person_key');
+
+        AnalyticsMoment::query()
+            ->where('person_key', $number === null ? NumberMembersAction::ofAccount($userId) : (int) $number)
+            ->whereIn('step', AnalyticsStep::ofEngagement())
+            ->delete();
     }
 
     /**
@@ -92,15 +108,23 @@ final class ForgetMemberMomentsAction
         $moments = fn (): Builder => AnalyticsMoment::query()->where('person_key', $number)->whereIn('step', AnalyticsStep::ofVisits());
 
         foreach (array_chunk(self::ids($moments(), 'visit_id'), self::BLOCK) as $ids) {
-            $last = [];
+            $visits = $this->moments->visitsById($ids);
+            $steps = [];
 
-            foreach ($moments()->whereIn('visit_id', $ids)->toBase()->get(['visit_id', 'happened_at']) as $moment) {
-                $last[(int) $moment->visit_id] = max($last[(int) $moment->visit_id] ?? 0, (int) $moment->happened_at);
+            foreach ($moments()->whereIn('visit_id', $ids)->toBase()->get(['visit_id', 'step', 'happened_at', 'session_id']) as $moment) {
+                $visit = $visits[(int) $moment->visit_id];
+                $steps[(int) $visit['id']][] = [
+                    'step' => AnalyticsStep::from((string) $moment->step),
+                    'at' => (int) $moment->happened_at,
+                    'own' => (int) $moment->session_id === (int) ($visit['entry_visit_id'] ?? $visit['id']),
+                ];
             }
+
+            $last = array_filter(array_map(VisitSteps::lastOf(...), $steps));
 
             $visitsOf = [];
 
-            foreach ($this->visitors->handle($this->moments->visitsById($ids), $last)['persons'] as $visit => $person) {
+            foreach ($this->visitors->handle($visits, $last)['persons'] as $visit => $person) {
                 $visitsOf[$person][] = $visit;
             }
 

@@ -9,10 +9,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A step a person took and when (docs/architecture/analytics.md, "The
  * moments of each step"): who, by the number Analytics knows them by; the
- * post it was done on or 0; which kind of the step it was, or nothing; the
- * second it happened, counted from 1970 in UTC; the day it counts on; the
- * visit it is counted with, and the visit that began the session it was done
- * in. Written by RefreshAnalyticsMomentsAction only.
+ * post, the game or the medal it was done on, or how many days a streak
+ * reached, or 0; which kind of the step it was, or nothing; the second it
+ * happened, counted from 1970 in UTC; the day it counts on; the visit it is
+ * counted with, and the visit that began the session it was done in; and the
+ * version of the game. Written by RefreshAnalyticsMomentsAction only.
  *
  * @property int $id
  * @property int $person_key
@@ -23,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $day
  * @property int|null $visit_id
  * @property int|null $session_id
+ * @property int|null $version_id
  */
 class AnalyticsMoment extends Model
 {
@@ -43,6 +45,7 @@ class AnalyticsMoment extends Model
             'happened_at' => 'integer',
             'visit_id' => 'integer',
             'session_id' => 'integer',
+            'version_id' => 'integer',
         ];
     }
 

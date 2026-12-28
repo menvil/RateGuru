@@ -23,7 +23,6 @@ use App\Models\TrafficCampaign;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitPost;
 use App\Models\User;
-use App\Models\UserActivityDay;
 use App\Support\Analytics\AnalyticsVisitRow;
 use App\Support\Analytics\VisitSteps;
 use App\Support\Traffic\Capture\BotSignals;
@@ -44,74 +43,6 @@ use Illuminate\Support\Facades\DB;
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-18 12:00:00'));
 });
-
-/** The days given written, their visits first, every day a test puts anything on when none is. */
-function writeMoments(string ...$days): int
-{
-    $days = $days !== [] ? $days : ['2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19'];
-    $moments = app(RefreshAnalyticsMomentsAction::class);
-
-    return array_sum(array_map($moments->ofVisits(...), $days)) + array_sum(array_map($moments->ofMembers(...), $days));
-}
-
-/** The one moment written of a step, on the post given when one is. */
-function momentOf(AnalyticsStep $step, int $subject = 0): AnalyticsMoment
-{
-    return AnalyticsMoment::query()->where('step', $step)->where('subject', $subject)->sole();
-}
-
-/** A member's vote on a post, on a day their activity has. */
-function votedAt(User $member, string $at): int
-{
-    $post = Post::factory()->published()->create(['published_at' => '2026-11-01'])->id;
-    PostVote::factory()->create(['user_id' => $member->id, 'post_id' => $post, 'created_at' => $at]);
-
-    if (! UserActivityDay::query()->where('user_id', $member->id)->where('day', substr($at, 0, 10))->exists()) {
-        activeOn($member, substr($at, 0, 10), ['voted']);
-    }
-
-    return $post;
-}
-
-function linkBrowser(User $member, string $browser, string $at): void
-{
-    app(LinkAccountBrowserAction::class)->handle($member->id, hash('sha256', $browser), CarbonImmutable::parse($at));
-}
-
-/**
- * Every moment written, the earliest first, as "15 10:02 post_opened 7" — the
- * day of the month and the time it happened, the step, what it was done on
- * and which kind it was — of one person's or everyone's.
- *
- * @return list<string>
- */
-function momentsWritten(?int $person = null): array
-{
-    return AnalyticsMoment::query()->when($person !== null, fn ($of) => $of->where('person_key', $person))->orderBy('happened_at')->orderBy('id')->get()
-        ->map(fn (AnalyticsMoment $moment): string => rtrim(gmdate('d H:i', $moment->happened_at).' '.$moment->step->value.' '.($moment->subject ?: '').$moment->detail))
-        ->all();
-}
-
-function browserKey(string $browser): int
-{
-    return AnalyticsVisitRow::key(hash('sha256', $browser));
-}
-
-/** A member who signed up in the browser at the moment given, confirmed at once. */
-function memberOf(string $browser, string $signedUpAt, array $attributes = []): User
-{
-    $hash = hash('sha256', $browser);
-    $attribution = retentionAccount($signedUpAt, attributes: ['visitor_hash' => $hash, ...$attributes]);
-    app(LinkAccountBrowserAction::class)->handle($attribution->user_id, $hash, CarbonImmutable::parse($signedUpAt));
-
-    return $attribution->user;
-}
-
-/** The day a member did the things given on, as RecordUserActivityAction records it. */
-function activeOn(User $member, string $day, array $did): void
-{
-    UserActivityDay::factory()->create(['user_id' => $member->id, 'day' => $day, 'voted' => false, ...array_fill_keys($did, true), 'first_at' => $day.' 09:00:00']);
-}
 
 it('keeps the moment of every step a visit recorded, with what it was done on and which kind it was', function () {
     $visit = analyticsVisit('ann', [
