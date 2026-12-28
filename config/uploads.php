@@ -24,6 +24,13 @@ return [
     // frames a second. Architectural limits, not per-environment knobs.
     'videos' => [
         'max_kilobytes' => 102_400,
+        // What a browser may send: a video goes up in one request, and
+        // Cloudflare's proxy refuses any request over 100 MB, so a form takes
+        // 95 MB and the multipart envelope still fits whether the site is
+        // reached directly or through the proxy. What the site fetches itself
+        // (an import) and what it processes keep max_kilobytes, so a video
+        // already taken is never refused later by the smaller figure.
+        'max_upload_kilobytes' => 97_280,
         'max_duration_seconds' => 90,
         'max_width' => 3840,
         'max_height' => 3840,
