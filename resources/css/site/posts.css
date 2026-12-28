@@ -1,0 +1,18 @@
+@layer components {
+    /* What a game asked the visitor to do on a post: vote, answer a rating group. */
+    .rg-post-ask {
+        border-radius: 16px;
+        outline: 2px solid var(--rg-accent-2);
+        outline-offset: 6px;
+    }
+
+    /* A post video's sound and open buttons: over the picture itself, so a light glyph on a dark scrim in either theme. */
+    .rg-post-video__control {
+        background: rgba(5, 5, 10, 0.55);
+        color: #fff;
+    }
+
+    .rg-post-video__control:hover {
+        background: rgba(5, 5, 10, 0.7);
+    }
+}

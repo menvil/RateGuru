@@ -68,8 +68,9 @@
 - No amber RG logo block in reference composition.
 - No sky-blue focus rings.
 - No frame around a link, a button or a comment for someone who does not use the keyboard: focus frames show from
-  the first Tab until the next press of a pointer (`resources/js/keyboard-focus.js`, `app.css`, "Focus frames").
-  Fields keep theirs. A comment a link leads to is washed with the soft accent for three seconds instead.
+  the first Tab until the next press of a pointer (`resources/js/keyboard-focus.js`,
+  `resources/css/site/keyboard-focus.css`). Fields keep theirs. A comment a link leads to is washed with the soft
+  accent for three seconds instead.
 - No abstract purple image placeholder.
 - No generic SaaS card as product reference.
 - No random zinc/amber/rose classes in reusable components unless a deviation is documented here.
@@ -90,10 +91,10 @@ systems intentionally share no visual tokens:
 
 `AdminPanelProvider` registers an independent custom Filament theme with
 `->viteTheme('resources/css/filament/admin/theme.css')`. The public
-`resources/css/app.css` and its `--rg-*` tokens never reach the admin shell,
-so `text-rg-*` utilities do not belong in `resources/views/filament/**`; admin
-views use the Admin v2 components and tokens instead. Only the Inter typeface
-is shared.
+stylesheets (`resources/css/app.css`, `game.css`) and their `--rg-*` tokens
+never reach the admin shell, so `text-rg-*` utilities do not belong in
+`resources/views/filament/**`; admin views use the Admin v2 components and
+tokens instead. Only the Inter typeface is shared.
 
 ### Medal metals (`resources/views/engagement/medal-art.blade.php`)
 

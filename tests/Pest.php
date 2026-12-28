@@ -880,6 +880,44 @@ function executableSourceLines(string $source): string
 }
 
 /**
+ * The public site's stylesheets, as paths under resources/ in name order:
+ * every file of resources/css but the administration's own
+ * (resources/css/filament), which a visitor is never served. Read from the
+ * folder rather than listed, so a rule split off into a file of its own stays
+ * under the guards that scan them; plain PHP, so a dataset can name them
+ * before the application is booted.
+ *
+ * @return list<string>
+ */
+function publicStylesheets(): array
+{
+    return array_values(array_filter(stylesheets(), fn (string $path): bool => ! str_starts_with($path, 'css/filament/')));
+}
+
+/**
+ * Every stylesheet under resources/css, the administration's included, by
+ * its path under resources/ ("css/game/versus.css"), sorted: the one list the
+ * stylesheet guards read, so none of them sees a file another misses.
+ *
+ * @return list<string>
+ */
+function stylesheets(): array
+{
+    $resources = dirname(__DIR__).'/resources';
+    $sheets = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($resources.'/css', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->getExtension() === 'css') {
+            $sheets[] = substr(str_replace('\\', '/', $file->getPathname()), strlen($resources) + 1);
+        }
+    }
+
+    sort($sheets);
+
+    return $sheets;
+}
+
+/**
  * The lowest PHP release the hosts may run — PHP_MIN_VERSION, as
  * install-bootstrap-runtime declares it. Read from the script so the runtime
  * installer's fixtures and Composer's PHP requirement follow one number when
@@ -9069,6 +9107,75 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
 
     expect($scriptError)->toBeNull("{$outcome}: {$scriptError}");
     expect($actual)->toBe($expected, $outcome);
+}
+
+/**
+ * Nothing when the page is no wider than the screen; otherwise how much wider,
+ * the elements that reach furthest past its right edge (by test id, or tag and
+ * first classes), and a screenshot under tests/Browser/Screenshots, which CI
+ * uploads when the job fails — so a page too wide on another machine names
+ * what pushed it, not only that something did.
+ */
+function pageWiderThanScreen(mixed $page): string
+{
+    // A page a form's redirect has just brought in is in the DOM before its stylesheets arrive, and a browser paints it
+    // only once they have: measured from then, as a visitor first sees it, not with half its styles.
+    waitForScript($page, "document.readyState === 'complete' && [...document.querySelectorAll('link[rel=\"stylesheet\"]')].every(link => link.sheet)", true, 10.0);
+
+    $wider = (string) $page->script(<<<'JS'
+        (() => {
+            const screen = window.innerWidth;
+            const page = document.documentElement.scrollWidth;
+            if (page <= screen) return '';
+            const past = [];
+            for (const element of document.querySelectorAll('body *')) {
+                const box = element.getBoundingClientRect();
+                if (box.width === 0 || box.right <= screen + 0.5) continue;
+                const id = element.getAttribute('data-testid');
+                const classes = typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 3) : [];
+                past.push([Math.round(box.right), id ? `[data-testid=${id}]` : [element.tagName.toLowerCase(), ...classes].join('.')]);
+            }
+            past.sort((a, b) => b[0] - a[0]);
+            const widest = [...document.querySelectorAll('body *')].reduce((best, element) => element.getBoundingClientRect().right > (best?.getBoundingClientRect().right ?? 0) ? element : best, null);
+            const style = (element) => {
+                const computed = getComputedStyle(element);
+                return `${element.tagName.toLowerCase()} width ${computed.width}, min-width ${computed.minWidth}, transform ${computed.transform}, animation ${computed.animationName}, display ${computed.display}, overflow-x ${computed.overflowX}`;
+            };
+            // The page's own top-level blocks, where they stand now: what sits beside or pushes the rest.
+            const boxes = [...document.body.querySelectorAll(':scope > *, :scope > * > *')].filter(element => element.getBoundingClientRect().width > 0)
+                .slice(0, 12).map(element => {
+                    const box = element.getBoundingClientRect();
+                    const id = element.getAttribute('data-testid') || element.id;
+                    const name = id ? `#${id}` : [element.tagName.toLowerCase(), ...(typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [])].join('.');
+                    return `${name} ${Math.round(box.left)}–${Math.round(box.right)} ${getComputedStyle(element).position}`;
+                });
+            return `${page}px wide on a ${screen}px screen: ` + past.slice(0, 8).map(([right, name]) => `${name} to ${right}px`).join('; ')
+                + (widest ? `; widest is ${style(widest)}; its parent ${style(widest.parentElement)}` : '')
+                + `; body's blocks: ${boxes.join(', ')}; body padding ${getComputedStyle(document.body).padding}, html scrollLeft ${document.documentElement.scrollLeft}`;
+        })()
+        JS);
+
+    if ($wider === '') {
+        return '';
+    }
+
+    // Wider for a moment, while something moves in, or for good: measured again as it would settle.
+    $widths = [];
+    foreach ([100_000, 200_000, 400_000, 800_000] as $wait) {
+        usleep($wait);
+        $widths[] = $page->script('document.documentElement.scrollWidth');
+    }
+    $wider .= '; then '.implode(', ', $widths).'px at 0.1, 0.3, 0.7 and 1.5 s';
+
+    try {
+        $name = 'wide-'.Str::slug(Str::limit((string) test()->name(), 80, '')).'-'.substr(md5((string) microtime(true)), 0, 6);
+        $page->screenshot(true, $name);
+        $wider .= "; screenshot tests/Browser/Screenshots/{$name}.png";
+    } catch (Throwable) {
+        // The widths above already say what is too wide.
+    }
+
+    return $wider;
 }
 
 /**

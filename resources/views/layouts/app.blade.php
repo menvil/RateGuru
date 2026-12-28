@@ -59,6 +59,10 @@
 
         {{-- The site's bundle, Livewire and Alpine in it; Livewire starts once the scripts below have run. --}}
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        {{-- What only some pages draw, after the site's own styles so it joins their layers: a game's (game.css), pushed
+             once by whatever shows a game. A page wire:navigate brings in gets it too, but Livewire draws that page
+             without waiting for a new stylesheet, so no link leads into a game that way. --}}
+        @stack('page-styles')
 
         @php
             // The offers to turn notifications on and to install the site, at the foot of the page

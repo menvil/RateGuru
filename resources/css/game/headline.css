@@ -1,0 +1,118 @@
+@layer components {
+    .rg-game__cover {
+        width: 100%;
+        aspect-ratio: 16 / 10;
+        object-fit: cover;
+        border-radius: 18px;
+        transform: rotate(-2deg);
+    }
+
+    .rg-game__eyebrow {
+        margin: 0;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--rg-accent-2);
+    }
+
+    .rg-game__title,
+    .rg-game__question {
+        margin: 0;
+        font-size: clamp(30px, 8vw, 46px);
+        line-height: 1.02;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        color: var(--rg-text);
+        text-wrap: balance;
+    }
+
+    .rg-game__title--sm {
+        font-size: clamp(26px, 6.5vw, 38px);
+    }
+
+    /* Nastaliq stands far taller than Latin: a headline's tight leading would run its two lines into each other. */
+    :lang(ur) :is(.rg-game__title, .rg-game__question, .rg-game__result-headline, .rg-game__share-card-profile) {
+        line-height: 1.7;
+    }
+
+    /* One line as large as the title where it fits: games.js (rgGameLine) measures it; until then its length gives a first guess. */
+    .rg-game__line {
+        container-type: inline-size;
+    }
+
+    /*
+     * A game's headline (x-games.headline), the same rule on every screen: up to 80 characters on one line, more on
+     * two, as large as fills the column's width — no larger than its size's ceiling, --rg-game-line-cap, and no
+     * smaller than 18px.
+     */
+    .rg-game__title {
+        --rg-game-line-cap: 72px;
+    }
+
+    .rg-game__title--sm {
+        --rg-game-line-cap: 60px;
+    }
+
+    /* The question shares the screen with the pair: a lower ceiling leaves the pictures their height. */
+    .rg-game__question {
+        --rg-game-line-cap: 56px;
+    }
+
+    .rg-game__result-headline {
+        --rg-game-line-cap: 64px;
+    }
+
+
+    .rg-game__question {
+        font-size: clamp(24px, 6.4vw, 44px);
+        line-height: 1.04;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+    }
+
+    @media (min-width: 640px) {
+        .rg-game__question {
+            font-size: clamp(28px, 4.4vw, 48px);
+        }
+    }
+
+
+    .rg-game__subtitle {
+        margin: 0;
+        font-size: 17px;
+        font-weight: 700;
+    }
+
+    .rg-game__lead {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.45;
+        color: var(--rg-text-2);
+        text-wrap: pretty;
+    }
+
+    .rg-game__note {
+        margin: 0;
+        font-size: 12.5px;
+        line-height: 1.45;
+        color: var(--rg-muted);
+    }
+
+    .rg-game__note--center {
+        text-align: center;
+    }
+
+    .rg-game__error {
+        margin: 0;
+        font-size: 13px;
+        color: var(--rg-danger-text);
+    }
+
+    .rg-game__actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 8px;
+    }
+}

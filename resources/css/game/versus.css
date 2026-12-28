@@ -1,0 +1,344 @@
+@layer components {
+    .rg-game__progress {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    .rg-game__dots {
+        display: flex;
+        gap: 6px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-game__dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--rg-border-2);
+    }
+
+    .rg-game__dot--current {
+        width: 22px;
+        background: var(--rg-accent);
+    }
+
+    .rg-game__dot--correct {
+        background: var(--rg-good);
+    }
+
+    .rg-game__dot--incorrect {
+        background: var(--rg-danger);
+    }
+
+    .rg-game__dot--neutral {
+        background: var(--rg-muted-2);
+    }
+
+    .rg-game__pair {
+        --rg-game-frame: 1 / 1;
+        --rg-game-ratio: 1;
+        --rg-game-gap: 10px;
+
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: var(--rg-game-gap);
+    }
+
+    .rg-game__pair--landscape {
+        --rg-game-frame: 4 / 3;
+        --rg-game-ratio: 1.3333;
+    }
+
+    .rg-game__pair--portrait {
+        --rg-game-frame: 3 / 4;
+        --rg-game-ratio: 0.75;
+    }
+
+    @media (min-width: 640px) {
+        .rg-game__pair {
+            --rg-game-gap: 14px;
+        }
+    }
+
+    /*
+     * Fitted to the round: the pair asks for the height its pictures want at the round's width and gives way when
+     * the screen is shorter; each picture is then as large as the pair allows, keeping its shape.
+     */
+    .rg-game--fit .rg-game__pair {
+        --rg-game-pair-h: calc((100cqw - var(--rg-game-gap)) / 2 / var(--rg-game-ratio));
+
+        container: rg-game-pair / size;
+        flex: 0 1 var(--rg-game-pair-h);
+        /* The frames side by side, kept together in the middle when the height stops them short of the width. */
+        grid-template-columns: repeat(2, max-content);
+        grid-template-rows: minmax(0, 1fr);
+        justify-content: center;
+        min-height: 0;
+    }
+
+    /*
+     * Both frames one size, as large as the round allows — and no larger than the smaller picture's own pixels
+     * (--rg-game-widest, worked out with the pair), so neither is drawn past them while the other is not.
+     */
+    .rg-game--fit .rg-game__pair > .rg-game__option {
+        align-self: center;
+        justify-self: center;
+        width: min((100cqw - var(--rg-game-gap)) / 2, 100cqh * var(--rg-game-ratio), var(--rg-game-widest, 100vw));
+    }
+
+    /* A wide pair on a phone: one above the other. */
+    @media (max-width: 639.98px) {
+        .rg-game__pair--landscape {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .rg-game--fit .rg-game__pair--landscape {
+            --rg-game-pair-h: calc(100cqw / var(--rg-game-ratio) * 2 + var(--rg-game-gap));
+
+            grid-template-columns: max-content;
+            grid-template-rows: repeat(2, minmax(0, 1fr));
+        }
+
+        .rg-game--fit .rg-game__pair--landscape > .rg-game__option {
+            width: min(100cqw, (100cqh - var(--rg-game-gap)) / 2 * var(--rg-game-ratio), var(--rg-game-widest, 100vw));
+        }
+    }
+
+    .rg-game__option {
+        position: relative;
+        display: block;
+        width: 100%;
+        aspect-ratio: var(--rg-game-frame);
+        padding: 0;
+        overflow: hidden;
+        border: 2px solid var(--rg-border);
+        border-radius: 20px;
+        background: var(--rg-card);
+        cursor: pointer;
+        transition: border-color 250ms, opacity 300ms, transform 200ms;
+    }
+
+    .rg-game__option:disabled {
+        cursor: default;
+    }
+
+    .rg-game__option:not(:disabled):hover {
+        border-color: var(--rg-accent);
+        transform: translateY(-3px);
+    }
+
+    .rg-game__option--picked,
+    .rg-game__option--answer {
+        border-color: var(--rg-accent);
+    }
+
+    .rg-game__option--miss {
+        border-color: var(--rg-danger);
+    }
+
+    .rg-game__option--dim {
+        opacity: 0.6;
+    }
+
+    .rg-game__option--dim .rg-game__image {
+        filter: saturate(0.7) brightness(0.85);
+    }
+
+    .rg-game__image {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: filter 300ms;
+    }
+
+    .rg-game__image--missing {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--rg-muted);
+        font-size: 13px;
+    }
+
+    .rg-game__label {
+        position: absolute;
+        top: 12px;
+        inset-inline-start: 12px;
+        max-width: calc(100% - 84px);
+        height: 34px;
+        padding: 0 12px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 10px;
+        background: rgba(5, 5, 10, 0.55);
+        backdrop-filter: blur(6px);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 700;
+        line-height: 32px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* After the pick: each picture's share of upvotes over it, and the crowd's pick or the correct answer named. */
+    .rg-game__overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        background: rgba(5, 5, 10, 0.45);
+        color: #fff;
+        text-align: center;
+    }
+
+    .rg-game__overlay-share {
+        font-size: clamp(30px, 8vw, 64px);
+        font-weight: 800;
+        line-height: 1;
+        letter-spacing: -0.04em;
+    }
+
+    .rg-game__option--answer .rg-game__overlay-share {
+        color: var(--rg-accent-2);
+    }
+
+    .rg-game__overlay-label {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.75);
+    }
+
+    .rg-game__badge {
+        position: absolute;
+        top: 12px;
+        inset-inline-end: 12px;
+        padding: 6px 11px;
+        border-radius: var(--rg-radius-pill);
+        background: #fff;
+        color: #0a0a0f;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+    }
+
+    /*
+     * Below the pair, its space kept from the start so nothing moves when the pick is made: the verdict in its colour,
+     * its lines cut short rather than pushing the way on off the screen, and the way on with its timer.
+     */
+    .rg-game__after {
+        display: flex;
+        flex: none;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        height: 106px;
+        margin-top: clamp(8px, 2vh, 18px);
+        overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+        .rg-game__after {
+            height: 92px;
+        }
+    }
+
+    .rg-game__verdict {
+        display: flex;
+        flex: 1 1 220px;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .rg-game__verdict-title {
+        margin: 0;
+        overflow: hidden;
+        font-size: 17px;
+        line-height: 1.35;
+        font-weight: 600;
+        color: var(--rg-text-2);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* The numbers in three lines beside the way on on a phone, two on a wider screen. */
+    .rg-game__verdict > .rg-game__note {
+        display: -webkit-box;
+        overflow: hidden;
+        font-size: 14px;
+        line-height: 1.35;
+        color: var(--rg-text-2);
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+    }
+
+    @media (min-width: 640px) {
+        .rg-game__verdict > .rg-game__note {
+            font-size: 15px;
+            -webkit-line-clamp: 2;
+        }
+    }
+
+    /*
+     * The administrator's message reads its own way (dir="auto") but stays with the verdict at the
+     * page's start: only as wide as its words, so an English line on a page read right to left is not
+     * pushed across to the way on, and it is still cut at its own end.
+     */
+    .rg-game__verdict > .rg-game__note--message {
+        align-self: flex-start;
+        max-width: 100%;
+        -webkit-line-clamp: 1;
+    }
+
+    .rg-game__verdict--correct .rg-game__verdict-title {
+        color: var(--rg-good);
+    }
+
+    .rg-game__verdict--incorrect .rg-game__verdict-title {
+        color: var(--rg-danger);
+    }
+
+    .rg-game__note--message {
+        color: var(--rg-text-2);
+    }
+
+    .rg-game__next {
+        position: relative;
+        flex: none;
+        height: 48px;
+        padding: 0 22px;
+        overflow: hidden;
+        border: 1px solid var(--rg-border-2);
+        border-radius: 12px;
+        background: var(--rg-card);
+        color: var(--rg-text);
+        font-size: 14.5px;
+        font-weight: 700;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .rg-game__next:hover {
+        border-color: var(--rg-accent);
+    }
+
+    .rg-game__next > .rg-game__timer {
+        background: var(--rg-accent-soft);
+    }
+
+    /* Next pressed and the next round on its way: dimmed, and the pointer says it waits. */
+    .rg-game__next[aria-busy='true'] {
+        cursor: progress;
+        opacity: 0.7;
+    }
+}

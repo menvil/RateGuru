@@ -250,7 +250,7 @@ it('counts a guest’s share to a provider on their attempt, sharing the profile
 });
 
 it('lets a long byline wrap on the share card rather than be cut', function () {
-    expect((string) file_get_contents(resource_path('css/app.css')))
+    expect((string) file_get_contents(resource_path('css/game/result.css')))
         ->toContain(".rg-game__share-card-host {\n        display: inline-block;\n        max-width: 100%;\n        overflow-wrap: anywhere;\n    }");
 });
 

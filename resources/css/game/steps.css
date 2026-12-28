@@ -1,0 +1,165 @@
+@layer components {
+    /* A step's sign: 56 square, the accent's soft ground. */
+    .rg-game__tile {
+        display: grid;
+        place-items: center;
+        width: 56px;
+        height: 56px;
+        border-radius: 16px;
+        background: var(--rg-accent-soft);
+        color: var(--rg-accent-2);
+    }
+
+    /* Result Preview: the result kept back, in the dark whatever the theme. */
+    .rg-game__locked {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        height: 190px;
+        border: 1px solid #25252f;
+        border-radius: 24px;
+        background: linear-gradient(180deg, #16161f, #0d0d14);
+        color: #7d7d8c;
+    }
+
+    .rg-game__locked-line {
+        width: 140px;
+        height: 12px;
+        border-radius: 999px;
+        background: #2b2b38;
+    }
+
+    .rg-game__locked-line--short {
+        width: 190px;
+        height: 8px;
+    }
+
+    /* The profile's name in the locked card, where the step shows it before sign-up: the result's own word, the rest hidden. */
+    .rg-game__locked-profile {
+        max-width: calc(100% - 32px);
+        margin: 0;
+        font-size: 22px;
+        font-weight: 800;
+        line-height: 1.2;
+        text-align: center;
+        color: #f4f4f7;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-game__form {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+    }
+
+    .rg-game__field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .rg-game__field-label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--rg-text-2);
+    }
+
+    .rg-game__input {
+        height: 50px;
+        padding: 0 14px;
+        border: 1px solid var(--rg-border-2);
+        border-radius: 14px;
+        background: var(--rg-card);
+        color: var(--rg-text);
+        font-size: 16px;
+        outline: none;
+    }
+
+    .rg-game__input:focus {
+        border-color: var(--rg-accent);
+    }
+
+    .rg-game__check {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        font-size: 14px;
+        line-height: 1.4;
+        color: var(--rg-text-2);
+        cursor: pointer;
+    }
+
+    /* Just the box, in the accent when ticked: no frame of its own, no ring when clicked or tapped, the accent's ring when reached by keyboard. */
+    .rg-game__check > input {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        appearance: auto;
+        border: 0;
+        border-radius: 4px;
+        background: none;
+        box-shadow: none;
+        outline: none;
+        accent-color: var(--rg-accent);
+    }
+
+    .rg-game__check > input:focus:not(:focus-visible) {
+        box-shadow: none;
+        outline: none;
+    }
+
+    .rg-game__check > input:focus-visible {
+        outline: 2px solid var(--rg-accent);
+        outline-offset: 2px;
+        box-shadow: none;
+    }
+
+    /* Sign-up on the result: the second ground, radius 18. */
+    .rg-game__signup {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 16px;
+        border: 1px solid var(--rg-border);
+        border-radius: 18px;
+        background: var(--rg-card-2);
+    }
+
+    .rg-game__signup-title {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        color: var(--rg-text);
+    }
+
+    /* Inside a step's own card, under its title: no box of its own. */
+    .rg-game__signup--plain {
+        padding: 0;
+        border: 0;
+        background: transparent;
+        text-align: start;
+    }
+
+    .rg-game__named {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 10px 12px;
+        border-radius: 14px;
+        background: var(--rg-good-soft);
+        color: var(--rg-good);
+        font-size: 14px;
+        font-weight: 600;
+    }
+
+    .rg-game__signup-step {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+}
