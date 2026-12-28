@@ -49,6 +49,8 @@ return new class extends Migration
             $table->char('moments_through', 10)->nullable();
             $table->dateTime('moments_filled_at')->nullable();
             $table->dateTime('moments_refreshed_at')->nullable();
+            // Which steps that run knew (AnalyticsStep::known()): with others to keep, every day is written again.
+            $table->char('moments_of', 32)->nullable();
         });
 
         // The number Analytics knows the member by, given once and kept: the
@@ -81,7 +83,7 @@ return new class extends Migration
         });
 
         Schema::table('analytics_rollup_states', function (Blueprint $table) {
-            $table->dropColumn(['moments_through', 'moments_filled_at', 'moments_refreshed_at']);
+            $table->dropColumn(['moments_through', 'moments_filled_at', 'moments_refreshed_at', 'moments_of']);
         });
 
         Schema::dropIfExists('analytics_moments');

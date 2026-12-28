@@ -97,6 +97,12 @@ enum AnalyticsStep: string
         return in_array($this, [self::SignedUp, self::Confirmed, self::Activated, self::FirstPost, self::Returned], true);
     }
 
+    /** Every step there is, as one short text: another once a release knows other steps. */
+    public static function known(): string
+    {
+        return md5(implode(',', self::values(fn (): bool => true)));
+    }
+
     /**
      * @param  callable(self): bool  $wanted
      * @return list<string>

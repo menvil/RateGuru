@@ -699,7 +699,8 @@ them, the days without are filled, the earliest first, from the first
 visit's (`moments_through`, `moments_filled_at`): after a failure from the day
 that failed, and from the first again when a release that writes none ran in
 between (a code-only rollback, `moments_refreshed_at`), since it took the
-marks of the days that changed with it. A day read again by itself takes the
+marks of the days that changed with it, or one that knows other steps
+(`moments_of`): a new step is filled from what was recorded before it. A day read again by itself takes the
 members of the days beside it along once anything of its visits changed.
 
 When an account goes (`ForgetMemberMomentsAction`), what its visits recorded

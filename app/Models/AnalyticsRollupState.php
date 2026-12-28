@@ -38,6 +38,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $moments_through
  * @property CarbonImmutable|null $moments_filled_at
  * @property CarbonImmutable|null $moments_refreshed_at
+ * @property string|null $moments_of
  */
 class AnalyticsRollupState extends Model
 {
