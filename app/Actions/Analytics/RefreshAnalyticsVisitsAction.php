@@ -2,6 +2,7 @@
 
 namespace App\Actions\Analytics;
 
+use App\Enums\AnalyticsStep;
 use App\Models\AnalyticsDirtyDay;
 use App\Models\AnalyticsRollupState;
 use App\Queries\Analytics\AnalyticsRollupGate;
@@ -97,6 +98,8 @@ final class RefreshAnalyticsVisitsAction
             || ($state->refreshed_at !== null && $state->funnel_refreshed_at->lessThan($state->refreshed_at));
         $momentsLeftBehind = $state->moments_refreshed_at !== null && $state->refreshed_at !== null
             && $state->moments_refreshed_at->lessThan($state->refreshed_at);
+        // Nor does a run of a release that knows fewer steps, or this one's first, have the days' others.
+        $momentsAgain = $momentsLeftBehind || $state->moments_of !== AnalyticsStep::known();
 
         if ($momentsLeftBehind) {
             $this->numbers->forgetNumbersOfDeleted();
@@ -107,7 +110,8 @@ final class RefreshAnalyticsVisitsAction
             'funnel_refreshed_at' => $now,
             ...($stepsLeftBehind ? ['funnel_cells_through' => null, 'funnel_cells_filled_at' => null] : []),
             'moments_refreshed_at' => $now,
-            ...($momentsLeftBehind ? ['moments_through' => null, 'moments_filled_at' => null] : []),
+            'moments_of' => AnalyticsStep::known(),
+            ...($momentsAgain ? ['moments_through' => null, 'moments_filled_at' => null] : []),
         ])->save();
 
         $this->keepMoments($state, $due[0], function () use ($due): void {

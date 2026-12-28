@@ -443,6 +443,23 @@ it('fills every day again after a run of a release that writes none', function (
         ->and(AnalyticsRollupState::current())->moments_filled_at->toEqual(now())->moments_refreshed_at->toEqual(now());
 });
 
+it('fills every day again once there are steps the last run didn’t know', function () {
+    analyticsVisit('ann', ['network_day' => '2026-11-02', 'arrived_at' => '2026-11-02 10:00:00']);
+    $run = fn (): array => app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 60);
+    $run();
+    AnalyticsMoment::query()->delete();
+    $this->travel(1)->minutes();
+    $run();
+    expect(momentsWritten())->toBe([]);
+
+    AnalyticsRollupState::query()->update(['moments_of' => md5('arrived')]);
+    $this->travel(1)->minutes();
+    $run();
+
+    expect(momentsWritten())->toBe(['02 10:00 arrived'])
+        ->and(AnalyticsRollupState::current())->moments_of->toBe(AnalyticsStep::known())->moments_filled_at->toEqual(now());
+});
+
 it('leaves the rows every tab reads up to date when the moments fail, and fills the days again from before the one that did', function () {
     analyticsVisit('ann', ['network_day' => '2026-11-18']);
     $old = analyticsVisit('bob', ['network_day' => '2026-11-02', 'arrived_at' => '2026-11-02 10:00:00']);
