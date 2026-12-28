@@ -17,10 +17,11 @@
 # binary that loads them are one release. A host on another release than the
 # bundle's is drift: --check and --verify say so, and the preparation's
 # --apply moves it there, by the same transaction as a switch. A bundle with
-# no release (its resolution failed, or a verification run from the
-# repository) changes no package: a host already on nginx.org at or above the
-# minimum keeps its release; one that is not is refused, and the preparation
-# stops there.
+# no release (its runner could not reach nginx.org's index, or a run from the
+# repository) changes no package: a host already on a release of the stable
+# branch (an even minor number; 1.31.x is mainline) at or above the minimum
+# keeps it, with a WARN, and the preparation goes on; one that is not is
+# refused, and the preparation stops at this slice.
 #
 # WHAT HOLDS IT THERE. An apt preference pins the package nginx to the version
 # installed (Pin-Priority 1001): apt upgrade, unattended-upgrades or a plain
@@ -45,19 +46,29 @@
 # and modules-* directories. nginx.org's package ships none of that, and
 # takes over the files it shares with nginx-common when it replaces it. So a
 # switch keeps /etc/nginx exactly as it was before the package changed — the
-# host's own nginx.conf included, which install-live-updates raises the
-# worker limits in — and only the package's own /etc/nginx/modules link and
-# nothing of its default site stays. A host that had no Nginx gets Ubuntu's
-# files, committed in infrastructure/config/nginx-org/host-layout. Log
-# rotation is Ubuntu's, reopening the logs through the pid file. The links
-# Ubuntu's module packages leave behind when they go (*.removed in
-# modules-enabled) are taken out.
+# host's own nginx.conf (install-live-updates raises the worker limits in
+# it), fastcgi.conf and snippets included — and only the package's
+# own /etc/nginx/modules link and nothing of its default site stays. Ubuntu's
+# files, committed in infrastructure/config/nginx-org/host-layout, go only
+# where a file is missing (a host that had no Nginx), and nginx.conf also
+# where it is the package's own (workers as nginx); a file of the host's own
+# is never overwritten. The log rotation is what the package change leaves:
+# nginx.org's own, which reopens the logs through the pid file, unless the
+# host had changed Ubuntu's; Ubuntu's rules, reopening the same way, go only
+# where there is none. The links Ubuntu's module packages leave behind when
+# they go (*.removed in modules-enabled, or to a file that is gone) are taken
+# out.
 #
 # THE FIREWALL. Ubuntu's nginx-common defines the ufw profile "Nginx Full"
 # the host opens 80 and 443 through. Before the package changes, explicit
 # rules open 80/tcp and 443/tcp — and 443/udp, which HTTP/3 needs — so the
 # profile going away changes nothing. Every other rule is left alone. A host
 # without an active ufw gets none.
+#
+# THE WAY BACK. Each change prepares its own in a new directory beside the
+# last one and checks it whole before /var/lib/rateguru-host-nginx/rollback,
+# a link, is turned to it in one rename: a refused or interrupted
+# preparation leaves the last change's way back exactly as it was.
 #
 # THE SWITCH. Ubuntu's nginx 1.18.0 packages (nginx, nginx-core,
 # nginx-common and the libnginx-mod-* modules, none of which any site uses)
@@ -485,9 +496,18 @@ wait_until_answering() {
 
 TARGET_VERSION=""
 TARGET_SOURCE=""
+# bundle | installed | none: where TARGET_VERSION comes from.
+TARGET_FROM=""
 
-# decide_target — the release --apply installs: the bundle's, or, without one,
-# the nginx.org release the host already runs at or above the minimum.
+# compliant_release VERSION — an nginx.org release of the stable branch (an
+# even minor number; 1.31.x is mainline) at or above the minimum.
+compliant_release() {
+    is_nginx_org_version "$1" && nginx_org_is_stable "$1" && nginx_org_at_least "$1" "${NGINX_ORG_MINIMUM}"
+}
+
+# decide_target — the release --apply installs: the bundle's, or, without one
+# (its runner could not resolve it), the release the host already runs while
+# that is of the stable branch at or above the minimum.
 decide_target() {
     local installed
     installed="$(installed_version nginx)"
@@ -495,12 +515,15 @@ decide_target() {
         nginx_org_read_release "${RELEASE_FILE}" || fail "this bundle's nginx release cannot be used (above) — nothing was changed"
         TARGET_VERSION="${NGINX_ORG_RELEASE_PACKAGE}"
         TARGET_SOURCE="resolved for this preparation"
-    elif is_nginx_org_version "${installed}" && nginx_org_at_least "${installed}" "${NGINX_ORG_MINIMUM}"; then
+        TARGET_FROM=bundle
+    elif compliant_release "${installed}"; then
         TARGET_VERSION="${installed}"
         TARGET_SOURCE="already installed; this bundle resolved no release"
+        TARGET_FROM=installed
     else
         TARGET_VERSION=""
-        TARGET_SOURCE="this bundle resolved no release (infrastructure/build/host-nginx/release.json) and the host runs no nginx.org release at or above ${NGINX_ORG_MINIMUM}"
+        TARGET_SOURCE="this bundle resolved no release (infrastructure/build/host-nginx/release.json) and the host runs no nginx.org release of the ${NGINX_ORG_BRANCH} branch at or above ${NGINX_ORG_MINIMUM}"
+        TARGET_FROM=none
     fi
 }
 
@@ -528,6 +551,8 @@ report() {
         item MISSING nginx "not installed"
     elif ! is_nginx_org_version "${installed}"; then
         item FAIL nginx "Ubuntu's nginx ${installed}, not nginx.org's ${NGINX_ORG_BRANCH} branch at or above ${NGINX_ORG_MINIMUM} — --apply switches it"
+    elif ! nginx_org_is_stable "${installed}"; then
+        item FAIL nginx "nginx.org's ${installed}, of the mainline branch (an odd minor number), not ${NGINX_ORG_BRANCH}"
     elif ! nginx_org_at_least "${installed}" "${NGINX_ORG_MINIMUM}"; then
         item FAIL nginx "nginx.org's ${installed}, below the minimum ${NGINX_ORG_MINIMUM}"
     else
@@ -553,6 +578,10 @@ report() {
     fi
     if [[ -z "${TARGET_VERSION}" ]]; then
         info release "${TARGET_SOURCE}"
+    elif [[ "${TARGET_FROM}" == installed ]]; then
+        # The preparation goes on: its runner could not reach nginx.org's
+        # index, and the host already runs a release that meets the contract.
+        item WARN release "this bundle resolved no release (the preparation's warning says why): the host keeps nginx.org's ${installed}, of the ${NGINX_ORG_BRANCH} branch at or above ${NGINX_ORG_MINIMUM}"
     elif [[ "${TARGET_VERSION}" == "${installed}" ]]; then
         info release "${TARGET_VERSION} (${TARGET_SOURCE})"
     elif is_nginx_org_version "${installed}"; then
@@ -591,11 +620,13 @@ report() {
     printf '\nLAYOUT\n'
     if debian_layout_conf "$(physical "${NGINX_CONF}")"; then
         item PASS nginx.conf "www-data workers, /run/nginx.pid, modules-enabled, conf.d and sites-enabled"
+    elif ! layout_file_present "${NGINX_CONF}" || package_nginx_conf; then
+        item DRIFT nginx.conf "${NGINX_CONF} is missing or the package's own — --apply writes Ubuntu's"
     else
-        item DRIFT nginx.conf "${NGINX_CONF} is not of Ubuntu's shape"
+        item DRIFT nginx.conf "${NGINX_CONF} is the host's own and not of Ubuntu's shape (www-data workers, /run/nginx.pid, modules-enabled, conf.d and sites-enabled) — --apply never replaces it: change it by hand"
     fi
-    if file_is "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf"; then item PASS fastcgi.conf "${FASTCGI_CONF}"; else item DRIFT fastcgi.conf "${FASTCGI_CONF} is absent or not Ubuntu's"; fi
-    if file_is "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf"; then item PASS fastcgi-php.conf "${FASTCGI_PHP}"; else item DRIFT fastcgi-php.conf "${FASTCGI_PHP} is absent or not Ubuntu's"; fi
+    report_layout_file fastcgi.conf "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf"
+    report_layout_file fastcgi-php.conf "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf"
     local dir missing=""
     for dir in "${LAYOUT_DIRS[@]}"; do
         [[ -d "$(physical "${dir}")" ]] || missing+=" ${dir}"
@@ -608,7 +639,14 @@ report() {
     fi
     link="$(removed_module_links | tr '\n' ' ')"
     if [[ -z "${link}" ]]; then item PASS module-links "no links of removed module packages"; else item DRIFT module-links "left behind: ${link}"; fi
-    if file_is "${LOGROTATE}" "${LAYOUT_DIR}/logrotate"; then item PASS logrotate "${LOGROTATE}"; else item DRIFT logrotate "${LOGROTATE} is absent or not what --apply writes"; fi
+    if ! layout_file_present "${LOGROTATE}"; then
+        item DRIFT logrotate "${LOGROTATE} is missing — --apply writes Ubuntu's rules, reopening the logs through ${NGINX_PID_FILE}"
+    elif is_nginx_org_version "${installed}" && grep -q 'invoke-rc\.d nginx rotate' "$(physical "${LOGROTATE}")"; then
+        # The host's own, kept: never overwritten, but no longer able to do its job.
+        item WARN logrotate "${LOGROTATE} reopens the logs through invoke-rc.d nginx rotate, an action nginx.org's init script lacks: after a rotation nginx goes on writing the old file — reopen them through ${NGINX_PID_FILE} (kill -USR1) instead"
+    else
+        item PASS logrotate "${LOGROTATE}$(file_is "${LOGROTATE}" "${LAYOUT_DIR}/logrotate" && printf " (Ubuntu's rules, through %s)" "${NGINX_PID_FILE}")"
+    fi
 
     printf '\nFIREWALL\n'
     if ufw_active; then
@@ -747,25 +785,64 @@ write_blocking_pin() {
     install_content "${PREFERENCES}" "$(blocking_preferences_content)"
 }
 
-# converge_layout — Ubuntu's shape of /etc/nginx and the log rotation, changing
-# only what is not that already.
+# layout_file_present LOGICAL — a file is there, of any content: one the
+# host has is its own, never replaced by Ubuntu's.
+layout_file_present() {
+    [[ -f "$(physical "$1")" && -s "$(physical "$1")" ]]
+}
+
+# report_layout_file NAME LOGICAL DEFAULT — present, Ubuntu's or the host's
+# own, passes; only a missing one is drift.
+report_layout_file() {
+    local name="$1" logical="$2" default="$3"
+    if ! layout_file_present "${logical}"; then
+        item DRIFT "${name}" "${logical} is missing — --apply writes Ubuntu's"
+    elif file_is "${logical}" "${default}"; then
+        item PASS "${name}" "${logical} (Ubuntu's)"
+    else
+        item PASS "${name}" "${logical} (the host's own, kept as it is)"
+    fi
+}
+
+# package_nginx_conf — nginx.conf is the package's own: workers as nginx, not
+# a file of the host's.
+package_nginx_conf() {
+    grep -Eq '^[[:space:]]*user[[:space:]]+nginx[[:space:]]*;' "$(physical "${NGINX_CONF}")" 2>/dev/null
+}
+
+# take_out_removed_module_links — the links Ubuntu's module packages left in
+# modules-enabled when they went: nginx would refuse to include them.
+take_out_removed_module_links() {
+    local link links
+    links="$(removed_module_links)" || return 1
+    while IFS= read -r link; do
+        [[ -n "${link}" ]] || continue
+        rm -f -- "$(physical "${link}")" || return 1
+        action "removed ${link}, left by a removed module package"
+        CHANGED_CONFIG=true
+    done <<<"${links}"
+}
+
+# converge_layout — Ubuntu's shape of /etc/nginx and a log rotation, adding
+# only what is missing: a file of the host's own is never replaced.
+# nginx.conf is replaced only when it is missing or the package's own.
 converge_layout() {
-    local dir link links
+    local dir
     for dir in "${LAYOUT_DIRS[@]}"; do
         [[ -d "$(physical "${dir}")" ]] && continue
         install -d -m 0755 -- "$(physical "${dir}")" || return 1
         action "created ${dir}"
         CHANGED_CONFIG=true
     done
-    if ! debian_layout_conf "$(physical "${NGINX_CONF}")"; then
+    if ! layout_file_present "${NGINX_CONF}" || package_nginx_conf; then
         install_file "${NGINX_CONF}" "${LAYOUT_DIR}/nginx.conf" || return 1
         CHANGED_CONFIG=true
     fi
-    if ! file_is "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf"; then
+    if ! layout_file_present "${FASTCGI_CONF}"; then
         install_file "${FASTCGI_CONF}" "${LAYOUT_DIR}/fastcgi.conf" || return 1
         CHANGED_CONFIG=true
     fi
-    if ! file_is "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf"; then
+    if ! layout_file_present "${FASTCGI_PHP}"; then
         install_file "${FASTCGI_PHP}" "${LAYOUT_DIR}/fastcgi-php.conf" || return 1
         CHANGED_CONFIG=true
     fi
@@ -774,14 +851,10 @@ converge_layout() {
         action "removed ${PACKAGE_DEFAULT_SITE}, nginx.org's own default site"
         CHANGED_CONFIG=true
     fi
-    links="$(removed_module_links)" || return 1
-    while IFS= read -r link; do
-        [[ -n "${link}" ]] || continue
-        rm -f -- "$(physical "${link}")" || return 1
-        action "removed ${link}, left by a removed module package"
-        CHANGED_CONFIG=true
-    done <<<"${links}"
-    install_file "${LOGROTATE}" "${LAYOUT_DIR}/logrotate" || return 1
+    take_out_removed_module_links || return 1
+    if ! layout_file_present "${LOGROTATE}"; then
+        install_file "${LOGROTATE}" "${LAYOUT_DIR}/logrotate" || return 1
+    fi
 }
 
 write_state() {
@@ -841,10 +914,82 @@ restore_apt_files() {
 }
 
 # refuse WHY — a refusal before any package changed: the apt files as they
-# were, and nothing else to put back.
+# were, the last change's way back as it was, and nothing else to put back.
 refuse() {
     restore_apt_files || printf 'ERROR: the apt files could not all be put back as they were\n' >&2
+    discard_rollback_dir
     fail "$1 — nothing was changed"
+}
+
+# --- The way back, kept whole ---------------------------------------------------------------------
+
+# ROLLBACK_DIR is a link to the directory of the last change's way back. A
+# change prepares its own beside it, checks it whole, and only then turns the
+# link to it in one rename: a preparation refused or cut short leaves the last
+# change's way back exactly as it was.
+ROLLBACK_NEW=""
+ROLLBACK_PACKAGES=()
+
+# begin_rollback_dir — a new directory beside the last one, and TX_DIR on it.
+# What a run cut short left of its own goes first.
+begin_rollback_dir() {
+    local state link current="" dir
+    state="$(physical "${STATE_DIR}")"
+    link="$(physical "${ROLLBACK_DIR}")"
+    install -d -m 0755 -- "${state}" || return 1
+    [[ ! -L "${link}" ]] || current="$(readlink "${link}")"
+    for dir in "${state}"/rollback.*; do
+        [[ -e "${dir}" ]] || continue
+        [[ "${dir##*/}" == "${current}" ]] || rm -rf -- "${dir}" || return 1
+    done
+    ROLLBACK_NEW="${state}/rollback.$(date -u +%Y%m%dT%H%M%SZ).$$"
+    install -d -m 0700 -- "${ROLLBACK_NEW}" "${ROLLBACK_NEW}/debs" || return 1
+    ROLLBACK_PACKAGES=()
+    TX_DIR="${ROLLBACK_NEW}"
+}
+
+# discard_rollback_dir — the directory being prepared, gone; the last one stays.
+discard_rollback_dir() {
+    [[ -n "${ROLLBACK_NEW}" ]] || return 0
+    rm -rf -- "${ROLLBACK_NEW}"
+    ROLLBACK_NEW=""
+}
+
+# rollback_dir_whole — every archive in the new directory reads, and every
+# package it is to put back is there.
+rollback_dir_whole() {
+    local archive name
+    for archive in etc-nginx other apt-files; do
+        [[ ! -e "${ROLLBACK_NEW}/${archive}.tar" ]] || tar -tf "${ROLLBACK_NEW}/${archive}.tar" >/dev/null 2>&1 || return 1
+    done
+    if [[ "${TX_HAD_NGINX}" == true ]]; then
+        [[ -f "${ROLLBACK_NEW}/etc-nginx.tar" ]] || return 1
+    fi
+    for name in "${ROLLBACK_PACKAGES[@]}"; do
+        compgen -G "${ROLLBACK_NEW}/debs/${name}_*.deb" >/dev/null || return 1
+        for archive in "${ROLLBACK_NEW}/debs/${name}"_*.deb; do
+            [[ -s "${archive}" ]] || return 1
+        done
+    done
+}
+
+# commit_rollback_dir — the new directory, checked whole, becomes the way back
+# in one rename of the link; then the last one goes.
+commit_rollback_dir() {
+    local link previous=""
+    rollback_dir_whole || { printf 'ERROR: the way back prepared in %s is not whole\n' "${ROLLBACK_NEW}" >&2; return 1; }
+    link="$(physical "${ROLLBACK_DIR}")"
+    if [[ -L "${link}" ]]; then
+        previous="$(dirname -- "${link}")/$(readlink "${link}")"
+    elif [[ -e "${link}" ]]; then
+        # A directory of the layout before the link: set aside, then removed.
+        previous="${link}.replaced.$$"
+        mv -f -- "${link}" "${previous}" || return 1
+    fi
+    ln -s -- "${ROLLBACK_NEW##*/}" "${link}.rateguru-new" || return 1
+    mv -fT -- "${link}.rateguru-new" "${link}" || { rm -f -- "${link}.rateguru-new"; return 1; }
+    ROLLBACK_NEW=""
+    [[ -z "${previous}" ]] || rm -rf -- "${previous}"
 }
 
 apt_env() {
@@ -901,6 +1046,15 @@ put_back_policy_rc() {
     fi
 }
 
+# put_back_stale_hold — this installer's hold, found in place by a run that
+# has not set it (one before was killed), comes out: the host's own
+# policy-rc.d back, or none.
+put_back_stale_hold() {
+    policy_rc_is_ours || return 0
+    put_back_policy_rc || fail "${POLICY_RC}, a hold a stopped run left, could not be put back as it was (${POLICY_RC_SAVED})"
+    action "put back ${POLICY_RC}: a stopped run had left its hold on every service in place"
+}
+
 release_services() {
     [[ "${POLICY_RC_HELD}" == true ]] || return 0
     put_back_policy_rc || { printf 'ERROR: %s could not be put back as it was before the hold (%s)\n' "${POLICY_RC}" "${POLICY_RC_SAVED}" >&2; return 1; }
@@ -953,6 +1107,7 @@ download_rollback_packages() {
     if is_nginx_org_version "${TX_PREVIOUS}"; then
         ( cd "${dir}" && "${APT_GET_BIN}" download -q "nginx=${TX_PREVIOUS}" >/dev/null 2>&1 ) \
             || { printf 'ERROR: could not download nginx %s\n' "${TX_PREVIOUS}" >&2; return 1; }
+        ROLLBACK_PACKAGES+=(nginx)
         return 0
     fi
     packages="$(ubuntu_packages)" || return 1
@@ -962,6 +1117,7 @@ download_rollback_packages() {
         [[ -n "${put_back}" ]] || { printf 'ERROR: %s %s cannot be had again from the archive\n' "${name}" "${version}" >&2; return 1; }
         ( cd "${dir}" && "${APT_GET_BIN}" download -q "${name}=${put_back}" >/dev/null 2>&1 ) \
             || { printf 'ERROR: could not download %s %s\n' "${name}" "${put_back}" >&2; return 1; }
+        ROLLBACK_PACKAGES+=("${name}")
         [[ "${put_back}" == "${version}" ]] || printf '[apply] %s %s is no longer in the archive: a failure puts back %s\n' "${name}" "${version}" "${put_back}"
     done <<<"${packages}"
 }
@@ -1156,6 +1312,9 @@ roll_back() {
 
     if [[ "${TX_KIND}" == leftovers ]]; then
         restore_etc_nginx || critical "/etc/nginx could not be put back from ${ROLLBACK_DIR}"
+        # The packages stay removed, so the links /etc/nginx had to them lead
+        # nowhere now, and nginx would refuse them.
+        take_out_removed_module_links || critical "the links of the removed module packages could not be taken out of ${MODULES_ENABLED}"
     else
         # The pin first: it would hold apt to the release being taken out.
         restore_apt_files || critical "the apt files could not be put back as they were — check ${PREFERENCES} and ${SOURCES} before any apt run"
@@ -1185,7 +1344,7 @@ roll_back() {
     answers_hold || critical "after putting back what was there, the sites do not answer as they did"
 
     if [[ "${TX_KIND}" == leftovers ]]; then
-        printf "ERROR: %s; /etc/nginx is as it was and every site answers as it did. Ubuntu's leftover packages stay removed: nginx.org's nginx cannot load them\n" "${why}" >&2
+        printf "ERROR: %s; /etc/nginx is as it was, but for the links to Ubuntu's leftover packages, which stay removed (nginx.org's nginx cannot load them), and every site answers as it did\n" "${why}" >&2
     else
         printf 'ERROR: %s; the host runs %s again, and every site answers as it did\n' "${why}" "${TX_PREVIOUS}" >&2
     fi
@@ -1221,13 +1380,13 @@ change_package() {
         "${APT_CACHE_BIN}" show -- "nginx=${TARGET_VERSION}" >/dev/null 2>&1 || refuse "nginx.org's index offers no nginx ${TARGET_VERSION}"
     fi
 
-    TX_DIR="$(physical "${ROLLBACK_DIR}")"
-    { rm -rf -- "${TX_DIR}" && install -d -m 0700 -- "${TX_DIR}" "${TX_DIR}/debs"; } || refuse "${ROLLBACK_DIR} could not be made"
+    begin_rollback_dir || refuse "a new directory for the way back could not be made beside ${ROLLBACK_DIR}"
     if [[ "${TX_HAD_NGINX}" == true ]]; then
         download_rollback_packages "${TX_DIR}/debs" || refuse "the packages a failure would put back cannot be downloaded (above)"
         compgen -G "${TX_DIR}/debs/*.deb" >/dev/null || refuse "no package to put back was downloaded"
         save_rollback || refuse "/etc/nginx, brotli, the log rotation and the apt files could not be saved"
     fi
+    commit_rollback_dir || refuse "the way back could not be put in place at ${ROLLBACK_DIR} (above)"
     action "saved what a failure puts back in ${ROLLBACK_DIR}"
 
     open_transaction
@@ -1335,9 +1494,9 @@ remove_leftovers() {
     if nginx_active; then
         record_answers || fail "the sites' answers could not be recorded — nothing was changed"
     fi
-    TX_DIR="$(physical "${ROLLBACK_DIR}")"
-    { rm -rf -- "${TX_DIR}" && install -d -m 0700 -- "${TX_DIR}"; } || fail "${ROLLBACK_DIR} could not be made — nothing was changed"
-    save_rollback || fail "/etc/nginx could not be saved — nothing was changed"
+    begin_rollback_dir || { discard_rollback_dir; fail "a new directory for the way back could not be made beside ${ROLLBACK_DIR} — nothing was changed"; }
+    save_rollback || { discard_rollback_dir; fail "/etc/nginx could not be saved — nothing was changed"; }
+    commit_rollback_dir || { discard_rollback_dir; fail "the way back could not be put in place at ${ROLLBACK_DIR} (above) — nothing was changed"; }
 
     open_transaction
     action "removing Ubuntu's nginx packages left beside nginx.org's: ${names[*]}"
@@ -1360,13 +1519,6 @@ run_apply() {
 
     decide_target
     [[ -n "${TARGET_VERSION}" ]] || fail "${TARGET_SOURCE} — nothing was changed. Run the preparation again: its runner resolves the release"
-
-    # A hold a stopped run left behind keeps every service of the host from
-    # starting: it goes first, whatever else this run does.
-    if policy_rc_is_ours; then
-        put_back_policy_rc || fail "${POLICY_RC}, a hold a stopped run left, could not be put back as it was (${POLICY_RC_SAVED})"
-        action "put back ${POLICY_RC}: a stopped run had left its hold on every service in place"
-    fi
 
     snapshot_apt_files || fail "the apt files could not be saved — nothing was changed"
     trap_signals
@@ -1405,6 +1557,7 @@ run_apply() {
 
 on_exit() {
     release_services || true
+    discard_rollback_dir
     [[ -z "${APT_SNAPSHOT}" ]] || rm -rf -- "${APT_SNAPSHOT}"
 }
 
@@ -1417,6 +1570,11 @@ main() {
     [[ $# -eq 1 ]] || { usage >&2; fail "unexpected arguments after --${MODE}"; }
 
     require_root
+    if [[ "${MODE}" == apply ]]; then
+        # A hold a stopped run left behind keeps every service of the host
+        # from starting: it goes first, before anything else can refuse.
+        put_back_stale_hold
+    fi
     require_tools
     nginx_org_load_config "${CONFIG_FILE}" || exit 1
 

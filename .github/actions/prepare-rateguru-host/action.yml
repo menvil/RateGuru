@@ -468,10 +468,13 @@ runs:
     # install-host-nginx installs exactly that release on the host and pins it
     # there until the next preparation.
     #
-    # A failed resolution is reported, not fatal: the bundle carries no
-    # release, and a host already on nginx.org at or above the minimum keeps
-    # the release it runs. A host still on Ubuntu's nginx is then refused by
-    # install-host-nginx, and the preparation stops there.
+    # A failed resolution (nginx.org unreachable) is reported, not fatal: the
+    # bundle carries no release and no brotli modules, and every slice runs.
+    # A host already on a release of the stable branch at or above the
+    # minimum keeps it — install-host-nginx passes with a WARN. A host still
+    # on Ubuntu's nginx, or on a release below the minimum or not of the
+    # stable branch, is refused by install-host-nginx, and the preparation
+    # stops at that slice.
     - name: Resolve the host's Nginx release
       continue-on-error: true
       shell: bash
@@ -489,11 +492,11 @@ runs:
         then
           rm -rf "${output}"
 
-          echo "::warning title=Nginx release not resolved::This preparation carries no nginx release; a host on nginx.org keeps the one it runs, and a host on Ubuntu's nginx is refused. The step's log says why."
+          echo "::warning title=Nginx release not resolved::This preparation carries no nginx release; a host on a stable nginx.org release at or above the minimum keeps it, and a host on Ubuntu's nginx, or below the minimum, is refused at its host-nginx slice. The step's log says why."
           {
             echo "## Nginx release not resolved"
             echo
-            echo "The bundle names no nginx release, so this preparation installs none and builds no brotli modules. A host already on nginx.org at or above the minimum keeps the release it runs; a host still on Ubuntu's nginx is refused by install-host-nginx. The step's log says why the resolution stopped."
+            echo "The bundle names no nginx release, so this preparation installs none and builds no brotli modules. A host already on a release of nginx.org's stable branch at or above the minimum keeps it, with a WARN, and the preparation goes on; a host still on Ubuntu's nginx, or on a release below the minimum, is refused by install-host-nginx, and the preparation stops at that slice. The step's log says why the resolution stopped."
           } >> "${GITHUB_STEP_SUMMARY}"
 
           exit 1
@@ -515,6 +518,9 @@ runs:
     # A failed build never stops a preparation or a recovery: this step fails
     # and says so, the bundle carries no modules, and the host keeps serving
     # gzip — brotli it already has stays only while it still fits its nginx.
+    # The release resolved above is still installed: a security release is
+    # not held back for compression, and the next preparation builds brotli
+    # for it. With no release resolved, there is nothing to build for.
     #
     # Nor can a stalled one: a composite step has no timeout of its own, so
     # the build is bounded twice — its container run inside the script, and
@@ -532,9 +538,20 @@ runs:
         rm -rf "${output}"
         mkdir -p "$(dirname "${output}")"
 
+        release="${GITHUB_WORKSPACE}/infrastructure/build/host-nginx/release.json"
+        if [[ ! -f "${release}" ]]; then
+          echo "::warning title=Nginx brotli modules not built::No nginx release was resolved, so there is none to build brotli for; the host keeps serving gzip, and brotli it already has stays only while it still fits."
+          {
+            echo "## Nginx brotli modules not built"
+            echo
+            echo "No nginx release was resolved (the step before says why), so there is none to build brotli for. The host keeps serving gzip, and brotli it already has stays only while it still fits the host's nginx."
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit 1
+        fi
+
         if ! timeout --kill-after=60 900 "${GITHUB_ACTION_PATH}/build-nginx-brotli" \
           --config "${GITHUB_WORKSPACE}/infrastructure/config/nginx-brotli.json" \
-          --nginx-release "${GITHUB_WORKSPACE}/infrastructure/build/host-nginx/release.json" \
+          --nginx-release "${release}" \
           --output "${output}"
         then
           rm -rf "${output}"

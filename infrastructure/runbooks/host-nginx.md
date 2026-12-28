@@ -53,9 +53,28 @@ pin again. Nothing
 in the repository names a release: raising the **minimum** is the one change a
 security release can require, made in `host-nginx.json`.
 
-If the resolution fails (nginx.org unreachable), the bundle carries no release.
-A host already on nginx.org at or above the minimum keeps its release. A host
-still on Ubuntu's nginx is refused, and the preparation stops at this slice.
+The **stable branch** is nginx's even minor numbers (1.28.x, 1.30.x); an odd one
+(1.31.x) is mainline. The resolution only picks a stable release, a bundle naming
+a mainline one is refused, and `--verify` FAILs a host running one.
+
+### When the runner cannot help
+
+Neither failure stops the preparation on the runner. Both steps are
+`continue-on-error` and leave a warning on the run:
+
+- **nginx.org unreachable, so no release is resolved.** The bundle carries no
+  release and no brotli modules (there is no release to build them for).
+  Every slice runs. A host already on a stable release at or above the minimum
+  keeps it, and `install-host-nginx` passes with a WARN. A host still on
+  Ubuntu's nginx, or on a release below the minimum or of the mainline branch,
+  is refused by `install-host-nginx`: "this bundle resolved no release … —
+  nothing was changed". The preparation stops at that slice, and the next one
+  with a resolved release goes on from there.
+- **The brotli build fails.** The bundle carries no modules, and the resolved
+  release is still installed: a security release is not held back for
+  compression. Brotli built for the release the host ran is taken out with the
+  switch or upgrade, and Nginx serves gzip until the next preparation builds
+  brotli for the new release.
 
 ## The layout every site relies on
 
@@ -72,13 +91,26 @@ workers as `nginx`.
 A switch therefore puts `/etc/nginx` back exactly as it was before the package
 changed, with two exceptions: the package's `/etc/nginx/modules` link stays,
 and its default site goes. The host's own `nginx.conf` comes back too, with the
-worker limits `install-live-updates` raised in it. A host that had no Nginx gets
-Ubuntu's files, committed in `infrastructure/config/nginx-org/host-layout`.
+worker limits `install-live-updates` raised in it, and so do its own
+`fastcgi.conf` and `snippets/fastcgi-php.conf`, whatever they hold.
 
-Two more files are taken care of:
+Ubuntu's files, committed in `infrastructure/config/nginx-org/host-layout`, are
+only ever written where a file is missing (a host that had no Nginx), and
+`nginx.conf` also where it is the package's own (workers as `nginx`). A file of
+the host's own is never overwritten. `--verify` passes any of them that is
+there and is drift only for a missing one. The exception is a host's own
+`nginx.conf` that is not of Ubuntu's shape: drift that `--apply` leaves for a
+person to fix, since the sites rely on that shape.
 
-- **Log rotation** is Ubuntu's. It reopens the logs through the pid file,
-  because nginx.org's package has no init script action for that.
+Two more things go with the switch:
+
+- **Log rotation.** The package change leaves nginx.org's own rotation in place
+  of Ubuntu's unchanged one. It reopens the logs through `/run/nginx.pid`, and
+  the master gives the new files to the `www-data` workers. If the host had
+  changed Ubuntu's rotation, that one is kept. Its `invoke-rc.d nginx rotate` is
+  an action nginx.org's init script does not have, so `--verify` WARNs: the
+  logs would not be reopened after a rotation. Ubuntu's rules, reopening through
+  the pid file, are written only where there is no rotation at all.
 - **Ubuntu's module packages** (geoip2, image-filter, xslt, mail, stream) go
   with the switch. No site uses any of them: the site's geolocation and image
   processing are PHP's. Their links in `modules-enabled` go with them.
@@ -98,7 +130,11 @@ Every other rule is left alone.
 1. **Checks.** `nginx -t` must pass. The answer of every site is recorded: each
    name each server lists, on each IPv4 port it listens on, plus an unlisted
    name per port.
-2. **The way back is saved** in `/var/lib/rateguru-host-nginx/rollback`:
+2. **The way back is saved** in a new directory beside the last one. Only when
+   it is whole (every archive reads, every package to put back is there) is
+   `/var/lib/rateguru-host-nginx/rollback`, a link, turned to it in one rename,
+   and the last one removed. A refused or interrupted preparation leaves the
+   last change's way back exactly as it was. The new one holds:
    - Ubuntu's packages as `.deb` files, so going back never depends on what the
      archive still offers. Ubuntu drops a version from its index once a newer
      one is out. The installer asks the archive's index, not dpkg: if the
@@ -148,7 +184,9 @@ same transaction.
 
 Ubuntu's nginx packages still installed beside nginx.org's, which `--verify`
 calls drift, are removed the same guarded way, even when the release already
-matches.
+matches. If that rolls back, `/etc/nginx` comes back without the links to those
+packages: they stay removed, and nginx would refuse links to modules that are
+gone.
 
 The bootstrap slice that follows runs `install-nginx-brotli --apply`, which
 brings the modules built for the new release.
@@ -218,6 +256,17 @@ that resolved 1.30.9:
 | `rsync` failing once after the package change | The upgrade rolled back to 1.28.3-1~jammy. The pin, the repository and the keyring came back byte for byte (apt's candidate stays 1.28.3-1~jammy), and so did brotli built for 1.28.3; `br` again |
 | The upgrade | 1.30.9-1~jammy; brotli for 1.28.3 out before `nginx -t`, then brotli for 1.30.9 enabled; `--verify` passes |
 
+A fourth started from Ubuntu's 1.18.0 with brotli built for it and the host's
+own `fastcgi.conf` and `snippets/fastcgi-php.conf`:
+
+| Check | Result |
+|---|---|
+| A bundle with no release | Refused ("this bundle resolved no release … — nothing was changed"); nothing changed, byte for byte. With a hold a killed run had left over the image's own `policy-rc.d`, the hold was put back first, then the refusal |
+| The switch | Both FastCGI files kept byte for byte. The package left nginx.org's log rotation in place of Ubuntu's unchanged one; after `logrotate -f`, the new `access.log` was `www-data:adm` and nginx wrote to it |
+| The next change refused while preparing (`apt-get download` failing) | The last change's way back unchanged, file by file, and nothing half-prepared beside it |
+| A bundle with no release on the switched host | `--verify` passed with `WARN release … the host keeps nginx.org's 1.30.9-1~jammy` |
+| The manual recovery below | Back on 1.18.0. Every path of `/etc/nginx` (the host's FastCGI files included), the apt files, the modules, brotli's record and `policy-rc.d` byte for byte as before the switch; `br` again |
+
 Two things were not shown in a container:
 
 - **systemd.** A stand-in `systemctl` ran Nginx directly.
@@ -234,8 +283,9 @@ Check it with `install-host-nginx --verify`, from a bundle. Prepare runs it as
 its `host-nginx` slice.
 
 If the last applied change has to be undone by hand, the files a failure would
-have used are in `/var/lib/rateguru-host-nginx/rollback`. Each transaction
-replaces them, so they undo exactly the last one, whichever it was:
+have used are in `/var/lib/rateguru-host-nginx/rollback`, a link to the
+directory of the last change. Each change replaces it only once its own is
+whole, so it undoes exactly the last one, whichever it was:
 
 - **a switch from Ubuntu's nginx.** The host gets Ubuntu's 1.18.0 back, and no
   apt file of nginx.org's (there were none before);
@@ -243,12 +293,16 @@ replaces them, so they undo exactly the last one, whichever it was:
   back, with its pin, repository and keyring exactly as they were, so the
   release and the brotli modules built for it stay together;
 - **the removal of Ubuntu's packages left beside nginx.org's.** Only
-  `/etc/nginx` comes back. There is no `debs` directory: nginx.org's nginx
-  cannot load those packages, so they stay removed.
+  `/etc/nginx` comes back, without the links to those packages. Its `debs`
+  directory is empty: nginx.org's nginx cannot load them, so they stay
+  removed.
 
-The steps are the same for both:
+The steps are the same for all three. Run them as root, as one script: it stops
+at the first command that fails, and it stops before `/etc/nginx`, brotli or
+the modules change if the saved packages do not install.
 
 ```bash
+bash -eu <<'RECOVER'
 r=/var/lib/rateguru-host-nginx/rollback
 saved=/var/lib/rateguru-host-nginx/policy-rc.d.original
 # Hold every service, keeping the host's own policy-rc.d aside. One the
@@ -257,25 +311,34 @@ if [ -e /usr/sbin/policy-rc.d ] && ! grep -q 'install-host-nginx holds every ser
     cp -p /usr/sbin/policy-rc.d "${saved}"
 fi
 printf '#!/bin/sh\n# RateGuru — install-host-nginx holds every service while the nginx packages change.\nexit 101\n' \
-    > /usr/sbin/policy-rc.d && chmod 0755 /usr/sbin/policy-rc.d
-# The apt files as they were before the transaction.
+    > /usr/sbin/policy-rc.d
+chmod 0755 /usr/sbin/policy-rc.d
+# However this ends: the host's own policy-rc.d back, or none.
+trap 'if [ -e "${saved}" ]; then mv -f "${saved}" /usr/sbin/policy-rc.d; else rm -f /usr/sbin/policy-rc.d; fi' EXIT
+# The apt files as they were before the change: the pin first.
 rm -f /etc/apt/preferences.d/rateguru-nginx-org /etc/apt/sources.list.d/rateguru-nginx-org.sources \
       /etc/apt/keyrings/rateguru-nginx-org.gpg
 if [ -f "${r}/apt-files.tar" ]; then tar -C / -xpf "${r}/apt-files.tar"; fi
 dpkg --configure -a
-if [ -d "${r}/debs" ]; then
-    apt-get install -y --allow-downgrades -o Dpkg::Options::=--force-confold "${r}"/debs/*.deb
+if ls "${r}"/debs/*.deb >/dev/null 2>&1; then
+    if ! apt-get install -y --allow-downgrades -o Dpkg::Options::=--force-confold "${r}"/debs/*.deb; then
+        echo "STOP: the saved packages did not install. /etc/nginx, brotli and the modules are as they were before this; fix what apt says, then run this again." >&2
+        exit 1
+    fi
 fi
-# /etc/nginx exactly as it was.
-work="$(mktemp -d)" && tar -C "${work}" -xpf "${r}/etc-nginx.tar"
+# /etc/nginx exactly as it was, without links to module packages that are gone.
+work="$(mktemp -d)"
+tar -C "${work}" -xpf "${r}/etc-nginx.tar"
 rsync -a --delete "${work}/etc/nginx/" /etc/nginx/
+find /etc/nginx/modules-enabled -xtype l -delete
 # Brotli and the log rotation exactly as they were.
 rm -f /usr/lib/nginx/modules/ngx_http_brotli_*.so /etc/logrotate.d/nginx
 rm -rf /var/lib/rateguru-nginx-brotli
 if [ -f "${r}/other.tar" ]; then tar -C / -xpf "${r}/other.tar"; fi
-# The host's own policy-rc.d back, or none.
-if [ -e "${saved}" ]; then mv -f "${saved}" /usr/sbin/policy-rc.d; else rm -f /usr/sbin/policy-rc.d; fi
-nginx -t && systemctl daemon-reload && systemctl restart nginx
+nginx -t
+systemctl daemon-reload
+systemctl restart nginx
+RECOVER
 ```
 
 The next Prepare switches or upgrades it again. Until a reviewed change says

@@ -133,6 +133,8 @@ function hostNginxHost(array $options = []): array
     // Every link resolves inside the scratch root, never against this machine's own /etc or /usr.
     symlink('../sites-available/site', $root.'/fs/etc/nginx/sites-enabled/site');
     file_put_contents($root.'/fs/etc/logrotate.d/nginx', "/var/log/nginx/*.log { postrotate invoke-rc.d nginx rotate; endscript }\n");
+    // What nginx.org's package puts in its place: the logs reopened through the pid file.
+    file_put_contents($root.'/state/package-logrotate', "/var/log/nginx/*.log { postrotate kill -USR1 `cat /run/nginx.pid`; endscript }\n");
     // Ubuntu's stream module, loaded through its link as the host has it.
     mkdir($root.'/fs/usr/share/nginx/modules-available', 0o755, true);
     touch($root.'/fs/usr/share/nginx/modules-available/mod-stream.conf');
@@ -201,10 +203,16 @@ function hostNginxHost(array $options = []): array
             fi
             case " $* " in
                 *" update "*) [[ -e "$STATE/update-fail" ]] && exit 100; exit 0 ;;
-                *" download "*) for a in "$@"; do [[ "$a" == *=* ]] && touch "${a%%=*}_${a#*=}_amd64.deb"; done; exit 0 ;;
+                *" download "*) [[ -e "$STATE/download-fail" ]] && exit 100
+                    for a in "$@"; do [[ "$a" == *=* ]] && echo "deb ${a}" > "${a%%=*}_${a#*=}_amd64.deb"; done; exit 0 ;;
                 *" remove "*)
                     if grep -q ' nginx ' <<<" $* "; then : > "$STATE/dpkg"; exit 0; fi
-                    for a in "$@"; do [[ "$a" == -* || "$a" == remove ]] && continue; sed -i.bak "/^${a} /d" "$STATE/dpkg"; done; exit 0 ;;
+                    for a in "$@"; do
+                        [[ "$a" == -* || "$a" == remove ]] && continue
+                        sed -i.bak "/^${a} /d" "$STATE/dpkg"
+                        # A module package takes its configuration with it.
+                        [[ "$a" == libnginx-mod-stream ]] && rm -f "$FS/usr/share/nginx/modules-available/mod-stream.conf"
+                    done; exit 0 ;;
                 *" install "*)
                     [[ -e "$STATE/install-fail" ]] && exit 100
                     debs=(); target=""
@@ -227,6 +235,10 @@ function hostNginxHost(array $options = []): array
                         printf 'user  nginx;\n' > "$FS/etc/nginx/nginx.conf"
                         printf 'server { listen 80; server_name localhost; }\n' > "$FS/etc/nginx/conf.d/default.conf"
                         ln -sfn ../../usr/lib/nginx/modules "$FS/etc/nginx/modules"
+                        # Its own log rotation in place of Ubuntu's unchanged one, or, on a
+                        # test's word, Ubuntu's changed one kept, or none at all.
+                        if [[ -e "$STATE/package-drops-logrotate" ]]; then rm -f "$FS/etc/logrotate.d/nginx"
+                        elif [[ ! -e "$STATE/package-keeps-logrotate" ]]; then cp "$STATE/package-logrotate" "$FS/etc/logrotate.d/nginx"; fi
                     fi ;;
             esac
             SH,
@@ -277,6 +289,7 @@ function hostNginxHost(array $options = []): array
                 is-active) if [[ -e "$STATE/active" ]]; then echo active; else echo inactive; exit 3; fi ;;
                 stop) rm -f "$STATE/active" ;;
                 restart|start) touch "$STATE/active"; echo 4242 > "$FS/run/nginx.pid" ;;
+                reload) [[ -e "$STATE/reload-fail" ]] && exit 1 ;;
             esac
             exit 0
             SH,
@@ -351,9 +364,10 @@ function hostNginxHost(array $options = []): array
     return ['root' => $root, 'fs' => $root.'/fs', 'state' => $root.'/state', 'log' => $root.'/log', 'bin' => $root.'/bin', 'release' => $root.'/bundle/release.json'];
 }
 
-function runHostNginx(array $host, string $mode): array
+/** @param  array<string, string>  $env  what the run is given besides, or instead (the uid it runs as) */
+function runHostNginx(array $host, string $mode, array $env = []): array
 {
-    $process = new Process([hostNginxInstaller(), '--'.$mode], null, [
+    $process = new Process([hostNginxInstaller(), '--'.$mode], null, $env + [
         'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
         'RATEGURU_HOSTNGINX_EUID' => '0',
         'RATEGURU_HOSTNGINX_FS_ROOT' => $host['fs'],
@@ -441,6 +455,18 @@ function hostNginxBrotli(array $host, string $builtFor): array
     return $files;
 }
 
+/** Every path under $dir (a link to a directory is followed), by its type and SHA-256. */
+function hostNginxTree(string $dir): array
+{
+    $tree = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::SELF_FIRST) as $path => $info) {
+        $tree[substr($path, strlen($dir))] = is_dir($path) ? 'dir' : 'file '.hash_file('sha256', $path);
+    }
+    ksort($tree);
+
+    return $tree;
+}
+
 /**
  * What a rollback must put back exactly: every path of /etc/nginx, the apt
  * files, the log rotation, the module directory, brotli's record and the
@@ -485,7 +511,8 @@ it('switches a host from Ubuntu\'s nginx to the release this bundle resolved, ke
             ->and((string) file_get_contents($host['fs'].'/etc/apt/preferences.d/rateguru-nginx-org'))
             ->toContain("Package: nginx\nPin: version 1.30.9-1~jammy\nPin-Priority: 1001\n")
             ->toContain("Package: *\nPin: release o=nginx\nPin-Priority: -1\n")
-            ->and((string) file_get_contents($host['fs'].'/etc/logrotate.d/nginx'))->toBe((string) file_get_contents(base_path('infrastructure/config/nginx-org/host-layout/logrotate')))
+            // The log rotation the package change left — nginx.org's own, through the pid file — kept.
+            ->and((string) file_get_contents($host['fs'].'/etc/logrotate.d/nginx'))->toBe((string) file_get_contents($host['state'].'/package-logrotate'))
             // 80 and 443 opened by rules of their own before the package that
             // defines "Nginx Full" goes, and 443/udp for HTTP/3.
             ->and(array_slice(explode("\n", trim((string) file_get_contents($host['state'].'/ufw-rules'))), 1))->toBe(['80/tcp', '443/tcp', '443/udp'])
@@ -609,9 +636,12 @@ it('fails verification while the host still runs Ubuntu\'s nginx', function () {
     }
 });
 
-it('rolls back when any step after the package change fails, not only the ones it checks', function (string $tool, string $match, string $step) {
+it('rolls back when any step after the package change fails, not only the ones it checks', function (string $tool, string $match, string $step, array $toggles) {
     $host = hostNginxHost();
     file_put_contents($host['state'].'/fail-'.$tool, $match);
+    foreach ($toggles as $toggle) {
+        touch($host['state'].'/'.$toggle);
+    }
     $before = (string) file_get_contents($host['fs'].'/etc/nginx/nginx.conf');
 
     try {
@@ -629,9 +659,10 @@ it('rolls back when any step after the package change fails, not only the ones i
         removeScratchDir($host['root']);
     }
 })->with([
-    'putting /etc/nginx back' => ['rsync', '', 'a step failed: putting /etc/nginx back'],
-    'the layout' => ['install', 'logrotate', 'a step failed: Ubuntu\'s layout of /etc/nginx'],
-    'the state record' => ['jq', '', 'a step failed: the state record'],
+    'putting /etc/nginx back' => ['rsync', '', 'a step failed: putting /etc/nginx back', []],
+    // A package that leaves no log rotation: the layout writes Ubuntu's, and that fails.
+    'the layout' => ['install', 'logrotate', 'a step failed: Ubuntu\'s layout of /etc/nginx', ['package-drops-logrotate']],
+    'the state record' => ['jq', '', 'a step failed: the state record', []],
 ]);
 
 it('says CRITICAL and exits 2 when the way back fails too', function () {
@@ -940,6 +971,176 @@ it('rolls back like a failed step when a TERM arrives after the package change, 
     'the way back holds' => [false, 1, 'the host runs 1.18.0-6ubuntu14.25 again, and every site answers as it did'],
     'the way back fails too' => [true, 2, 'CRITICAL: the saved packages in /var/lib/rateguru-host-nginx/rollback could not be installed again'],
 ]);
+
+it('keeps the host\'s own FastCGI files and log rotation through a switch, and adds Ubuntu\'s only where one is missing', function () {
+    $host = hostNginxHost();
+    $fastcgi = (string) file_get_contents($host['fs'].'/etc/nginx/fastcgi.conf')."fastcgi_param HTTP_PROXY \"\";\n";
+    file_put_contents($host['fs'].'/etc/nginx/fastcgi.conf', $fastcgi);
+    $php = "# the host's own\nfastcgi_split_path_info ^(.+?\\.php)(/.*)$;\n";
+    file_put_contents($host['fs'].'/etc/nginx/snippets/fastcgi-php.conf', $php);
+    // Ubuntu's log rotation, changed on the host: the package change keeps it.
+    touch($host['state'].'/package-keeps-logrotate');
+    $rotation = (string) file_get_contents($host['fs'].'/etc/logrotate.d/nginx');
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(0, $run['output'])
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/fastcgi.conf'))->toBe($fastcgi)
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/snippets/fastcgi-php.conf'))->toBe($php)
+            ->and((string) file_get_contents($host['fs'].'/etc/logrotate.d/nginx'))->toBe($rotation)
+            ->and($run['output'])->toMatch('/^  PASS +fastcgi\.conf +\/etc\/nginx\/fastcgi\.conf \(the host\'s own, kept as it is\)/m')
+            // Kept, but no longer able to reopen the logs: said, not overwritten.
+            ->and($run['output'])->toMatch('/^  WARN +logrotate +\/etc\/logrotate\.d\/nginx reopens the logs through invoke-rc\.d nginx rotate/m');
+
+        // Missing ones are drift, and only they are written.
+        unlink($host['fs'].'/etc/nginx/snippets/fastcgi-php.conf');
+        unlink($host['fs'].'/etc/logrotate.d/nginx');
+        $verify = runHostNginx($host, 'verify');
+        expect($verify['exit'])->toBe(1, $verify['output'])
+            ->and($verify['output'])->toMatch('/^  DRIFT +fastcgi-php\.conf +\/etc\/nginx\/snippets\/fastcgi-php\.conf is missing/m')
+            ->and($verify['output'])->toMatch('/^  DRIFT +logrotate +\/etc\/logrotate\.d\/nginx is missing/m');
+
+        $again = runHostNginx($host, 'apply');
+        expect($again['exit'])->toBe(0, $again['output'])
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/snippets/fastcgi-php.conf'))->toBe((string) file_get_contents(base_path('infrastructure/config/nginx-org/host-layout/fastcgi-php.conf')))
+            ->and((string) file_get_contents($host['fs'].'/etc/logrotate.d/nginx'))->toBe((string) file_get_contents(base_path('infrastructure/config/nginx-org/host-layout/logrotate')))
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/fastcgi.conf'))->toBe($fastcgi);
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('keeps the last change\'s way back until the next one is prepared whole, and a refused preparation leaves it as it was', function () {
+    $host = hostNginxHost();
+
+    try {
+        expect(runHostNginx($host, 'apply')['exit'])->toBe(0);
+        $link = $host['fs'].'/var/lib/rateguru-host-nginx/rollback';
+        $before = hostNginxTree($link);
+        expect(is_link($link))->toBeTrue()
+            ->and(array_keys($before))->toContain('/debs/nginx-core_1.18.0-6ubuntu14.25_amd64.deb', '/etc-nginx.tar');
+
+        // The next change cannot download what its own way back needs.
+        hostNginxResolve($host, '1.30.10-1~jammy');
+        touch($host['state'].'/download-fail');
+        $refused = runHostNginx($host, 'apply');
+
+        expect($refused['exit'])->not->toBe(0)
+            ->and($refused['output'])->toContain('the packages a failure would put back cannot be downloaded')
+            ->and(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy')
+            ->and(hostNginxTree($link))->toBe($before)
+            // Nothing half-prepared stays beside it.
+            ->and(glob($host['fs'].'/var/lib/rateguru-host-nginx/rollback.*'))->toBe([dirname($link).'/'.readlink($link)]);
+
+        // Prepared whole, the next one takes its place, and the last one goes.
+        unlink($host['state'].'/download-fail');
+        expect(runHostNginx($host, 'apply')['exit'])->toBe(0)
+            ->and(array_keys(hostNginxTree($link)))->toContain('/debs/nginx_1.30.9-1~jammy_amd64.deb')
+            ->and(glob($host['fs'].'/var/lib/rateguru-host-nginx/rollback.*'))->toBe([dirname($link).'/'.readlink($link)]);
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('takes out the links to the removed module packages when the removal of leftovers rolls back, so nginx -t passes after it', function () {
+    $host = hostNginxHost(['installed' => '1.30.9-1~jammy', 'release' => '1.30.9-1~jammy', 'leftovers' => true]);
+    // The removal itself succeeds; the reload after it does not.
+    touch($host['state'].'/reload-fail');
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(1, $run['output'])
+            ->and($run['output'])->toContain('nginx did not reload — putting back what was there')
+            ->and($run['output'])->toContain("but for the links to Ubuntu's leftover packages, which stay removed")
+            ->and($run['output'])->not->toContain('CRITICAL')
+            ->and(is_link($host['fs'].'/etc/nginx/modules-enabled/50-mod-stream.conf'))->toBeFalse()
+            ->and(hostNginxInstalled($host))->toBe('nginx 1.30.9-1~jammy');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('holds a release of the mainline branch to be no release of the stable one', function () {
+    // 1.31.0 is above the minimum, but an odd minor number is mainline.
+    $host = hostNginxHost(['installed' => '1.31.0-1~jammy', 'offered' => ['1.31.0-1~jammy'], 'release' => false]);
+
+    try {
+        $verify = runHostNginx($host, 'verify');
+        expect($verify['exit'])->toBe(1, $verify['output'])
+            ->and($verify['output'])->toMatch("/^  FAIL +nginx +nginx\\.org's 1\\.31\\.0-1~jammy, of the mainline branch \\(an odd minor number\\), not stable/m");
+
+        // With no release in the bundle, it is not one the host may keep.
+        @unlink($host['log'].'/apt.log');
+        $apply = runHostNginx($host, 'apply');
+        expect($apply['exit'])->not->toBe(0)
+            ->and($apply['output'])->toContain('the host runs no nginx.org release of the stable branch at or above 1.30.9')
+            ->and(file_exists($host['log'].'/apt.log'))->toBeFalse();
+
+        // Nor one a bundle may name.
+        hostNginxResolve($host, '1.31.0-1~jammy');
+        expect(runHostNginx($host, 'apply')['output'])->toContain('names nginx 1.31.0, of the mainline branch (an odd minor number), not stable');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+
+    expect(hostNginxPick(hostNginxIndex([['nginx', '1.30.10-1~jammy'], ['nginx', '1.31.0-1~jammy']]))['out'])->toBe('1.30.10-1~jammy');
+});
+
+it('passes with a WARN, keeping a stable release at or above the minimum, when the runner resolved no release', function () {
+    $host = hostNginxHost();
+
+    try {
+        expect(runHostNginx($host, 'apply')['exit'])->toBe(0);
+        unlink($host['release']);
+        $verify = runHostNginx($host, 'verify');
+
+        expect($verify['exit'])->toBe(0, $verify['output'])
+            ->and($verify['output'])->toMatch("/^  WARN +release +this bundle resolved no release \\(the preparation's warning says why\\): the host keeps nginx\\.org's 1\\.30\\.9-1~jammy/m")
+            ->and($verify['output'])->toContain('HOST_NGINX nginx.org 1.30.9-1~jammy');
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('puts a hold a stopped run left back before anything can refuse', function () {
+    $own = "#!/bin/sh\n# the host's own\nexit 0\n";
+    $host = hostNginxHost(['release' => false]);
+    mkdir($host['fs'].'/var/lib/rateguru-host-nginx', 0o755, true);
+    file_put_contents($host['fs'].'/var/lib/rateguru-host-nginx/policy-rc.d.original', $own);
+    file_put_contents($host['fs'].'/usr/sbin/policy-rc.d', "#!/bin/sh\n# RateGuru — install-host-nginx holds every service while the nginx packages change.\nexit 101\n");
+
+    try {
+        // A host on Ubuntu's nginx and a bundle with no release: refused.
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->not->toBe(0)
+            ->and($run['output'])->toContain('this bundle resolved no release')
+            ->and((string) file_get_contents($host['fs'].'/usr/sbin/policy-rc.d'))->toBe($own)
+            ->and(file_exists($host['fs'].'/var/lib/rateguru-host-nginx/policy-rc.d.original'))->toBeFalse();
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('refuses a run that is not root before any apt call or file change', function (string $mode) {
+    $host = hostNginxHost();
+    $before = hostNginxDigest($host);
+
+    try {
+        $run = runHostNginx($host, $mode, ['RATEGURU_HOSTNGINX_EUID' => '1000']);
+
+        expect($run['exit'])->toBe(1, $run['output'])
+            ->and($run['output'])->toContain("--{$mode} must run as root")
+            ->and(file_exists($host['log'].'/apt.log'))->toBeFalse()
+            ->and(file_exists($host['log'].'/nginx.log'))->toBeFalse()
+            ->and(hostNginxDigest($host))->toBe($before)
+            ->and(file_exists($host['fs'].'/var/lib/rateguru-host-nginx'))->toBeFalse();
+    } finally {
+        removeScratchDir($host['root']);
+    }
+})->with(['apply', 'check', 'verify']);
 
 it('is a slice of Prepare Host, after the base runtime and before anything writes a site', function () {
     $prepare = (string) file_get_contents(base_path('infrastructure/scripts/prepare-host'));
