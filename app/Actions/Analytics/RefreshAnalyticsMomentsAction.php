@@ -223,8 +223,11 @@ final class RefreshAnalyticsMomentsAction
             $wrote = $this->write($rows, $written, $users, function (array $deleted) use ($day, $users, $persons, $around, $trails, $clicks, $steps): bool {
                 // One that never confirmed goes with what it did, and leaves its number no trace of it: what the deleted ones did is read again.
                 $deleted = array_flip($deleted);
+                // Nor does what was earned come back once forgotten or taken back, with the account itself staying.
+                $earned = array_filter(array_map(self::earned(...), $steps));
 
                 return $this->numbers->handle($users) === $persons && $around() === [$trails, $clicks]
+                    && ($earned === [] || $this->earnedNow($day, array_keys($earned)) === $earned)
                     && ($deleted === [] || $this->stepsOf($day, array_intersect_key($this->moments->members($day), $deleted)) === array_intersect_key($steps, $deleted));
             });
 
@@ -241,6 +244,34 @@ final class RefreshAnalyticsMomentsAction
         }
 
         return $changed;
+    }
+
+    /**
+     * The medals and the streaks among what a member did.
+     *
+     * @param  list<array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: int|null}>  $steps
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: int|null}>
+     */
+    private static function earned(array $steps): array
+    {
+        return array_values(array_filter($steps, fn (array $step): bool => in_array($step['step']->value, AnalyticsStep::ofEngagement(), true)));
+    }
+
+    /**
+     * The medals and the streaks of the day of the members given, read again.
+     *
+     * @param  list<int>  $users  those who had any
+     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: int|null}>>
+     */
+    private function earnedNow(string $day, array $users): array
+    {
+        $earned = array_fill_keys($users, []);
+
+        foreach ($this->moments->engagement($day, $users) as [$user, $step]) {
+            $earned[$user][] = $step;
+        }
+
+        return $earned;
     }
 
     /**

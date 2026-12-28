@@ -241,6 +241,7 @@ final class RefreshAnalyticsVisitsAction
                 // The members of the day before: their steps go on the sessions of visits of either day.
                 $kept = $this->keepMoments($state, $day, function () use ($day): void {
                     $this->moments->ofVisits($day);
+                    $this->moments->ofPlaysGoneOnWith($day);
                     $this->moments->ofMembers(CarbonImmutable::parse($day, 'UTC')->subDay()->toDateString());
                 });
 

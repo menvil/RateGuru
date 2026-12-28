@@ -723,8 +723,11 @@ before the days are written again (`NumberMembersAction::forgetNumbersOfDeleted(
 
 Measured on a day of 50,000 visits and 1,500 members who voted 30,000 times:
 3.3 moments a visit, 200 bytes each with the indexes; a day read again with
-nothing changed takes a little over half as long as its rows, which come
-first.
+nothing changed takes a little over half as long as its rows, which come first.
+With one visit in five playing ten rounds and two duels: 7.3 moments a visit,
+77 MB a day, written the first time in about a minute, and read again with
+nothing changed in about nine seconds next to five for the rows. The events of
+the games themselves take twice as much each and are kept as long.
 
 #### The figures kept, and read ahead
 

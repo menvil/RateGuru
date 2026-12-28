@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Analytics\NumberMembersAction;
+use App\Actions\Analytics\RefreshAnalyticsMomentsAction;
 use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Engagement\ManageMedalsAction;
@@ -11,6 +12,7 @@ use App\Enums\AnalyticsStep;
 use App\Enums\GameEventType;
 use App\Enums\TrafficChannel;
 use App\Models\AnalyticsMoment;
+use App\Models\AnalyticsRollupState;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -21,6 +23,8 @@ use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Support\Games\Play\GameVisitor;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Support\Facades\DB;
 
 /*
  * The moments of what is done in games, and of the medals and the streak days
@@ -320,6 +324,49 @@ it('forgets the medals and the streak of whoever created an account its owner ta
 
     expect(AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofEngagement())->exists())->toBeFalse()
         ->and(momentOf(AnalyticsStep::SignedUp)->person_key)->toBe(browserKey('ann'));
+});
+
+it('doesn’t write back the medals and the streak of an account taken back while its day is read', function () {
+    $ann = memberOf('ann', '2026-11-14 09:00:00');
+    medalGiven($ann, (int) EngagementMedal::query()->min('id'), '2026-11-15 10:00:00');
+    streakDay($ann, '2026-11-15', '2026-11-15 10:00:00');
+    $forgotten = false;
+    // At the first statement of the write: after everything the day has of them is read.
+    DB::beforeExecuting(function (string $sql) use (&$forgotten, $ann): void {
+        if (! $forgotten && str_contains($sql, 'anonymized_at') && str_starts_with($sql, 'select')) {
+            $forgotten = true;
+            app(ForgetAccountEngagementAction::class)->handle($ann->id);
+        }
+    });
+
+    app(RefreshAnalyticsMomentsAction::class)->ofMembers('2026-11-15');
+
+    expect($forgotten)->toBeTrue()
+        ->and(AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofEngagement())->exists())->toBeFalse();
+});
+
+it('reads a play gone on with again when the moments of its day are filled after a failure', function () {
+    $began = analyticsVisit('ann', ['network_day' => '2026-11-14']);
+    $attempt = playOn($began, ['2026-11-14 10:01:00' => [GameEventType::Started, []]]);
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 60);
+    (new GameEvent)->forceFill(['game_id' => $attempt->game_id, 'version_id' => $attempt->version_id, 'attempt_id' => $attempt->id, 'audience' => $attempt->audience, 'type' => GameEventType::DuelFinished, 'round_index' => 3, 'provider' => 'won', 'occurred_at' => '2026-11-18 11:59:00'])->save();
+    $this->mock(ExceptionHandler::class)->shouldReceive('report')->atLeast()->once();
+    $broken = true;
+    DB::beforeExecuting(function (string $sql) use (&$broken): void {
+        if ($broken && str_starts_with($sql, 'insert') && str_contains($sql, 'analytics_moments')) {
+            throw new RuntimeException('no moments today');
+        }
+    });
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 60);
+    expect(AnalyticsRollupState::current()->moments_filled_at)->toBeNull();
+    $broken = false;
+
+    // Three days on, when the day it was gone on with is no longer read anew by itself.
+    $this->travelTo(CarbonImmutable::parse('2026-11-21 12:00:00'));
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 60);
+
+    expect(AnalyticsRollupState::current()->moments_filled_at)->not->toBeNull()
+        ->and(AnalyticsMoment::query()->where('step', AnalyticsStep::DuelFinished)->sole()->visit_id)->toBe($began->id);
 });
 
 it('takes away what an account never confirmed did in a guest’s play that stays', function () {

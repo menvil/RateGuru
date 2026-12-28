@@ -363,7 +363,7 @@ final class AnalyticsMomentsQuery
             $members[(int) $post->user_id]['steps'][] = ['step' => AnalyticsStep::PostPublished, 'at' => VisitSteps::seconds($post->published_at), 'subject' => (int) $post->id, 'detail' => '', 'visit' => null];
         }
 
-        foreach ([...$this->medals($from, $before), ...$this->streaks($from, $before)] as [$user, $step]) {
+        foreach ($this->engagement($day) as [$user, $step]) {
             $members[$user] ??= $member;
             $members[$user]['steps'][] = $step;
         }
@@ -454,17 +454,33 @@ final class AnalyticsMomentsQuery
     }
 
     /**
+     * What members earned on the day: the medals given and the streaks
+     * reached, of everyone or of the accounts given.
+     *
+     * @param  list<int>|null  $users
+     * @return list<array{0: int, 1: array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: null}}>
+     */
+    public function engagement(string $day, ?array $users = null): array
+    {
+        [$from, $before] = self::utcDay($day);
+
+        return [...$this->medals($from, $before, $users), ...$this->streaks($from, $before, $users)];
+    }
+
+    /**
      * The medals given to members between the moments given and not taken
      * back, each with its tier (0 of one without tiers): but for those given
      * for what came before the medal, whose moment is when it was switched on.
      *
+     * @param  list<int>|null  $users
      * @return list<array{0: int, 1: array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: null}}>
      */
-    private function medals(CarbonImmutable $from, CarbonImmutable $before): array
+    private function medals(CarbonImmutable $from, CarbonImmutable $before, ?array $users): array
     {
         return array_values(EngagementMedalAward::query()
             ->join('users', 'users.id', '=', 'engagement_medal_awards.user_id')
             ->where('users.role', UserRole::User->value)
+            ->when($users !== null, fn (Builder $awards): Builder => $awards->whereIn('engagement_medal_awards.user_id', $users))
             ->where('engagement_medal_awards.awarded_at', '>=', $from)
             ->where('engagement_medal_awards.awarded_at', '<', $before)
             ->whereNull('engagement_medal_awards.revoked_at')
@@ -481,14 +497,16 @@ final class AnalyticsMomentsQuery
      * how many in a row it made — those a freeze kept counted, as the streak
      * counts them.
      *
+     * @param  list<int>|null  $users
      * @return list<array{0: int, 1: array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: null}}>
      */
-    private function streaks(CarbonImmutable $from, CarbonImmutable $before): array
+    private function streaks(CarbonImmutable $from, CarbonImmutable $before, ?array $users): array
     {
         $streakDays = fn (): Builder => EngagementFact::query()->where('engagement_facts.signal', EngagementSignal::StreakDay->value);
         $reached = $streakDays()
             ->join('users', 'users.id', '=', 'engagement_facts.user_id')
             ->where('users.role', UserRole::User->value)
+            ->when($users !== null, fn (Builder $facts): Builder => $facts->whereIn('engagement_facts.user_id', $users))
             ->whereBetween('engagement_facts.local_day', [$from->subDays(self::STREAK_REACH)->toDateString(), $before->toDateString()])
             ->where('engagement_facts.occurred_at', '>=', $from)
             ->where('engagement_facts.occurred_at', '<', $before)
