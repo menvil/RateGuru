@@ -213,12 +213,25 @@ brings the modules built for the new release.
 Staging and production share the host, so the switch happens once, for every
 site, during the first Prepare after the change.
 
-1. **Prepare Staging Host.** It converges host-global state for every target,
-   so this is where the switch runs. Expect one Nginx restart, a few seconds
-   long.
-2. **Verify Staging Infrastructure** and **Verify Production Infrastructure.**
-3. **Prepare tits.guru host** (Prepare Production Host), when the release asks
-   for it. It finds Nginx already switched, and the slice is a no-op.
+Have the release pull request into `main` open and green before step 1.
+
+1. **Prepare Staging Host** (from `develop`). It converges host-global state
+   for every target, so this is where the switch runs. Expect one Nginx
+   restart, a few seconds long.
+2. **Verify Staging Infrastructure** (from `develop`).
+3. **Merge the release into `main`.** Do this straight after step 2. Every
+   production workflow checks out `main`, and before this change `main`'s
+   runtime slice accepts only Ubuntu's nginx: once the host runs nginx.org's
+   build, it reports `CONFLICT nginx-version`. So **Verify Production
+   Infrastructure**, **Prepare tits.guru host** and any other production
+   preparation or verification fail until `main` has this change. A Prepare
+   from an older `main` would also install that `main`'s older builds, such as
+   the live-updates server's. Keep the window between step 1 and this merge
+   short.
+4. **Verify Production Infrastructure** (from `main`).
+5. **Prepare tits.guru host** (Prepare Production Host, from `main`), when the
+   release asks for it. It finds Nginx already switched, and the slice is a
+   no-op.
 
 A recovery preparation (Recover staging or production) runs the same slice. It
 runs after the backup's material is fetched and before anything writes a site,
