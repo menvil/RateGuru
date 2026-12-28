@@ -135,6 +135,9 @@ function hostNginxHost(array $options = []): array
     file_put_contents($root.'/fs/etc/logrotate.d/nginx', "/var/log/nginx/*.log { postrotate invoke-rc.d nginx rotate; endscript }\n");
     // What nginx.org's package puts in its place: the logs reopened through the pid file.
     file_put_contents($root.'/state/package-logrotate', "/var/log/nginx/*.log { postrotate kill -USR1 `cat /run/nginx.pid`; endscript }\n");
+    // nginx.org's own nginx.conf and default site, as the package ships them.
+    file_put_contents($root.'/state/package-nginx.conf', "user  nginx;\nworker_processes  auto;\nevents {\n}\nhttp {\n    include /etc/nginx/conf.d/*.conf;\n}\n");
+    file_put_contents($root.'/state/package-default.conf', "server {\n    listen       80;\n    server_name  localhost;\n}\n");
     // Ubuntu's stream module, loaded through its link as the host has it.
     mkdir($root.'/fs/usr/share/nginx/modules-available', 0o755, true);
     touch($root.'/fs/usr/share/nginx/modules-available/mod-stream.conf');
@@ -169,6 +172,8 @@ function hostNginxHost(array $options = []): array
             #!/bin/bash
             format=""; patterns=()
             while [[ $# -gt 0 ]]; do case "$1" in -W) shift ;; -f=*) format="${1#-f=}"; shift ;; --) shift; patterns+=("$@"); break ;; *) patterns+=("$1"); shift ;; esac; done
+            # dpkg's record of nginx.org's conffiles, by MD5, while its nginx is installed.
+            if [[ "${format}" == *Conffiles* ]]; then cat "$STATE/conffiles" 2>/dev/null; exit 0; fi
             found=1
             while read -r name version; do
                 for pattern in "${patterns[@]}"; do
@@ -223,6 +228,7 @@ function hostNginxHost(array $options = []): array
                         for d in "${debs[@]}"; do b="$(basename "$d" _amd64.deb)"; echo "${b%%_*} ${b#*_}" >> "$STATE/dpkg"; done
                         if grep -q ubuntu "$STATE/dpkg"; then
                             mkdir -p "$FS/usr/share/nginx/modules-available" && touch "$FS/usr/share/nginx/modules-available/mod-stream.conf"
+                            rm -f "$STATE/conffiles"
                         fi
                         # Putting back disarms what a test planted, unless it means the way back to fail too.
                         [[ -e "$STATE/fail-always" ]] || rm -f "$STATE/armed"
@@ -232,8 +238,11 @@ function hostNginxHost(array $options = []): array
                         # Ubuntu's module packages go, and their configuration with them.
                         rm -f "$FS/usr/share/nginx/modules-available/mod-stream.conf"
                         # The package takes over what nginx-common held, as nginx.org's does.
-                        printf 'user  nginx;\n' > "$FS/etc/nginx/nginx.conf"
-                        printf 'server { listen 80; server_name localhost; }\n' > "$FS/etc/nginx/conf.d/default.conf"
+                        cp "$STATE/package-nginx.conf" "$FS/etc/nginx/nginx.conf"
+                        # A default.conf already there is kept, as dpkg keeps a conffile it did not ship.
+                        [[ -e "$FS/etc/nginx/conf.d/default.conf" ]] || cp "$STATE/package-default.conf" "$FS/etc/nginx/conf.d/default.conf"
+                        { printf ' /etc/nginx/nginx.conf %s\n' "$(md5sum < "$STATE/package-nginx.conf" | cut -d' ' -f1)"
+                          printf ' /etc/nginx/conf.d/default.conf %s\n' "$(md5sum < "$STATE/package-default.conf" | cut -d' ' -f1)"; } > "$STATE/conffiles"
                         ln -sfn ../../usr/lib/nginx/modules "$FS/etc/nginx/modules"
                         # Its own log rotation in place of Ubuntu's unchanged one, or, on a
                         # test's word, Ubuntu's changed one kept, or none at all.
@@ -274,11 +283,12 @@ function hostNginxHost(array $options = []): array
                         refuses="$(cat "$STATE/new-nginx-refuses")"
                         if [[ -z "$refuses" && "${version}" == *~jammy ]] || [[ "${version}" == "$refuses" ]]; then echo 'nginx: [emerg] unknown directive "ssl" in /etc/nginx/sites-enabled/old:3' >&2; exit 1; fi
                     fi
-                    grep -q '^user  nginx;' "$FS/etc/nginx/nginx.conf" && { echo "nginx: [emerg] the package's own nginx.conf" >&2; exit 1; }
                     for link in "$FS"/etc/nginx/modules-enabled/*.conf; do [[ -L "$link" && ! -e "$link" ]] && { echo "nginx: [emerg] open() \"$(readlink "$link")\" failed" >&2; exit 1; }; done
                     loaders_load "$FS"/etc/nginx/modules-enabled/*.conf || exit 1
                     echo "nginx: configuration file /etc/nginx/nginx.conf test is successful" >&2 ;;
-                -T) printf '# configuration file /etc/nginx/nginx.conf:\nhttp {\n}\n# configuration file /etc/nginx/sites-enabled/site:\nserver {\n    listen 80;\n    server_name site.test;\n}\n' ;;
+                # What a test gives it, or the one site.
+                -T) if [[ -f "$STATE/nginx-T" ]]; then cat "$STATE/nginx-T"
+                    else printf '# configuration file /etc/nginx/nginx.conf:\nhttp {\n}\n# configuration file /etc/nginx/sites-enabled/site:\nserver {\n    listen 80;\n    server_name site.test;\n}\n'; fi ;;
             esac
             SH,
         'systemctl' => <<<'SH'
@@ -296,6 +306,7 @@ function hostNginxHost(array $options = []): array
         // Every site answers what answer-<installed version> says, 200 when there is none.
         'curl' => <<<'SH'
             #!/bin/bash
+            echo "$*" >> "$LOG/curl.log"
             version="$(awk '$1 == "nginx" { print $2 }' "$STATE/dpkg")"
             # A backend that answers 502 a few times once nginx.org's package is in, then again as before.
             if [[ "${version}" == *~jammy && -s "$STATE/transient-502" ]]; then
@@ -783,17 +794,27 @@ it('takes out Ubuntu\'s nginx packages left beside nginx.org\'s, even when the r
     }
 });
 
-it('says once that nginx is missing, not again as a binary that did not answer', function () {
-    $host = hostNginxHost(['release' => false]);
+it('says once that nginx is missing, and refuses to install it from nothing: the base runtime installs Ubuntu\'s first', function () {
+    $host = hostNginxHost();
     file_put_contents($host['state'].'/dpkg', '');
+    // No nginx binary at all, as on a host that never had one.
+    $none = ['RATEGURU_HOSTNGINX_NGINX_BIN' => $host['root'].'/no-such-nginx'];
 
     try {
-        $run = runHostNginx($host, 'verify');
+        $run = runHostNginx($host, 'verify', $none);
 
         expect($run['exit'])->toBe(1)
             ->and($run['output'])->toMatch('/^  MISSING +nginx +not installed/m')
+            ->and($run['output'])->not->toContain('required tool not found')
             ->and($run['output'])->not->toContain('nginx -V did not answer')
             ->and(substr_count($run['output'], "\n  FAIL "))->toBe(0);
+
+        @unlink($host['log'].'/apt.log');
+        $apply = runHostNginx($host, 'apply', $none);
+        expect($apply['exit'])->toBe(1, $apply['output'])
+            ->and($apply['output'])->toContain("nginx is not installed — Prepare's base runtime slice installs Ubuntu's, and this slice switches it; nothing was changed")
+            ->and(file_exists($host['log'].'/apt.log'))->toBeFalse()
+            ->and(glob($host['fs'].'/etc/apt/preferences.d/*'))->toBe([]);
     } finally {
         removeScratchDir($host['root']);
     }
@@ -1141,6 +1162,112 @@ it('refuses a run that is not root before any apt call or file change', function
         removeScratchDir($host['root']);
     }
 })->with(['apply', 'check', 'verify']);
+
+it('keeps a conf.d/default.conf of the host\'s own, and takes out nginx.org\'s unchanged one only inside a transaction', function () {
+    $host = hostNginxHost();
+    $own = "server {\n    listen 8090;\n    server_name operator.test;\n}\n";
+    file_put_contents($host['fs'].'/etc/nginx/conf.d/default.conf', $own);
+
+    try {
+        $run = runHostNginx($host, 'apply');
+
+        expect($run['exit'])->toBe(0, $run['output'])
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/conf.d/default.conf'))->toBe($own)
+            ->and($run['output'])->toMatch("/^  PASS +package-default-site +\\/etc\\/nginx\\/conf\\.d\\/default\\.conf is the host's own, kept as it is/m");
+
+        // nginx.org's own, byte for byte as it shipped: drift, taken out in a transaction of its own.
+        copy($host['state'].'/package-default.conf', $host['fs'].'/etc/nginx/conf.d/default.conf');
+        $link = $host['fs'].'/var/lib/rateguru-host-nginx/rollback';
+        $before = readlink($link);
+        $verify = runHostNginx($host, 'verify');
+        expect($verify['exit'])->toBe(1)
+            ->and($verify['output'])->toMatch("/^  DRIFT +package-default-site +\\/etc\\/nginx\\/conf\\.d\\/default\\.conf is nginx\\.org's own default site, unchanged/m");
+
+        $again = runHostNginx($host, 'apply');
+        expect($again['exit'])->toBe(0, $again['output'])
+            ->and($again['output'])->toContain('saved what a failure puts back in /var/lib/rateguru-host-nginx/rollback')
+            ->and($again['output'])->toContain("removed /etc/nginx/conf.d/default.conf, nginx.org's own default site, unchanged")
+            ->and(file_exists($host['fs'].'/etc/nginx/conf.d/default.conf'))->toBeFalse()
+            ->and(readlink($link))->not->toBe($before)
+            ->and(file_exists($host['fs'].'/var/lib/rateguru-host-nginx/rollback/etc-nginx.tar'))->toBeTrue();
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('never overwrites an nginx.conf of the host\'s own, even one that says user nginx, and replaces nginx.org\'s unchanged one only inside a transaction', function () {
+    $host = hostNginxHost();
+
+    try {
+        expect(runHostNginx($host, 'apply')['exit'])->toBe(0);
+
+        // Changed by a person, and still with nginx.org's user line.
+        $own = "user nginx;\nworker_processes 2;\nevents {\n}\nhttp {\n    include /etc/nginx/sites-enabled/*;\n}\n";
+        file_put_contents($host['fs'].'/etc/nginx/nginx.conf', $own);
+        $kept = runHostNginx($host, 'apply');
+
+        expect((string) file_get_contents($host['fs'].'/etc/nginx/nginx.conf'))->toBe($own)
+            ->and($kept['output'])->toMatch("/^  DRIFT +nginx\\.conf +\\/etc\\/nginx\\/nginx\\.conf is the host's own and not of Ubuntu's shape .* --apply never replaces it: change it by hand/m")
+            // Drift for a person: the slice does not pass.
+            ->and($kept['exit'])->toBe(1);
+
+        // nginx.org's own, unchanged: Ubuntu's in its place, in a transaction.
+        copy($host['state'].'/package-nginx.conf', $host['fs'].'/etc/nginx/nginx.conf');
+        $replaced = runHostNginx($host, 'apply');
+        expect($replaced['exit'])->toBe(0, $replaced['output'])
+            ->and($replaced['output'])->toContain('saved what a failure puts back')
+            ->and((string) file_get_contents($host['fs'].'/etc/nginx/nginx.conf'))->toBe((string) file_get_contents(base_path('infrastructure/config/nginx-org/host-layout/nginx.conf')));
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
+
+it('asks each server where nginx listens for it: names as nginx reads them, port 80 when no listen is given, and nothing over IPv4 for IPv6 or QUIC alone', function () {
+    $host = hostNginxHost();
+    file_put_contents($host['state'].'/nginx-T', implode("\n", [
+        '# configuration file /etc/nginx/nginx.conf:',
+        'http {',
+        '    include /etc/nginx/sites-enabled/*;',
+        '}',
+        '# configuration file /etc/nginx/sites-enabled/site:',
+        'server {',
+        // nginx undoes a backslash before a quote or a backslash only; any other stays part of the name.
+        '    server_name "quoted.test" \'single.test\' "esc\\"aped.test" kept\\.slash.test .dotted.test "" _;',
+        '}',
+        'server { listen [::]:8081; server_name v6only.test; }',
+        'server { listen 443 quic reuseport; server_name quiconly.test; }',
+        'server { listen [::]:8082 ipv6only=off; server_name dual.test; }',
+        'server { listen localhost:8083; server_name local.test; }',
+        'server { listen 8443 ssl; listen [::]:8443 ssl; server_name "~^www\\d+\\.x$" both.test; }',
+        '# configuration file /etc/nginx/snippets/other.conf:',
+        'server { listen 9000; server_name not-at-http-level.test; }',
+        '',
+    ]));
+
+    try {
+        $run = runHostNginx($host, 'apply');
+        $asked = (string) file_get_contents($host['log'].'/curl.log');
+
+        expect($run['exit'])->toBe(0, $run['output'])
+            ->and($asked)->toContain('--resolve quoted.test:80:127.0.0.1 http://quoted.test:80/')
+            ->toContain('--resolve single.test:80:127.0.0.1 http://single.test:80/')
+            ->toContain('--resolve esc"aped.test:80:127.0.0.1 http://esc"aped.test:80/')
+            ->toContain('--resolve kept\\.slash.test:80:127.0.0.1 http://kept\\.slash.test:80/')
+            ->toContain('--resolve dotted.test:80:127.0.0.1 http://dotted.test:80/')
+            ->toContain('--resolve rateguru-unlisted-name.invalid:80:127.0.0.1 http://rateguru-unlisted-name.invalid:80/')
+            ->toContain('--resolve dual.test:8082:127.0.0.1 http://dual.test:8082/')
+            ->toContain('--resolve local.test:8083:127.0.0.1 http://local.test:8083/')
+            ->toContain('--resolve both.test:8443:127.0.0.1 https://both.test:8443/')
+            ->not->toContain('"quoted.test"')
+            ->not->toContain('v6only.test')
+            ->not->toContain('quiconly.test')
+            ->not->toContain('www\\d')
+            ->not->toContain('not-at-http-level.test')
+            ->and(file_get_contents($host['fs'].'/var/lib/rateguru-host-nginx/answers-before'))->toContain("127.0.0.1 80 http quoted.test 200\n");
+    } finally {
+        removeScratchDir($host['root']);
+    }
+});
 
 it('is a slice of Prepare Host, after the base runtime and before anything writes a site', function () {
     $prepare = (string) file_get_contents(base_path('infrastructure/scripts/prepare-host'));

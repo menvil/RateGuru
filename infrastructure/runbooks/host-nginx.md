@@ -95,12 +95,25 @@ worker limits `install-live-updates` raised in it, and so do its own
 `fastcgi.conf` and `snippets/fastcgi-php.conf`, whatever they hold.
 
 Ubuntu's files, committed in `infrastructure/config/nginx-org/host-layout`, are
-only ever written where a file is missing (a host that had no Nginx), and
-`nginx.conf` also where it is the package's own (workers as `nginx`). A file of
-the host's own is never overwritten. `--verify` passes any of them that is
-there and is drift only for a missing one. The exception is a host's own
-`nginx.conf` that is not of Ubuntu's shape: drift that `--apply` leaves for a
-person to fix, since the sites rely on that shape.
+only ever written where a file is missing. Two files of nginx.org's are told
+apart by what they hold, never by their name: `nginx.conf` is replaced, and
+`conf.d/default.conf` taken out, only while each is exactly what nginx.org's
+package shipped, by dpkg's own record of it (the conffile's MD5). A changed one
+is the host's own, even one that still says `user nginx;`. A file of the host's
+own is never overwritten or removed, and nothing is changed outside a
+transaction that saved it first, a switch's or one of its own on a host
+already on the release.
+
+`--verify` passes any of these files that is there, a `conf.d/default.conf` of
+the host's own included, and is drift only for a missing one or one nginx.org
+shipped unchanged. The exception is a host's own `nginx.conf` that is not of
+Ubuntu's shape: drift that `--apply` leaves for a person to fix, since the sites
+rely on that shape.
+
+A host with no nginx at all is refused. On a host being prepared, the base
+runtime slice before this one installs Ubuntu's nginx, and this one switches
+it, so a fresh host goes the same way as one that has run for years. CI's
+real-Nginx job does the same: Ubuntu's package first, then the switch.
 
 Two more things go with the switch:
 
@@ -129,7 +142,11 @@ Every other rule is left alone.
 
 1. **Checks.** `nginx -t` must pass. The answer of every site is recorded: each
    name each server lists, on each IPv4 port it listens on, plus an unlisted
-   name per port.
+   name per port. Names and addresses are read as nginx reads them, their
+   quotes and escapes undone. A server with no `listen` is asked on port 80,
+   where nginx puts it. One that listens only on IPv6 (without
+   `ipv6only=off`) or only for QUIC has no IPv4 TCP port to ask, and is left
+   out.
 2. **The way back is saved** in a new directory beside the last one. Only when
    it is whole (every archive reads, every package to put back is there) is
    `/var/lib/rateguru-host-nginx/rollback`, a link, turned to it in one rename,
@@ -207,9 +224,19 @@ A recovery preparation (Recover staging or production) runs the same slice. It
 runs after the backup's material is fetched and before anything writes a site,
 so a replacement host meets the same minimum.
 
-CI's "Public HTTP on a real Nginx" job runs `install-host-nginx --apply` itself
+CI's "Public HTTP on a real Nginx" job installs Ubuntu's nginx first, as the
+base runtime slice does on a host, then runs `install-host-nginx --apply` itself
 on the runner. It uses the committed configuration with the runner's Ubuntu
 suite.
+
+### What the comparison of answers does not see
+
+The servers whose answers are recorded and compared are the ones in the files
+Ubuntu's layout includes at http level: `sites-enabled` and `conf.d` (and
+`sites-available`). A server in a file included from anywhere else, or one
+whose `listen` or `server_name` comes from a snippet it includes, is not asked,
+and a change in its answer does not roll a switch back. The host's sites today
+are all in `sites-enabled`, with their names and ports in the site file itself.
 
 The public site's own render (`prepare-public-https --refresh`, workflow
 "Refresh tits.guru public site") runs on either Nginx. It may come before or
@@ -267,6 +294,17 @@ own `fastcgi.conf` and `snippets/fastcgi-php.conf`:
 | A bundle with no release on the switched host | `--verify` passed with `WARN release … the host keeps nginx.org's 1.30.9-1~jammy` |
 | The manual recovery below | Back on 1.18.0. Every path of `/etc/nginx` (the host's FastCGI files included), the apt files, the modules, brotli's record and `policy-rc.d` byte for byte as before the switch; `br` again |
 
+A fifth started from Ubuntu's 1.18.0 with a `conf.d/default.conf` of the host's
+own (a server on port 8090) and a site with quoted names and no `listen`:
+
+| Check | Result |
+|---|---|
+| The switch | The host's `default.conf` kept byte for byte and passed as the host's own. The quoted names were asked as `quoted.test` and `single.test` on port 80, as was the server on 8090; every site answered as before |
+| dpkg's record | The MD5s `dpkg-query -W -f='${Conffiles}'` gives for `nginx.conf` and `conf.d/default.conf` are those of the files in nginx.org's package |
+| nginx.org's `default.conf`, unchanged, on the switched host | Drift; `--apply` took it out in a transaction of its own (a new way back first) |
+| An `nginx.conf` changed by a person that still says `user nginx;` | Kept byte for byte; drift for a person, and the slice failed |
+| nginx.org's `nginx.conf`, unchanged | Replaced by Ubuntu's in a transaction; workers `www-data`; the sites answered |
+
 Two things were not shown in a container:
 
 - **systemd.** A stand-in `systemctl` ran Nginx directly.
@@ -307,14 +345,20 @@ r=/var/lib/rateguru-host-nginx/rollback
 saved=/var/lib/rateguru-host-nginx/policy-rc.d.original
 # Hold every service, keeping the host's own policy-rc.d aside. One the
 # installer left behind (its marker line) is not the host's.
-if [ -e /usr/sbin/policy-rc.d ] && ! grep -q 'install-host-nginx holds every service' /usr/sbin/policy-rc.d; then
-    cp -p /usr/sbin/policy-rc.d "${saved}"
+# A link is kept as the link it is (cp -P), never followed.
+if { [ -e /usr/sbin/policy-rc.d ] || [ -L /usr/sbin/policy-rc.d ]; } \
+    && ! grep -qs 'install-host-nginx holds every service' /usr/sbin/policy-rc.d; then
+    cp -P -p /usr/sbin/policy-rc.d "${saved}"
 fi
+# The hold written beside it and renamed over it: a link there is replaced,
+# and what it points to is left alone.
 printf '#!/bin/sh\n# RateGuru — install-host-nginx holds every service while the nginx packages change.\nexit 101\n' \
-    > /usr/sbin/policy-rc.d
-chmod 0755 /usr/sbin/policy-rc.d
-# However this ends: the host's own policy-rc.d back, or none.
-trap 'if [ -e "${saved}" ]; then mv -f "${saved}" /usr/sbin/policy-rc.d; else rm -f /usr/sbin/policy-rc.d; fi' EXIT
+    > /usr/sbin/policy-rc.d.rateguru-new
+chmod 0755 /usr/sbin/policy-rc.d.rateguru-new
+mv -fT /usr/sbin/policy-rc.d.rateguru-new /usr/sbin/policy-rc.d
+# However this ends: the host's own policy-rc.d back, the link itself if it
+# was one, or none.
+trap 'if [ -e "${saved}" ] || [ -L "${saved}" ]; then mv -fT "${saved}" /usr/sbin/policy-rc.d; else rm -f /usr/sbin/policy-rc.d; fi' EXIT
 # The apt files as they were before the change: the pin first.
 rm -f /etc/apt/preferences.d/rateguru-nginx-org /etc/apt/sources.list.d/rateguru-nginx-org.sources \
       /etc/apt/keyrings/rateguru-nginx-org.gpg
