@@ -1,0 +1,382 @@
+#!/usr/bin/env bash
+#
+# nginx-org-release — which nginx release from nginx.org a host runs: the
+# newest one of the branch infrastructure/config/host-nginx.json names (the
+# stable one) that is not below its minimum.
+#
+#   nginx-org-release --resolve --output FILE [--config FILE] [--suite SUITE]
+#   nginx-org-release --pick --minimum VERSION      < an apt Packages index
+#
+# --resolve runs where a host is prepared, on the runner, once per
+# preparation: it reads nginx.org's signed index of the branch for the host's
+# release (InRelease, verified against the signing key committed beside the
+# configuration, with the fingerprints the configuration pins), takes the
+# package index it lists, refused unless its SHA-256 is the one the signed
+# index gives, and writes FILE:
+#
+#   {"schema_version": 1, "branch": "stable", "minimum_version": "1.30.9",
+#    "suite": "jammy", "architecture": "amd64",
+#    "package_version": "1.30.9-1~jammy", "upstream_version": "1.30.9",
+#    "index_date": "<the signed index's Date>"}
+#
+# The brotli build builds its modules for exactly package_version, and
+# install-host-nginx installs exactly package_version on the host, so the
+# modules and the binary that loads them are always one release. FILE is
+# refused — nothing is written — when the branch offers nothing at or above
+# the minimum.
+#
+# --pick is the choice alone, on an index read from stdin: the newest version
+# of the package nginx whose release is at or above VERSION. It prints that
+# version, or fails when there is none. install-host-nginx uses it on the
+# host's own copy of the index, read-only, to tell whether a newer release of
+# the branch is out than the one installed.
+#
+# Sourced, it defines the version functions install-host-nginx shares and
+# runs nothing.
+#
+# Test overrides: the RATEGURU_NGINXORG_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+NGINX_ORG_SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+NGINX_ORG_REPO_ROOT="$(cd -- "${NGINX_ORG_SCRIPT_DIR}/../.." >/dev/null 2>&1 && pwd -P)"
+
+nginx_org_overrides_allowed() {
+    [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]]
+}
+
+nginx_org_gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if nginx_org_overrides_allowed && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+NGINX_ORG_CONFIG_DEFAULT="${NGINX_ORG_REPO_ROOT}/infrastructure/config/host-nginx.json"
+NGINX_ORG_CURL_BIN="$(nginx_org_gated_default RATEGURU_NGINXORG_CURL_BIN curl)"
+NGINX_ORG_GPG_BIN="$(nginx_org_gated_default RATEGURU_NGINXORG_GPG_BIN gpg)"
+NGINX_ORG_GPGV_BIN="$(nginx_org_gated_default RATEGURU_NGINXORG_GPGV_BIN gpgv)"
+
+NGINX_ORG_FETCH_TIMEOUT_SECONDS=60
+
+# --- Versions --------------------------------------------------------------------
+
+# nginx_org_upstream VERSION — the nginx release of a package version:
+# 1.30.9-1~jammy is 1.30.9.
+nginx_org_upstream() {
+    local version="${1#*:}"
+    printf '%s\n' "${version%%-*}"
+}
+
+# nginx_org_revision VERSION — the packaging revision as a number: 1.30.9-1~jammy
+# is 1, a version without one is 0.
+nginx_org_revision() {
+    local revision
+    [[ "$1" == *-* ]] || { printf '0\n'; return 0; }
+    revision="${1#*-}"
+    revision="${revision%%~*}"
+    [[ "${revision}" =~ ^[0-9]+$ ]] || revision=0
+    printf '%s\n' "$((10#${revision}))"
+}
+
+# nginx_org_release_cmp A B — -1, 0 or 1: nginx release A against B, compared
+# number by number (1.30.10 is above 1.30.9).
+nginx_org_release_cmp() {
+    local -a a b
+    local i left right count
+
+    IFS=. read -r -a a <<<"$(nginx_org_upstream "$1")"
+    IFS=. read -r -a b <<<"$(nginx_org_upstream "$2")"
+    count="${#a[@]}"
+    (( ${#b[@]} > count )) && count="${#b[@]}"
+
+    for (( i = 0; i < count; i++ )); do
+        left="${a[i]:-0}"
+        right="${b[i]:-0}"
+        [[ "${left}" =~ ^[0-9]+$ && "${right}" =~ ^[0-9]+$ ]] || { printf '0\n'; return 1; }
+        if (( 10#${left} < 10#${right} )); then printf -- '-1\n'; return 0; fi
+        if (( 10#${left} > 10#${right} )); then printf '1\n'; return 0; fi
+    done
+    printf '0\n'
+}
+
+# nginx_org_version_cmp A B — -1, 0 or 1: package version A against B, by its
+# release and then its packaging revision.
+nginx_org_version_cmp() {
+    local release left right
+    release="$(nginx_org_release_cmp "$1" "$2")" || return 1
+    [[ "${release}" == 0 ]] || { printf '%s\n' "${release}"; return 0; }
+    left="$(nginx_org_revision "$1")"
+    right="$(nginx_org_revision "$2")"
+    if (( left < right )); then printf -- '-1\n'
+    elif (( left > right )); then printf '1\n'
+    else printf '0\n'
+    fi
+}
+
+# nginx_org_at_least VERSION MINIMUM — VERSION's release is MINIMUM or above.
+nginx_org_at_least() {
+    local result
+    result="$(nginx_org_release_cmp "$1" "$2")" || return 1
+    [[ "${result}" != -1 ]]
+}
+
+# nginx_org_is_version VERSION — a version this script can compare: an nginx
+# release, optionally with a packaging revision and suite (1.30.9-1~jammy).
+nginx_org_is_version() {
+    [[ "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9]+(~[a-z]+)?)?$ ]]
+}
+
+# nginx_org_pick MINIMUM — from an apt Packages index on stdin, the newest
+# version of the package nginx at or above MINIMUM. Fails when there is none.
+nginx_org_pick() {
+    local minimum="$1" best="" version
+
+    nginx_org_is_version "${minimum}" || { printf 'ERROR: not a version: %s\n' "${minimum}" >&2; return 2; }
+
+    while IFS= read -r version; do
+        nginx_org_is_version "${version}" || continue
+        nginx_org_at_least "${version}" "${minimum}" || continue
+        if [[ -z "${best}" || "$(nginx_org_version_cmp "${version}" "${best}")" == 1 ]]; then
+            best="${version}"
+        fi
+    done < <(awk '
+        /^Package:/ { package = $2 }
+        /^Version:/ && package == "nginx" { print $2 }
+        /^$/ { package = "" }
+    ')
+
+    [[ -n "${best}" ]] || { printf 'ERROR: nothing at or above nginx %s is offered\n' "${minimum}" >&2; return 1; }
+    printf '%s\n' "${best}"
+}
+
+# --- The configuration -------------------------------------------------------------
+
+NGINX_ORG_CONFIG=""
+NGINX_ORG_BRANCH=""
+NGINX_ORG_MINIMUM=""
+NGINX_ORG_URI=""
+NGINX_ORG_SUITE=""
+NGINX_ORG_COMPONENT=""
+NGINX_ORG_ARCH=""
+NGINX_ORG_ORIGIN=""
+NGINX_ORG_KEY_FILE=""
+NGINX_ORG_FINGERPRINTS=()
+
+nginx_org_field() {
+    jq -er "$1 | select(type == \"string\")" "${NGINX_ORG_CONFIG}" 2>/dev/null \
+        || { printf 'ERROR: %s: %s is missing or not a string\n' "${NGINX_ORG_CONFIG}" "$1" >&2; return 1; }
+}
+
+# nginx_org_load_config FILE — the branch, its minimum and its repository, each
+# what it must be before anything is fetched with it.
+nginx_org_load_config() {
+    NGINX_ORG_CONFIG="$1"
+    [[ -f "${NGINX_ORG_CONFIG}" ]] || { printf 'ERROR: the host Nginx configuration is missing: %s\n' "${NGINX_ORG_CONFIG}" >&2; return 1; }
+    jq -e '.schema_version == 1' "${NGINX_ORG_CONFIG}" >/dev/null 2>&1 \
+        || { printf 'ERROR: %s is not a schema_version 1 host Nginx configuration\n' "${NGINX_ORG_CONFIG}" >&2; return 1; }
+
+    NGINX_ORG_BRANCH="$(nginx_org_field .branch)" || return 1
+    NGINX_ORG_MINIMUM="$(nginx_org_field .minimum_version)" || return 1
+    NGINX_ORG_URI="$(nginx_org_field .repository.uri)" || return 1
+    NGINX_ORG_SUITE="$(nginx_org_field .repository.suite)" || return 1
+    NGINX_ORG_COMPONENT="$(nginx_org_field .repository.component)" || return 1
+    NGINX_ORG_ARCH="$(nginx_org_field .repository.architecture)" || return 1
+    NGINX_ORG_ORIGIN="$(nginx_org_field .repository.origin)" || return 1
+    NGINX_ORG_KEY_FILE="$(nginx_org_field .repository.key_file)" || return 1
+    mapfile -t NGINX_ORG_FINGERPRINTS < <(jq -r '.repository.key_fingerprints[]? | select(type == "string")' "${NGINX_ORG_CONFIG}")
+
+    [[ "${NGINX_ORG_BRANCH}" == stable ]] \
+        || { printf 'ERROR: %s: branch must be stable, got: %s\n' "${NGINX_ORG_CONFIG}" "${NGINX_ORG_BRANCH}" >&2; return 1; }
+    nginx_org_is_version "${NGINX_ORG_MINIMUM}" && [[ "${NGINX_ORG_MINIMUM}" != *-* ]] \
+        || { printf 'ERROR: %s: minimum_version must be an nginx release (1.30.9), got: %s\n' "${NGINX_ORG_CONFIG}" "${NGINX_ORG_MINIMUM}" >&2; return 1; }
+    # The stable branch is nginx.org's /packages/ubuntu; mainline is /packages/mainline/ubuntu.
+    [[ "${NGINX_ORG_URI}" == https://nginx.org/packages/ubuntu ]] \
+        || { printf 'ERROR: %s: the stable branch is https://nginx.org/packages/ubuntu, got: %s\n' "${NGINX_ORG_CONFIG}" "${NGINX_ORG_URI}" >&2; return 1; }
+    [[ "${NGINX_ORG_SUITE}" =~ ^[a-z]+$ && "${NGINX_ORG_COMPONENT}" == nginx && "${NGINX_ORG_ARCH}" =~ ^[a-z0-9]+$ ]] \
+        || { printf 'ERROR: %s: suite, component or architecture is not one nginx.org has\n' "${NGINX_ORG_CONFIG}" >&2; return 1; }
+    (( ${#NGINX_ORG_FINGERPRINTS[@]} > 0 )) \
+        || { printf 'ERROR: %s: no key_fingerprints\n' "${NGINX_ORG_CONFIG}" >&2; return 1; }
+    local fingerprint
+    for fingerprint in "${NGINX_ORG_FINGERPRINTS[@]}"; do
+        [[ "${fingerprint}" =~ ^[0-9A-F]{40}$ ]] \
+            || { printf 'ERROR: %s: not a full key fingerprint: %s\n' "${NGINX_ORG_CONFIG}" "${fingerprint}" >&2; return 1; }
+    done
+    [[ "${NGINX_ORG_KEY_FILE}" != /* ]] || { printf 'ERROR: %s: key_file must be relative to the repository\n' "${NGINX_ORG_CONFIG}" >&2; return 1; }
+    NGINX_ORG_KEY_FILE="${NGINX_ORG_REPO_ROOT}/${NGINX_ORG_KEY_FILE}"
+}
+
+# nginx_org_keyring_fingerprints KEYRING — the primary-key fingerprints a
+# keyring (binary or armoured) holds, one per line, sorted.
+nginx_org_keyring_fingerprints() {
+    local home status=0
+    home="$(mktemp -d)"
+    GNUPGHOME="${home}" "${NGINX_ORG_GPG_BIN}" --batch --quiet --with-colons --show-keys "$1" 2>/dev/null \
+        | awk -F: '$1 == "pub" { want = 1; next } $1 == "fpr" && want { print $10; want = 0 }' | sort || status=$?
+    rm -rf -- "${home}"
+    return "${status}"
+}
+
+# nginx_org_key_matches_pins KEY — KEY holds exactly the pinned keys.
+nginx_org_key_matches_pins() {
+    [[ "$(nginx_org_keyring_fingerprints "$1")" == "$(printf '%s\n' "${NGINX_ORG_FINGERPRINTS[@]}" | sort)" ]]
+}
+
+# --- --resolve ----------------------------------------------------------------------------
+
+nginx_org_fetch() {
+    "${NGINX_ORG_CURL_BIN}" -fsSL --proto '=https' --connect-timeout 20 --max-time "${NGINX_ORG_FETCH_TIMEOUT_SECONDS}" --retry 3 -o "$2" "$1"
+}
+
+nginx_org_resolve() {
+    local output="$1" work index release packages_path expected actual version date
+
+    command -v jq >/dev/null 2>&1 || { printf 'ERROR: required tool not found: jq\n' >&2; return 1; }
+    [[ ! -e "${output}" ]] || { printf 'ERROR: --output already exists: %s\n' "${output}" >&2; return 1; }
+
+    nginx_org_key_matches_pins "${NGINX_ORG_KEY_FILE}" \
+        || { printf 'ERROR: %s does not hold exactly the keys %s pins\n' "${NGINX_ORG_KEY_FILE}" "${NGINX_ORG_CONFIG}" >&2; return 1; }
+
+    work="$(mktemp -d)"
+    # shellcheck disable=SC2064 # the directory is this call's own
+    trap "rm -rf -- '${work}'" RETURN
+
+    GNUPGHOME="${work}" "${NGINX_ORG_GPG_BIN}" --batch --quiet --dearmor --output "${work}/keyring.gpg" "${NGINX_ORG_KEY_FILE}" \
+        || { printf 'ERROR: could not read %s\n' "${NGINX_ORG_KEY_FILE}" >&2; return 1; }
+
+    index="${NGINX_ORG_URI}/dists/${NGINX_ORG_SUITE}/InRelease"
+    nginx_org_fetch "${index}" "${work}/InRelease" \
+        || { printf 'ERROR: could not fetch %s\n' "${index}" >&2; return 1; }
+    "${NGINX_ORG_GPGV_BIN}" --quiet --keyring "${work}/keyring.gpg" --output "${work}/Release.signed" "${work}/InRelease" 2>/dev/null \
+        || { printf 'ERROR: %s is not signed by a pinned nginx.org key\n' "${index}" >&2; return 1; }
+    # nginx.org writes its index with CRLF line ends.
+    tr -d '\r' < "${work}/Release.signed" > "${work}/Release"
+    release="${work}/Release"
+
+    [[ "$(awk -F': ' '$1 == "Origin" { print $2 }' "${release}")" == "${NGINX_ORG_ORIGIN}" \
+        && "$(awk -F': ' '$1 == "Codename" { print $2 }' "${release}")" == "${NGINX_ORG_SUITE}" \
+        && "$(awk -F': ' '$1 == "Suite" { print $2 }' "${release}")" == "${NGINX_ORG_BRANCH}" ]] \
+        || { printf 'ERROR: %s is not the %s branch of %s for %s\n' "${index}" "${NGINX_ORG_BRANCH}" "${NGINX_ORG_ORIGIN}" "${NGINX_ORG_SUITE}" >&2; return 1; }
+    date="$(awk -F': ' '$1 == "Date" { print $2; exit }' "${release}")"
+
+    packages_path="${NGINX_ORG_COMPONENT}/binary-${NGINX_ORG_ARCH}/Packages.gz"
+    expected="$(awk -v path="${packages_path}" '
+        /^SHA256:/ { inside = 1; next }
+        /^[^ ]/ { inside = 0 }
+        inside && $3 == path { print $1 }
+    ' "${release}")"
+    [[ "${expected}" =~ ^[0-9a-f]{64}$ ]] \
+        || { printf 'ERROR: %s lists no SHA-256 for %s\n' "${index}" "${packages_path}" >&2; return 1; }
+
+    nginx_org_fetch "${NGINX_ORG_URI}/dists/${NGINX_ORG_SUITE}/${packages_path}" "${work}/Packages.gz" \
+        || { printf 'ERROR: could not fetch %s\n' "${packages_path}" >&2; return 1; }
+    actual="$(sha256sum "${work}/Packages.gz" | cut -d' ' -f1)"
+    [[ "${actual}" == "${expected}" ]] \
+        || { printf 'ERROR: %s does not have the SHA-256 the signed index gives\n' "${packages_path}" >&2; return 1; }
+
+    version="$(gzip -dc "${work}/Packages.gz" | nginx_org_pick "${NGINX_ORG_MINIMUM}")" || {
+        printf 'ERROR: nginx.org offers no nginx at or above %s on the %s branch for %s — nothing was written\n' "${NGINX_ORG_MINIMUM}" "${NGINX_ORG_BRANCH}" "${NGINX_ORG_SUITE}" >&2
+        return 1
+    }
+
+    jq -n \
+        --arg branch "${NGINX_ORG_BRANCH}" \
+        --arg minimum "${NGINX_ORG_MINIMUM}" \
+        --arg suite "${NGINX_ORG_SUITE}" \
+        --arg arch "${NGINX_ORG_ARCH}" \
+        --arg package "${version}" \
+        --arg upstream "$(nginx_org_upstream "${version}")" \
+        --arg date "${date}" \
+        '{schema_version: 1, branch: $branch, minimum_version: $minimum, suite: $suite, architecture: $arch,
+          package_version: $package, upstream_version: $upstream, index_date: $date}' > "${output}"
+    printf '[nginx-org-release] nginx %s (%s), the newest on the %s branch at or above %s\n' "$(nginx_org_upstream "${version}")" "${version}" "${NGINX_ORG_BRANCH}" "${NGINX_ORG_MINIMUM}"
+}
+
+# nginx_org_read_release FILE — a release file --resolve wrote, judged against
+# the configuration: the same branch and suite, a version that compares, and
+# not below the minimum. Sets NGINX_ORG_RELEASE_PACKAGE and _UPSTREAM.
+NGINX_ORG_RELEASE_PACKAGE=""
+NGINX_ORG_RELEASE_UPSTREAM=""
+nginx_org_read_release() {
+    local file="$1" package upstream
+
+    jq -e '.schema_version == 1' "${file}" >/dev/null 2>&1 \
+        || { printf 'ERROR: %s is not a release nginx-org-release wrote\n' "${file}" >&2; return 1; }
+    package="$(jq -r '.package_version // empty' "${file}")"
+    upstream="$(jq -r '.upstream_version // empty' "${file}")"
+    [[ "$(jq -r '.branch // empty' "${file}")" == "${NGINX_ORG_BRANCH}" && "$(jq -r '.suite // empty' "${file}")" == "${NGINX_ORG_SUITE}" ]] \
+        || { printf 'ERROR: %s is not a release of the %s branch for %s\n' "${file}" "${NGINX_ORG_BRANCH}" "${NGINX_ORG_SUITE}" >&2; return 1; }
+    nginx_org_is_version "${package}" && [[ "$(nginx_org_upstream "${package}")" == "${upstream}" ]] \
+        || { printf 'ERROR: %s names no package version it agrees with: %s / %s\n' "${file}" "${package:-none}" "${upstream:-none}" >&2; return 1; }
+    nginx_org_at_least "${package}" "${NGINX_ORG_MINIMUM}" \
+        || { printf 'ERROR: %s names nginx %s, below the minimum %s\n' "${file}" "${upstream}" "${NGINX_ORG_MINIMUM}" >&2; return 1; }
+
+    # shellcheck disable=SC2034 # read by the scripts that source this one
+    NGINX_ORG_RELEASE_PACKAGE="${package}"
+    # shellcheck disable=SC2034 # read by the scripts that source this one
+    NGINX_ORG_RELEASE_UPSTREAM="${upstream}"
+}
+
+# --- Entry point --------------------------------------------------------------------------
+
+nginx_org_usage() {
+    cat <<'USAGE'
+Usage:
+  nginx-org-release --resolve --output FILE [--config FILE] [--suite SUITE]
+  nginx-org-release --pick --minimum VERSION      < an apt Packages index
+
+--resolve writes the newest nginx of the configured branch (stable) at or
+above its minimum version, read from nginx.org's signed index. --pick makes
+the same choice on an index read from stdin.
+USAGE
+}
+
+nginx_org_main() {
+    local mode="" output="" config="${NGINX_ORG_CONFIG_DEFAULT}" suite="" minimum=""
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --resolve|--pick) mode="${1#--}"; shift ;;
+            --output|--config|--suite|--minimum)
+                [[ $# -ge 2 && -n "${2:-}" ]] || { nginx_org_usage >&2; printf 'ERROR: %s requires a value\n' "$1" >&2; exit 1; }
+                case "$1" in
+                    --output)  output="$2" ;;
+                    --config)  config="$2" ;;
+                    --suite)   suite="$2" ;;
+                    --minimum) minimum="$2" ;;
+                esac
+                shift 2
+                ;;
+            -h|--help) nginx_org_usage; exit 0 ;;
+            *) nginx_org_usage >&2; printf 'ERROR: unknown argument: %s\n' "$1" >&2; exit 1 ;;
+        esac
+    done
+
+    case "${mode}" in
+        pick)
+            [[ -n "${minimum}" ]] || { nginx_org_usage >&2; printf 'ERROR: --pick requires --minimum\n' >&2; exit 1; }
+            nginx_org_pick "${minimum}"
+            ;;
+        resolve)
+            [[ -n "${output}" ]] || { nginx_org_usage >&2; printf 'ERROR: --resolve requires --output\n' >&2; exit 1; }
+            nginx_org_load_config "${config}" || exit 1
+            if [[ -n "${suite}" ]]; then
+                [[ "${suite}" =~ ^[a-z]+$ ]] || { printf 'ERROR: not a suite: %s\n' "${suite}" >&2; exit 1; }
+                NGINX_ORG_SUITE="${suite}"
+            fi
+            nginx_org_resolve "${output}"
+            ;;
+        *)
+            nginx_org_usage >&2
+            exit 1
+            ;;
+    esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    nginx_org_main "$@"
+fi

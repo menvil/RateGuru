@@ -2200,8 +2200,34 @@ it('refuses an nginx from another source and never replaces it', function (strin
         bootstrapRuntimeCleanup($scratch);
     }
 })->with([
-    'nginx.org stable, one release short of the fix' => '1.30.6-1~jammy',
     'the Ubuntu 24.04 package' => '1.24.0-2ubuntu7.21',
+    'a PPA build' => '1.30.9-1ppa1~jammy',
+]);
+
+it('leaves an nginx of nginx.org\'s own packaging to install-host-nginx, which owns its release and minimum', function (string $version) {
+    $scratch = bootstrapRuntimeScratchDir();
+
+    try {
+        $env = bootstrapRuntimeFixture($scratch, ['nginxVersion' => $version]);
+
+        [$exit, $output] = bootstrapRuntimeRun(['--check'], $env);
+
+        // Passed as it is here, even below nginx.org's minimum: install-host-nginx,
+        // the next slice of Prepare Host, fails that one.
+        expect($output)->toContain("PASS     nginx-version — nginx {$version} from nginx.org (install-host-nginx owns its release and minimum)")
+            ->and($output)->not->toContain('CONFLICT nginx-version');
+
+        bootstrapRuntimeRun(['--apply'], $env);
+
+        // Never upgraded or restarted by this slice.
+        expect(bootstrapRuntimeAptLog($scratch))->not->toContain('nginx')
+            ->and(bootstrapRuntimeServiceLog($scratch))->not->toContain('nginx');
+    } finally {
+        bootstrapRuntimeCleanup($scratch);
+    }
+})->with([
+    'the minimum' => '1.30.9-1~jammy',
+    'a release below it' => '1.30.6-1~jammy',
 ]);
 
 it('upgrades an nginx below the floor during --apply, its packages only, then restarts it onto the new binary', function () {

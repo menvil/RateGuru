@@ -70,6 +70,9 @@
 # 6.0.16, supervisor 4.2.1). Nginx alone has a security floor of its own,
 # NGINX_MIN_PACKAGE_VERSION, an Ubuntu package revision; unlike PHP's, --apply
 # meets it by upgrading the nginx packages (reconcile_nginx_security_floor).
+# That is Nginx on a clean host only: Prepare Host's next slice,
+# install-host-nginx, switches it to nginx.org's stable branch and owns it
+# from then on, so an nginx of nginx.org's own packaging passes here as it is.
 #
 # Managed external runtime — rclone: the real staging host runs a standalone
 # /usr/bin/rclone that no dpkg package owns, and the Ubuntu 22.04 rclone
@@ -304,6 +307,11 @@ NGINX_MIN_PACKAGE_VERSION="1.18.0-6ubuntu14.24"
 # (--only-upgrade skips any of them not installed). apt brings the module
 # packages along, since the server requires them at exactly its own version.
 NGINX_UPGRADE_PACKAGES=(nginx nginx-core nginx-common)
+# nginx.org's own packaging for this release (1.30.9-1~jammy). Once a host runs
+# it, install-host-nginx owns the package — its release, its minimum and the pin
+# that holds it — and this slice only reads it: a host is switched to it from
+# the Ubuntu series above, which this slice installs on a clean host first.
+NGINX_ORG_PACKAGE_PATTERN="^[0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+~${SUPPORTED_OS_CODENAME}\$"
 
 # --- RateGuru-owned repositories ----------------------------------------------
 
@@ -1946,7 +1954,11 @@ report_nginx_package() {
 
     version="$(nginx_package_version)"
 
-    if [[ "${version}" != "${NGINX_PACKAGE_SERIES}"* ]]; then
+    if [[ "${version}" =~ ${NGINX_ORG_PACKAGE_PATTERN} ]]; then
+        # nginx.org's own build: install-host-nginx, the next slice, owns it —
+        # its release, its minimum and its pin.
+        item PASS "nginx-version" "${NGINX_PACKAGE} ${version} from nginx.org (install-host-nginx owns its release and minimum)"
+    elif [[ "${version}" != "${NGINX_PACKAGE_SERIES}"* ]]; then
         item CONFLICT "nginx-version" "${NGINX_PACKAGE} ${version:-unknown} is not the Ubuntu ${SUPPORTED_OS_CODENAME} series ${NGINX_PACKAGE_SERIES}*" \
             "install nginx from the Ubuntu ${SUPPORTED_OS_CODENAME} archive — another source numbers its releases differently, so no floor is known for it (never replaced by --apply)"
     elif ! nginx_version_meets_floor "${version}"; then
