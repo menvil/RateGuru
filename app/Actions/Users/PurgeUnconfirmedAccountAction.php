@@ -38,6 +38,7 @@ use App\Models\WaitingVote;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Services\Comments\CommentPhysicalDeletionService;
 use App\Services\Posts\PostGraphDeletionService;
+use App\Support\Analytics\VisitSteps;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -351,14 +352,15 @@ final class PurgeUnconfirmedAccountAction
                 ->orWhereIn('assignment_id', $assignments));
         $this->gameCells->removing(GameAttempt::query()->whereIn('id', $attempts)->toBase()->pluck('started_at'));
         $this->gameCells->removingEvents($events);
-        // The days of the visits these attempts were started on, or whose attempts' share clicks go: Analytics counts
-        // both on each visit's row, and reads those days again once they are gone.
+        // The days of the visits these attempts were started on, or whose attempts' events go: Analytics counts the
+        // attempts and the shares on each visit's row, and each step of a play as a moment, and reads those days again
+        // once they are gone.
         $days = TrafficVisit::query()
             ->whereIn('id', GameAttempt::query()
                 ->whereNotNull('traffic_visit_id')
                 ->where(fn ($attempt) => $attempt
                     ->whereIn('id', $attempts)
-                    ->orWhereIn('id', (clone $events)->where('type', GameEventType::ShareClicked->value)->select('attempt_id')))
+                    ->orWhereIn('id', (clone $events)->whereIn('type', VisitSteps::playEvents())->select('attempt_id')))
                 ->select('traffic_visit_id'))
             ->distinct()
             ->pluck('network_day');

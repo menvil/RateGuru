@@ -40,11 +40,15 @@ final class AnalyticsMomentsQuery
     private const array COLUMNS = ['id', 'person_key', 'step', 'subject', 'detail', 'happened_at', 'day', 'visit_id', 'session_id', 'version_id'];
 
     /**
-     * How many days before it was counted a day of a streak can be: the
-     * freezes an earlier one is kept by, and a guest's days counted when they
-     * sign up. A day counted later than that is of no moment.
+     * How many days before it was counted a day of a streak can be: a guest's
+     * votes, and the days they were cast on, wait up to thirty for an account
+     * (guest-votes.md), and the most freezes a member can hold keep fewer. A
+     * day counted later than that is of no moment.
      */
-    private const int STREAK_REACH = 8;
+    private const int STREAK_REACH = 40;
+
+    /** How many of the days before are read first to see how long a streak was: most are short, and each time it goes on past them, four times as many. */
+    private const int STREAK_DAYS_READ = 10;
 
     /**
      * The visits of a network day after the id given, the first recorded
@@ -133,41 +137,71 @@ final class AnalyticsMomentsQuery
             ->whereIn('game_events.type', VisitSteps::playEvents())
             ->orderBy('game_events.occurred_at')
             ->orderBy('game_events.id')
-            ->select(['game_attempts.traffic_visit_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_events.type', 'game_events.step_type', 'game_events.step_key', 'game_events.round_index', 'game_events.provider', 'game_events.occurred_at']), 'traffic_visit_id');
+            ->select(['game_attempts.traffic_visit_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_events.type', 'game_events.step_type', 'game_events.step_key', 'game_events.round_index', 'game_events.provider', 'game_events.occurred_at', 'game_events.user_id']), 'traffic_visit_id');
     }
 
     /**
-     * The visits the site recorded itself of the browsers given that arrived
-     * from a day before the first moment to the last, the earliest first, by
-     * browser hash, each with its session (placed() of
-     * RefreshAnalyticsMomentsAction) and its network day.
+     * What tells which session each of the browsers given was in from a day
+     * before the first moment to the last, the earliest first, by browser
+     * hash: a visit the site recorded itself, from when it came until it was
+     * last seen; and of a paid click, which takes what its browser does for
+     * days, each thing it recorded while its own session went on. Each with
+     * the visit, its session (placed() of RefreshAnalyticsMomentsAction) and
+     * its network day.
      *
      * @param  list<string>  $hashes
      * @return array<string, list<array{at: int, until: int, visit: int, session: int, day: string}>>
      */
-    public function visitsAround(array $hashes, int $from, int $to): array
+    public function visitsAround(array $hashes, int $from, int $to, int $silence): array
     {
         $visits = [];
 
-        foreach (TrafficVisit::query()
-            ->whereIn('visitor_hash', $hashes)
-            ->where('arrived_at', '>=', CarbonImmutable::createFromTimestampUTC($from)->subDay())
-            ->where('arrived_at', '<=', CarbonImmutable::createFromTimestampUTC($to))
-            ->whereNull('holds_until')
-            ->orderBy('arrived_at')
-            ->orderBy('id')
-            ->toBase()
-            ->get(['id', 'visitor_hash', 'arrived_at', 'last_seen_at', 'entry_visit_id', 'network_day']) as $visit) {
-            $visits[(string) $visit->visitor_hash][] = [
-                'at' => VisitSteps::seconds($visit->arrived_at),
-                'until' => VisitSteps::seconds($visit->last_seen_at),
-                'visit' => (int) $visit->id,
-                'session' => (int) ($visit->entry_visit_id ?? $visit->id),
-                'day' => (string) $visit->network_day,
-            ];
+        foreach (array_chunk($hashes, 500) as $some) {
+            array_push($visits, ...TrafficVisit::query()
+                ->whereIn('visitor_hash', $some)
+                ->where('arrived_at', '>=', CarbonImmutable::createFromTimestampUTC($from)->subDay())
+                ->where('arrived_at', '<=', CarbonImmutable::createFromTimestampUTC($to))
+                ->orderBy('arrived_at')
+                ->orderBy('id')
+                ->select(VisitSteps::COLUMNS)
+                ->toBase()
+                ->get()
+                ->map(fn (object $visit): array => (array) $visit)
+                ->all());
         }
 
-        return $visits;
+        $posts = $this->posts(self::integers(array_column(array_filter($visits, fn (array $visit): bool => $visit['holds_until'] !== null), 'id')));
+        $around = [];
+
+        foreach ($visits as $visit) {
+            $id = (int) $visit['id'];
+            $spans = $visit['holds_until'] === null
+                ? [[VisitSteps::seconds($visit['arrived_at']), VisitSteps::seconds($visit['last_seen_at'])]]
+                : array_map(fn (array $step): array => [$step['at'], $step['at']], array_filter(VisitSteps::of($visit, $posts[$id] ?? [], [], $silence), fn (array $step): bool => $step['own']));
+
+            foreach ($spans as [$at, $until]) {
+                $around[(string) $visit['visitor_hash']][] = ['at' => $at, 'until' => $until, 'visit' => $id, 'session' => (int) ($visit['entry_visit_id'] ?? $id), 'day' => (string) $visit['network_day']];
+            }
+        }
+
+        return $around;
+    }
+
+    /**
+     * The browsers each of the accounts given is known by.
+     *
+     * @param  list<int>  $users
+     * @return array<int, list<string>> their hashes, by account
+     */
+    public function browsersOf(array $users): array
+    {
+        $browsers = [];
+
+        foreach (AccountBrowser::query()->whereIn('user_id', $users)->orderBy('id')->toBase()->get(['user_id', 'visitor_hash']) as $browser) {
+            $browsers[(int) $browser->user_id][] = (string) $browser->visitor_hash;
+        }
+
+        return $browsers;
     }
 
     /**
@@ -461,26 +495,45 @@ final class AnalyticsMomentsQuery
             ->orderBy('engagement_facts.id')
             ->toBase()
             ->get(['engagement_facts.user_id', 'engagement_facts.local_day', 'engagement_facts.occurred_at']);
-        $days = [];
-
-        foreach ($reached->pluck('user_id')->unique()->chunk(500) as $users) {
-            foreach ($streakDays()->whereIn('engagement_facts.user_id', $users->all())->where('engagement_facts.local_day', '<=', $before->toDateString())
-                ->toBase()->get(['engagement_facts.user_id', 'engagement_facts.local_day']) as $day) {
-                $days[(int) $day->user_id][(string) $day->local_day] = true;
-            }
-        }
-
-        $steps = [];
+        $steps = $going = [];
 
         foreach ($reached as $day) {
-            $on = CarbonImmutable::parse((string) $day->local_day, 'UTC');
-            $row = 1;
+            $going[] = ['user' => (int) $day->user_id, 'on' => CarbonImmutable::parse((string) $day->local_day, 'UTC'), 'row' => 1, 'at' => VisitSteps::seconds($day->occurred_at)];
+        }
 
-            while (isset($days[(int) $day->user_id][$on->subDays($row)->toDateString()])) {
-                $row++;
+        // Back from each day reached to the first missed, as many days at a time as most take.
+        for ($read = self::STREAK_DAYS_READ; $going !== []; $read *= 4) {
+            $days = [];
+
+            foreach (array_chunk($going, 500) as $some) {
+                $furthest = fn (array $streak): string => $streak['on']->subDays($streak['row'])->toDateString();
+
+                foreach ($streakDays()
+                    ->whereIn('engagement_facts.user_id', array_values(array_unique(array_column($some, 'user'))))
+                    ->where('engagement_facts.local_day', '<=', max(array_map($furthest, $some)))
+                    ->where('engagement_facts.local_day', '>=', CarbonImmutable::parse(min(array_map($furthest, $some)), 'UTC')->subDays($read)->toDateString())
+                    ->toBase()->get(['engagement_facts.user_id', 'engagement_facts.local_day']) as $day) {
+                    $days[(int) $day->user_id][(string) $day->local_day] = true;
+                }
             }
 
-            $steps[] = [(int) $day->user_id, ['step' => AnalyticsStep::StreakReached, 'at' => VisitSteps::seconds($day->occurred_at), 'subject' => $row, 'detail' => '', 'visit' => null]];
+            $further = [];
+
+            foreach ($going as $streak) {
+                $end = $streak['row'] + $read;
+
+                while ($streak['row'] < $end && isset($days[$streak['user']][$streak['on']->subDays($streak['row'])->toDateString()])) {
+                    $streak['row']++;
+                }
+
+                if ($streak['row'] === $end) {
+                    $further[] = $streak;
+                } else {
+                    $steps[] = [$streak['user'], ['step' => AnalyticsStep::StreakReached, 'at' => $streak['at'], 'subject' => $streak['row'], 'detail' => '', 'visit' => null]];
+                }
+            }
+
+            $going = $further;
         }
 
         return $steps;

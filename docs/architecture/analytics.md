@@ -654,7 +654,9 @@ written again. No tab reads it yet.
   the member voted that day. Each medal, with its tier, at the moment it was
   given — but for one taken back, or given for what came before the medal was
   switched on, whose moment says nothing —, and each day of a streak, by how
-  many in a row it made, those a freeze kept counted.
+  many in a row it made, those a freeze kept counted, at the moment it was
+  counted. A guest's days counted as they sign up have moments of days gone by
+  that nothing marks: the nightly reading of the last 60 days writes those.
 
 **One person.** Until an account is known, the person is the browser, by the
 number the rows know it by. A member has one number
@@ -685,10 +687,12 @@ is seen again on every page, which counts as no silence —; after one it has no
 session, and is counted with the paid click that held their browser then, or
 with none. What is done in a play gone on with after the visit it began on
 ended — a duel a week later — is counted with that visit, as Analytics counts a
-share of it, but in the session, and on the day, of the visit the browser was
-then on, found the same way (`ofPlaysGoneOnWith()`: nothing marks the older
-day). What the account itself reached is counted with the visit it is credited
-to, as everywhere, or with none.
+share of it, but in the session, and on the day, of the visit its browser — or,
+signed in, any browser of the member's — was then on, found the same way
+(`ofPlaysGoneOnWith()`: nothing marks the older day). It says nothing of whose
+the visit is: that stays by what was done in its own session. What the account
+itself reached is counted with the visit it is credited to, as everywhere, or
+with none.
 
 `RefreshAnalyticsMomentsAction` writes them on the days
 `analytics:refresh-visits` reads, after the rows and once those count as

@@ -108,8 +108,8 @@ final class RefreshAnalyticsMomentsAction
         foreach ($visits as $id => $visit) {
             $steps[$id] = VisitSteps::of($visit, $posts[$id] ?? [], $plays[$id] ?? [], self::silence());
 
-            if ($steps[$id] !== []) {
-                $last[$id] = $steps[$id][count($steps[$id]) - 1]['at'];
+            if (($at = VisitSteps::lastOf($steps[$id])) !== null) {
+                $last[$id] = $at;
             }
         }
 
@@ -135,21 +135,22 @@ final class RefreshAnalyticsMomentsAction
 
     /**
      * The day and the session of what was done in plays gone on with after
-     * the visit they began on: those of the visit their browser was then on,
-     * where one was recorded.
+     * the visit they began on: those of the visit its browser — or, of a
+     * member's, any browser of theirs — was then on, where one was recorded.
      *
      * @param  array<int, array<string, mixed>>  $visits
-     * @param  array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, own: bool}>>  $steps
+     * @param  array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool}>>  $steps
      * @return array<int, array<int, array{0: string, 1: int}>> by visit and the place of the step
      */
     private function onLaterVisits(array $visits, array $steps): array
     {
-        $after = [];
+        $after = $members = [];
 
         foreach ($steps as $id => $of) {
             foreach ($of as $n => $step) {
-                if (! $step['own'] && $step['version'] !== null) {
-                    $after[$id][$n] = $step['at'];
+                if (! $step['own'] && VisitSteps::isOfPlays($step['step'])) {
+                    $after[$id][(int) $step['by']][$n] = $step['at'];
+                    $members[(int) $step['by']] = true;
                 }
             }
         }
@@ -158,18 +159,29 @@ final class RefreshAnalyticsMomentsAction
             return [];
         }
 
-        $moments = array_merge(...array_map(array_values(...), array_values($after)));
-        $hashes = array_values(array_unique(array_map(fn (int $id): string => (string) $visits[$id]['visitor_hash'], array_keys($after))));
-        $around = $this->moments->visitsAround($hashes, min($moments), max($moments));
-        $found = [];
+        $browsers = $this->moments->browsersOf(array_keys(array_diff_key($members, [0 => true])));
+        $of = fn (int $id, int $member): array => array_values(array_unique([(string) $visits[$id]['visitor_hash'], ...$browsers[$member] ?? []]));
+        $hashes = $moments = $found = [];
 
-        foreach ($after as $id => $of) {
-            $trail = $around[(string) $visits[$id]['visitor_hash']] ?? [];
-            $days = array_column($trail, 'day', 'visit');
+        foreach ($after as $id => $by) {
+            foreach ($by as $member => $at) {
+                array_push($hashes, ...$of($id, $member));
+                array_push($moments, ...array_values($at));
+            }
+        }
 
-            foreach (array_combine(array_keys($of), self::placed(array_values($of), $trail, [])) as $n => ['session' => $session, 'visit' => $on]) {
-                if ($session !== null) {
-                    $found[$id][$n] = [$days[$on], $session];
+        $around = $this->moments->visitsAround(array_values(array_unique($hashes)), min($moments), max($moments), self::silence());
+
+        foreach ($after as $id => $by) {
+            foreach ($by as $member => $at) {
+                $trail = array_merge(...array_map(fn (string $hash): array => $around[$hash] ?? [], $of($id, $member)));
+                usort($trail, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
+                $days = array_column($trail, 'day', 'visit');
+
+                foreach (array_combine(array_keys($at), self::placed(array_values($at), $trail, [])) as $n => ['session' => $session, 'visit' => $on]) {
+                    if ($session !== null) {
+                        $found[$id][$n] = [$days[$on], $session];
+                    }
                 }
             }
         }

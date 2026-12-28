@@ -62,6 +62,26 @@ final class VisitSteps
         'login_at' => AnalyticsStep::LoggedIn,
     ];
 
+    /**
+     * The last second a visit says whose it is by: of all it recorded but
+     * what was done in its plays after its own session, by whoever then was
+     * at the browser.
+     *
+     * @param  list<array{step: AnalyticsStep, at: int, own: bool, ...}>  $steps
+     */
+    public static function lastOf(array $steps): ?int
+    {
+        $own = array_filter($steps, fn (array $step): bool => $step['own'] || ! self::isOfPlays($step['step']));
+
+        return $own === [] ? null : max(array_column($own, 'at'));
+    }
+
+    /** Whether a step can be of a play, which goes on after the visit it began on. */
+    public static function isOfPlays(AnalyticsStep $step): bool
+    {
+        return $step === AnalyticsStep::GameSeen || in_array($step, self::PLAYS, true);
+    }
+
     /** @return list<string> the types of the events of a play that are steps (GameEventType) */
     public static function playEvents(): array
     {
@@ -73,7 +93,7 @@ final class VisitSteps
      * @param  iterable<array<string, mixed>>  $posts  its rows, POST_COLUMNS
      * @param  iterable<array<string, mixed>>  $plays  the events of the plays begun on it (AnalyticsMomentsQuery::plays()), the earliest first
      * @param  int  $silence  how long a session lasts with nothing done in it, in seconds
-     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, own: bool}> the earliest first
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool}> the earliest first
      */
     public static function of(array $visit, iterable $posts, iterable $plays, int $silence): array
     {
@@ -114,7 +134,7 @@ final class VisitSteps
         $last = $held ? self::seconds($visit['arrived_at']) : self::seconds($visit['last_seen_at']);
 
         return array_map(function (array $step) use ($held, $silence, &$last): array {
-            $later = $held || $step['step'] === AnalyticsStep::LoggedIn || in_array($step['step'], self::PLAYS, true);
+            $later = $held || $step['step'] === AnalyticsStep::LoggedIn || self::isOfPlays($step['step']);
             $own = ! $later || $silence >= $step['at'] - $last;
             $last = $own ? max($last, $step['at']) : $last;
 
@@ -129,7 +149,7 @@ final class VisitSteps
      *
      * @param  array<string, mixed>  $visit
      * @param  iterable<array<string, mixed>>  $plays
-     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null}>
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null}>
      */
     private static function ofGames(array $visit, iterable $plays): array
     {
@@ -145,7 +165,8 @@ final class VisitSteps
             $game = (int) $play['game_id'];
             $version = (int) $play['version_id'];
             $type = (string) $play['type'];
-            $seen[$game] ??= self::step(AnalyticsStep::GameSeen, $play['occurred_at'], $game, version: $version);
+            $by = $play['user_id'] === null ? null : (int) $play['user_id'];
+            $seen[$game] ??= self::step(AnalyticsStep::GameSeen, $play['occurred_at'], $game, version: $version, by: $by);
             $steps[] = self::step(self::PLAYS[$type], $play['occurred_at'], $game, match (GameEventType::from($type)) {
                 GameEventType::RoundAnswered => (string) ((int) $play['round_index'] + 1),
                 // Before the step's key was recorded, its type, which tells it where the flow has one of the type.
@@ -155,7 +176,7 @@ final class VisitSteps
                 GameEventType::DuelStarted => (string) $play['round_index'],
                 GameEventType::DuelFinished => $play['round_index'].':'.$play['provider'],
                 default => '',
-            }, $version);
+            }, $version, $by);
         }
 
         return [...array_values($seen), ...$steps];
@@ -182,9 +203,9 @@ final class VisitSteps
         return (int) strtotime(substr(str_replace('T', ' ', (string) $moment), 0, 19).' UTC');
     }
 
-    /** @return array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null} */
-    private static function step(AnalyticsStep $step, mixed $at, int $subject = 0, string $detail = '', ?int $version = null): array
+    /** @return array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null} by: the account that did it in a play, signed in */
+    private static function step(AnalyticsStep $step, mixed $at, int $subject = 0, string $detail = '', ?int $version = null, ?int $by = null): array
     {
-        return ['step' => $step, 'at' => self::seconds($at), 'subject' => $subject, 'detail' => $detail, 'version' => $version];
+        return ['step' => $step, 'at' => self::seconds($at), 'subject' => $subject, 'detail' => $detail, 'version' => $version, 'by' => $by];
     }
 }

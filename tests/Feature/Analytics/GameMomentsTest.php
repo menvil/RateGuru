@@ -1,9 +1,12 @@
 <?php
 
+use App\Actions\Analytics\NumberMembersAction;
 use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Games\GameEventRecorder;
 use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Actions\Users\PurgeUnconfirmedAccountAction;
 use App\Enums\AnalyticsStep;
 use App\Enums\GameEventType;
 use App\Enums\TrafficChannel;
@@ -213,4 +216,123 @@ it('forgets the medals and the streak of a member with the account', function ()
 
     expect(AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofEngagement())->exists())->toBeFalse()
         ->and(writeMoments())->toBe(0);
+});
+
+it('leaves a visit to whoever it was of when its play is gone on with after another account signed in', function () {
+    $ann = memberOf('pc', '2026-11-14 09:00:00');
+    $annsVisit = analyticsVisit('pc', ['network_day' => '2026-11-14']);
+    playOn($annsVisit, ['2026-11-14 10:01:00' => [GameEventType::Started, []], '2026-11-17 09:00:00' => [GameEventType::DuelFinished, ['round_index' => 1, 'provider' => 'won']]]);
+    $bob = User::factory()->create();
+    linkBrowser($bob, 'pc', '2026-11-16 09:00:00');
+
+    // A guest's visit, then signed in to an account they had, and their play gone on with.
+    playOn(analyticsVisit('phone', ['network_day' => '2026-11-14']), ['2026-11-14 10:01:00' => [GameEventType::Started, []], '2026-11-16 09:00:00' => [GameEventType::DuelFinished, ['round_index' => 1, 'provider' => 'won']]]);
+    linkBrowser($bob, 'phone', '2026-11-15 09:00:00');
+
+    writeMoments();
+
+    expect(momentsWritten(browserKey('pc')))->toHaveCount(6)
+        ->and(momentsWritten(browserKey('phone')))->toHaveCount(4)
+        ->and(AnalyticsMoment::query()->whereNotIn('person_key', [browserKey('pc'), browserKey('phone')])->exists())->toBeFalse();
+
+    // Whose they are is told the same way when an account goes: never the other’s of its browser.
+    app(AnonymizeUserAccountAction::class)->execute($ann);
+    $bobs = app(NumberMembersAction::class)->handle([$bob->id])[$bob->id];
+
+    expect(AnalyticsMoment::query()->where('visit_id', $annsVisit->id)->where('person_key', $bobs)->exists())->toBeFalse()
+        ->and(writeMoments())->toBe(0);
+});
+
+it('puts a play gone on with after a paid click in the click’s session while that goes on', function () {
+    $ann = memberOf('ann', '2026-11-14 09:00:00');
+    $began = analyticsVisit('ann', ['network_day' => '2026-11-14']);
+    $click = analyticsClick('ann', TrafficCampaign::factory()->create(), ['arrived_at' => '2026-11-17 09:00:00', 'network_day' => '2026-11-17', 'holds_until' => '2026-11-24 09:00:00']);
+    analyticsVisitPost($click, 5, ['first_at' => '2026-11-17 09:25:00']);
+    playOn($began, [
+        '2026-11-14 10:01:00' => [GameEventType::Started, []],
+        '2026-11-17 09:50:00' => [GameEventType::DuelFinished, ['round_index' => 1, 'provider' => 'won']],
+        '2026-11-17 14:00:00' => [GameEventType::DuelFinished, ['round_index' => 2, 'provider' => 'won']],
+    ]);
+    $vote = votedAt($ann, '2026-11-17 10:15:00');
+
+    writeMoments();
+    $session = fn (AnalyticsMoment $moment): ?int => $moment->session_id;
+
+    expect($session(AnalyticsMoment::query()->where('detail', '1:won')->sole()))->toBe($click->id)
+        ->and($session(AnalyticsMoment::query()->where('detail', '2:won')->sole()))->toBeNull()
+        ->and($session(momentOf(AnalyticsStep::PostVoted, $vote)))->toBe($click->id);
+});
+
+it('puts a member’s play gone on with on another device of theirs in the session there', function () {
+    $ann = memberOf('phone', '2026-11-14 09:00:00');
+    linkBrowser($ann, 'pc', '2026-11-15 09:00:00');
+    $began = analyticsVisit('phone', ['network_day' => '2026-11-14']);
+    $there = analyticsVisit('pc', ['network_day' => '2026-11-17', 'arrived_at' => '2026-11-17 09:00:00']);
+    playOn($began, [
+        '2026-11-14 10:01:00' => [GameEventType::Started, ['user_id' => $ann->id]],
+        '2026-11-17 09:10:00' => [GameEventType::DuelFinished, ['round_index' => 1, 'provider' => 'won', 'user_id' => $ann->id]],
+    ]);
+
+    writeMoments();
+
+    expect(momentOf(AnalyticsStep::DuelFinished, (int) GameAttempt::query()->value('game_id')))->session_id->toBe($there->id)->visit_id->toBe($began->id);
+});
+
+it('counts a game first played long after its visit came when it was played, and not on that visit', function () {
+    $visit = analyticsVisit('ann', ['network_day' => '2026-11-14', 'landing_key' => 'games.result:7', 'last_seen_at' => '2026-11-14 10:05:00']);
+    playOn($visit, ['2026-11-15 08:00:00' => [GameEventType::Started, []]]);
+
+    writeMoments();
+
+    expect(AnalyticsMoment::query()->whereIn('step', ['game_seen', 'game_started'])->get()->map(fn (AnalyticsMoment $moment): array => [$moment->day, $moment->session_id])->all())
+        ->toBe([['2026-11-15', null], ['2026-11-15', null]]);
+});
+
+it('counts a long streak whole, and the days freezes kept however many they were', function () {
+    $ann = memberOf('ann', '2026-09-01 09:00:00');
+
+    foreach (range(0, 55) as $day) {
+        $on = CarbonImmutable::parse('2026-09-20')->addDays($day)->toDateString();
+        streakDay($ann, $on, $on.' 10:00:00');
+    }
+
+    $bob = memberOf('bob', '2026-11-01 09:00:00');
+    streakDay($bob, '2026-11-03', '2026-11-03 10:00:00');
+
+    foreach (range(4, 13) as $day) {
+        streakDay($bob, sprintf('2026-11-%02d', $day), '2026-11-14 10:00:00', 0);
+    }
+
+    streakDay($bob, '2026-11-14', '2026-11-14 10:00:00');
+    writeMoments();
+    $reached = fn (string $of): array => AnalyticsMoment::query()->where('step', AnalyticsStep::StreakReached)->where('person_key', browserKey($of))->orderBy('subject')->pluck('subject')->all();
+
+    expect($reached('ann'))->toBe([56])->and($reached('bob'))->toBe(range(2, 12));
+});
+
+it('forgets the medals and the streak of whoever created an account its owner takes back', function () {
+    $ann = memberOf('ann', '2026-11-14 09:00:00');
+    medalGiven($ann, (int) EngagementMedal::query()->min('id'), '2026-11-15 10:00:00');
+    streakDay($ann, '2026-11-15', '2026-11-15 10:00:00');
+    writeMoments();
+
+    app(ForgetAccountEngagementAction::class)->handle($ann->id);
+
+    expect(AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofEngagement())->exists())->toBeFalse()
+        ->and(momentOf(AnalyticsStep::SignedUp)->person_key)->toBe(browserKey('ann'));
+});
+
+it('takes away what an account never confirmed did in a guest’s play that stays', function () {
+    $visit = analyticsVisit('ann', ['network_day' => '2026-11-02', 'arrived_at' => '2026-11-02 10:00:00']);
+    $attempt = playOn($visit, ['2026-11-02 10:01:00' => [GameEventType::Started, []]]);
+    $eve = User::factory()->unverified()->create(['created_at' => '2026-11-03 09:00:00']);
+    (new GameEvent)->forceFill(['game_id' => $attempt->game_id, 'version_id' => $attempt->version_id, 'attempt_id' => $attempt->id, 'audience' => $attempt->audience, 'user_id' => $eve->id, 'type' => GameEventType::DuelFinished, 'round_index' => 1, 'provider' => 'won', 'occurred_at' => '2026-11-03 10:00:00'])->save();
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 60);
+    expect(AnalyticsMoment::query()->where('step', AnalyticsStep::DuelFinished)->exists())->toBeTrue();
+
+    app(PurgeUnconfirmedAccountAction::class)->handle($eve->id, now()->subDays(7));
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 60);
+
+    expect(AnalyticsMoment::query()->where('step', AnalyticsStep::DuelFinished)->exists())->toBeFalse()
+        ->and(AnalyticsMoment::query()->where('step', AnalyticsStep::GameStarted)->exists())->toBeTrue();
 });
