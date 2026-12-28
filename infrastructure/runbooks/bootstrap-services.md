@@ -44,6 +44,7 @@ installer's logic:
 | `install-target-perimeter` | generic deploy/rollback/cleanup wrappers, sudoers, backup cron, legacy-wrapper absence |
 | `install-media-fetch-isolation` | the account each target's yt-dlp runs as, the sudo rule, and the nftables table that keeps them off this host's network (bootstrap-host.md, "Media fetch isolation"); its `--check` is a gate before the first change |
 | `install-nginx-brotli` | brotli for the host's Nginx: the modules the prepare action built, their load configuration and link, the http-level brotli configuration and the record of what `--apply` concluded (bootstrap-host.md, "Nginx brotli"). Brotli disabled for a stated reason passes its `--verify`, and the reason shows in this report; its `--check` is a gate before the first change, and its `--disable-unfit` runs before the Nginx sites are tested |
+| `install-trusted-proxies` | the proxy's addresses Nginx reads the visitor's own address from, for every site of the host — `/etc/nginx/conf.d/rateguru-trusted-proxies.conf`, from `infrastructure/config/trusted-proxies.json` — and the timer that refreshes them once a day (public-site.md, "The visitor's address behind a proxy"). Its `--check` is a gate before the first change; a refresh that could not take a list is a WARN of its own `--verify`, never a failure |
 | `install-public-storage-access` | the narrow `user:www-data:--x` POSIX ACL on `shared` and `shared/storage` (active targets only) |
 | `install-file-host` (`--host media` / `--host static`) | the host names a target's pictures and video, and its built scripts, styles and fonts, are served from: the certificate and the Nginx site of each ([`file-hosts.md`](file-hosts.md)). One whose name does not lead to this host yet waits, which this report shows as a `WARN` with the reason |
 | `install-mail-capture` (+ `verify-mail-capture --read-only`) | Mailpit/Mailtrap Local end to end: users, state, units, pinned binaries, their Nginx vhosts — a shared-host-service, never per-target |
@@ -352,7 +353,10 @@ generalized in Phase 8.
     a real conflict surfaces via `nginx -t` and is reported, not resolved
     by inventing cleanup policy)
 10a. `install-nginx-brotli` (verify → skip | apply; host run only, once the
-    sites above have passed `nginx -t`; a target-scoped run never asks it)
+    sites above have passed `nginx -t`; a target-scoped run never asks it),
+    then `install-trusted-proxies` the same way: the proxy's addresses Nginx
+    reads the visitor's address from, for every site, and their daily refresh
+    (public-site.md, "The visitor's address behind a proxy")
 11. Supervisor (base service enabled/started *before* the program config —
     see PRE_DEPLOY above; then install + reread validation; update/start
     the program only on a DEPLOYED target)

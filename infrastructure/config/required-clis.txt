@@ -24,6 +24,7 @@ install-target-database
 install-target-operations
 install-target-perimeter
 install-target-prerequisites
+install-trusted-proxies
 offsite-backup
 offsite-restore-test
 offsite-retention
@@ -32,6 +33,7 @@ provision-target
 record-nightwatch-deployment
 recover-host
 recovery-host-preflight
+refresh-trusted-proxies
 repair-target
 restore-database
 restore-media-copy

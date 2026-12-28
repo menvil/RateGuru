@@ -50,8 +50,9 @@
 #     unchanged — and prepare-public-http then refuses the site; a second apply
 #     is a no-op; the renewal hook reloads Nginx for a renewed tits.guru, which
 #     is then served, and does nothing for mx1.tits.guru; GO LIVE is refused for
-#     a planned target; the public-active render passes nginx -t, and is told
-#     from an earlier one by the live updates' address; a live site
+#     a planned target; the public-active render passes nginx -t, answers the
+#     live updates' address itself, takes no upload body over 96 MB, and is
+#     told from an earlier one by its own word; a live site
 #     serving an untrusted or an expired certificate, with the two registries
 #     disagreeing on its lifecycle, is closed by --deactivate all the same, and
 #     --verify still reports the certificate; a failed nginx -t or reload puts
@@ -701,20 +702,37 @@ else
     fail "HTTPS: the public-active render fails nginx -t: $(nginx -t 2>&1 | head -1)"
 fi
 
-# What proves a refresh, asked of a real Nginx: the current render answers a
-# plain request to the live updates' address 426 itself, and passes a page's
-# WebSocket on (nothing listens for it here, so 502); an earlier render hands
-# the address to the application (no release is deployed here, so 404).
+# The current render answers a plain request to the live updates' address 426
+# itself, and passes a page's WebSocket on (nothing listens for it here, so
+# 502). What proves a refresh is the render's own word: the current render
+# answers it itself, 200 and the word; an earlier render hands the address to
+# the application (no release is deployed here, so 404).
 live_address() {
     curl --silent --globoff --noproxy '*' --http1.1 --max-time 5 --insecure --resolve "${PUBLIC_HOST}:443:$1" \
         -o /dev/null -w '%{http_code}' "${@:2}" "https://${PUBLIC_HOST}/live/app/which-render" 2>/dev/null || true
+}
+render_word() {
+    curl --silent --globoff --noproxy '*' --http1.1 --max-time 5 --insecure --resolve "${PUBLIC_HOST}:443:$1" \
+        -w ' %{http_code}' "https://${PUBLIC_HOST}/.well-known/rateguru-render" 2>/dev/null | tr '\n' ' ' | sed 's/ *$//' || true
+}
+# An upload body over the endpoint's limit is refused from its length alone, before any of it is read.
+upload_over_limit() {
+    curl --silent --globoff --noproxy '*' --http1.1 --max-time 5 --insecure --resolve "${PUBLIC_HOST}:443:$1" \
+        -o /dev/null -w '%{http_code}' -X POST -H "Content-Length: $((97 * 1024 * 1024))" \
+        "https://${PUBLIC_HOST}/livewire/upload-file" 2>/dev/null || true
 }
 "${WORK}/bin/systemctl" reload nginx
 sleep 1
 for address in 127.0.0.1 '[::1]'; do
     expect "HTTPS: the current render answers the live updates' address itself on ${address}" "$(live_address "${address}")" 426
     expect "HTTPS: and passes a page's WebSocket on from ${address}" "$(live_address "${address}" -H 'Connection: Upgrade' -H 'Upgrade: websocket')" 502
+    expect "HTTPS: the current render answers its own word on ${address}" "$(render_word "${address}")" "proxy-upload-limit  200"
+    expect "HTTPS: and refuses an upload body over 96 MB from its length on ${address}" "$(upload_over_limit "${address}")" 413
 done
+render_public_active no-proxy-upload-limit
+"${WORK}/bin/systemctl" reload nginx
+sleep 1
+expect "HTTPS: an earlier render hands the render's word to the application" "$(render_word 127.0.0.1 | sed 's/.* //')" 404
 render_public_active no-live-updates
 "${WORK}/bin/systemctl" reload nginx
 sleep 1

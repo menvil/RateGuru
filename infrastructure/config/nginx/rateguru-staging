@@ -125,12 +125,13 @@ server {
         try_files $uri =404;
     }
 
-    # Livewire's file upload endpoint alone takes a 100 MB video plus its
-    # multipart envelope; every other request keeps the server's limit. It is
+    # Livewire's file upload endpoint alone takes a 95 MB video plus its
+    # multipart envelope, under the 100 MB Cloudflare's proxy lets one
+    # request carry; every other request keeps the server's limit. It is
     # handed to the front controller here, since the limit that counts is the
     # one of the location that finally reads the body.
     location ~ ^/livewire(-[0-9a-f]+)?/upload-file$ {
-        client_max_body_size 128m;
+        client_max_body_size 96m;
 
         include fastcgi_params;
 
