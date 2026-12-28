@@ -105,6 +105,20 @@ final class RecordVisitPostAction
     }
 
     /**
+     * A vote on the post, or an answer to one of its rating questions, that
+     * waits for an account was cast on the given visit: the moment of the
+     * first of each. The waiting vote itself goes once it counts, or once its
+     * days are over (docs/architecture/guest-votes.md).
+     */
+    public function waitedOn(int $visitId, int $postId, bool $rating, CarbonImmutable $now): void
+    {
+        $column = $rating ? 'waiting_rating_at' : 'waiting_vote_at';
+
+        $this->row($visitId, $postId, $now);
+        $this->rowOf($visitId, $postId)->whereNull($column)->update([$column => $now->utc()]);
+    }
+
+    /**
      * The visit what the browser does now belongs to, while visits are
      * recorded and it is no crawler's; null when there is none.
      */

@@ -33,6 +33,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $first_post_at
  * @property CarbonImmutable|null $returned_at
  * @property CarbonImmutable|null $activated_at
+ * @property int|null $person_key the number Analytics knows the member by, once it has asked (NumberMembersAction)
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -64,6 +65,7 @@ class AccountAttribution extends Model
             'first_post_at' => 'immutable_datetime',
             'returned_at' => 'immutable_datetime',
             'activated_at' => 'immutable_datetime',
+            'person_key' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
