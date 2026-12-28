@@ -1,0 +1,25 @@
+# RateGuru — installed by install-host-nginx. Do not edit.
+#
+# Ubuntu's rotation of the Nginx logs, as nginx-common shipped it, with one
+# difference: the running master is asked to reopen its logs through its pid
+# file, since nginx.org's package has no init script action for it.
+/var/log/nginx/*.log {
+	daily
+	missingok
+	rotate 14
+	compress
+	delaycompress
+	notifempty
+	create 0640 www-data adm
+	sharedscripts
+	prerotate
+		if [ -d /etc/logrotate.d/httpd-prerotate ]; then \
+			run-parts /etc/logrotate.d/httpd-prerotate; \
+		fi \
+	endscript
+	postrotate
+		if [ -s /run/nginx.pid ]; then \
+			kill -USR1 "$(cat /run/nginx.pid)"; \
+		fi
+	endscript
+}
