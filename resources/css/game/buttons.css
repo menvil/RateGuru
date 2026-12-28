@@ -1,0 +1,65 @@
+@layer components {
+    /* The reference's buttons: 52 high, radius 12 — the primary in the accent with its glow, the other an outline. */
+    .rg-game__button {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        min-height: 52px;
+        padding: 0 22px;
+        overflow: hidden;
+        border: 1px solid var(--rg-border);
+        border-radius: 12px;
+        background: transparent;
+        color: var(--rg-text-2);
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+        transition: border-color 150ms, color 150ms;
+    }
+
+    .rg-game__button:hover {
+        border-color: var(--rg-border-2);
+        color: var(--rg-text);
+    }
+
+    .rg-game__button--primary {
+        padding: 0 26px;
+        border-color: transparent;
+        background: var(--rg-accent);
+        box-shadow: 0 8px 28px color-mix(in srgb, var(--rg-accent) 35%, transparent);
+        color: var(--rg-on-accent);
+        font-size: 15.5px;
+        font-weight: 700;
+    }
+
+    .rg-game__button--primary:hover {
+        border-color: transparent;
+        background: var(--rg-accent-hover);
+        color: var(--rg-on-accent);
+    }
+
+    .rg-game__button--small {
+        min-height: 40px;
+        padding: 0 10px;
+        font-size: 12.5px;
+    }
+
+    .rg-game__button--wide {
+        width: 100%;
+    }
+
+    .rg-game__button-text {
+        position: relative;
+    }
+
+    .rg-game__timer {
+        position: absolute;
+        inset-block: 0;
+        inset-inline: 0 auto;
+        width: 0;
+        background: rgba(255, 255, 255, 0.22);
+    }
+}

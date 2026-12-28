@@ -5,8 +5,8 @@ import tailwindcss from '@tailwindcss/vite';
 export default defineConfig({
     plugins: [
         laravel({
-            // games.js and push.js run only on the pages that name them in their head (layouts.app).
-            input: ['resources/css/app.css', 'resources/js/app.js', 'resources/js/games.js', 'resources/js/push.js', 'resources/css/filament/admin/theme.css'],
+            // game.css, games.js and push.js load only on the pages that name them in their head (layouts.app).
+            input: ['resources/css/app.css', 'resources/css/game.css', 'resources/js/app.js', 'resources/js/games.js', 'resources/js/push.js', 'resources/css/filament/admin/theme.css'],
             refresh: true,
         }),
         tailwindcss(),

@@ -1,0 +1,17 @@
+@layer components {
+    /*
+     * Google's own sign-in button in place of the site's link (google-sign-in.js): as wide as the link, drawn again
+     * when that width changes, centred, and never wider than its column, so nothing moves when it replaces the link.
+     */
+    .rg-google-sign-in {
+        width: 100%;
+    }
+
+    .rg-google-sign-in__button {
+        display: flex;
+        justify-content: center;
+        min-height: 44px;
+        max-width: 100%;
+        overflow: hidden;
+    }
+}

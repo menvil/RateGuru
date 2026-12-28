@@ -880,6 +880,44 @@ function executableSourceLines(string $source): string
 }
 
 /**
+ * The public site's stylesheets, as paths under resources/ in name order:
+ * every file of resources/css but the administration's own
+ * (resources/css/filament), which a visitor is never served. Read from the
+ * folder rather than listed, so a rule split off into a file of its own stays
+ * under the guards that scan them; plain PHP, so a dataset can name them
+ * before the application is booted.
+ *
+ * @return list<string>
+ */
+function publicStylesheets(): array
+{
+    return array_values(array_filter(stylesheets(), fn (string $path): bool => ! str_starts_with($path, 'css/filament/')));
+}
+
+/**
+ * Every stylesheet under resources/css, the administration's included, by
+ * its path under resources/ ("css/game/versus.css"), sorted: the one list the
+ * stylesheet guards read, so none of them sees a file another misses.
+ *
+ * @return list<string>
+ */
+function stylesheets(): array
+{
+    $resources = dirname(__DIR__).'/resources';
+    $sheets = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($resources.'/css', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->getExtension() === 'css') {
+            $sheets[] = substr(str_replace('\\', '/', $file->getPathname()), strlen($resources) + 1);
+        }
+    }
+
+    sort($sheets);
+
+    return $sheets;
+}
+
+/**
  * The lowest PHP release the hosts may run — PHP_MIN_VERSION, as
  * install-bootstrap-runtime declares it. Read from the script so the runtime
  * installer's fixtures and Composer's PHP requirement follow one number when

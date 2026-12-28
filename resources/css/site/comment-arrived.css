@@ -1,0 +1,15 @@
+/*
+ * The comment a link led to (comment-threads.js): a wash behind it that goes by
+ * itself, to be found at a glance.
+ */
+.rg-comment-arrived {
+    animation: rg-comment-arrived 3s ease-out;
+}
+
+@keyframes rg-comment-arrived {
+    from,
+    50% {
+        background-color: var(--rg-accent-soft);
+        box-shadow: 0 0 0 8px var(--rg-accent-soft);
+    }
+}

@@ -10,7 +10,11 @@
 <div @class(['rg-game', 'rg-game--fit' => ($play->data['type'] ?? null) === 'game' || ($play->data['duel']['phase'] ?? null) === 'round']) wire:init="init" data-testid="game-page" data-game-state="{{ $play->state }}" data-step="{{ $play->data['stepKey'] ?? '' }}">
     {{-- Inside the root element: Livewire roots the component on the first element of this view. --}}
     @section('title', (empty($preview) ? '' : 'Preview · ').$play->pageTitle.' · '.$play->data['game']['site'])
-    {{-- The rounds and headlines of the steps (resources/js/games.js), which no other page has. --}}
+    {{-- The game's own styles (resources/css/game.css) and the rounds and headlines of the steps
+         (resources/js/games.js), which no other page has. --}}
+    @pushOnce('page-styles', 'game-styles')
+        @vite('resources/css/game.css')
+    @endPushOnce
     @push('page-scripts')
         @vite('resources/js/games.js')
     @endpush

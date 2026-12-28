@@ -15,6 +15,10 @@
     direction and size. Keyed by its text and direction, a different headline
     is a new element, fitted and directed afresh.
 --}}
+{{-- Drawn by the game's own styles (resources/css/game.css), on whatever page shows it: once a page, whoever asks first. --}}
+@pushOnce('page-styles', 'game-styles')
+    @vite('resources/css/game.css')
+@endPushOnce
 @props(['text', 'as' => 'h1', 'size' => 'title'])
 @php
     $classes = match ($size) {
