@@ -519,7 +519,7 @@ it('writes nothing of an account deleted while its day is read as it was read', 
     $deleted = false;
     // At the first statement that reads the moments written: everything of the account has been read by then.
     DB::beforeExecuting(function (string $sql) use (&$deleted, $ann, $before): void {
-        if (! $deleted && str_starts_with($sql, 'select') && str_contains($sql, 'analytics_moments') && str_contains($sql, $before)) {
+        if (! $deleted && str_starts_with($sql, 'select') && str_contains($sql, 'analytics_moments') && str_contains(str_replace(['"', '`'], '', $sql), $before)) {
             $deleted = true;
             app(AnonymizeUserAccountAction::class)->execute($ann);
         }
@@ -533,7 +533,7 @@ it('writes nothing of an account deleted while its day is read as it was read', 
         ->and($number)->toBe(AnalyticsVisitRow::key($visit->fresh()->visitor_hash))
         ->and(momentsWritten($number))->toBe(['15 10:00 arrived', '15 10:10 signed_up', '15 10:10 confirmed', "15 10:20 post_voted {$vote}"])
         ->and(writeMoments())->toBe(0);
-})->with(['while its visits are' => '"visit_id" in', 'while what it did is' => 'holds_until']);
+})->with(['while its visits are' => 'visit_id in', 'while what it did is' => 'holds_until']);
 
 it('keeps when a guest’s vote and rating answer were first cast on a post, whatever becomes of them', function () {
     recordTraffic(site: true);
@@ -550,6 +550,26 @@ it('keeps when a guest’s vote and rating answer were first cast on a post, wha
     writeMoments();
 
     expect(momentsWritten())->toBe(['18 11:55 arrived', '18 11:58 guest_voted 7', '18 11:59 guest_rated 7']);
+});
+
+it('writes nothing of an account that never confirmed, purged while its day is read', function () {
+    analyticsVisit('ann', ['network_day' => '2026-11-15', 'last_seen_at' => '2026-11-15 10:30:00']);
+    $ann = memberOf('ann', '2026-11-15 10:10:00', ['confirmed_at' => null]);
+    $ann->forceFill(['email_verified_at' => null, 'email_first_verified_at' => null, 'created_at' => '2026-11-15 10:10:00'])->save();
+    $purged = false;
+    // At the first statement after the accounts' steps are read: before they are numbered.
+    DB::beforeExecuting(function (string $sql) use (&$purged, $ann): void {
+        if (! $purged && str_contains($sql, 'user_activity_days')) {
+            $purged = true;
+            app(PurgeUnconfirmedAccountAction::class)->handle($ann->id, now());
+        }
+    });
+
+    app(RefreshAnalyticsMomentsAction::class)->ofMembers('2026-11-15');
+
+    expect($purged)->toBeTrue()
+        ->and($ann->refresh()->anonymized_at)->not->toBeNull()
+        ->and(momentsWritten())->toBe([]);
 });
 
 it('goes with its visit, and past the visits’ days without one', function () {

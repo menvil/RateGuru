@@ -238,6 +238,7 @@ final class AnalyticsMomentsQuery
             ->where('published_at', '>=', $from)
             ->where('published_at', '<', $before)
             ->whereIn('user_id', UserActivityDay::query()->where('posted', true)->select('user_id'))
+            ->orderBy('id')
             ->toBase()
             ->get(['id', 'user_id', 'published_at']);
 
@@ -284,6 +285,7 @@ final class AnalyticsMomentsQuery
             }
 
             foreach ($rows->whereIn('user_id', $userIds)->where('created_at', '>=', $from)->where('created_at', '<', $before)
+                ->orderBy('id')
                 ->toBase()->get(['user_id', 'post_id', 'created_at']) as $row) {
                 $done[(int) $row->user_id][] = ['step' => $step, 'at' => VisitSteps::seconds($row->created_at), 'subject' => (int) $row->post_id, 'visit' => null];
             }

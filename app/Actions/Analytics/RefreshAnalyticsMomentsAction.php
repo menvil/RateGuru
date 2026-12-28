@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\DB;
  * the network day after it too: one can begin half a day early.
  *
  * An account deleted while a day is read changes whose its steps are: what is
- * written, is with the accounts held (hold()) and found as they were read,
+ * written, is with the accounts held (held()) and found as they were read,
  * else the day is read again. Called by
  * RefreshAnalyticsVisitsAction only.
  */
@@ -127,21 +127,16 @@ final class RefreshAnalyticsMomentsAction
 
         foreach (array_chunk($members, self::MEMBERS, true) as $block) {
             $users = array_keys($block);
-            $done = $this->moments->votesAndComments(
-                $day,
-                array_keys(array_filter($block, fn (array $member): bool => $member['voted'])),
-                array_keys(array_filter($block, fn (array $member): bool => $member['commented'])),
-            );
+            $steps = $this->stepsOf($day, $block);
             $persons = $this->numbers->handle($users);
             $around = fn (): array => [$this->moments->trails($day, array_values($persons)), $this->moments->clicksHolding($day, array_values($persons))];
             [$trails, $clicks] = $around();
             $rows = [];
 
-            foreach ($block as $user => $member) {
+            foreach ($steps as $user => $did) {
                 $person = $persons[$user];
-                $steps = [...$member['steps'], ...$done[$user] ?? []];
 
-                foreach (self::placed($steps, $trails[$person] ?? [], $clicks[$person] ?? []) as $step) {
+                foreach (self::placed($did, $trails[$person] ?? [], $clicks[$person] ?? []) as $step) {
                     // An account's own steps are counted with the visit it is credited to, as everywhere.
                     $rows[] = self::row($person, $step['step'], $step['at'], $step['subject'], '', $day, $step['step']->isAccounts() ? $step['visit'] : $step['on'], $step['session']);
                 }
@@ -150,7 +145,13 @@ final class RefreshAnalyticsMomentsAction
             }
 
             $written = $this->moments->writtenOfMembers($day, array_values($persons));
-            $wrote = $this->write($rows, $written, $users, fn (): bool => $this->numbers->handle($users) === $persons && $around() === [$trails, $clicks]);
+            $wrote = $this->write($rows, $written, $users, function (array $deleted) use ($day, $users, $persons, $around, $trails, $clicks, $steps): bool {
+                // One that never confirmed goes with what it did, and leaves its number no trace of it: what the deleted ones did is read again.
+                $deleted = array_flip($deleted);
+
+                return $this->numbers->handle($users) === $persons && $around() === [$trails, $clicks]
+                    && ($deleted === [] || $this->stepsOf($day, array_intersect_key($this->moments->members($day), $deleted)) === array_intersect_key($steps, $deleted));
+            });
 
             if ($wrote === null) {
                 return $changed + $this->ofMembers($day);
@@ -165,6 +166,28 @@ final class RefreshAnalyticsMomentsAction
         }
 
         return $changed;
+    }
+
+    /**
+     * What the members given did on the day, by member.
+     *
+     * @param  array<int, array{steps: list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null}>, voted: bool, commented: bool}>  $members
+     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null}>>
+     */
+    private function stepsOf(string $day, array $members): array
+    {
+        $done = $this->moments->votesAndComments(
+            $day,
+            array_keys(array_filter($members, fn (array $member): bool => $member['voted'])),
+            array_keys(array_filter($members, fn (array $member): bool => $member['commented'])),
+        );
+        $steps = [];
+
+        foreach ($members as $user => $member) {
+            $steps[$user] = [...$member['steps'], ...$done[$user] ?? []];
+        }
+
+        return $steps;
     }
 
     /**
@@ -262,7 +285,7 @@ final class RefreshAnalyticsMomentsAction
      * @param  list<array<string, int|string|null>>  $rows
      * @param  list<array<string, mixed>>  $written
      * @param  list<int>  $users  the accounts the rows are of
-     * @param  Closure(): bool  $same  whether whose they are, read again with those accounts held, is what it was
+     * @param  Closure(list<int>): bool  $same  whether whose they are, read again with those accounts held, is what it was; given the deleted ones among them
      * @return int|null how many moments changed; null when they are to be read again
      */
     private function write(array $rows, array $written, array $users, Closure $same): ?int
@@ -292,11 +315,7 @@ final class RefreshAnalyticsMomentsAction
         }
 
         return DB::transaction(function () use ($extra, $missing, $users, $same): ?int {
-            foreach (array_chunk($users, self::WRITE) as $ids) {
-                self::hold($ids);
-            }
-
-            if ($missing !== [] && ! $same()) {
+            if ($missing !== [] && ! $same(self::held($users))) {
                 return null;
             }
 
@@ -319,10 +338,21 @@ final class RefreshAnalyticsMomentsAction
      * waits. On PostgreSQL every other change to them goes on meanwhile.
      *
      * @param  list<int>  $userIds
+     * @return list<int> those of them deleted
      */
-    private static function hold(array $userIds): void
+    private static function held(array $userIds): array
     {
-        $users = User::query()->whereKey($userIds)->orderBy('id');
-        (DB::getDriverName() === 'pgsql' ? $users->lock('for key share') : $users->sharedLock())->pluck('id');
+        $deleted = [];
+
+        foreach (array_chunk($userIds, self::WRITE) as $ids) {
+            $users = User::query()->whereKey($ids)->orderBy('id');
+            $accounts = (DB::getDriverName() === 'pgsql' ? $users->lock('for key share') : $users->sharedLock())->toBase()->get(['id', 'anonymized_at']);
+
+            foreach ($accounts->whereNotNull('anonymized_at') as $account) {
+                $deleted[] = (int) $account->id;
+            }
+        }
+
+        return $deleted;
     }
 }

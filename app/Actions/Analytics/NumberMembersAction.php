@@ -19,7 +19,7 @@ final class NumberMembersAction
 {
     /**
      * @param  list<int>  $userIds
-     * @return array<int, int> each member's number, by user id
+     * @return array<int, int> each member's number, by user id, in the order given
      */
     public function handle(array $userIds): array
     {
@@ -42,16 +42,19 @@ final class NumberMembersAction
 
         foreach ($unnumbered as $id => ['user' => $user, 'hash' => $hash]) {
             $key = $hash !== null && ($owners[$hash] ?? null) === $id ? AnalyticsVisitRow::key($hash) : self::ofAccount($user);
+            // One at a time, as each is numbered once in its life, and a day brings few new ones.
             // Only while the browser is still the one just read: an account deleted meanwhile keeps none of it.
             $given = AccountAttribution::query()->whereKey($id)->whereNull('person_key')->where('visitor_hash', $hash)->toBase()->update(['person_key' => $key]) === 1;
             $keys[$user] = $given ? $key : (int) (AccountAttribution::query()->whereKey($id)->value('person_key') ?? self::ofAccount($user));
         }
 
+        $numbers = [];
+
         foreach ($userIds as $user) {
-            $keys[$user] ??= self::ofAccount($user);
+            $numbers[$user] = $keys[$user] ?? self::ofAccount($user);
         }
 
-        return $keys;
+        return $numbers;
     }
 
     /**
