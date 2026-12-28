@@ -616,17 +616,31 @@ visitors before it can be named a campaign's best.
 The rows and the cells say whether a person took a step on a day, never in
 what order or how long after another. `analytics_moments` keeps that: one
 narrow row for each step a person took (`AnalyticsStep`) — who, which step, on
-what post, which kind of it (what opened the sign-in dialog), the second it
-happened, the day it counts on, the visit it is counted with and the session
-it was done in. It is worked out from what was recorded, wherever that is
+what (a post, a game, a medal), which kind of it (what opened the sign-in
+dialog, which round of a game), the second it happened, the day it counts on,
+the visit it is counted with, the session it was done in, and of a game's step
+the version. It is worked out from what was recorded, wherever that is
 kept, and never the only place anything is: written wrong or lost, it is
 written again. No tab reads it yet.
 
 - **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
-  unless a crawler made it — as a visitor is counted everywhere —; each
-  registration step; each post opened (since its first view) or shared; a
+  unless a crawler made it — as a visitor is counted everywhere —, and whether
+  from a notification (`push:` and its kind) or in the installed app (`app`);
+  each registration step; each post opened (since its first view) or shared; a
   guest's vote or rating answer that waits for an account, kept since the
   deploy that began to record its moment.
+- **Steps of a game**, of the visit the play began on
+  (`game_attempts.traffic_visit_id`), each from its event: the game seen, a
+  play started, each round answered (its number, from 1), the play finished,
+  its result seen, any other step of the flow come to, an email left, the
+  goal reached (which), the result shared (where to), played again, left for
+  the feed, a post, a page or the next game, a duel started and finished (the
+  rival's place, and `won` or `lost`) and the ladder finished. A step of the
+  flow is told by its key (`game_events.step_key`), or by its type where the
+  key was not recorded yet (`type:email_capture`). A game is seen as its own
+  page opens; one a paid click or a shared result came before, as it is
+  played. A play no visit was recorded of has none, as its visitor is none of
+  Analytics'.
 - **Steps of a member** (`AnalyticsMomentsQuery::members()`), by the UTC day
   they were done on: signed up, confirmed, activated, published a first post
   and first came back, from the account's attribution; each vote, rating
@@ -637,7 +651,10 @@ written again. No tab reads it yet.
   recorded. A vote taken back is none once its day is read again; a comment
   deleted since still is. A guest's vote counted once they signed up keeps
   the moment the guest cast it, and is a member's step of that day only when
-  the member voted that day.
+  the member voted that day. Each medal, with its tier, at the moment it was
+  given — but for one taken back, or given for what came before the medal was
+  switched on, whose moment says nothing —, and each day of a streak, by how
+  many in a row it made, those a freeze kept counted.
 
 **One person.** Until an account is known, the person is the browser, by the
 number the rows know it by. A member has one number
@@ -656,18 +673,22 @@ it is taken for the second.
 **One session.** What an unpaid visit recorded was done in its session, and
 counts on its network day — but for a sign-in, which goes on a visit up to a
 day old, and one more than `analytics.session_minutes` (30) after that visit
-was last seen has no session. A paid click keeps what its browser does for
-days while no other visit of it is recorded: what came after a silence that
-long, and all after it, has no session either. Of no session known, a step
-counts on its own UTC day. Once a click's posts are past the days they are
-kept, its other steps stay as they were written: with a post gone, a silence
-would show that was none. A member's step was recorded without a visit, so it
-is put on the session their other moments then were in, on whatever device,
-the latest of several, while no such silence lies between — a visit the site
-records itself is seen again on every page, which counts as no silence —;
-after one it has no session, and is counted with the paid click that held
-their browser then, or with none. What the account itself reached is counted
-with the visit it is credited to, as everywhere, or with none.
+was last seen has no session. A paid click keeps what its browser does for days
+while no other visit of it is recorded: what came after a silence that long,
+and all after it, has no session either. Of no session known, a step counts on
+its own UTC day. Once a click's posts are past the days they are kept, its
+other steps stay as they were written: with a post gone, a silence would show
+that was none. A member's step was recorded without a visit, so it is put on
+the session their other moments then were in, on whatever device, the latest of
+several, while no such silence lies between — a visit the site records itself
+is seen again on every page, which counts as no silence —; after one it has no
+session, and is counted with the paid click that held their browser then, or
+with none. What is done in a play gone on with after the visit it began on
+ended — a duel a week later — is counted with that visit, as Analytics counts a
+share of it, but in the session, and on the day, of the visit the browser was
+then on, found the same way (`ofPlaysGoneOnWith()`: nothing marks the older
+day). What the account itself reached is counted with the visit it is credited
+to, as everywhere, or with none.
 
 `RefreshAnalyticsMomentsAction` writes them on the days
 `analytics:refresh-visits` reads, after the rows and once those count as
@@ -684,7 +705,8 @@ members of the days beside it along once anything of its visits changed.
 When an account goes (`ForgetMemberMomentsAction`), what its visits recorded
 is given to whoever each visit is without it — the browser's new number, or
 the other account of a shared one. What the account did goes with one never
-confirmed; of a deleted one it stays under a number no browser leads to, and
+confirmed; of a deleted one it stays under a number no browser leads to, but
+for its medals and its streak, which go as the rest of its Engagement does, and
 names only visits left under that same number and the one the account stays
 credited to. An account can go while its day is read: what is written is
 written with the accounts it is of held, and only if they are still what they

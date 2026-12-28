@@ -74,49 +74,107 @@ final class RefreshAnalyticsMomentsAction
         $afterId = 0;
 
         do {
-            $visits = $this->moments->visits($day, $afterId, self::BLOCK);
+            $ids = $this->moments->visitsOf($day, $afterId, self::BLOCK);
 
-            if ($visits === []) {
+            if ($ids === []) {
                 break;
             }
 
-            $ids = array_keys($visits);
             $afterId = $ids[count($ids) - 1];
-            $posts = $this->moments->posts($ids);
-            $steps = $last = [];
-
-            foreach ($visits as $id => $visit) {
-                $steps[$id] = VisitSteps::of($visit, $posts[$id] ?? [], self::silence());
-
-                if ($steps[$id] !== []) {
-                    $last[$id] = $steps[$id][count($steps[$id]) - 1]['at'];
-                }
-            }
-
-            ['persons' => $persons, 'users' => $users] = $this->visitors->handle($visits, $last);
-            $written = $this->moments->writtenOfVisits($ids);
-            $settled = self::settled($visits, $written);
-            $rows = [];
-
-            foreach ($visits as $id => $visit) {
-                foreach ($steps[$id] as $step) {
-                    // Of a session no visit was recorded of, the day is its own.
-                    [$on, $session] = $settled[self::stepOf($id, $step['step']->value, $step['subject'], $step['detail'], $step['at'])]
-                        ?? ($step['own'] ? [$day, (int) ($visit['entry_visit_id'] ?? $id)] : [gmdate('Y-m-d', $step['at']), null]);
-                    $rows[] = self::row($persons[$id], $step['step'], $step['at'], $step['subject'], $step['detail'], $on, $id, $session);
-                }
-            }
-
-            $done = $this->write($rows, $written, $users, fn (): bool => $this->visitors->handle($this->moments->visitsById($ids), $last)['persons'] === $persons);
-
-            if ($done === null) {
-                return $changed + $this->ofVisits($day);
-            }
-
-            $changed += $done;
-        } while (count($visits) === self::BLOCK);
+            $changed += $this->visits($ids);
+        } while (count($ids) === self::BLOCK);
 
         return $changed;
+    }
+
+    /**
+     * The visits of earlier days a play begun on was gone on with on the UTC
+     * day: what is done in it is counted with them, and nothing marks their
+     * days as changed.
+     */
+    public function ofPlaysGoneOnWith(string $day): int
+    {
+        return array_sum(array_map($this->visits(...), array_chunk($this->moments->visitsPlayedOn($day), self::BLOCK)));
+    }
+
+    /** @param  list<int>  $ids */
+    private function visits(array $ids): int
+    {
+        $visits = $this->moments->visitsById($ids);
+        $posts = $this->moments->posts($ids);
+        $plays = $this->moments->plays($ids);
+        $steps = $last = [];
+
+        foreach ($visits as $id => $visit) {
+            $steps[$id] = VisitSteps::of($visit, $posts[$id] ?? [], $plays[$id] ?? [], self::silence());
+
+            if ($steps[$id] !== []) {
+                $last[$id] = $steps[$id][count($steps[$id]) - 1]['at'];
+            }
+        }
+
+        ['persons' => $persons, 'users' => $users] = $this->visitors->handle($visits, $last);
+        $written = $this->moments->writtenOfVisits($ids);
+        $settled = self::settled($visits, $written);
+        $later = $this->onLaterVisits($visits, $steps);
+        $rows = [];
+
+        foreach ($visits as $id => $visit) {
+            foreach ($steps[$id] as $n => $step) {
+                // Of a session no visit was recorded of, the day is its own.
+                [$on, $session] = $settled[self::stepOf($id, $step['step']->value, $step['subject'], $step['detail'], $step['at'])]
+                    ?? ($step['own'] ? [(string) $visit['network_day'], (int) ($visit['entry_visit_id'] ?? $id)] : $later[$id][$n] ?? [gmdate('Y-m-d', $step['at']), null]);
+                $rows[] = self::row($persons[$id], $step['step'], $step['at'], $step['subject'], $step['detail'], $on, $id, $session, $step['version']);
+            }
+        }
+
+        $changed = $this->write($rows, $written, $users, fn (): bool => $this->visitors->handle($this->moments->visitsById($ids), $last)['persons'] === $persons);
+
+        return $changed ?? $this->visits($ids);
+    }
+
+    /**
+     * The day and the session of what was done in plays gone on with after
+     * the visit they began on: those of the visit their browser was then on,
+     * where one was recorded.
+     *
+     * @param  array<int, array<string, mixed>>  $visits
+     * @param  array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, own: bool}>>  $steps
+     * @return array<int, array<int, array{0: string, 1: int}>> by visit and the place of the step
+     */
+    private function onLaterVisits(array $visits, array $steps): array
+    {
+        $after = [];
+
+        foreach ($steps as $id => $of) {
+            foreach ($of as $n => $step) {
+                if (! $step['own'] && $step['version'] !== null) {
+                    $after[$id][$n] = $step['at'];
+                }
+            }
+        }
+
+        if ($after === []) {
+            return [];
+        }
+
+        $moments = array_merge(...array_map(array_values(...), array_values($after)));
+        $hashes = array_values(array_unique(array_map(fn (int $id): string => (string) $visits[$id]['visitor_hash'], array_keys($after))));
+        $around = $this->moments->visitsAround($hashes, min($moments), max($moments));
+        $found = [];
+
+        foreach ($after as $id => $of) {
+            $trail = $around[(string) $visits[$id]['visitor_hash']] ?? [];
+            $days = array_column($trail, 'day', 'visit');
+
+            foreach (array_combine(array_keys($of), self::placed(array_values($of), $trail, [])) as $n => ['session' => $session, 'visit' => $on]) {
+                if ($session !== null) {
+                    $found[$id][$n] = [$days[$on], $session];
+                }
+            }
+        }
+
+        return $found;
     }
 
     public function ofMembers(string $day): int
@@ -136,9 +194,12 @@ final class RefreshAnalyticsMomentsAction
             foreach ($steps as $user => $did) {
                 $person = $persons[$user];
 
-                foreach (self::placed($did, $trails[$person] ?? [], $clicks[$person] ?? []) as $step) {
+                usort($did, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
+                $places = self::placed(array_column($did, 'at'), $trails[$person] ?? [], $clicks[$person] ?? []);
+
+                foreach ($did as $n => $step) {
                     // An account's own steps are counted with the visit it is credited to, as everywhere.
-                    $rows[] = self::row($person, $step['step'], $step['at'], $step['subject'], '', $day, $step['step']->isAccounts() ? $step['visit'] : $step['on'], $step['session']);
+                    $rows[] = self::row($person, $step['step'], $step['at'], $step['subject'], $step['detail'], $day, $step['step']->isAccounts() ? $step['visit'] : $places[$n]['visit'], $places[$n]['session']);
                 }
 
                 unset($gone[$person]);
@@ -171,8 +232,8 @@ final class RefreshAnalyticsMomentsAction
     /**
      * What the members given did on the day, by member.
      *
-     * @param  array<int, array{steps: list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null}>, voted: bool, commented: bool}>  $members
-     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null}>>
+     * @param  array<int, array{steps: list<array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: int|null}>, voted: bool, commented: bool}>  $members
+     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, visit: int|null}>>
      */
     private function stepsOf(string $day, array $members): array
     {
@@ -191,42 +252,40 @@ final class RefreshAnalyticsMomentsAction
     }
 
     /**
-     * A member's steps of a day, each with the session it was done in and
-     * the visit it was done on.
+     * The session each of the moments given was in, and the visit it was on.
      *
-     * @param  list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null}>  $steps
-     * @param  list<array{at: int, until: int, visit: int|null, session: int}>  $trail  what is written of them until then, the earliest first
+     * @param  list<int>  $moments  the earliest first
+     * @param  list<array{at: int, until: int, visit: int|null, session: int, ...}>  $trail  what is known of the person until then, the earliest first
      * @param  list<array{visit: int, from: int, until: int}>  $clicks  the paid clicks that held their browser
-     * @return list<array{step: AnalyticsStep, at: int, subject: int, visit: int|null, session: int|null, on: int|null}>
+     * @return list<array{session: int|null, visit: int|null}> in the same order
      */
-    private static function placed(array $steps, array $trail, array $clicks): array
+    private static function placed(array $moments, array $trail, array $clicks): array
     {
-        usort($steps, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
         $placed = [];
         /** @var array<int, array{until: int, visit: int}> $live the sessions no silence ended yet, the one something was done in last at the end */
         $live = [];
         $next = 0;
 
-        foreach ($steps as $step) {
-            for (; $next < count($trail) && $trail[$next]['at'] <= $step['at']; $next++) {
+        foreach ($moments as $at) {
+            for (; $next < count($trail) && $trail[$next]['at'] <= $at; $next++) {
                 ['until' => $until, 'visit' => $visit, 'session' => $session] = $trail[$next];
                 $before = $live[$session] ?? ['until' => $until, 'visit' => $session];
                 unset($live[$session]);
                 $live[$session] = ['until' => max($until, $before['until']), 'visit' => $visit ?? $before['visit']];
             }
 
-            $live = array_filter($live, fn (array $going): bool => self::silence() >= $step['at'] - $going['until']);
+            $live = array_filter($live, fn (array $going): bool => self::silence() >= $at - $going['until']);
             $session = array_key_last($live);
 
             if ($session !== null) {
-                $live[$session]['until'] = max($live[$session]['until'], $step['at']);
+                $live[$session]['until'] = max($live[$session]['until'], $at);
                 $on = $live[$session]['visit'];
             } else {
-                $holding = array_values(array_filter($clicks, fn (array $click): bool => $click['from'] <= $step['at'] && $click['until'] >= $step['at']));
+                $holding = array_values(array_filter($clicks, fn (array $click): bool => $click['from'] <= $at && $click['until'] >= $at));
                 $on = $holding === [] ? null : $holding[count($holding) - 1]['visit'];
             }
 
-            $placed[] = [...$step, 'session' => $session, 'on' => $on];
+            $placed[] = ['session' => $session, 'visit' => $on];
         }
 
         return $placed;
@@ -271,9 +330,9 @@ final class RefreshAnalyticsMomentsAction
     }
 
     /** @return array<string, int|string|null> */
-    private static function row(int $person, AnalyticsStep $step, int $at, int $subject, string $detail, string $day, ?int $visit, ?int $session): array
+    private static function row(int $person, AnalyticsStep $step, int $at, int $subject, string $detail, string $day, ?int $visit, ?int $session, ?int $version = null): array
     {
-        return ['person_key' => $person, 'step' => $step->value, 'subject' => $subject, 'detail' => $detail, 'happened_at' => $at, 'day' => $day, 'visit_id' => $visit, 'session_id' => $session];
+        return ['person_key' => $person, 'step' => $step->value, 'subject' => $subject, 'detail' => $detail, 'happened_at' => $at, 'day' => $day, 'visit_id' => $visit, 'session_id' => $session, 'version_id' => $version];
     }
 
     /**

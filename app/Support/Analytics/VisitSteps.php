@@ -3,34 +3,54 @@
 namespace App\Support\Analytics;
 
 use App\Enums\AnalyticsStep;
+use App\Enums\GameEventType;
+use App\Enums\TrafficChannel;
 use App\Support\Traffic\Capture\BotSignals;
 
 /**
  * The steps a visit recorded, each with the second it happened
- * (AnalyticsStep::ofVisits()), read from its row of traffic_visits and its
- * rows of traffic_visit_posts: that it came — once its page ran, as every
- * visitor of Analytics is counted —, the registration steps, each post it
- * opened or shared, and each vote or rating answer a guest cast that waits
- * for an account. None of a crawler's visit.
+ * (AnalyticsStep::ofVisits()), read from its row of traffic_visits, its rows
+ * of traffic_visit_posts and the events of the plays begun on it: that it
+ * came — once its page ran, as every visitor of Analytics is counted —, the
+ * registration steps, each post it opened or shared, each vote or rating
+ * answer a guest cast that waits for an account, each game it saw and what
+ * was done in each play. None of a crawler's visit.
  *
  * Whether each was done in the visit's own session, too. A visit the site
  * records itself takes nothing once its session is over but a sign-in, which
- * goes on a visit up to a day old: one long after the visit was last seen was
- * done on a later one. A paid click keeps what its browser does for days,
- * with no other visit recorded meanwhile: what came after a silence longer
- * than a session lasts, and everything after it, was done on a later visit no
- * row tells. Pure.
+ * goes on a visit up to a day old, and what is done in a play gone on with
+ * later: of those, what came after a silence longer than a session lasts, and
+ * everything after it, was done on a later visit. A paid click keeps all its
+ * browser does for days, with no other visit recorded meanwhile. Pure.
  */
 final class VisitSteps
 {
     /** @var list<string> the columns of traffic_visits a visit's steps, person and session are read from */
     public const array COLUMNS = [
         'id', 'visitor_hash', 'network_day', 'arrived_at', 'last_seen_at', 'holds_until', 'entry_visit_id', 'opened_at', 'bot_flags',
+        'channel', 'origin', 'landing_key', 'game_id', 'version_id',
         'auth_opened_at', 'auth_trigger', 'register_form_at', 'social_started_at', 'signup_submitted_at', 'signup_refused_at', 'login_at',
     ];
 
     /** @var list<string> the columns of traffic_visit_posts */
     public const array POST_COLUMNS = ['visit_id', 'post_id', 'views', 'first_at', 'shared_at', 'waiting_vote_at', 'waiting_rating_at'];
+
+    /** @var array<string, AnalyticsStep> what an event of a play is a step of, by its type */
+    private const array PLAYS = [
+        GameEventType::Started->value => AnalyticsStep::GameStarted,
+        GameEventType::RoundAnswered->value => AnalyticsStep::RoundAnswered,
+        GameEventType::Completed->value => AnalyticsStep::GameFinished,
+        GameEventType::ResultViewed->value => AnalyticsStep::ResultSeen,
+        GameEventType::StepViewed->value => AnalyticsStep::FlowStepSeen,
+        GameEventType::EmailCaptured->value => AnalyticsStep::GameEmailLeft,
+        GameEventType::GoalReached->value => AnalyticsStep::GameGoalReached,
+        GameEventType::ShareClicked->value => AnalyticsStep::ResultShared,
+        GameEventType::Replay->value => AnalyticsStep::GameReplayed,
+        GameEventType::Exit->value => AnalyticsStep::GameLeft,
+        GameEventType::DuelStarted->value => AnalyticsStep::DuelStarted,
+        GameEventType::DuelFinished->value => AnalyticsStep::DuelFinished,
+        GameEventType::LadderCompleted->value => AnalyticsStep::LadderFinished,
+    ];
 
     /** @var array<string, AnalyticsStep> the steps kept as a moment of the visit itself, by their column */
     private const array MOMENTS = [
@@ -42,13 +62,20 @@ final class VisitSteps
         'login_at' => AnalyticsStep::LoggedIn,
     ];
 
+    /** @return list<string> the types of the events of a play that are steps (GameEventType) */
+    public static function playEvents(): array
+    {
+        return array_keys(self::PLAYS);
+    }
+
     /**
      * @param  array<string, mixed>  $visit  COLUMNS
      * @param  iterable<array<string, mixed>>  $posts  its rows, POST_COLUMNS
+     * @param  iterable<array<string, mixed>>  $plays  the events of the plays begun on it (AnalyticsMomentsQuery::plays()), the earliest first
      * @param  int  $silence  how long a session lasts with nothing done in it, in seconds
-     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, own: bool}> the earliest first
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, own: bool}> the earliest first
      */
-    public static function of(array $visit, iterable $posts, int $silence): array
+    public static function of(array $visit, iterable $posts, iterable $plays, int $silence): array
     {
         if (BotSignals::isCrawler((int) $visit['bot_flags'])) {
             return [];
@@ -57,7 +84,7 @@ final class VisitSteps
         $steps = [];
 
         if ($visit['opened_at'] !== null) {
-            $steps[] = self::step(AnalyticsStep::Arrived, $visit['arrived_at']);
+            $steps[] = self::step(AnalyticsStep::Arrived, $visit['arrived_at'], detail: self::way($visit));
         }
 
         foreach (self::MOMENTS as $column => $step) {
@@ -81,22 +108,72 @@ final class VisitSteps
             }
         }
 
+        $steps = [...$steps, ...self::ofGames($visit, $plays)];
         usort($steps, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
+        $held = $visit['holds_until'] !== null;
+        $last = $held ? self::seconds($visit['arrived_at']) : self::seconds($visit['last_seen_at']);
 
-        if ($visit['holds_until'] === null) {
-            $seen = self::seconds($visit['last_seen_at']);
-
-            return array_map(fn (array $step): array => [...$step, 'own' => $step['step'] !== AnalyticsStep::LoggedIn || $silence >= $step['at'] - $seen], $steps);
-        }
-
-        $last = self::seconds($visit['arrived_at']);
-
-        return array_map(function (array $step) use ($silence, &$last): array {
-            $own = $silence >= $step['at'] - $last;
+        return array_map(function (array $step) use ($held, $silence, &$last): array {
+            $later = $held || $step['step'] === AnalyticsStep::LoggedIn || in_array($step['step'], self::PLAYS, true);
+            $own = ! $later || $silence >= $step['at'] - $last;
             $last = $own ? max($last, $step['at']) : $last;
 
             return [...$step, 'own' => $own];
         }, $steps);
+    }
+
+    /**
+     * The games the visit saw — a visit is of one game, seen as it came,
+     * unless it came to another page and that says of no game but by a play —
+     * and what was done in its plays.
+     *
+     * @param  array<string, mixed>  $visit
+     * @param  iterable<array<string, mixed>>  $plays
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null}>
+     */
+    private static function ofGames(array $visit, iterable $plays): array
+    {
+        $seen = $steps = [];
+        $entered = $visit['entry_visit_id'] === null || (int) $visit['entry_visit_id'] === (int) $visit['id'];
+
+        // Of a session's later visit the landing is the session's: it was opened by the game's own page.
+        if ($visit['game_id'] !== null && $visit['opened_at'] !== null && (! $entered || LandingRoute::opensGame((string) $visit['landing_key']))) {
+            $seen[(int) $visit['game_id']] = self::step(AnalyticsStep::GameSeen, $visit['arrived_at'], (int) $visit['game_id'], version: $visit['version_id'] === null ? null : (int) $visit['version_id']);
+        }
+
+        foreach ($plays as $play) {
+            $game = (int) $play['game_id'];
+            $version = (int) $play['version_id'];
+            $type = (string) $play['type'];
+            $seen[$game] ??= self::step(AnalyticsStep::GameSeen, $play['occurred_at'], $game, version: $version);
+            $steps[] = self::step(self::PLAYS[$type], $play['occurred_at'], $game, match (GameEventType::from($type)) {
+                GameEventType::RoundAnswered => (string) ((int) $play['round_index'] + 1),
+                // Before the step's key was recorded, its type, which tells it where the flow has one of the type.
+                GameEventType::ResultViewed, GameEventType::StepViewed => (string) ($play['step_key'] ?? 'type:'.$play['step_type']),
+                GameEventType::GoalReached, GameEventType::Exit => (string) $play['step_type'],
+                GameEventType::ShareClicked => (string) $play['provider'],
+                GameEventType::DuelStarted => (string) $play['round_index'],
+                GameEventType::DuelFinished => $play['round_index'].':'.$play['provider'],
+                default => '',
+            }, $version);
+        }
+
+        return [...array_values($seen), ...$steps];
+    }
+
+    /**
+     * How a visit came, when it is a step to say so: from a notification, of
+     * which kind, or in the installed app.
+     *
+     * @param  array<string, mixed>  $visit
+     */
+    private static function way(array $visit): string
+    {
+        return match (TrafficChannel::tryFrom((string) $visit['channel'])) {
+            TrafficChannel::Push => mb_substr('push:'.$visit['origin'], 0, 40),
+            TrafficChannel::App => 'app',
+            default => '',
+        };
     }
 
     /** A moment as the database hands one back, in UTC, as seconds since 1970. */
@@ -105,9 +182,9 @@ final class VisitSteps
         return (int) strtotime(substr(str_replace('T', ' ', (string) $moment), 0, 19).' UTC');
     }
 
-    /** @return array{step: AnalyticsStep, at: int, subject: int, detail: string} */
-    private static function step(AnalyticsStep $step, mixed $at, int $subject = 0, string $detail = ''): array
+    /** @return array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null} */
+    private static function step(AnalyticsStep $step, mixed $at, int $subject = 0, string $detail = '', ?int $version = null): array
     {
-        return ['step' => $step, 'at' => self::seconds($at), 'subject' => $subject, 'detail' => $detail];
+        return ['step' => $step, 'at' => self::seconds($at), 'subject' => $subject, 'detail' => $detail, 'version' => $version];
     }
 }

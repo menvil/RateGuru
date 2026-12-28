@@ -7,7 +7,8 @@ namespace App\Enums;
  * of (`analytics_moments`, docs/architecture/analytics.md, "The moments of
  * each step"). Each is read either from a visit, with everything else that
  * visit recorded (ofVisits()), or from what a member's account did, by the
- * day it did it (ofMembers()) — never both, so the two are written apart.
+ * day it did it (ofMembers()) — never both, so the two are written apart. A
+ * game's are read from the visit each play began on.
  */
 enum AnalyticsStep: string
 {
@@ -23,6 +24,21 @@ enum AnalyticsStep: string
     case SignupRefused = 'signup_refused';
     case LoggedIn = 'logged_in';
 
+    case GameSeen = 'game_seen';
+    case GameStarted = 'game_started';
+    case RoundAnswered = 'round_answered';
+    case GameFinished = 'game_finished';
+    case ResultSeen = 'result_seen';
+    case FlowStepSeen = 'flow_step_seen';
+    case GameEmailLeft = 'game_email_left';
+    case GameGoalReached = 'game_goal_reached';
+    case ResultShared = 'result_shared';
+    case GameReplayed = 'game_replayed';
+    case GameLeft = 'game_left';
+    case DuelStarted = 'duel_started';
+    case DuelFinished = 'duel_finished';
+    case LadderFinished = 'ladder_finished';
+
     case SignedUp = 'signed_up';
     case Confirmed = 'confirmed';
     case Activated = 'activated';
@@ -32,13 +48,15 @@ enum AnalyticsStep: string
     case PostVoted = 'post_voted';
     case PostRated = 'post_rated';
     case Commented = 'commented';
+    case MedalEarned = 'medal_earned';
+    case StreakReached = 'streak_reached';
 
     /** Whether it is something a member's account did, rather than something a visit recorded. */
     public function isMembers(): bool
     {
         return match ($this) {
             self::SignedUp, self::Confirmed, self::Activated, self::FirstPost, self::Returned,
-            self::PostPublished, self::PostVoted, self::PostRated, self::Commented => true,
+            self::PostPublished, self::PostVoted, self::PostRated, self::Commented, self::MedalEarned, self::StreakReached => true,
             default => false,
         };
     }
@@ -59,6 +77,12 @@ enum AnalyticsStep: string
     public static function ofPosts(): array
     {
         return self::values(fn (self $step): bool => in_array($step, [self::PostOpened, self::PostShared, self::GuestVoted, self::GuestRated], true));
+    }
+
+    /** @return list<string> the member's steps read from what they gathered for Engagement, which goes with the account */
+    public static function ofEngagement(): array
+    {
+        return self::values(fn (self $step): bool => in_array($step, [self::MedalEarned, self::StreakReached], true));
     }
 
     /** @return list<string> the member's steps that are the account's own */

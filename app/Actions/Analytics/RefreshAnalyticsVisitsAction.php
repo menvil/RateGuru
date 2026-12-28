@@ -112,6 +112,7 @@ final class RefreshAnalyticsVisitsAction
 
         $this->keepMoments($state, $due[0], function () use ($due): void {
             array_map($this->moments->ofVisits(...), $due);
+            array_map($this->moments->ofPlaysGoneOnWith(...), $due);
             array_map($this->moments->ofMembers(...), $due);
         });
 

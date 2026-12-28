@@ -44,7 +44,7 @@ final class GameEventRecorder
     ) {}
 
     /**
-     * @param  array{step_type?: string|null, round_index?: int|null, provider?: string|null}  $detail
+     * @param  array{step_type?: string|null, step_key?: string|null, round_index?: int|null, provider?: string|null}  $detail
      */
     public function record(
         GameEventType $type,
@@ -74,6 +74,7 @@ final class GameEventRecorder
             'visitor_hash' => $visitor->visitorHash ?? $attempt?->visitor_hash,
             'type' => $type,
             'step_type' => $detail['step_type'] ?? null,
+            'step_key' => $detail['step_key'] ?? null,
             'round_index' => $detail['round_index'] ?? null,
             'provider' => $detail['provider'] ?? null,
             'occurred_at' => now(),

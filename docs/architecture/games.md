@@ -524,7 +524,9 @@ with the change, at the same moment or after it — an import or a backfill too
 — and whatever deletes views, attempts or their events tells the people of
 their days first.
 `step_viewed` (`result_viewed` for Full Result) names each step after the game
-an attempt enters, the one its last pick moves it on to included.
+an attempt enters, the one its last pick moves it on to included: its type,
+and its key in the version's flow (`step_key`, none in events recorded before
+it was kept).
 `share_clicked` names where the result went, and is recorded on the attempt
 whose result it is — for a provider only once the provider's address has been
 built, for a copied link only once the clipboard took it (where it refuses,

@@ -61,6 +61,8 @@ final class ForgetMemberMomentsAction
 
         $old = $account->person_key ?? NumberMembersAction::ofAccount($userId);
         $this->releaseVisits($old);
+        // What it gathered for Engagement goes with it (ForgetAccountEngagementAction).
+        AnalyticsMoment::query()->where('person_key', $old)->whereIn('step', AnalyticsStep::ofEngagement())->delete();
 
         // The number of a member no sign-up is recorded of is their id's: it says nothing of a browser, and nothing else keeps it.
         $new = $old;
