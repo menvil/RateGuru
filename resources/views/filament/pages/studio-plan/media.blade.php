@@ -55,7 +55,7 @@
         // A video refused before a byte is sent — too long or too large — as the upload form refuses one.
         refusal: '',
         maxVideoSeconds: @js($maxVideoSeconds),
-        maxVideoBytes: @js((int) config('uploads.videos.max_kilobytes') * 1024),
+        maxVideoBytes: @js((int) config('uploads.videos.max_upload_kilobytes') * 1024),
         // Whether the plan has a saved photo, as the server last said.
         saved: false,
         dragging: false,

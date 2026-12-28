@@ -392,7 +392,7 @@ final class UploadPostForm extends Component
                 });
 
                 // The upload is stored now; the temporary one would only wait a
-                // day for Livewire's clean-up: up to 100 MB of a video, and of
+                // day for Livewire's clean-up: up to 95 MB of a video, and of
                 // a picture the original, with where it was taken still in it.
                 foreach ([$this->video, $this->image] as $upload) {
                     if ($upload instanceof TemporaryUploadedFile) {
@@ -426,7 +426,7 @@ final class UploadPostForm extends Component
                 // The file's fault, not the site's: said, never reported.
                 $this->submitError = match (true) {
                     $e instanceof VideoTooLongException => __('ui.upload.error_video_too_long', ['seconds' => (int) config('uploads.videos.max_duration_seconds')]),
-                    $e instanceof VideoTooLargeException => __('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_kilobytes'), 1024)]),
+                    $e instanceof VideoTooLargeException => __('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024)]),
                     default => __('ui.upload.error_invalid_video'),
                 };
             } catch (\Throwable $e) {
@@ -590,7 +590,7 @@ final class UploadPostForm extends Component
                 'nullable',
                 'file',
                 'mimetypes:'.implode(',', config('uploads.videos.mimetypes')),
-                'max:'.config('uploads.videos.max_kilobytes'),
+                'max:'.config('uploads.videos.max_upload_kilobytes'),
             ],
             'sourceUrl' => ['nullable', 'url', 'max:'.PostContentRules::SOURCE_URL_LIMIT],
             'importedImageUrl' => ['nullable', 'url:http,https', 'max:'.PostContentRules::SOURCE_URL_LIMIT],

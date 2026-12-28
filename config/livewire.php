@@ -130,11 +130,11 @@ return [
 
     'temporary_file_upload' => [
         'disk' => env('LIVEWIRE_TEMPORARY_FILE_UPLOAD_DISK'), // Example: 'local', 's3'             | Default: 'default'
-        // The largest file any form takes: a video, uploads.videos.max_kilobytes
-        // (100 MB). Each form still holds its own field to its own limit.
-        'rules' => ['required', 'file', 'max:102400'],
+        // The largest file any form takes: a video, uploads.videos.max_upload_kilobytes
+        // (95 MB). Each form still holds its own field to its own limit.
+        'rules' => ['required', 'file', 'max:97280'],
         'directory' => null,                                  // Example: 'tmp'                     | Default: 'livewire-tmp'
-        // Each upload may now be 100 MB: twenty a minute is plenty for a
+        // Each upload may now be 95 MB: twenty a minute is plenty for a
         // person, and far less than Livewire's default sixty.
         'middleware' => 'throttle:20,1',
         'preview_mimes' => [                                  // Supported file types for temporary pre-signed file URLs...
@@ -142,7 +142,7 @@ return [
             'mov', 'avi', 'wmv', 'mp3', 'm4a',
             'jpg', 'jpeg', 'mpga', 'webp', 'wma',
         ],
-        // 100 MB over a slow phone connection takes minutes, not seconds.
+        // 95 MB over a slow phone connection takes minutes, not seconds.
         'max_upload_time' => 15, // Max duration (in minutes) before an upload is invalidated...
         'cleanup' => true, // Should cleanup temporary uploads older than 24 hrs...
     ],

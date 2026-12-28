@@ -53,7 +53,7 @@ it('serves AVIF post media as image/avif, which the host\'s mime.types lacks, wi
     expect(strpos($media, "        location ~ /\\. {\n"))->toBeLessThan(strpos($media, "        location ~ \\.avif\$ {\n"));
 });
 
-it('takes a 100 MB video, with room for the multipart envelope, at the upload endpoint alone', function () {
+it('takes the largest video upload, with room for the multipart envelope, at the upload endpoint alone', function () {
     // Every other request keeps the smaller limit, on both servers.
     expect(substr_count(stagingVhost(), "    client_max_body_size 64m;\n"))->toBe(2);
 
@@ -76,5 +76,5 @@ it('takes a 100 MB video, with room for the multipart envelope, at the upload en
         ->toContain("php_admin_value[upload_max_filesize] = 128M\n")
         ->toContain("php_admin_value[post_max_size] = 128M\n");
 
-    expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_kilobytes'));
+    expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes'));
 });

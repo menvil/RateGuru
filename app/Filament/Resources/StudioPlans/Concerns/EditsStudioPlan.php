@@ -2284,7 +2284,7 @@ trait EditsStudioPlan
 
     private static function maxVideoKilobytes(): int
     {
-        return (int) config('uploads.videos.max_kilobytes');
+        return (int) config('uploads.videos.max_upload_kilobytes');
     }
 
     private static function maxVideoSeconds(): int

@@ -2768,7 +2768,7 @@ it('renders the target program as a group of the default worker and a media work
     }
 })->group('bsvc-provisioning');
 
-it('renders a pool that takes a 100 MB video upload, and keeps the internal vhost at its own limit', function () {
+it('renders a pool that takes the largest video upload, and keeps the internal vhost at its own limit', function () {
     $scratch = bsvcScratchDir();
 
     try {
@@ -2780,7 +2780,7 @@ it('renders a pool that takes a 100 MB video upload, and keeps the internal vhos
         expect($rendered['FPM'])
             ->toContain("php_admin_value[upload_max_filesize] = 128M\n")
             ->toContain('php_admin_value[post_max_size] = 128M');
-        expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_kilobytes'));
+        expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes'));
     } finally {
         bsvcCleanup($scratch);
     }
