@@ -142,7 +142,7 @@ HTTPS_SOCKETS=("*:443" "[::]:443")
 # exactly as render_https_site public-active NAME writes it, so that --refresh
 # can recognise it and take it to the current render. A name stays until no
 # live site holds its render.
-EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations no-avif-type no-live-updates)
+EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations no-avif-type no-live-updates no-proxy-upload-limit)
 
 # The cache and the AVIF type the public-active render gives post media.
 MEDIA_CACHE_CONTROL="public, max-age=604800"
@@ -157,11 +157,21 @@ LIVE_UPDATES_PORT=18090
 LIVE_UPDATES_CONNECTIONS=860
 
 # The one request that tells the current public-active render from every
-# earlier one: a plain GET of the live updates' address. The current render
-# answers it itself, 426 before anything is passed on, whether Reverb runs or
-# not; an earlier one hands it to the application, which knows no such page.
-RENDER_PROOF_PATH="/live/app/which-render"
-RENDER_PROOF_CODE=426
+# earlier one: a plain GET of an address the current render answers itself,
+# 200 with RENDER_PROOF_BODY and a new line, from no file and no application.
+# Every earlier render hands the address to the application, which knows no
+# such page. The next render that changes the site gives it a word of its own,
+# so the one it replaces answers otherwise.
+RENDER_PROOF_PATH="/.well-known/rateguru-render"
+RENDER_PROOF_CODE=200
+RENDER_PROOF_BODY="proxy-upload-limit"
+# What that answer's body hashes to, as https_probe reports it.
+RENDER_PROOF_SHA="$(printf '%s\n' "${RENDER_PROOF_BODY}" | sha256sum | cut -c1-64)"
+
+# The largest body the upload endpoint takes: a 95 MB video
+# (uploads.videos.max_upload_kilobytes) and its multipart envelope, under the
+# 100 MB Cloudflare's proxy lets one request carry.
+UPLOAD_BODY_LIMIT=96m
 
 CERT_NAME=""
 LINEAGE=""
@@ -408,7 +418,7 @@ render_https_site() {
     # A name without a branch of its own would render the current site under
     # another name, and a live site holding it would never read as current.
     case "${render}" in
-        current|no-media-locations|no-avif-type|no-live-updates) ;;
+        current|no-media-locations|no-avif-type|no-live-updates|no-proxy-upload-limit) ;;
         *) die "no public-active render is named '${render}' — every earlier render needs its own branch here" ;;
     esac
 
@@ -565,13 +575,29 @@ render_https_site() {
         [[ "${render}" == no-media-locations ]] || printf '%s\n' \
             "        try_files \$uri =404;" \
             "    }" \
-            "" \
-            "    # Livewire's file upload endpoint alone takes a 100 MB video plus its" \
-            "    # multipart envelope; every other request keeps the server's limit. It is" \
-            "    # handed to the front controller here, since the limit that counts is the" \
-            "    # one of the location that finally reads the body." \
-            "    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {" \
-            "        client_max_body_size 128m;" \
+            ""
+
+        # no-proxy-upload-limit: the render before an upload had to fit one
+        # request through Cloudflare's proxy, when the endpoint took 128 MB.
+        case "${render}" in
+            current) printf '%s\n' \
+                "    # Livewire's file upload endpoint alone takes a 95 MB video plus its" \
+                "    # multipart envelope, under the 100 MB Cloudflare's proxy lets one" \
+                "    # request carry; every other request keeps the server's limit. It is" \
+                "    # handed to the front controller here, since the limit that counts is the" \
+                "    # one of the location that finally reads the body." \
+                "    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {" \
+                "        client_max_body_size ${UPLOAD_BODY_LIMIT};" ;;
+            no-avif-type|no-live-updates|no-proxy-upload-limit) printf '%s\n' \
+                "    # Livewire's file upload endpoint alone takes a 100 MB video plus its" \
+                "    # multipart envelope; every other request keeps the server's limit. It is" \
+                "    # handed to the front controller here, since the limit that counts is the" \
+                "    # one of the location that finally reads the body." \
+                "    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {" \
+                "        client_max_body_size 128m;" ;;
+        esac
+
+        [[ "${render}" == no-media-locations ]] || printf '%s\n' \
             "" \
             "        include fastcgi_params;" \
             "" \
@@ -610,6 +636,16 @@ render_https_site() {
             "        # Reverb and the page call each other at least once a minute." \
             "        proxy_read_timeout 150s;" \
             "        proxy_send_timeout 150s;" \
+            "    }" \
+            ""
+
+        [[ "${render}" != current ]] || printf '%s\n' \
+            "    # Which render this is: the word prepare-public-https --refresh reads to" \
+            "    # prove the change was taken. Nothing of a file or of the application." \
+            "    location = ${RENDER_PROOF_PATH} {" \
+            "        add_header Cache-Control \"no-store\" always;" \
+            "        default_type text/plain;" \
+            "        return ${RENDER_PROOF_CODE} \"${RENDER_PROOF_BODY}\\n\";" \
             "    }" \
             ""
 
@@ -1071,14 +1107,16 @@ judge_answers() {
 }
 
 # render_probe ADDRESS TRUST — which public-active render Nginx serves on
-# ADDRESS, by its answer to RENDER_PROOF_PATH: "current", "other" for any other
-# answer of the site, or "none" when it gives none.
+# ADDRESS, by its answer to RENDER_PROOF_PATH: "current" for the current
+# render's own word, "other" for any other answer of the site, or "none" when
+# it gives none.
 render_probe() {
-    local answer
+    local answer code sha
     answer="$(https_probe "$1" "${PUBLIC_HOSTNAMES[0]}" "${RENDER_PROOF_PATH}" "$2")"
+    IFS='|' read -r code _ _ sha _ <<<"${answer}"
     if [[ "${answer##*|}" != 0 ]]; then
         printf 'none\n'
-    elif [[ "${answer%%|*}" == "${RENDER_PROOF_CODE}" ]]; then
+    elif [[ "${code}" == "${RENDER_PROOF_CODE}" && "${sha}" == "${RENDER_PROOF_SHA}" ]]; then
         printf 'current\n'
     else
         printf 'other\n'
@@ -1112,9 +1150,9 @@ report_render_proof() {
     while IFS='|' read -r address answer; do
         case "${answer}" in
             other)
-                item PASS "render:proof@${address}" "${RENDER_PROOF_PATH} is not HTTP ${RENDER_PROOF_CODE}, as an earlier render serves it — the change, and any return from it, can be proved" ;;
+                item PASS "render:proof@${address}" "${RENDER_PROOF_PATH} is not the current render's word, as an earlier render serves it — the change, and any return from it, can be proved" ;;
             current)
-                item FAIL "render:proof@${address}" "${RENDER_PROOF_PATH} is HTTP ${RENDER_PROOF_CODE} already — Nginx serves the current render while the file holds an earlier one, so neither the change nor a return from it could be proved" ;;
+                item FAIL "render:proof@${address}" "${RENDER_PROOF_PATH} is the current render's word already — Nginx serves the current render while the file holds an earlier one, so neither the change nor a return from it could be proved" ;;
             *)
                 item FAIL "render:proof@${address}" "${RENDER_PROOF_PATH} is not answered — neither the change nor a return from it could be proved" ;;
         esac
@@ -1129,9 +1167,9 @@ judge_current_render() {
 
     for address in "${PROBE_ADDRESSES[@]}"; do
         if [[ "$(render_probe "${address}" "${PUBLIC_TRUST}")" == current ]]; then
-            item PASS "https:${PUBLIC_HOSTNAMES[0]}@${address}:render" "${RENDER_PROOF_PATH} is HTTP ${RENDER_PROOF_CODE} — the current render is served"
+            item PASS "https:${PUBLIC_HOSTNAMES[0]}@${address}:render" "${RENDER_PROOF_PATH} is HTTP ${RENDER_PROOF_CODE} with the current render's word (${RENDER_PROOF_BODY}) — the current render is served"
         else
-            item FAIL "https:${PUBLIC_HOSTNAMES[0]}@${address}:render" "${RENDER_PROOF_PATH} is not HTTP ${RENDER_PROOF_CODE} — Nginx does not serve the current render"
+            item FAIL "https:${PUBLIC_HOSTNAMES[0]}@${address}:render" "${RENDER_PROOF_PATH} is not HTTP ${RENDER_PROOF_CODE} with the current render's word (${RENDER_PROOF_BODY}) — Nginx does not serve the current render"
         fi
     done
 }

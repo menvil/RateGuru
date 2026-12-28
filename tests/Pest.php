@@ -662,6 +662,32 @@ function operationalFiles(): array
 }
 
 /**
+ * What no operational file may say, so recovery and restore never automate DNS
+ * or a CDN: a DNS provider's or CDN's name, a DNS record API, a forced
+ * certificate renewal. The scope guards of recovery and restore ask it of
+ * every file of operationalFiles().
+ *
+ * One file is let off one word: infrastructure/config/trusted-proxies.json
+ * names cloudflare as the proxy whose published, read-only lists of address
+ * ranges Nginx trusts its header from, and those lists' addresses. It changes
+ * no DNS and calls no API, and the scripts that read it never name the
+ * provider themselves: they take it, and its addresses, from that file. Every
+ * other word stays forbidden in it too.
+ *
+ * @return list<string>
+ */
+function operationalFileForbiddenWords(string $path): array
+{
+    $words = ['cloudflare', 'route53', 'dns_record', 'certbot --force-renewal'];
+
+    if (realpath($path) === realpath(base_path('infrastructure/config/trusted-proxies.json'))) {
+        return array_values(array_diff($words, ['cloudflare']));
+    }
+
+    return $words;
+}
+
+/**
  * Is this run measuring a `develop → main` promotion?
  *
  * Every diff-based scope guard asks "what did THIS change touch", and answers it
@@ -11492,7 +11518,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11740,7 +11766,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11806,6 +11832,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
+        'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -13261,7 +13288,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -13609,7 +13636,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13644,6 +13671,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
+        'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -14598,8 +14626,8 @@ function publicHttpStubs(): array
                         exit 1
                     fi
                     # The current public-active render alone: a live site's refresh refused.
-                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
-                        echo "nginx: [emerg] the live updates location is refused" >&2
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                        echo "nginx: [emerg] the current render is refused" >&2
                         exit 1
                     fi
                     dump >/dev/null || exit 1
@@ -14749,25 +14777,31 @@ function publicHttpStubs(): array
                     fi
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
-                    # Live updates' address: the current render answers a plain
-                    # request itself; an earlier one hands it to the
-                    # application, which knows no such page.
-                    if [[ "${path}" == /live/app/* ]]; then
-                        [[ -e "${STUB_TOGGLES}/live-address-silent" ]] && exit 52
+                    # The render's own word: the current render answers it
+                    # itself; an earlier one hands it to the application,
+                    # which knows no such page.
+                    if [[ "${path}" == /.well-known/rateguru-render ]]; then
+                        [[ -e "${STUB_TOGGLES}/render-proof-silent" ]] && exit 52
                         # An address that answers once on each loopback address, and never after.
-                        if [[ -e "${STUB_TOGGLES}/live-address-silent-after-one" ]]; then
-                            asked="${STUB_STATE}/live-address-asked-${address//[^0-9A-Za-z.]/_}"
+                        if [[ -e "${STUB_TOGGLES}/render-proof-silent-after-one" ]]; then
+                            asked="${STUB_STATE}/render-proof-asked-${address//[^0-9A-Za-z.]/_}"
                             [[ -e "${asked}" ]] && exit 52
                             touch "${asked}"
                         fi
-                        if grep -q 'location ^~ /live/app/' "${live}"; then
-                            if [[ -e "${STUB_TOGGLES}/live-address-refused" ]]; then respond 403 "" "Forbidden"
-                            else respond 426 "" ""; fi
+                        word="$(sed -n 's/^ *return 200 "\(.*\)\\n";$/\1/p' <(sed -n '/location = \/.well-known\/rateguru-render {/,/}/p' "${live}"))"
+                        if [[ -n "${word}" ]]; then
+                            if [[ -e "${STUB_TOGGLES}/render-proof-refused" ]]; then respond 403 "" "Forbidden"
+                            else respond 200 "" "${word}"$'\n'; fi
                         elif [[ -e "${STUB_TOGGLES}/app-down" ]]; then respond 502 "" "Bad Gateway"
                         else respond 404 "" "not found"; fi
                         exit 0
                     fi
-                    [[ -e "${STUB_TOGGLES}/app-down-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
+                    # Live updates' address: the render that has them answers a plain request itself.
+                    if [[ "${path}" == /live/app/* ]] && grep -q 'location ^~ /live/app/' "${live}"; then
+                        respond 426 "" ""
+                        exit 0
+                    fi
+                    [[ -e "${STUB_TOGGLES}/app-down-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -15104,7 +15138,7 @@ function publicHttpsRender(string $state, string $render = ''): string
  *
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-live-updates'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-proxy-upload-limit'): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);

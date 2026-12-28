@@ -1,0 +1,646 @@
+#!/usr/bin/env bash
+#
+# refresh-trusted-proxies — the address ranges Nginx believes the proxy's
+# header from, kept current from the proxy's own published lists. Installed by
+# install-trusted-proxies as /usr/local/sbin/rateguru-refresh-trusted-proxies
+# and run once a day by its timer, rateguru-trusted-proxies.timer.
+#
+#   rateguru-refresh-trusted-proxies          refresh the list (root)
+#
+# THE FILE. /etc/nginx/conf.d/rateguru-trusted-proxies.conf, in Nginx's http
+# block, for every site of the host: the proxy's header (real_ip_header) and
+# one set_real_ip_from per range. A request that comes from one of those
+# ranges is taken to be from the address the header names; a request from
+# anywhere else keeps the address it came from — so a site the proxy is not
+# in front of, or a visitor who reaches the server directly, is read as
+# before. Which proxy, its header and where its lists are published are the
+# settings install-trusted-proxies wrote,
+# /var/lib/rateguru-trusted-proxies/settings.json, from the bundle's
+# infrastructure/config/trusted-proxies.json.
+#
+# A RUN. Every source is fetched over HTTPS with a time limit, and only its
+# body is read. Every line must be an IPv4 or IPv6 range in CIDR form, no wider
+# than the widest the provider is taken to publish (min_prefix in the
+# settings). The new list is refused, and the file left as it is, when a source
+# does not answer or answers no range, a line is anything else, or a family —
+# IPv4 or IPv6 — lost more than half of its own ranges at once: a published
+# list never shrinks that far, and a truncated answer would leave visitors who
+# come through the proxy read as the proxy itself. The ranges are kept sorted,
+# so the same list in another order changes nothing and reloads nothing. A new
+# one is written beside the file and renamed over it, nginx -t judges the
+# result, and Nginx is reloaded only then, and only when it runs; whatever
+# fails puts the previous file back. A file Nginx never took — the run that
+# wrote it stopped before its reload — is tested and reloaded by the next run,
+# even when its list is current. Once the host is held the settings are read
+# again: a list fetched by another provider, header or source is not taken, and
+# one fetched before a narrower widest range is judged by it.
+#
+# THE STATE. /var/lib/rateguru-trusted-proxies/state.json, root:root 0644,
+# written after every run, whole or not at all — a run that cannot write it
+# says so and ends non-zero, the last one kept: what install-trusted-proxies
+# --verify reports, kept
+# for the admin dashboard to read as well (planned; nothing in the application
+# reads it yet). An absent, empty or unreadable one is no previous state:
+#
+#   checked_at   when this run looked, UTC
+#   changed_at   when the list last changed, kept across runs
+#   source_ok    whether every source answered with a list it took
+#   last_error   what kept this run from taking the list, or null
+#   skipped      true when another operation held the host and the run waited
+#                for no one
+#   ranges_v4, ranges_v6   the ranges the file holds after the run
+#   added, removed         the ranges of the last change, kept across runs
+#   applied      whether this run brought Nginx onto a list it had not taken:
+#                wrote the file, or reloaded Nginx onto it (when it runs)
+#   applied_sha  the SHA-256 of the file Nginx last took, kept across runs
+#
+# THE LOCK. The lists are fetched and judged holding nothing. Then the host's
+# infrastructure lock, exclusively and never waiting, for the comparison, the
+# write, nginx -t and the reload — the file is part of what every site reads,
+# and a Prepare or an activation judges Nginx's configuration as a whole. A run
+# that finds it held changes nothing and says so in the state; the next day's
+# run looks again.
+#
+# Test overrides: the RATEGURU_TRUSTEDPROXIES_* variables below, and
+# RATEGURU_HOST_LOCK_ROOT, are honoured only alongside
+# RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+# --- Test override gate -------------------------------------------------------
+
+rateguru_test_overrides_allowed() {
+    [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]]
+}
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if rateguru_test_overrides_allowed && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+EFFECTIVE_UID="$(gated_default RATEGURU_TRUSTEDPROXIES_EUID "${EUID}")"
+FS_ROOT="$(gated_default RATEGURU_TRUSTEDPROXIES_FS_ROOT '')"
+CURL_BIN="$(gated_default RATEGURU_TRUSTEDPROXIES_CURL_BIN curl)"
+JQ_BIN="$(gated_default RATEGURU_TRUSTEDPROXIES_JQ_BIN jq)"
+NGINX_BIN="$(gated_default RATEGURU_TRUSTEDPROXIES_NGINX_BIN nginx)"
+SYSTEMCTL_BIN="$(gated_default RATEGURU_TRUSTEDPROXIES_SYSTEMCTL_BIN systemctl)"
+FILE_OWNER="$(gated_default RATEGURU_TRUSTEDPROXIES_FILE_OWNER root)"
+FILE_GROUP="$(gated_default RATEGURU_TRUSTEDPROXIES_FILE_GROUP root)"
+
+TRUSTED_FILE="/etc/nginx/conf.d/rateguru-trusted-proxies.conf"
+STATE_DIR="/var/lib/rateguru-trusted-proxies"
+SETTINGS_FILE="${STATE_DIR}/settings.json"
+STATE_FILE="${STATE_DIR}/state.json"
+# Held for the moment the state is read and written, and nothing else.
+STATE_LOCK="${STATE_DIR}/state.lock"
+
+# The first line of a file RateGuru wrote: nothing else of that name is ever
+# taken over.
+TRUSTED_MARKER="# RateGuru trusted proxies — written by install-trusted-proxies and kept current by"
+
+# Each source has this long to answer.
+FETCH_SECONDS=30
+
+# The host's infrastructure lock: the same file and modes as
+# infrastructure/scripts/common's acquire_host_infrastructure_lock. This file
+# runs on its own on the host, so it opens the lock itself.
+HOST_LOCK_NAME="host-infrastructure.lock"
+
+# --- Ranges --------------------------------------------------------------------------
+
+# is_ipv4_range RANGE — a.b.c.d/n, every part in range.
+is_ipv4_range() {
+    local range="$1" address prefix part
+    [[ "${range}" =~ ^([0-9]{1,3}(\.[0-9]{1,3}){3})/([0-9]{1,2})$ ]] || return 1
+    address="${BASH_REMATCH[1]}"
+    prefix="${BASH_REMATCH[3]}"
+    (( 10#${prefix} <= 32 )) || return 1
+
+    local IFS=.
+    for part in ${address}; do
+        (( 10#${part} <= 255 )) || return 1
+    done
+}
+
+# is_ipv6_range RANGE — hex groups of at most four digits, eight of them or
+# fewer around one "::", and a prefix of at most 128.
+is_ipv6_range() {
+    local range="$1" address prefix groups group count=0 compressed=false
+    [[ "${range}" =~ ^([0-9A-Fa-f:]+)/([0-9]{1,3})$ ]] || return 1
+    address="${BASH_REMATCH[1]}"
+    prefix="${BASH_REMATCH[2]}"
+    (( 10#${prefix} <= 128 )) || return 1
+    [[ "${address}" == *:* ]] || return 1
+
+    case "${address}" in
+        *:::*) return 1 ;;
+        *::*::*) return 1 ;;
+        *::*) compressed=true ;;
+    esac
+    [[ "${address}" != :[!:]* && "${address}" != *[!:]: ]] || return 1
+
+    groups="${address//::/:}"
+    groups="${groups#:}"
+    groups="${groups%:}"
+    local IFS=:
+    for group in ${groups}; do
+        [[ "${group}" =~ ^[0-9A-Fa-f]{1,4}$ ]] || return 1
+        count=$((count + 1))
+    done
+
+    if [[ "${compressed}" == true ]]; then
+        (( count <= 7 ))
+    else
+        (( count == 8 ))
+    fi
+}
+
+is_range() {
+    is_ipv4_range "$1" || is_ipv6_range "$1"
+}
+
+# range_prefix RANGE — the prefix length of a range is_range took.
+range_prefix() {
+    printf '%s\n' "${1##*/}"
+}
+
+# range_family RANGE — v4 or v6.
+range_family() {
+    if [[ "$1" == *:* ]]; then printf 'v6\n'; else printf 'v4\n'; fi
+}
+
+# range_problem RANGE MIN_V4 MIN_V6 — empty when RANGE is a range no wider
+# than the provider's widest; otherwise why it is not taken. A range wider than
+# a proxy ever publishes would hand a visitor's header to a whole part of the
+# internet.
+range_problem() {
+    local range="$1" min_v4="$2" min_v6="$3" min
+    if ! is_range "${range}"; then
+        printf '"%s" is not a range\n' "${range:0:64}"
+        return 0
+    fi
+    min="${min_v4}"
+    [[ "$(range_family "${range}")" == v4 ]] || min="${min_v6}"
+    (( 10#$(range_prefix "${range}") >= min )) \
+        || printf '%s is wider than /%s, the widest this provider is taken to publish\n' "${range}" "${min}"
+}
+
+# render_trusted PROVIDER HEADER — the file, from the ranges on stdin, one per
+# line: sorted and each once, so the same ranges in another order are the same
+# file.
+render_trusted() {
+    local provider="$1" header="$2" range
+    printf '%s\n' \
+        "${TRUSTED_MARKER}" \
+        "# rateguru-refresh-trusted-proxies. Do not edit: install-trusted-proxies --verify" \
+        "# reads it, and the next refresh replaces it." \
+        "#" \
+        "# provider: ${provider}" \
+        "#" \
+        "# A request from one of the ranges below came through the proxy: its" \
+        "# visitor's own address is the one the header names. A request from" \
+        "# anywhere else keeps the address it came from." \
+        "real_ip_header ${header};"
+    while IFS= read -r range; do
+        [[ -z "${range}" ]] || printf 'set_real_ip_from %s;\n' "${range}"
+    done < <(LC_ALL=C sort -u)
+}
+
+# trusted_ranges FILE — the ranges FILE holds, one per line, in its order.
+trusted_ranges() {
+    sed -n 's/^set_real_ip_from \([^;]*\);$/\1/p' "$1" 2>/dev/null || true
+}
+
+# trusted_provider FILE, trusted_header FILE — what FILE says of the proxy.
+trusted_provider() {
+    sed -n 's/^# provider: \(.*\)$/\1/p' "$1" 2>/dev/null | head -n 1
+}
+
+trusted_header() {
+    sed -n 's/^real_ip_header \([^;]*\);$/\1/p' "$1" 2>/dev/null | head -n 1
+}
+
+# trusted_file_problem FILE PROVIDER HEADER MIN_V4 MIN_V6 — empty when FILE is
+# a file this writes for PROVIDER and HEADER, every range valid and no wider
+# than the provider's widest; otherwise why it is not.
+trusted_file_problem() {
+    local file="$1" provider="$2" header="$3" min_v4="$4" min_v6="$5" range ranges problem
+
+    if [[ -L "${file}" || ! -f "${file}" ]]; then
+        printf 'not a regular file\n'
+    elif [[ "$(head -n 1 "${file}")" != "${TRUSTED_MARKER}" ]]; then
+        printf 'not written by RateGuru\n'
+    elif [[ "$(trusted_provider "${file}")" != "${provider}" ]]; then
+        printf 'it names the provider %s, not %s\n' "$(trusted_provider "${file}")" "${provider}"
+    elif [[ "$(trusted_header "${file}")" != "${header}" ]]; then
+        printf 'it reads the header %s, not %s\n' "$(trusted_header "${file}")" "${header}"
+    else
+        ranges="$(trusted_ranges "${file}")"
+        if [[ -z "${ranges}" ]]; then
+            printf 'it holds no range\n'
+            return 0
+        fi
+        while IFS= read -r range; do
+            problem="$(range_problem "${range}" "${min_v4}" "${min_v6}")"
+            [[ -z "${problem}" ]] || { printf 'it holds %s\n' "${problem}"; return 0; }
+        done <<<"${ranges}"
+        # Exactly what this renders for those ranges: no other directive, and in its order.
+        if ! cmp -s "${file}" <(render_trusted "${provider}" "${header}" <<<"${ranges}"); then
+            printf 'it holds lines this never writes\n'
+        fi
+    fi
+}
+
+# count_family FAMILY — of the ranges on stdin, how many are FAMILY's.
+count_family() {
+    local family="$1" range count=0
+    while IFS= read -r range; do
+        if [[ -n "${range}" && "$(range_family "${range}")" == "${family}" ]]; then
+            count=$((count + 1))
+        fi
+    done
+    printf '%d\n' "${count}"
+}
+
+# --- The run ---------------------------------------------------------------------------
+
+physical() {
+    printf '%s%s\n' "${FS_ROOT}" "$1"
+}
+
+say() {
+    printf 'TRUSTED-PROXIES %s\n' "$*"
+}
+
+now_utc() {
+    date -u '+%Y-%m-%dT%H:%M:%SZ'
+}
+
+host_lock_path() {
+    local run_root="/home/www/rateguru/run"
+    if rateguru_test_overrides_allowed && [[ -n "${RATEGURU_HOST_LOCK_ROOT:-}" ]]; then
+        run_root="${RATEGURU_HOST_LOCK_ROOT}"
+    fi
+    printf '%s/%s\n' "${run_root}" "${HOST_LOCK_NAME}"
+}
+
+WORK=""
+PROVIDER=""
+HEADER=""
+MIN_V4=""
+MIN_V6=""
+SOURCES=()
+PREVIOUS_STATE="{}"
+# The SHA-256 of the file Nginx has taken, when this run brought it there.
+APPLIED_SHA=""
+# Whether this run changed the list itself.
+CHANGED_LIST=false
+
+# load_previous_state — what the last run recorded, as one JSON object; an
+# absent, empty, truncated or other file is no previous state at all.
+load_previous_state() {
+    local state
+    state="$(physical "${STATE_FILE}")"
+    PREVIOUS_STATE="{}"
+    [[ -f "${state}" ]] || return 0
+    PREVIOUS_STATE="$("${JQ_BIN}" -cs 'if length == 1 and (.[0] | type) == "object" then .[0] else {} end' "${state}" 2>/dev/null)" \
+        || PREVIOUS_STATE="{}"
+    [[ -n "${PREVIOUS_STATE}" ]] || PREVIOUS_STATE="{}"
+}
+
+# previous_applied_sha — the SHA-256 of the file Nginx last took, as the last
+# run recorded it, or nothing.
+previous_applied_sha() {
+    "${JQ_BIN}" -r '.applied_sha // empty | strings | select(test("^[0-9a-f]{64}$"))' <<<"${PREVIOUS_STATE}" 2>/dev/null || true
+}
+
+file_sha() {
+    sha256sum < "$1" | cut -c1-64
+}
+
+# put_state CANDIDATE — CANDIDATE in place of the state, only when it is one
+# JSON object; otherwise it goes, the state stays as it was, and this fails.
+# Every step is checked here: a caller in an || list runs this without errexit.
+put_state() {
+    local candidate="$1" state
+    state="$(physical "${STATE_FILE}")"
+    if ! "${JQ_BIN}" -e 'type == "object"' "${candidate}" >/dev/null 2>&1 \
+        || ! chown "${FILE_OWNER}:${FILE_GROUP}" "${candidate}" \
+        || ! chmod 0644 "${candidate}" \
+        || ! mv -f "${candidate}" "${state}"
+    then
+        rm -f "${candidate}"
+        printf 'WARN: %s could not be written — it stays as the last run left it\n' "${STATE_FILE}" >&2
+        return 1
+    fi
+}
+
+# write_state SOURCE_OK ERROR SKIPPED APPLIED [ADDED REMOVED] — the state as
+# this run leaves it. SOURCE_OK is true, false, or keep (what the last run
+# said). The last run's record is read again here, under the state file's own
+# lock, so a run that overlapped another never writes back an older change:
+# changed_at, added and removed stay as they are unless this run changed the
+# list, and applied_sha unless this run brought Nginx onto the file. It fails,
+# the state kept as it was, when the new one could not be made whole.
+write_state() {
+    local source_ok="$1" error="$2" skipped="$3" applied="$4" added="${5-}" removed="${6-}"
+    local state ranges checked changed state_lock_fd status=0
+    state="$(physical "${STATE_FILE}")"
+    install -d -m 0755 "$(dirname "${state}")" || return 1
+
+    exec {state_lock_fd}>>"$(physical "${STATE_LOCK}")" || return 1
+    if ! flock -x -w 30 "${state_lock_fd}"; then
+        printf 'WARN: %s stayed held for 30 seconds — the state of this run is not recorded\n' "${STATE_LOCK}" >&2
+        exec {state_lock_fd}>&-
+        return 1
+    fi
+    load_previous_state
+
+    ranges="$(trusted_ranges "$(physical "${TRUSTED_FILE}")")"
+    checked="$(now_utc)"
+    changed="$("${JQ_BIN}" -r '.changed_at // empty | strings' <<<"${PREVIOUS_STATE}" 2>/dev/null || true)"
+    if [[ "${CHANGED_LIST}" == true ]]; then
+        changed="${checked}"
+    fi
+    if [[ "${source_ok}" == keep ]]; then
+        source_ok="$("${JQ_BIN}" -r 'if .source_ok == false then "false" else "true" end' <<<"${PREVIOUS_STATE}")"
+    fi
+
+    # shellcheck disable=SC2016 # jq's own $names, not the shell's
+    if ! "${JQ_BIN}" -n \
+        --arg provider "${PROVIDER}" \
+        --arg checked "${checked}" \
+        --arg changed "${changed}" \
+        --argjson source_ok "${source_ok}" \
+        --arg error "${error}" \
+        --argjson skipped "${skipped}" \
+        --argjson applied "${applied}" \
+        --argjson changed_list "${CHANGED_LIST}" \
+        --arg applied_sha "${APPLIED_SHA:-$(previous_applied_sha)}" \
+        --argjson v4 "$(count_family v4 <<<"${ranges}")" \
+        --argjson v6 "$(count_family v6 <<<"${ranges}")" \
+        --arg added "${added}" \
+        --arg removed "${removed}" \
+        --argjson previous "${PREVIOUS_STATE}" \
+        'def kept($name): ($previous[$name] // []) | if type == "array" then map(strings) else [] end;
+        {
+            provider: $provider,
+            checked_at: $checked,
+            changed_at: (if $changed == "" then null else $changed end),
+            source_ok: $source_ok,
+            last_error: (if $error == "" then null else $error end),
+            skipped: $skipped,
+            ranges_v4: $v4,
+            ranges_v6: $v6,
+            added: (if $changed_list then ($added | split("\n") | map(select(length > 0))) else kept("added") end),
+            removed: (if $changed_list then ($removed | split("\n") | map(select(length > 0))) else kept("removed") end),
+            applied: $applied,
+            applied_sha: (if $applied_sha == "" then null else $applied_sha end)
+        }' > "${state}.rateguru-tmp.$$" 2>/dev/null
+    then
+        rm -f "${state}.rateguru-tmp.$$"
+        printf 'WARN: %s could not be written — it stays as the last run left it\n' "${STATE_FILE}" >&2
+        status=1
+    else
+        put_state "${state}.rateguru-tmp.$$" || status=1
+    fi
+    exec {state_lock_fd}>&-
+    return "${status}"
+}
+
+# record_applied_sha SHA — that Nginx has taken the file whose SHA-256 is SHA,
+# and nothing else of the record changed: what install-trusted-proxies says
+# after a reload of its own, so the next refresh has no reload to make up for.
+record_applied_sha() {
+    local state state_lock_fd status=0
+    state="$(physical "${STATE_FILE}")"
+    install -d -m 0755 "$(dirname "${state}")" || return 1
+    exec {state_lock_fd}>>"$(physical "${STATE_LOCK}")" || return 1
+    if ! flock -x -w 30 "${state_lock_fd}"; then
+        exec {state_lock_fd}>&-
+        return 1
+    fi
+    load_previous_state
+    # shellcheck disable=SC2016 # jq's own $sha, not the shell's
+    if "${JQ_BIN}" --arg sha "$1" '. + {applied_sha: $sha}' <<<"${PREVIOUS_STATE}" > "${state}.rateguru-tmp.$$" 2>/dev/null; then
+        put_state "${state}.rateguru-tmp.$$" || status=1
+    else
+        rm -f "${state}.rateguru-tmp.$$"
+        status=1
+    fi
+    exec {state_lock_fd}>&-
+    return "${status}"
+}
+
+# refuse ERROR — the list is not taken: the file stays, and the state says why.
+refuse() {
+    write_state false "$1" false false || true
+    say "refused — $1; the list in ${TRUSTED_FILE} stays"
+    exit 1
+}
+
+# STATE_KEPT — false once a state write of this run failed: the run says so,
+# and ends non-zero, whatever it did to the list.
+STATE_KEPT=true
+
+record() {
+    write_state "$@" || STATE_KEPT=false
+}
+
+# finish — the run's last word on its state.
+finish() {
+    if [[ "${STATE_KEPT}" != true ]]; then
+        say "WARN — ${STATE_FILE} could not be recorded; it stays as the last run left it"
+        exit 1
+    fi
+    exit 0
+}
+
+# load_settings — provider, header, the widest range of each family and the
+# sources, as settings.json says them now.
+load_settings() {
+    local settings
+    settings="$(physical "${SETTINGS_FILE}")"
+    [[ -f "${settings}" ]] || { printf 'ERROR: %s is missing — install-trusted-proxies --apply writes it\n' "${SETTINGS_FILE}" >&2; exit 1; }
+    PROVIDER="$("${JQ_BIN}" -r '.provider' "${settings}")"
+    HEADER="$("${JQ_BIN}" -r '.header' "${settings}")"
+    MIN_V4="$("${JQ_BIN}" -r '.min_prefix.v4' "${settings}")"
+    MIN_V6="$("${JQ_BIN}" -r '.min_prefix.v6' "${settings}")"
+    [[ "${MIN_V4}" =~ ^[0-9]+$ && "${MIN_V6}" =~ ^[0-9]+$ ]] \
+        || { printf 'ERROR: %s names no widest range for each family — install-trusted-proxies --apply writes it\n' "${SETTINGS_FILE}" >&2; exit 1; }
+    mapfile -t SOURCES < <("${JQ_BIN}" -r '.sources[]' "${settings}")
+}
+
+# fetching_said — what the lists are fetched by: provider, header and sources.
+fetching_said() {
+    printf '%s\n' "${PROVIDER}" "${HEADER}" "${SOURCES[@]}"
+}
+
+# fetch_all — every source's ranges, one per line, each once; nothing on stdout
+# when a source fails, answers no range, or a line is not one this takes (the
+# reason on stderr). Only the body is read: curl's own words go apart.
+fetch_all() {
+    local source answer line problem taken
+    : > "${WORK}/fetched"
+    for source in "${SOURCES[@]}"; do
+        if ! answer="$("${CURL_BIN}" --silent --show-error --fail --location --proto '=https' --proto-redir '=https' \
+            --max-time "${FETCH_SECONDS}" "${source}" 2>"${WORK}/curl.err")"; then
+            printf '%s did not answer: %s\n' "${source}" "$(head -n 1 "${WORK}/curl.err")" >&2
+            return 1
+        fi
+        taken=0
+        while IFS= read -r line || [[ -n "${line}" ]]; do
+            line="${line//$'\r'/}"
+            line="${line// /}"
+            [[ -n "${line}" ]] || continue
+            problem="$(range_problem "${line}" "${MIN_V4}" "${MIN_V6}")"
+            if [[ -n "${problem}" ]]; then
+                printf '%s answered %s\n' "${source}" "${problem}" >&2
+                return 1
+            fi
+            printf '%s\n' "${line}" >> "${WORK}/fetched"
+            taken=$((taken + 1))
+        done <<<"${answer}"
+        if (( taken == 0 )); then
+            printf '%s answered no range\n' "${source}" >&2
+            return 1
+        fi
+    done
+    LC_ALL=C sort -u "${WORK}/fetched"
+}
+
+# shrink_problem CURRENT FRESH — empty unless a family lost more than half of
+# its own ranges at once: a published list never shrinks that far, and a
+# truncated answer for one family would leave the other alone.
+shrink_problem() {
+    local current="$1" fresh="$2" family had lost
+    for family in v4 v6; do
+        had="$(count_family "${family}" <<<"${current}")"
+        (( had > 0 )) || continue
+        lost="$(comm -23 <(LC_ALL=C sort <<<"${current}") <(LC_ALL=C sort <<<"${fresh}") | count_family "${family}")"
+        if (( lost * 2 > had )); then
+            printf 'the new list lost %d of the %d %s ranges the file holds — more than half of a family at once; a person looks first\n' \
+                "${lost}" "${had}" "IP${family}"
+            return 0
+        fi
+    done
+}
+
+nginx_active() {
+    "${SYSTEMCTL_BIN}" is-active --quiet nginx 2>/dev/null
+}
+
+main() {
+    local file fresh current problem added removed lock_fd lock fetched_by judged_by line
+
+    [[ "${EFFECTIVE_UID}" == 0 ]] || { printf 'ERROR: rateguru-refresh-trusted-proxies must run as root\n' >&2; exit 1; }
+
+    load_settings
+    fetched_by="$(fetching_said)"
+    judged_by="${MIN_V4}/${MIN_V6}"
+
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "${WORK}"' EXIT
+
+    # Fetched and judged first, holding nothing: a deployment or a restore
+    # never finds the host held through the proxy's answers.
+    if ! fresh="$(fetch_all 2>"${WORK}/fetch.err")"; then
+        refuse "$(head -n 1 "${WORK}/fetch.err")"
+    fi
+
+    # Then the host, exclusively and never waiting, for what changes Nginx.
+    lock="$(host_lock_path)"
+    [[ -d "$(dirname "${lock}")" ]] || { printf 'ERROR: %s does not exist — this host has not been bootstrapped\n' "$(dirname "${lock}")" >&2; exit 1; }
+    exec {lock_fd}>>"${lock}"
+    if ! flock -n -x "${lock_fd}"; then
+        record keep "another operation holds this host (${lock}) — nothing was changed; the next run looks again" true false
+        say "skipped — another operation holds this host"
+        finish
+    fi
+
+    # The settings again, now that nothing can change them under this run: a
+    # list is never taken by settings it was not judged by. Another provider,
+    # header or source is a list this run did not fetch; a narrower widest
+    # range is judged again.
+    load_settings
+    if [[ "$(fetching_said)" != "${fetched_by}" ]]; then
+        record keep "the settings changed while the lists were fetched — nothing was changed; the next run fetches by them" true false
+        say "skipped — the settings changed while the lists were fetched"
+        finish
+    fi
+    if [[ "${MIN_V4}/${MIN_V6}" != "${judged_by}" ]]; then
+        while IFS= read -r line; do
+            problem="$(range_problem "${line}" "${MIN_V4}" "${MIN_V6}")"
+            [[ -z "${problem}" ]] || refuse "by the settings as they are now, the list holds ${problem}"
+        done <<<"${fresh}"
+    fi
+
+    # What the last run recorded, read only now: a run that held the host
+    # before this one has written all it will.
+    load_previous_state
+
+    file="$(physical "${TRUSTED_FILE}")"
+    [[ -f "${file}" ]] || refuse "${TRUSTED_FILE} is missing — install-trusted-proxies --apply writes it first"
+    problem="$(trusted_file_problem "${file}" "${PROVIDER}" "${HEADER}" "${MIN_V4}" "${MIN_V6}")"
+    [[ -z "${problem}" ]] || refuse "${TRUSTED_FILE} is not what this keeps current (${problem}) — install-trusted-proxies --apply puts it right"
+
+    current="$(trusted_ranges "${file}")"
+    problem="$(shrink_problem "${current}" "${fresh}")"
+    [[ -z "${problem}" ]] || refuse "${problem}"
+
+    render_trusted "${PROVIDER}" "${HEADER}" <<<"${fresh}" > "${WORK}/candidate"
+    if cmp -s "${WORK}/candidate" "${file}"; then
+        if [[ "$(file_sha "${file}")" == "$(previous_applied_sha)" ]]; then
+            record true "" false false
+            say "current — $(grep -c . <<<"${fresh}") ranges, unchanged; nothing reloaded"
+            finish
+        fi
+        # The list is the file's, but Nginx never took the file: a run that
+        # wrote it stopped before its reload, or the installer wrote it.
+        if ! "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1; then
+            refuse "Nginx never took ${TRUSTED_FILE}, and nginx -t refuses it: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t")"
+        fi
+        if nginx_active && ! "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1; then
+            refuse "Nginx never took ${TRUSTED_FILE}, and systemctl reload nginx failed"
+        fi
+        APPLIED_SHA="$(file_sha "${file}")"
+        record true "" false true
+        say "current — $(grep -c . <<<"${fresh}") ranges, unchanged; $(nginx_active && printf 'Nginx reloaded onto them, which it had not taken' || printf 'Nginx not running, it reads them when it starts')"
+        finish
+    fi
+
+    added="$(comm -13 <(LC_ALL=C sort <<<"${current}") <(LC_ALL=C sort <<<"${fresh}"))"
+    removed="$(comm -23 <(LC_ALL=C sort <<<"${current}") <(LC_ALL=C sort <<<"${fresh}"))"
+
+    cp -p "${file}" "${WORK}/previous"
+    cp "${WORK}/candidate" "${file}.rateguru-tmp.$$"
+    chown "${FILE_OWNER}:${FILE_GROUP}" "${file}.rateguru-tmp.$$"
+    chmod 0644 "${file}.rateguru-tmp.$$"
+    mv -f "${file}.rateguru-tmp.$$" "${file}"
+
+    if ! "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1; then
+        cp -p "${WORK}/previous" "${file}"
+        refuse "nginx -t refused the new list: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t") — the previous list is back"
+    fi
+
+    if nginx_active && ! "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1; then
+        cp -p "${WORK}/previous" "${file}"
+        "${NGINX_BIN}" -t >/dev/null 2>&1 && "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1 || true
+        refuse "systemctl reload nginx failed with the new list — the previous list is back"
+    fi
+
+    APPLIED_SHA="$(file_sha "${file}")"
+    CHANGED_LIST=true
+    record true "" false true "${added}" "${removed}"
+    say "changed — $(grep -c . <<<"${added}" || true) added, $(grep -c . <<<"${removed}" || true) removed; $(nginx_active && printf 'Nginx reloaded' || printf 'Nginx not running, nothing reloaded')"
+    finish
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi

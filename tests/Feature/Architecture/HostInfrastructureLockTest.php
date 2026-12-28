@@ -62,6 +62,9 @@ it('is taken by every operation that mutates shared host infrastructure', functi
     // bundle exists — so it opens the same path itself. The shared thing is
     // the file NAME, not the function, and that is what is asserted of it.
     'prepare-host' => ['prepare-host', 'host-infrastructure.lock'],
+    // The daily refresh of the proxy's addresses runs on its own on the host,
+    // from a timer, and rewrites what every site reads: it opens the same path.
+    'refresh-trusted-proxies' => ['refresh-trusted-proxies', 'host-infrastructure.lock'],
 ]);
 
 it('never waits, so a blocked run says so instead of looking like a hang', function (string $script) {
@@ -70,7 +73,7 @@ it('never waits, so a blocked run says so instead of looking like a hang', funct
     $source = executableSourceLines(hostLockSource($script));
 
     expect($source)->toMatch('/flock -n /', "{$script} must refuse rather than wait for the host lock");
-})->with(['common', 'prepare-host']);
+})->with(['common', 'prepare-host', 'refresh-trusted-proxies']);
 
 it('names what is holding the machine, and says nothing was changed', function () {
     foreach (['common', 'prepare-host'] as $script) {
@@ -124,6 +127,7 @@ it('is never taken by an installer a locking orchestrator invokes', function (st
     'install-target-database',
     'install-target-perimeter',
     'install-live-updates',
+    'install-trusted-proxies',
     'bootstrap-host',
 ]);
 

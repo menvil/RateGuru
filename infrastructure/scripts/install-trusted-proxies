@@ -1,0 +1,646 @@
+#!/usr/bin/env bash
+#
+# install-trusted-proxies — the visitor's own address for a request that comes
+# through the proxy in front of the host's sites, read from the proxy's header
+# only when the request comes from the proxy's own addresses, and those
+# addresses kept current once a day.
+#
+#   install-trusted-proxies --check    read-only: what --apply would change, and whether it may
+#   install-trusted-proxies --apply    install it, or bring it back to what this bundle renders (root)
+#   install-trusted-proxies --verify   read-only: installed, current, and refreshed
+#
+# Which proxy, the header it names the visitor in, where it publishes its
+# addresses and the widest range it is taken to publish for each family
+# (min_prefix) are the bundle's infrastructure/config/trusted-proxies.json,
+# with its addresses of the day the bundle was made as the seed. Another proxy
+# is another provider there and a Prepare: no site's file names it.
+#
+#   /etc/nginx/conf.d/rateguru-trusted-proxies.conf
+#                      root:root 0644, in Nginx's http block for every site of
+#                      the host: real_ip_header and one set_real_ip_from per
+#                      range. A request from anywhere else keeps the address it
+#                      came from, so a site the proxy is not in front of, and a
+#                      visitor who reaches the server directly, read as before.
+#                      Written from the seed when absent, or when it names
+#                      another provider or header; a list the refresh keeps
+#                      current is never put back to the seed. A file of that
+#                      name RateGuru did not write is never taken over
+#   /usr/local/sbin/rateguru-refresh-trusted-proxies
+#                      root:root 0755, the bundle's refresh-trusted-proxies,
+#                      which takes a new list only once it is whole and valid
+#                      and nginx -t accepts it (its header says how)
+#   /var/lib/rateguru-trusted-proxies/settings.json
+#                      root:root 0644: provider, header, the widest range of each
+#                      family and the sources, what the refresh reads, and when
+#                      it was first installed (installed_at), kept as it was
+#   /var/lib/rateguru-trusted-proxies/state.json
+#                      root:root 0644, the refresh's own: what its last run
+#                      found, which --verify reports — kept for the admin
+#                      dashboard to read as well (planned; nothing in the
+#                      application reads it yet)
+#   /etc/systemd/system/rateguru-trusted-proxies.service
+#   /etc/systemd/system/rateguru-trusted-proxies.timer
+#                      root:root 0644: the refresh once a day, at a random time
+#                      between 06:00 and 09:00 — clear of the night's backups,
+#                      which hold the host while they run — and at the next
+#                      boot for a day the host was down
+#
+# --verify fails on a file that is not what --apply leaves, a list Nginx has
+# not taken as it stands (the state records the SHA-256 of the file it last
+# took, applied_sha), a timer that is not enabled and running, or a host
+# without a program the refresh runs; --apply tests and reloads such a list. A refresh
+# that could not take the list, no refresh for seven days, or none in the seven
+# days since it was installed, is a WARN: the list it holds still works, and a
+# proxy's published list that cannot be reached for a while is no fault of the
+# host. --check also refuses, before anything changes, a destination that is
+# not a file, or whose directory is not a directory.
+#
+# Nginx is tested before anything it reads is kept, and reloaded only when the
+# list changed and it runs; never started or restarted here —
+# install-bootstrap-services owns whether it runs. A step that fails puts back
+# everything this run changed.
+#
+# Host-wide, one file for every site: run by install-bootstrap-services in the
+# host run, once the sites have converged; a target-scoped repair never
+# touches it. Like every installer an orchestrator invokes, it takes no lock of
+# its own: Prepare holds the host exclusively while it runs, and a refresh that
+# starts meanwhile finds it held and changes nothing. By hand, run it through
+# install-bootstrap-services. Every mode needs root.
+#
+# Test overrides: the RATEGURU_TRUSTEDPROXIES_* variables below and in
+# refresh-trusted-proxies are honoured only alongside
+# RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." >/dev/null 2>&1 && pwd -P)"
+
+[[ -r "${SCRIPT_DIR}/refresh-trusted-proxies" ]] || {
+    printf 'ERROR: this bundle is incomplete: %s/refresh-trusted-proxies is missing — nothing was changed\n' "${SCRIPT_DIR}" >&2
+    exit 1
+}
+
+# One render of the file, one judge of it, the same paths: the refresh's own.
+# shellcheck source=refresh-trusted-proxies
+source "${SCRIPT_DIR}/refresh-trusted-proxies"
+
+SRC_CONFIG="$(gated_default RATEGURU_TRUSTEDPROXIES_SOURCE_CONFIG "${REPO_ROOT}/infrastructure/config/trusted-proxies.json")"
+SRC_REFRESHER="${SCRIPT_DIR}/refresh-trusted-proxies"
+
+REFRESHER="/usr/local/sbin/rateguru-refresh-trusted-proxies"
+UNIT_NAME="rateguru-trusted-proxies"
+SERVICE_FILE="/etc/systemd/system/${UNIT_NAME}.service"
+TIMER_FILE="/etc/systemd/system/${UNIT_NAME}.timer"
+TIMER_UNIT="${UNIT_NAME}.timer"
+
+# Past this, a refresh that has not looked is worth saying.
+STALE_DAYS=7
+
+# --- Output ---------------------------------------------------------------------
+
+MODE=""
+COUNT_PASS=0
+COUNT_FAIL=0
+COUNT_DRIFT=0
+COUNT_WARN=0
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+action() {
+    printf '[apply] %s\n' "$*"
+}
+
+item() {
+    local status="$1" name="$2" detail="$3"
+    printf '  %-8s %-46s %s\n' "${status}" "${name}" "${detail}"
+    case "${status}" in
+        PASS) COUNT_PASS=$((COUNT_PASS + 1)) ;;
+        FAIL) COUNT_FAIL=$((COUNT_FAIL + 1)) ;;
+        DRIFT|MISSING) COUNT_DRIFT=$((COUNT_DRIFT + 1)) ;;
+        WARN) COUNT_WARN=$((COUNT_WARN + 1)) ;;
+    esac
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  install-trusted-proxies --check
+  install-trusted-proxies --apply
+  install-trusted-proxies --verify
+
+The proxy's addresses Nginx reads the visitor's own address from, for every
+site of the host, and their refresh once a day.
+USAGE
+}
+
+require_root() {
+    [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--${MODE} must run as root"
+}
+
+# require_tools — this installer's, and every program the installed refresh
+# runs: a host where the timer could not work fails here, not on its first
+# night.
+require_tools() {
+    local tool
+    for tool in jq cmp stat install date mktemp cp mv rm chown chmod sed head grep sort comm flock \
+        "${CURL_BIN}" "${NGINX_BIN}" "${SYSTEMCTL_BIN}"; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool} — the refresh of the proxy's addresses runs it"
+    done
+}
+
+# --- What the bundle says -----------------------------------------------------------
+
+SEED=""
+
+load_config() {
+    local range problem
+    [[ -f "${SRC_CONFIG}" ]] || fail "the bundle's ${SRC_CONFIG} is missing — run from a full repository checkout"
+    jq -e '(.provider | type == "string" and test("^[a-z0-9-]+$"))
+        and (.header | type == "string" and test("^[A-Za-z0-9-]+$"))
+        and (.min_prefix | type == "object"
+            and (.v4 | type == "number" and . == floor and . >= 1 and . <= 32)
+            and (.v6 | type == "number" and . == floor and . >= 1 and . <= 128))
+        and (.sources | type == "array" and length > 0 and all(type == "string" and startswith("https://")))
+        and (.ranges | type == "array" and length > 0 and all(type == "string"))' "${SRC_CONFIG}" >/dev/null 2>&1 \
+        || fail "${SRC_CONFIG} must name a provider, a header, the widest range of each family (min_prefix v4 and v6), its sources over https:// and at least one range"
+
+    PROVIDER="$(jq -r '.provider' "${SRC_CONFIG}")"
+    HEADER="$(jq -r '.header' "${SRC_CONFIG}")"
+    MIN_V4="$(jq -r '.min_prefix.v4' "${SRC_CONFIG}")"
+    MIN_V6="$(jq -r '.min_prefix.v6' "${SRC_CONFIG}")"
+    mapfile -t SOURCES < <(jq -r '.sources[]' "${SRC_CONFIG}")
+    SEED="$(jq -r '.ranges[]' "${SRC_CONFIG}")"
+    while IFS= read -r range; do
+        problem="$(range_problem "${range}" "${MIN_V4}" "${MIN_V6}")"
+        [[ -z "${problem}" ]] || fail "${SRC_CONFIG}'s seed holds ${problem}"
+    done <<<"${SEED}"
+}
+
+# installed_at — when the settings were first written: as the installed ones
+# say, or now.
+installed_at() {
+    local installed
+    installed="$(jq -r '.installed_at // empty | strings' "$(physical "${SETTINGS_FILE}")" 2>/dev/null || true)"
+    if [[ -n "${installed}" ]] && date -u -d "${installed}" '+%s' >/dev/null 2>&1; then
+        printf '%s\n' "${installed}"
+    else
+        now_utc
+    fi
+}
+
+render_settings() {
+    jq --arg installed "$(installed_at)" '{provider, header, min_prefix, sources, installed_at: $installed}' "${SRC_CONFIG}"
+}
+
+render_service() {
+    cat <<EOF
+# RateGuru trusted proxies — rendered by install-trusted-proxies. Do not edit.
+[Unit]
+Description=RateGuru trusted proxies (keeps the proxy's addresses Nginx reads the visitor's address from current)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=${REFRESHER}
+EOF
+}
+
+render_timer() {
+    cat <<EOF
+# RateGuru trusted proxies — rendered by install-trusted-proxies. Do not edit.
+[Unit]
+Description=RateGuru trusted proxies, once a day
+
+[Timer]
+OnCalendar=*-*-* 06:00:00
+RandomizedDelaySec=3h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+
+WORK=""
+
+render_all() {
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "${WORK}"' EXIT
+    cp "${SRC_REFRESHER}" "${WORK}/refresher"
+    render_settings > "${WORK}/settings"
+    render_service > "${WORK}/service"
+    render_timer > "${WORK}/timer"
+    render_trusted "${PROVIDER}" "${HEADER}" <<<"${SEED}" > "${WORK}/seed"
+}
+
+# --- State ------------------------------------------------------------------------------
+
+file_state() {
+    local logical="$1" expected="$2" mode="$3" path
+    path="$(physical "${logical}")"
+    if [[ ! -e "${path}" && ! -L "${path}" ]]; then
+        printf 'MISSING\n'
+    elif [[ -L "${path}" || ! -f "${path}" ]] || ! cmp -s "${expected}" "${path}" \
+        || [[ "$(stat -c '%U:%G %a' "${path}" 2>/dev/null)" != "${FILE_OWNER}:${FILE_GROUP} ${mode}" ]]
+    then
+        printf 'DRIFT\n'
+    else
+        printf 'PASS\n'
+    fi
+}
+
+# trusted_state — absent | ours | mode:<why> | stale:<why> | foreign:<why>.
+# Ours is a file this writes for the provider and header the bundle names,
+# whatever its ranges: the refresh keeps those current, and the seed never
+# replaces them — one whose owner or mode alone is wrong keeps its ranges too.
+trusted_state() {
+    local path problem
+    path="$(physical "${TRUSTED_FILE}")"
+    if [[ ! -e "${path}" && ! -L "${path}" ]]; then
+        printf 'absent\n'
+        return 0
+    fi
+    problem="$(trusted_file_problem "${path}" "${PROVIDER}" "${HEADER}" "${MIN_V4}" "${MIN_V6}")"
+    case "${problem}" in
+        '') ;;
+        'not a regular file'|'not written by RateGuru') printf 'foreign:%s\n' "${problem}"; return 0 ;;
+        *) printf 'stale:%s\n' "${problem}"; return 0 ;;
+    esac
+    if [[ "$(stat -c '%U:%G %a' "${path}" 2>/dev/null)" != "${FILE_OWNER}:${FILE_GROUP} 644" ]]; then
+        printf 'mode:it is %s, not %s:%s 644\n' "$(stat -c '%U:%G %a' "${path}" 2>/dev/null)" "${FILE_OWNER}" "${FILE_GROUP}"
+        return 0
+    fi
+    printf 'ours\n'
+}
+
+# applied_sha_now — the SHA-256 of the file Nginx last took, as the state
+# records it, or nothing.
+applied_sha_now() {
+    load_previous_state
+    previous_applied_sha
+}
+
+# trusted_taken — whether Nginx has taken the file as it stands: the state
+# records its SHA-256 as the one Nginx last took.
+trusted_taken() {
+    [[ "$(file_sha "$(physical "${TRUSTED_FILE}")")" == "$(applied_sha_now)" ]]
+}
+
+timer_running() {
+    "${SYSTEMCTL_BIN}" is-enabled --quiet "${TIMER_UNIT}" 2>/dev/null \
+        && "${SYSTEMCTL_BIN}" is-active --quiet "${TIMER_UNIT}" 2>/dev/null
+}
+
+# days_since STAMP — whole days from STAMP (UTC, ISO 8601) to now.
+days_since() {
+    local since now
+    since="$(date -u -d "$1" '+%s' 2>/dev/null)" || return 1
+    now="$(date -u '+%s')"
+    printf '%d\n' $(( (now - since) / 86400 ))
+}
+
+# The paths --apply writes, and the one it keeps for the refresh.
+managed_paths() {
+    printf '%s\n' "${REFRESHER}" "${SETTINGS_FILE}" "${SERVICE_FILE}" "${TIMER_FILE}" "${TRUSTED_FILE}" "${STATE_FILE}"
+}
+
+# report_destinations — a FAIL for every managed path that is something other
+# than a regular file (a directory, a link), or whose directory is not one;
+# nothing for the rest. --apply would write into or over them.
+report_destinations() {
+    local logical path parent
+    while IFS= read -r logical; do
+        path="$(physical "${logical}")"
+        parent="$(dirname "${path}")"
+        if [[ -L "${parent}" || ( -e "${parent}" && ! -d "${parent}" ) ]]; then
+            item FAIL "path:$(dirname "${logical}")" "is not a directory, and ${logical} belongs in it — resolve it by hand"
+        elif [[ -L "${path}" || ( -e "${path}" && ! -f "${path}" ) ]]; then
+            item FAIL "path:${logical}" "is not a regular file — resolve it by hand; nothing writes into or over it"
+        fi
+    done < <(managed_paths)
+}
+
+report() {
+    local state ranges path
+
+    report_destinations
+
+    case "$(file_state "${REFRESHER}" "${WORK}/refresher" 755)" in
+        PASS)    item PASS "file:${REFRESHER}" "exactly the bundle's refresh-trusted-proxies" ;;
+        MISSING) item MISSING "file:${REFRESHER}" "absent" ;;
+        *)       item DRIFT "file:${REFRESHER}" "differs from the bundle's — --apply replaces it" ;;
+    esac
+
+    case "$(file_state "${SETTINGS_FILE}" "${WORK}/settings" 644)" in
+        PASS)    item PASS "file:${SETTINGS_FILE}" "${PROVIDER}, its header ${HEADER}, ${#SOURCES[@]} source(s)" ;;
+        MISSING) item MISSING "file:${SETTINGS_FILE}" "absent" ;;
+        *)       item DRIFT "file:${SETTINGS_FILE}" "differs from the bundle's trusted-proxies.json — --apply replaces it" ;;
+    esac
+
+    case "$(file_state "${SERVICE_FILE}" "${WORK}/service" 644)" in
+        PASS)    item PASS "file:${SERVICE_FILE}" "exactly what this bundle renders" ;;
+        MISSING) item MISSING "file:${SERVICE_FILE}" "absent" ;;
+        *)       item DRIFT "file:${SERVICE_FILE}" "differs from what this bundle renders — --apply replaces it" ;;
+    esac
+
+    case "$(file_state "${TIMER_FILE}" "${WORK}/timer" 644)" in
+        PASS)    item PASS "file:${TIMER_FILE}" "exactly what this bundle renders" ;;
+        MISSING) item MISSING "file:${TIMER_FILE}" "absent" ;;
+        *)       item DRIFT "file:${TIMER_FILE}" "differs from what this bundle renders — --apply replaces it" ;;
+    esac
+
+    if timer_running; then
+        item PASS "unit:${TIMER_UNIT}" "enabled and running: the list is refreshed once a day"
+    else
+        item DRIFT "unit:${TIMER_UNIT}" "not enabled and running — the list would never be refreshed"
+    fi
+
+    state="$(trusted_state)"
+    path="$(physical "${TRUSTED_FILE}")"
+    case "${state}" in
+        ours)
+            ranges="$(trusted_ranges "${path}")"
+            if trusted_taken; then
+                item PASS "file:${TRUSTED_FILE}" "${PROVIDER}'s $(grep -c . <<<"${ranges}") ranges, the visitor's address from ${HEADER}"
+            else
+                item DRIFT "file:${TRUSTED_FILE}" "Nginx has not taken it as it stands (${STATE_FILE} records no reload onto it) — --apply tests it and reloads"
+            fi ;;
+        absent)  item MISSING "file:${TRUSTED_FILE}" "absent — --apply writes the bundle's seed" ;;
+        mode:*)  item DRIFT "file:${TRUSTED_FILE}" "${state#mode:} — --apply keeps its ranges and puts that right" ;;
+        stale:*) item DRIFT "file:${TRUSTED_FILE}" "${state#stale:} — --apply writes the bundle's seed" ;;
+        foreign:*) item FAIL "file:${TRUSTED_FILE}" "${state#foreign:} — a file of that name RateGuru did not write is never taken over" ;;
+    esac
+
+    report_refresh
+}
+
+# report_refresh — what the refresh's last run found. Informative: the list
+# the file holds works whatever the last run could reach.
+report_refresh() {
+    local state checked error days installed
+    state="$(physical "${STATE_FILE}")"
+    checked="$(jq -r '.checked_at // empty | strings' "${state}" 2>/dev/null || true)"
+    error="$(jq -r '.last_error // empty | strings' "${state}" 2>/dev/null || true)"
+    if [[ -z "${checked}" ]]; then
+        installed="$(jq -r '.installed_at // empty | strings' "$(physical "${SETTINGS_FILE}")" 2>/dev/null || true)"
+        if [[ -z "${installed}" ]] || ! days="$(days_since "${installed}")"; then
+            item WARN "refresh:last" "no refresh has run, and when it was installed is not known"
+        elif (( days > STALE_DAYS )); then
+            item WARN "refresh:last" "no refresh has run in the ${days} days since it was installed (${installed}) — the timer may not be running"
+        else
+            item PASS "refresh:last" "no refresh has run yet since it was installed (${installed}) — the timer's first run looks"
+        fi
+    elif [[ -n "${error}" ]]; then
+        item WARN "refresh:last" "${checked}: ${error}"
+    elif days="$(days_since "${checked}")" && (( days > STALE_DAYS )); then
+        item WARN "refresh:last" "${checked}: ${days} days without a refresh — the timer may not be running"
+    else
+        item PASS "refresh:last" "${checked}: the list was current"
+    fi
+}
+
+summary() {
+    printf 'SUMMARY  pass=%d fail=%d drift=%d warn=%d\n' "${COUNT_PASS}" "${COUNT_FAIL}" "${COUNT_DRIFT}" "${COUNT_WARN}"
+}
+
+run_check() {
+    require_root
+    require_tools
+    load_config
+    render_all
+    printf 'install-trusted-proxies --check (read-only)\n'
+    report
+    summary
+    (( COUNT_FAIL == 0 ))
+}
+
+run_verify() {
+    require_root
+    require_tools
+    load_config
+    render_all
+    printf 'install-trusted-proxies --verify (read-only)\n'
+    report
+    summary
+    (( COUNT_FAIL + COUNT_DRIFT == 0 ))
+}
+
+# --- Apply, with its rollback ------------------------------------------------------
+
+BACKUP=""
+INSTALLED=()
+TIMER_WAS_ENABLED=false
+TIMER_WAS_ACTIVE=false
+TRUSTED_CHANGED=false
+# The file was already this bundle's, but Nginx never took it: a run stopped
+# between writing it and its reload.
+TRUSTED_PENDING=false
+NGINX_RELOADED=false
+
+# install_file CANDIDATE LOGICAL MODE — atomically, owner and mode first; the
+# file it replaces is kept for the rollback.
+install_file() {
+    local candidate="$1" logical="$2" mode="$3" path tmp
+    path="$(physical "${logical}")"
+    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")"
+
+    if [[ -e "${path}" ]]; then
+        mkdir -p "${BACKUP}$(dirname "${logical}")"
+        cp -p "${path}" "${BACKUP}${logical}"
+    fi
+    INSTALLED+=("${logical}")
+
+    tmp="${path}.rateguru-tmp.$$"
+    cp "${candidate}" "${tmp}"
+    chown "${FILE_OWNER}:${FILE_GROUP}" "${tmp}"
+    chmod "0${mode}" "${tmp}"
+    mv -f "${tmp}" "${path}"
+}
+
+# rollback — every file this run replaced goes back to what it was, one it
+# added goes; Nginx is tested again on what is left, and reloaded only when it
+# had taken the list this run wrote.
+rollback() {
+    local logical path incomplete=false
+    trap - ERR
+    set +e
+    printf '[rollback] restoring what this run replaced\n' >&2
+    for logical in "${INSTALLED[@]}"; do
+        path="$(physical "${logical}")"
+        rm -f "${path}.rateguru-tmp.$$"
+        if [[ -e "${BACKUP}${logical}" ]]; then
+            cp -p "${BACKUP}${logical}" "${path}" || incomplete=true
+        else
+            rm -f "${path}" || incomplete=true
+        fi
+    done
+    # The timer as it was: stopped if this run started it, and disabled if this
+    # run enabled it — each on its own.
+    if [[ "${TIMER_WAS_ACTIVE}" != true ]] && "${SYSTEMCTL_BIN}" is-active --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        "${SYSTEMCTL_BIN}" stop "${TIMER_UNIT}" >/dev/null 2>&1 || incomplete=true
+    fi
+    if [[ "${TIMER_WAS_ENABLED}" != true ]] && "${SYSTEMCTL_BIN}" is-enabled --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        "${SYSTEMCTL_BIN}" disable "${TIMER_UNIT}" >/dev/null 2>&1 || incomplete=true
+    fi
+    "${SYSTEMCTL_BIN}" daemon-reload >/dev/null 2>&1 || incomplete=true
+    if [[ "${TRUSTED_CHANGED}" == true ]]; then
+        if ! "${NGINX_BIN}" -t >/dev/null 2>&1; then
+            incomplete=true
+        elif [[ "${NGINX_RELOADED}" == true ]]; then
+            "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1 || incomplete=true
+        fi
+    fi
+    if [[ "${incomplete}" == true ]]; then
+        printf 'ROLLBACK INCOMPLETE: a replaced file could not be restored, or Nginx refused what is left — check %s, %s and %s by hand; what this run replaced is kept in %s\n' \
+            "${TRUSTED_FILE}" "${REFRESHER}" "${TIMER_FILE}" "${BACKUP}" >&2
+        return 1
+    fi
+    rm -rf "${BACKUP}"
+}
+
+restored() {
+    if rollback; then
+        printf 'what it replaced was restored'
+    else
+        printf 'the rollback was INCOMPLETE (above)'
+    fi
+}
+
+on_apply_error() {
+    fail "--apply failed; $(restored)"
+}
+
+run_apply() {
+    local state units_changed=false
+    require_root
+    require_tools
+    load_config
+    render_all
+
+    # Nothing is written over or into what is not a file where one belongs.
+    COUNT_FAIL=0
+    report_destinations >"${WORK}/destinations"
+    (( COUNT_FAIL == 0 )) || { cat "${WORK}/destinations" >&2; fail "a destination is not what --apply may write (above). Nothing was changed"; }
+    COUNT_PASS=0 COUNT_FAIL=0 COUNT_DRIFT=0 COUNT_WARN=0
+
+    state="$(trusted_state)"
+    [[ "${state}" != foreign:* ]] \
+        || fail "${TRUSTED_FILE}: ${state#foreign:} — a file of that name RateGuru did not write is never taken over. Nothing was changed"
+
+    # Kept beside the state, not with the run's scratch: an incomplete
+    # rollback leaves it for a person to restore from.
+    install -d -m 0755 "$(physical "${STATE_DIR}")"
+    BACKUP="$(physical "${STATE_DIR}")/apply-backup-$(date -u '+%Y%m%dT%H%M%SZ')-$$"
+    install -d -m 0700 "${BACKUP}"
+    if "${SYSTEMCTL_BIN}" is-enabled --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        TIMER_WAS_ENABLED=true
+    fi
+    if "${SYSTEMCTL_BIN}" is-active --quiet "${TIMER_UNIT}" 2>/dev/null; then
+        TIMER_WAS_ACTIVE=true
+    fi
+    trap on_apply_error ERR
+
+    if [[ "$(file_state "${REFRESHER}" "${WORK}/refresher" 755)" != PASS ]]; then
+        action "installing the refresh ${REFRESHER}"
+        install_file "${WORK}/refresher" "${REFRESHER}" 755
+    fi
+    if [[ "$(file_state "${SETTINGS_FILE}" "${WORK}/settings" 644)" != PASS ]]; then
+        action "installing ${SETTINGS_FILE}: ${PROVIDER}, its header ${HEADER}"
+        install_file "${WORK}/settings" "${SETTINGS_FILE}" 644
+    fi
+
+    if [[ "${state}" == mode:* ]]; then
+        action "keeping the ranges of ${TRUSTED_FILE}, as ${FILE_OWNER}:${FILE_GROUP} 0644 (${state#mode:})"
+        cp "$(physical "${TRUSTED_FILE}")" "${WORK}/kept"
+        install_file "${WORK}/kept" "${TRUSTED_FILE}" 644
+    elif [[ "${state}" != ours ]]; then
+        action "writing ${TRUSTED_FILE} from the bundle's seed: ${PROVIDER}'s $(grep -c . <<<"${SEED}") ranges (${state#stale:})"
+        install_file "${WORK}/seed" "${TRUSTED_FILE}" 644
+        TRUSTED_CHANGED=true
+        "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1 \
+            || fail "nginx -t refuses ${TRUSTED_FILE}: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t") — $(restored)"
+    fi
+    if [[ "${TRUSTED_CHANGED}" != true ]] && ! trusted_taken; then
+        action "testing ${TRUSTED_FILE}, which Nginx has not taken as it stands"
+        TRUSTED_PENDING=true
+        "${NGINX_BIN}" -t >"${WORK}/nginx-t" 2>&1 \
+            || fail "nginx -t refuses ${TRUSTED_FILE}, which Nginx never took: $(grep -m 1 -i 'emerg\|error' "${WORK}/nginx-t" || head -n 1 "${WORK}/nginx-t") — $(restored)"
+    fi
+
+    if [[ "$(file_state "${SERVICE_FILE}" "${WORK}/service" 644)" != PASS ]]; then
+        install_file "${WORK}/service" "${SERVICE_FILE}" 644
+        units_changed=true
+    fi
+    if [[ "$(file_state "${TIMER_FILE}" "${WORK}/timer" 644)" != PASS ]]; then
+        install_file "${WORK}/timer" "${TIMER_FILE}" 644
+        units_changed=true
+    fi
+    if [[ "${units_changed}" == true ]]; then
+        action "installing ${SERVICE_FILE} and ${TIMER_FILE}"
+        "${SYSTEMCTL_BIN}" daemon-reload
+    fi
+    if ! timer_running; then
+        action "enabling and starting ${TIMER_UNIT}: the list is refreshed once a day"
+        "${SYSTEMCTL_BIN}" enable --now "${TIMER_UNIT}" >/dev/null
+    fi
+
+    if [[ "${TRUSTED_CHANGED}" == true || "${TRUSTED_PENDING}" == true ]] && nginx_active; then
+        action "reloading Nginx: every site reads the visitor's address from ${HEADER} for ${PROVIDER}'s addresses"
+        "${SYSTEMCTL_BIN}" reload nginx || fail "systemctl reload nginx failed — $(restored)"
+        NGINX_RELOADED=true
+    fi
+
+    trap - ERR
+    rm -rf "${BACKUP}"
+
+    # Nginx has taken the file, or reads it when it starts: the next refresh
+    # has no reload to make up for.
+    if [[ "${TRUSTED_CHANGED}" == true || "${TRUSTED_PENDING}" == true ]]; then
+        record_applied_sha "$(file_sha "$(physical "${TRUSTED_FILE}")")" \
+            || printf 'WARN: %s could not record that Nginx took the list; the next refresh reloads it once\n' "${STATE_FILE}" >&2
+    fi
+    COUNT_PASS=0 COUNT_FAIL=0 COUNT_DRIFT=0 COUNT_WARN=0
+    report
+    summary
+    (( COUNT_FAIL + COUNT_DRIFT == 0 )) || fail "the trusted proxies are not as rendered after --apply (above)"
+    action "apply complete — the visitor's address from ${HEADER} for ${PROVIDER}'s addresses, refreshed once a day"
+}
+
+# --- Entry point --------------------------------------------------------------------------
+
+installer_main() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --check|--apply|--verify)
+                [[ -z "${MODE}" ]] || { usage >&2; fail "mode given more than once"; }
+                MODE="${1#--}"
+                shift
+                ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                usage >&2
+                fail "unknown argument: $1"
+                ;;
+        esac
+    done
+
+    [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply or --verify is required"; }
+
+    case "${MODE}" in
+        check)  run_check ;;
+        apply)  run_apply ;;
+        verify) run_verify ;;
+    esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    installer_main "$@"
+fi

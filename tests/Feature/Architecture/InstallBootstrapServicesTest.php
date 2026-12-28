@@ -273,6 +273,9 @@ it('converges a clean PRE_DEPLOY host end to end: files, link, log directory, ch
             'nginx-brotli-installer --disable-unfit',
             'nginx-brotli-installer --verify',
             'nginx-brotli-installer --apply',
+            // The proxy's addresses: host-wide, once the sites have converged.
+            'trusted-proxies-installer --verify',
+            'trusted-proxies-installer --apply',
             'public-storage-installer --verify --target staging-main',
             'public-storage-installer --apply --target staging-main',
             'nightwatch-installer --verify-deployment-marker --target staging-main',
@@ -3579,4 +3582,61 @@ it('keeps the PostgreSQL cluster it configures at the major install-bootstrap-ru
     expect($services)->toContain('POSTGRESQL_CLUSTER_CONF="/etc/postgresql/'.$major[1].'/main/postgresql.conf"');
     expect($services)->toContain('DST_POSTGRESQL_CONF_D="/etc/postgresql/'.$major[1].'/main/conf.d"');
     expect($services)->toContain('/usr/lib/postgresql/'.$major[1].'/bin/postgres)"');
+});
+
+it('converges the proxy\'s addresses after the Nginx sites and brotli, reports them, and never in a target-scoped run', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('PASS     trusted-proxies:install-trusted-proxies — child verify passed (the proxy\'s addresses Nginx reads the visitor\'s address from, refreshed once a day)');
+
+        @unlink($scratch.'/toggles/trusted-proxies-installer-compliant');
+
+        [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);
+        expect($checkExit)->not->toBe(0)
+            ->and($checkOutput)->toContain('MISSING  trusted-proxies:install-trusted-proxies — child verify does not pass yet');
+
+        foreach (glob($scratch.'/log/*') ?: [] as $log) {
+            file_put_contents($log, '');
+        }
+
+        // One file for every site: a target-scoped run never asks it.
+        [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        expect($targetExit)->toBe(0, $targetOutput)
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('trusted-proxies-installer');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->toBe(0, $applyOutput);
+
+        // Its plan before the first change; its --apply once the sites have passed nginx -t, after brotli's.
+        $sites = strpos($applyOutput, 'Nginx sites already byte-identical');
+        expect(bsvcLog($scratch, 'children.log'))->toContain('trusted-proxies-installer --check')
+            ->toContain('trusted-proxies-installer --apply')
+            ->and($sites)->not->toBeFalse()
+            ->and(strpos($applyOutput, 'child:install-trusted-proxies --apply'))->toBeGreaterThan($sites)
+            ->and(strpos($applyOutput, 'child:install-trusted-proxies --apply'))->toBeGreaterThan(strrpos($applyOutput, 'child:install-nginx-brotli'));
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('stops before the first change when the proxy\'s addresses could never be installed', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        @unlink($scratch.'/toggles/trusted-proxies-installer-compliant');
+        touch($scratch.'/toggles/trusted-proxies-installer-check-fail');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->not->toBe(0)
+            ->and($applyOutput)->toContain('install-trusted-proxies --check refuses (run it for the reason) — nothing was changed')
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('-installer --apply');
+    } finally {
+        bsvcCleanup($scratch);
+    }
 });
