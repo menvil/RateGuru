@@ -9118,6 +9118,10 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
  */
 function pageWiderThanScreen(mixed $page): string
 {
+    // A page a form's redirect has just brought in is in the DOM before its stylesheets arrive, and a browser paints it
+    // only once they have: measured from then, as a visitor first sees it, not with half its styles.
+    waitForScript($page, "document.readyState === 'complete' && [...document.querySelectorAll('link[rel=\"stylesheet\"]')].every(link => link.sheet)", true, 10.0);
+
     $wider = (string) $page->script(<<<'JS'
         (() => {
             const screen = window.innerWidth;
