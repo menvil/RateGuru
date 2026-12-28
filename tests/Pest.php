@@ -9132,13 +9132,23 @@ function pageWiderThanScreen(mixed $page): string
                 past.push([Math.round(box.right), id ? `[data-testid=${id}]` : [element.tagName.toLowerCase(), ...classes].join('.')]);
             }
             past.sort((a, b) => b[0] - a[0]);
-            return `${page}px wide on a ${screen}px screen: ` + past.slice(0, 8).map(([right, name]) => `${name} to ${right}px`).join('; ');
+            const widest = [...document.querySelectorAll('body *')].reduce((best, element) => element.getBoundingClientRect().right > (best?.getBoundingClientRect().right ?? 0) ? element : best, null);
+            const style = (element) => {
+                const computed = getComputedStyle(element);
+                return `${element.tagName.toLowerCase()} width ${computed.width}, min-width ${computed.minWidth}, transform ${computed.transform}, animation ${computed.animationName}, display ${computed.display}, overflow-x ${computed.overflowX}`;
+            };
+            return `${page}px wide on a ${screen}px screen: ` + past.slice(0, 8).map(([right, name]) => `${name} to ${right}px`).join('; ')
+                + (widest ? `; widest is ${style(widest)}; its parent ${style(widest.parentElement)}` : '');
         })()
         JS);
 
     if ($wider === '') {
         return '';
     }
+
+    // Wider for a moment, while something moves in, or for good: measured again once that would be over.
+    usleep(1_500_000);
+    $wider .= '; 1.5 s later '.$page->script('document.documentElement.scrollWidth').'px';
 
     try {
         $name = 'wide-'.Str::slug(Str::limit((string) test()->name(), 80, '')).'-'.substr(md5((string) microtime(true)), 0, 6);
