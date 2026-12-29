@@ -91,9 +91,14 @@ The reviewed boundaries are:
   (…)`, by rows from the last step back to the second, by `RANGE` over the
   first second of a day for coming back, `LAG` for votes on several posts) —
   each step's a query of one `WITH`, read through `fromRaw`, as an older SQLite
-  can't parse six steps nested in one another —, each person's best attempt (`ROW_NUMBER()`), then the people of each step
-  (`SUM(CASE WHEN …)`) and the median seconds between two (`AVG` over the
-  middle ranks), a tie of a split settled by its values, the one without last.
+  can't parse six steps nested in one another —, each person's best attempt
+  (`ROW_NUMBER()`), then the people of each step (`SUM(CASE WHEN …)`) and the
+  median seconds between two (`AVG` over the middle ranks), a tie of a split
+  settled by its values, the one without last.
+- `FunnelPeopleQuery` for the people of a step in Analytics → Funnels: over
+  `FunnelQuery`'s one row a person, how many of each source, device, country
+  and landing page together got to every step and how many of them went no
+  further (`SUM(CASE WHEN …)`, grouped by the four), in one read.
 - `AnalyticsVisitsQuery` for Growth → Analytics, which counts people rather
   than visits: conditional `COUNT(DISTINCT CASE WHEN … THEN visitor_hash END)`
   and sums over a period's visits — in all, per dimension of the visit with
