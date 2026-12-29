@@ -1,3 +1,4 @@
+@use('App\Support\Locale\LocalNumber')
 <div data-testid="profile-page" class="mx-auto w-full max-w-4xl">
     @if ($structuredData !== null)
         @push('meta')
@@ -88,20 +89,20 @@
         {{-- Stats Row --}}
         <div data-testid="profile-stats" class="mt-6 flex flex-wrap gap-4">
             <div class="text-center">
-                <div class="text-lg font-bold text-rg-text">{{ $this->stats->publicPostsCount }}</div>
+                <div class="text-lg font-bold text-rg-text">{{ LocalNumber::format($this->stats->publicPostsCount) }}</div>
                 <div class="text-xs font-medium text-rg-muted">{{ __('profile.posts') }}</div>
             </div>
             <div class="text-center" data-testid="followers-count">
-                <div class="text-lg font-bold text-rg-text">{{ $this->stats->followersCount }}</div>
+                <div class="text-lg font-bold text-rg-text">{{ LocalNumber::format($this->stats->followersCount) }}</div>
                 <div class="text-xs font-medium text-rg-muted">{{ __('follows.followers') }}</div>
             </div>
             <div class="text-center" data-testid="following-count">
-                <div class="text-lg font-bold text-rg-text">{{ $this->stats->followingCount }}</div>
+                <div class="text-lg font-bold text-rg-text">{{ LocalNumber::format($this->stats->followingCount) }}</div>
                 <div class="text-xs font-medium text-rg-muted">{{ __('follows.following_count') }}</div>
             </div>
             @if($this->isOwner && $this->stats->savedPostsCount !== null)
                 <div class="text-center" data-testid="saved-count">
-                    <div class="text-lg font-bold text-rg-text">{{ $this->stats->savedPostsCount }}</div>
+                    <div class="text-lg font-bold text-rg-text">{{ LocalNumber::format($this->stats->savedPostsCount) }}</div>
                     <div class="text-xs font-medium text-rg-muted">{{ __('profile.saved') }}</div>
                 </div>
             @endif
@@ -236,7 +237,7 @@
                         <section aria-label="{{ $collection['name'] }}">
                             <div class="mb-3 flex items-baseline justify-between gap-3">
                                 <h2 class="text-base font-semibold text-rg-text">{{ $collection['name'] }}</h2>
-                                <p class="text-xs text-rg-muted">{{ __('engagement.medals.earned_of', ['earned' => $collection['earned'], 'total' => $collection['total']]) }}</p>
+                                <p class="text-xs text-rg-muted">{{ __('engagement.medals.earned_of', ['earned' => LocalNumber::format($collection['earned']), 'total' => LocalNumber::format($collection['total'])]) }}</p>
                             </div>
                             <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                                 @foreach($collection['medals'] as $medal)

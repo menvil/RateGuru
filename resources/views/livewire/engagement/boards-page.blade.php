@@ -2,6 +2,7 @@
     The leaderboards running now: each with its game, its period and how long
     it has left, how many play, and the viewer's own place.
 --}}
+@use('App\Support\Locale\LocalNumber')
 <div data-testid="boards-page" class="mx-auto w-full max-w-[820px] min-w-0 px-4 py-6 sm:px-6">
     <h1 class="text-xl font-bold text-rg-text">{{ __('engagement.boards.title') }}</h1>
     <p class="mt-1 text-sm text-rg-text2">{{ __('engagement.boards.description') }}</p>
@@ -24,10 +25,10 @@
                                 </p>
                             </div>
                             @if ($board['mine'] !== null)
-                                <span class="shrink-0 rounded-full border border-rg-accentBorder bg-rg-accentSoft px-2 py-0.5 text-xs font-semibold text-rg-accent">{{ __('engagement.boards.your_place', ['place' => number_format($board['mine'])]) }}</span>
+                                <span class="shrink-0 rounded-full border border-rg-accentBorder bg-rg-accentSoft px-2 py-0.5 text-xs font-semibold text-rg-accent">{{ __('engagement.boards.your_place', ['place' => LocalNumber::format($board['mine'])]) }}</span>
                             @endif
                         </div>
-                        <p class="mt-2 text-xs text-rg-muted">{{ __('engagement.boards.players', ['count' => number_format($board['players'])]) }}</p>
+                        <p class="mt-2 text-xs text-rg-muted">{{ __('engagement.boards.players', ['count' => LocalNumber::format($board['players'])]) }}</p>
                     </a>
                 </li>
             @endforeach

@@ -167,9 +167,9 @@
                     icon="comment"
                     wire:click="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }}, focus: 'comments' })"
                 >
-                    <span data-comments-count>{{ $post->comments_count ?? 0 }}</span>
+                    <span data-comments-count>{{ \App\Support\Locale\LocalNumber::format((int) ($post->comments_count ?? 0)) }}</span>
                 </x-ui.action-button>
-                <span class="sr-only" data-comments-label>{{ trans_choice('ui.comments.count', $post->comments_count ?? 0, ['count' => $post->comments_count ?? 0]) }}</span>
+                <span class="sr-only" data-comments-label>{{ trans_choice('ui.comments.count', $post->comments_count ?? 0, ['count' => \App\Support\Locale\LocalNumber::format((int) ($post->comments_count ?? 0))]) }}</span>
                 @endif
                 @if($postCardSettings->featureEnabled('show_share_buttons'))
                 @if($post->exists)
@@ -244,7 +244,7 @@
 
                 <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" :title-key="$post->id" state="deleteOpen" size="sm" close-on-escape>
                     <div class="space-y-4">
-                        <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
+                        <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Locale\LocalNumber::format(\App\Support\Posts\PostRetention::days())]) }}</p>
 
                         <div class="flex justify-end gap-2">
                             <x-ui.button type="button" variant="ghost" x-on:click="deleteOpen = false">{{ __('ui.actions.cancel') }}</x-ui.button>

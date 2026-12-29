@@ -6,6 +6,7 @@ use App\Notifications\StreakAtRiskNotification;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Locale\IsolatedTranslation;
 use App\Support\Locale\LanguageRules;
+use App\Support\Locale\LocalNumber;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\HtmlString;
 
@@ -50,7 +51,7 @@ final class NotificationMessage
         if (is_string($key) && $key !== '') {
             $count = self::count($data);
 
-            return $count === null ? __($key, self::params($data)) : trans_choice($key, $count, self::params($data));
+            return $count === null ? __($key, self::params($data)) : trans_choice($key, $count, self::params($data, $count));
         }
 
         $legacy = $data['message'] ?? null;
@@ -78,12 +79,12 @@ final class NotificationMessage
             return new HtmlString(e(self::for($notification)));
         }
 
-        $params = self::params($data);
+        $count = self::count($data);
+        $params = self::params($data, $count);
         $written = array_intersect_key($params, array_flip(self::WRITTEN_PARAMETERS));
 
         $written = array_map(strval(...), $written);
         $others = array_diff_key($params, $written);
-        $count = self::count($data);
 
         return $count === null
             ? IsolatedTranslation::line($key, $written, $others)
@@ -106,14 +107,19 @@ final class NotificationMessage
      * name beside it in the row is the account's own, which a member may never
      * have shown on the site. A streak's reminder names what keeps the streak,
      * by the acts the row has — by the rules of now where it was written before
-     * reminders named them.
+     * reminders named them. A number — the one the plural form follows too — is
+     * written as the reader's language writes it (number()).
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private static function params(array $data): array
+    private static function params(array $data, ?int $count = null): array
     {
         $params = is_array($data['message_params'] ?? null) ? $data['message_params'] : [];
+
+        if ($count !== null) {
+            $params['count'] ??= $count;
+        }
 
         if (array_key_exists('username', $params)) {
             $params['name'] ??= (string) $params['username'];
@@ -124,7 +130,7 @@ final class NotificationMessage
             $params['acts'] = LanguageRules::listed(array_map(fn (string $act): string => __('engagement.journey.streak_do.'.$act), $acts));
         }
 
-        return array_map(self::piece(...), $params);
+        return array_map(self::piece(...), self::numbers($params));
     }
 
     /**
@@ -137,8 +143,28 @@ final class NotificationMessage
             return $param;
         }
 
-        $params = array_map(self::piece(...), $param['params'] ?? []);
+        $params = array_map(self::piece(...), self::numbers($param['params'] ?? []));
 
-        return isset($param['count']) ? trans_choice($param['key'], (int) $param['count'], $params) : __($param['key'], $params);
+        return isset($param['count'])
+            ? trans_choice($param['key'], (int) $param['count'], $params + ['count' => LocalNumber::format((int) $param['count'])])
+            : __($param['key'], $params);
+    }
+
+    /**
+     * The numbers among a sentence's parameters as the reader's language writes them — "1.234 positive Stimmen" in
+     * German — the text people wrote left as it is, whatever it reads like.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private static function numbers(array $params): array
+    {
+        foreach ($params as $name => $param) {
+            if (is_int($param) && ! in_array($name, self::WRITTEN_PARAMETERS, true)) {
+                $params[$name] = LocalNumber::format($param);
+            }
+        }
+
+        return $params;
     }
 }

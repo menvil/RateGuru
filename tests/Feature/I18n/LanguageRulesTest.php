@@ -34,8 +34,23 @@ it('writes a count as the reader\'s language does, in the digits of the rest of 
 
     expect(LocalNumber::format(1234))->toBe($written);
 })->with([
-    ['en', '1,234'], ['de', '1.234'], ['cnr', '1.234'], ['ru', "1\u{a0}234"], ['bn', '1,234'], ['ar', '1,234'],
+    ['en', '1,234'], ['hi', '1,234'], ['de', '1.234'], ['tr', '1.234'], ['es', '1.234'], ['it', '1.234'], ['cnr', '1.234'],
+    ['ru', "1\u{a0}234"], ['uk', "1\u{a0}234"], ['fr', "1\u{202f}234"], ['bn', '1,234'], ['ar', '1,234'],
 ]);
+
+it('groups a large count by the reader\'s language too: Hindi in lakhs', function (string $locale, string $written) {
+    app()->setLocale($locale);
+
+    expect(LocalNumber::format(1234567))->toBe($written);
+})->with([['en', '1,234,567'], ['hi', '12,34,567'], ['de', '1.234.567']]);
+
+it('writes a count in the language named, for a text that goes to someone else', function () {
+    app()->setLocale('en');
+
+    expect(LocalNumber::format(1234, 'de'))->toBe('1.234')
+        ->and(LocalNumber::format(1234, 'ru'))->toBe("1\u{a0}234")
+        ->and(LocalNumber::format(1234))->toBe('1,234');
+});
 
 it('puts between the things of a list what the reader\'s language does', function (string $locale, string $listed) {
     app()->setLocale($locale);

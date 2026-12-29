@@ -2,6 +2,8 @@
 
 namespace App\Support\Media;
 
+use App\Support\Locale\LocalNumber;
+
 /**
  * What a person is told when the picture or video they chose is refused by
  * its field's rules, said by what they can do about it — which files the site
@@ -40,8 +42,8 @@ final class UploadRefusals
             "{$field}.mimes" => $type,
             "{$field}.max" => __('ui.upload.error_image_too_large', ['megabytes' => $megabytes]),
             "{$field}.dimensions" => __('ui.upload.error_image_dimensions', [
-                'width' => (int) config('uploads.images.max_width', 6000),
-                'height' => (int) config('uploads.images.max_height', 6000),
+                'width' => LocalNumber::format((int) config('uploads.images.max_width', 6000)),
+                'height' => LocalNumber::format((int) config('uploads.images.max_height', 6000)),
             ]),
         ];
     }

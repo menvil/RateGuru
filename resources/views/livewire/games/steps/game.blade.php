@@ -24,7 +24,7 @@
     data-round="{{ $round['index'] }}"
 >
     <div class="rg-game__progress">
-        <span class="rg-game__eyebrow">{{ __('games.play.pair_of', ['current' => $round['index'] + 1, 'total' => $round['total']]) }}</span>
+        <span class="rg-game__eyebrow">{{ __('games.play.pair_of', ['current' => \App\Support\Locale\LocalNumber::format($round['index'] + 1), 'total' => \App\Support\Locale\LocalNumber::format($round['total'])]) }}</span>
         {{-- The picks so far in colour, for the eye: the eyebrow says where the player is in words. --}}
         <ol class="rg-game__dots" aria-hidden="true">
             @foreach ($round['progress'] as $state)

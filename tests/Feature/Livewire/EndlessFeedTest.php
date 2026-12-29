@@ -297,10 +297,11 @@ it('brings a hidden post put back with its next posts', function () {
 it('tells the page a post\'s count of comments, for its card alone', function () {
     $posts = feedOf(5);
     $feed = Livewire::test(PostFeed::class);
-    Post::query()->whereKey($posts[1])->update(['comments_count' => 4]);
+    Post::query()->whereKey($posts[1])->update(['comments_count' => 1234]);
 
+    // The number, and as the card writes it in the reader's language.
     $feed->dispatch('comment-created', postId: $posts[1])
-        ->assertDispatched('post-comments-counted', postId: $posts[1], count: 4, label: trans_choice('ui.comments.count', 4, ['count' => 4]));
+        ->assertDispatched('post-comments-counted', postId: $posts[1], count: 1234, shown: '1,234', label: '1,234 comments');
 
     expect($feed->effects)->not->toHaveKey('html');
 

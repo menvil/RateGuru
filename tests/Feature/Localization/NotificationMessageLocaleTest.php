@@ -83,6 +83,31 @@ it('says how many others in the form the number takes in the reader\'s language'
     ['pl', 5, 'Nowe komentarze pod Twoim postem: Kate Moss i 5 innych osób'],
 ]);
 
+it('writes the numbers as the reader\'s language does, each piece\'s and a parameter\'s too', function (string $locale, string $others, string $summary, string $medals) {
+    app()->setLocale($locale);
+
+    $byMany = notificationWith([
+        'message_key' => 'ui.notifications.messages.post_commented_by_many',
+        'message_count' => 1234,
+        'message_params' => ['name' => 'Kate Moss'],
+    ]);
+
+    expect(NotificationMessage::for($byMany))->toBe($others)
+        ->and((string) NotificationMessage::html($byMany))->toBe(str_replace('Kate Moss', '<bdi>Kate Moss</bdi>', $others))
+        ->and(NotificationMessage::for(notificationWith([
+            'message_key' => 'ui.notifications.messages.summary_both',
+            'message_params' => [
+                'votes' => ['key' => 'ui.notifications.messages.summary_votes', 'count' => 1234],
+                'followers' => ['key' => 'ui.notifications.messages.summary_followers', 'count' => 5678],
+            ],
+        ])))->toBe($summary)
+        ->and(NotificationMessage::for(notificationWith(['message_key' => 'engagement.medals_earned', 'message_params' => ['count' => 1234]])))->toBe($medals);
+})->with([
+    ['en', 'Kate Moss and 1,234 others commented on your post', '1,234 upvotes and 5,678 new followers', 'New medals: 1,234'],
+    ['de', 'Kate Moss und 1.234 weitere Personen haben Ihren Beitrag kommentiert', '1.234 positive Stimmen und 5.678 neue Follower', 'Neue Medaillen: 1.234'],
+    ['ru', "Kate Moss и ещё 1\u{a0}234 человека прокомментировали ваш пост", "1\u{a0}234 голоса «за» и 5\u{a0}678 новых подписчиков", "Новые медали: 1\u{a0}234"],
+]);
+
 it('substitutes every parameter a message declares', function () {
     app()->setLocale('ru');
 
