@@ -7,6 +7,7 @@ use App\Models\GameFlowStep;
 use App\Models\GameVersion;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
+use App\Support\Games\Duel\DuelDefaultTexts;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -32,15 +33,19 @@ function duelStepHolding(array $texts, array $translations): GameFlowStep
     ]);
 }
 
-/** A published version whose flow ends in a Duel step frozen with these texts, by key, each by language. */
-function versionWithDuelTexts(array $texts): GameVersion
+/** A version of a draft whose flow ends in a Duel step with these texts, frozen as Publish freezes it. */
+function versionFrozenWithDuelTexts(array $texts, array $translations): GameVersion
 {
-    $version = GameVersion::factory()->create();
-    $snapshot = $version->snapshot;
-    $snapshot['flow']['steps'][] = ['key' => 's4', 'type' => 'duel', 'audience' => 'all', 'settings' => GameFlowStepType::Duel->defaultSettings(), 'texts' => $texts];
-    GameVersion::query()->whereKey($version->id)->toBase()->update(['snapshot' => json_encode($snapshot)]);
+    $draft = publishableGameDraft(2);
+    addDuelStep($draft, '')->forceFill(['texts' => $texts, 'texts_translations' => $translations])->save();
 
-    return $version->fresh();
+    return frozenDuelVersion($draft);
+}
+
+/** The texts of the Duel step a version froze, by key, each by language. */
+function frozenDuelTexts(GameVersion $version): array
+{
+    return collect($version->fresh()->snapshot['flow']['steps'])->firstWhere('type', GameFlowStepType::Duel->value)['texts'];
 }
 
 /** Every row the migration may write, as stored. */
@@ -50,6 +55,32 @@ function rowsTheRewordingReads(): array
         ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()])
         ->all();
 }
+
+it('brings each push text to the one config/push_messages.php ships', function () {
+    $push = (new ReflectionClass(rewordedTextsMigration()))->getConstant('PUSH');
+
+    foreach ($push as $kind => $fields) {
+        foreach ($fields as $field => $byLocale) {
+            foreach ($byLocale as $locale => $pairs) {
+                foreach ($pairs as $now) {
+                    expect($now)->toBe(config("push_messages.{$kind}.{$field}.{$locale}"), "{$kind}.{$field} in {$locale}");
+                }
+            }
+        }
+    }
+});
+
+it('brings each Duel text to the site\'s own words now', function () {
+    $duel = (new ReflectionClass(rewordedTextsMigration()))->getConstant('DUEL');
+
+    foreach ($duel as $key => $byLocale) {
+        foreach ($byLocale as $locale => $pairs) {
+            foreach ($pairs as $now) {
+                expect($now)->toBe(DuelDefaultTexts::in($locale)[$key] ?? null, "games.duel.{$key} in {$locale}");
+            }
+        }
+    }
+});
 
 it('brings the reworded texts to a push still as shipped, in English and in each language', function () {
     $message = pushMessage(PushKind::Overtaken);
@@ -173,8 +204,10 @@ it('brings a Duel text reworded twice to its last words, from the first and from
 
     rewordedTextsMigration()->up();
 
-    expect($first->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => 'नई तस्वीरों के साथ रीमैच खेलें', 'ar' => 'إعادة النزال بمواجهات جديدة']])
-        ->and($between->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => 'नई तस्वीरों के साथ रीमैच खेलें']]);
+    $hindi = DuelDefaultTexts::in('hi')['rematch_button'];
+
+    expect($first->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => $hindi, 'ar' => DuelDefaultTexts::in('ar')['rematch_button']]])
+        ->and($between->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => $hindi]]);
 });
 
 it('calls no translation of a Duel text out of date for its reworded English', function () {
@@ -210,27 +243,32 @@ it('leaves a Duel step\'s texts the administrator wrote, in English and in each 
 });
 
 it('brings the new words to the Duel step a version froze in the old ones, and leaves the rest of the version as published', function () {
-    $version = versionWithDuelTexts([
-        'gate_title' => ['en' => 'Save your run before {rival}', 'fr' => 'Sauvegardez votre parcours avant d’affronter {rival}', 'ru' => 'Сохраните прогресс перед боем с {rival}'],
-        'rematch_button' => ['en' => 'Our own rematch', 'it' => 'Rivincita su una nuova serie'],
-        'next_button' => ['en' => 'Next: {rival}', 'it' => 'La nostra sfida con {rival}'],
-    ]);
-    $before = $version->snapshot;
+    $version = versionFrozenWithDuelTexts(
+        ['gate_title' => 'Save your run before {rival}', 'rematch_button' => 'Our own rematch', 'next_button' => 'Next: {rival}'],
+        [
+            'gate_title' => ['fr' => 'Sauvegardez votre parcours avant d’affronter {rival}', 'ru' => 'Сохраните прогресс перед боем с {rival}'],
+            'rematch_button' => ['it' => 'Rivincita su una nuova serie'],
+            'next_button' => ['it' => 'La nostra sfida con {rival}'],
+        ],
+    );
+    $before = $version->fresh()->snapshot;
     $untouched = GameVersion::factory()->create();
     $untouchedSnapshot = DB::table('game_versions')->where('id', $untouched->id)->value('snapshot');
 
     rewordedTextsMigration()->up();
-    $after = $version->fresh()->snapshot;
+    $texts = frozenDuelTexts($version);
 
-    expect($after['flow']['steps'][3]['texts'])->toBe([
-        'gate_title' => ['en' => 'Save your progress before you face {rival}', 'fr' => 'Sauvegardez votre progression avant d’affronter {rival}', 'ru' => 'Сохраните прогресс перед боем с {rival}'],
-        'rematch_button' => ['en' => 'Our own rematch', 'it' => 'Rivincita con nuovi confronti'],
-        'next_button' => ['en' => 'Next: {rival}', 'it' => 'La nostra sfida con {rival}'],
-    ]);
+    expect($texts['gate_title'])->toBe(['en' => 'Save your progress before you face {rival}', 'fr' => 'Sauvegardez votre progression avant d’affronter {rival}', 'ru' => 'Сохраните прогресс перед боем с {rival}'])
+        ->and($texts['rematch_button'])->toBe(['en' => 'Our own rematch', 'it' => 'Rivincita con nuovi confronti'])
+        ->and($texts['next_button'])->toBe(['en' => 'Next: {rival}', 'it' => 'La nostra sfida con {rival}']);
 
-    $before['flow']['steps'][3]['texts'] = $after['flow']['steps'][3]['texts'];
+    foreach ($before['flow']['steps'] as $index => $step) {
+        if ($step['type'] === GameFlowStepType::Duel->value) {
+            $before['flow']['steps'][$index]['texts'] = $texts;
+        }
+    }
 
-    expect($after)->toBe($before)
+    expect($version->fresh()->snapshot)->toBe($before)
         ->and(DB::table('game_versions')->where('id', $untouched->id)->value('snapshot'))->toBe($untouchedSnapshot);
 });
 
@@ -242,7 +280,7 @@ it('finds nothing more to do when it runs again', function () {
     $step = duelStepHolding(['gate_title' => 'Save your run before {rival}'], ['gate_title' => ['fr' => 'Sauvegardez votre parcours avant d’affronter {rival}']]);
     recordTranslationMadeFrom("game_flow_steps:{$step->id}:gate_title", 'de', 'Before {rival}, save');
     duelStepHolding([], ['rematch_button' => ['hi' => 'नए सेट पर रीमैच']]);
-    versionWithDuelTexts(['gate_title' => ['en' => 'Save your run before {rival}'], 'rematch_button' => ['en' => 'Rematch with new pairs', 'hi' => 'नई तस्वीरों के साथ रीमैच']]);
+    versionFrozenWithDuelTexts(['gate_title' => 'Save your run before {rival}', 'rematch_button' => 'Rematch with new pairs'], ['rematch_button' => ['hi' => 'नई तस्वीरों के साथ रीमैच']]);
 
     rewordedTextsMigration()->up();
     $once = rowsTheRewordingReads();

@@ -15,7 +15,7 @@ function votesCountedPushTextsMigration(): object
 }
 
 it('no longer promises that logging in counts the votes, and leaves what the project wrote', function () {
-    $message = PushMessage::query()->where('kind', PushKind::VotesWaiting->value)->sole();
+    $message = pushMessage(PushKind::VotesWaiting);
     $message->forceFill([
         'title' => 'Your votes are still waiting',
         'title_translations' => ['ru' => 'Ваши голоса ещё ждут', 'de' => 'Unser eigener Titel'],
@@ -33,7 +33,7 @@ it('no longer promises that logging in counts the votes, and leaves what the pro
 });
 
 it('leaves out of date the translation a project wrote from the English that promised too much', function () {
-    $message = PushMessage::query()->where('kind', PushKind::VotesWaiting->value)->sole();
+    $message = pushMessage(PushKind::VotesWaiting);
     $old = 'Log in and they count right away.';
     $message->forceFill(['body' => $old, 'body_translations' => ['ru' => 'Войдите в аккаунт — и они сразу засчитаются.', 'pl' => 'Nasz własny tekst.']])->save();
 
