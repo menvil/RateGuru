@@ -12,6 +12,6 @@ return [
     'cannot_follow' => 'ამჟამად ავტორების გამოწერა არ შეგიძლიათ.',
     'feature_disabled' => 'გამოწერის ფუნქცია გამორთულია.',
     'notifications' => [
-        'followed_author_posted' => 'ავტორმა :author გამოაქვეყნა ახალი პოსტი: :title',
+        'followed_author_posted' => 'ახალი პოსტი „:title“ — ავტორი: :author',
     ],
 ];

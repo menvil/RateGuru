@@ -3,7 +3,7 @@
 return [
     'failed' => 'Email-i ose fjalëkalimi është i gabuar.',
     'password' => 'Fjalëkalimi është i gabuar.',
-    'throttle' => 'Shumë përpjekje. Provoni sërish pas :seconds sekondash.',
+    'throttle' => 'Shumë përpjekje. Provoni sërish pas :seconds sek.',
     'username_unavailable' => 'Nuk u krijua dot një emër përdoruesi unik. Provoni një emër tjetër.',
     'session_ended' => 'Sesioni juaj përfundoi sepse të dhënat e hyrjes së kësaj llogarie ndryshuan. Hyni sërish.',
 
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Ndrysho',
 
-        'signs_in_with' => 'Me këtë email hyhet përmes :provider.',
+        'signs_in_with' => 'Për këtë email, hyni me :provider.',
 
         'failed' => 'Nuk mundëm ta kontrollonim këtë email. Provoni sërish.',
 
@@ -56,7 +56,7 @@ return [
     ],
 
     'forgot_password' => [
-        'title' => 'Rivendos fjalëkalimin',
+        'title' => 'Rivendosja e fjalëkalimit',
         'intro' => 'Shkruani adresën tuaj të email-it dhe do t’ju dërgojmë një lidhje për të zgjedhur një fjalëkalim të ri.',
         'action' => 'Më dërgo një lidhje me email',
         'not_arrived' => 'Nëse email-i nuk mbërrin brenda pak minutash, kontrolloni dosjen e postës së padëshiruar.',
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Adresa juaj e email-it u konfirmua.',
         'link_expired' => 'Kjo lidhje konfirmimi ka skaduar. Kërkoni një të re më poshtë.',
         'throttled' => 'Mund të kërkoni një lidhje të re pas :minutes min.',
-        'notice_changed_address' => 'Konfirmoni adresën tuaj të re të email-it, :email, që të mund të postoni, komentoni, votoni dhe ndiqni të tjerët. Nëse nuk keni lidhje, kërkoni një të re.',
+        'notice_changed_address' => 'Konfirmoni adresën tuaj të re të email-it, :email, që të mund të postoni, komentoni, votoni dhe ndiqni të tjerët. Nëse email-i nuk ka ardhur, kërkoni një lidhje të re.',
     ],
 
     'social' => [
