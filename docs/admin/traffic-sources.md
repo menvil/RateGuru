@@ -61,6 +61,14 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    link here. On a game's Value tab, picking that source shows its steps at
    its own price; All sources mixes the sources' own prices in as their
    accounts came, and says so.
+   With the Funnels tab on, any goal can have a price too: Value → **Other
+   goals with a price** → **+ Goal**, type it and **Save prices**. For now
+   those count only in **Worth by goals, beside today's** under it: each step
+   with the chance of every goal with a price, what that is worth, both worths
+   and the difference, for the game, source, device and countries you pick.
+   Postbacks and reports go on counting by today's worth. A new goal is counted
+   within a few minutes, from visits at least two weeks old; "Why the two
+   differ" under the table says what each way counts.
 8. On each game's Value tab, set the other steps by hand while the data is
    thin; then add a postback rule, **Send test**, and switch on **Send
    postbacks**. Send test calls the address with a made-up click ID and says

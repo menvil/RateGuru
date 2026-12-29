@@ -141,6 +141,23 @@ it('renders post stats area', function () {
         ->toContain('5 comments');
 });
 
+it('writes the post\'s counts as the reader\'s language does', function () {
+    app()->setLocale('de');
+    $post = Post::factory()->published()->make([
+        'upvotes_count' => 5700,
+        'downvotes_count' => 22,
+        'comments_count' => 1234,
+    ]);
+
+    $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
+
+    // Its score, its comments, and the comments as read out.
+    expect($html)
+        ->toContain('5.678')
+        ->toContain('<span data-comments-count>1.234</span>')
+        ->toContain('1.234 Kommentare');
+});
+
 it('renders post author area', function () {
     $user = User::factory()->make([
         'name' => 'Demo Chef',

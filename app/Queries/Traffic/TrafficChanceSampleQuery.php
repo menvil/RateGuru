@@ -8,6 +8,7 @@ use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\ConfirmationCurve;
 use App\Support\Traffic\Worth\VisitValue;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * The visits the chances are worked out from, in one pass over the last 120
@@ -25,11 +26,12 @@ final class TrafficChanceSampleQuery implements RawSqlPersistenceBoundary
 {
     public const int DAYS = 120;
 
+    /** @var non-empty-list<string> what tells one cell of the sample from another */
+    public const array KEYS = ['game_id', 'source_id', 'channel', 'device', 'country', 'rounds_answered'];
+
     /** @return list<array<string, mixed>> */
     public function rows(CarbonImmutable $now): array
     {
-        $paidMatured = $now->subDays(VisitValue::PAID_CLOSES_AFTER_WINDOW_DAYS);
-        $unpaidMatured = $now->subDays(VisitValue::UNPAID_CLOSES_AFTER_DAYS);
         $selects = ['COUNT(*) AS visits', 'SUM(CASE WHEN account_at IS NOT NULL THEN 1 ELSE 0 END) AS accounts'];
         $bindings = [];
 
@@ -50,21 +52,10 @@ final class TrafficChanceSampleQuery implements RawSqlPersistenceBoundary
             $bindings[] = $seconds;
         }
 
-        $keys = ['game_id', 'source_id', 'channel', 'device', 'country', 'rounds_answered'];
-        $query = TrafficVisit::query()
-            ->tracked()
-            ->where('arrived_at', '>=', $now->subDays(self::DAYS))
-            ->whereNotNull('opened_at')
-            ->where('known', false)
-            ->where(fn ($matured) => $matured
-                ->where(fn ($paid) => $paid->whereNotNull('holds_until')->where('holds_until', '<=', $paidMatured))
-                ->orWhere(fn ($unpaid) => $unpaid->whereNull('holds_until')->where('arrived_at', '<=', $unpaidMatured)))
-            ->groupBy(...$keys)
-            ->select($keys)
-            ->selectRaw(implode(', ', $selects), $bindings);
+        $query = $this->matured($now)->groupBy(...self::KEYS)->select(self::KEYS)->selectRaw(implode(', ', $selects), $bindings);
 
         // In one order whatever plan the database picks: the same visits give the same cells.
-        foreach ($keys as $key) {
+        foreach (self::KEYS as $key) {
             $query->orderBy($key);
         }
 
@@ -73,5 +64,29 @@ final class TrafficChanceSampleQuery implements RawSqlPersistenceBoundary
             ->get()
             ->map(fn (object $row): array => (array) $row)
             ->all();
+    }
+
+    /**
+     * New visitors' visits the tracker counts whose page ran, of the last 120
+     * days: whatever a goal brings is one of these visits'
+     * (TrafficGoalSampleQuery).
+     *
+     * @return Builder<TrafficVisit>
+     */
+    public function visits(CarbonImmutable $now): Builder
+    {
+        return TrafficVisit::query()->tracked()->where('arrived_at', '>=', $now->subDays(self::DAYS))->whereNotNull('opened_at')->where('known', false);
+    }
+
+    /**
+     * Those of them that have matured.
+     *
+     * @return Builder<TrafficVisit>
+     */
+    public function matured(CarbonImmutable $now): Builder
+    {
+        return $this->visits($now)->where(fn (Builder $matured): Builder => $matured
+            ->where(fn (Builder $paid): Builder => $paid->whereNotNull('holds_until')->where('holds_until', '<=', $now->subDays(VisitValue::PAID_CLOSES_AFTER_WINDOW_DAYS)))
+            ->orWhere(fn (Builder $unpaid): Builder => $unpaid->whereNull('holds_until')->where('arrived_at', '<=', $now->subDays(VisitValue::UNPAID_CLOSES_AFTER_DAYS))));
     }
 }

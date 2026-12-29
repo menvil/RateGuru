@@ -2,6 +2,7 @@
 
 namespace App\Exceptions\Import;
 
+use App\Support\Locale\LocalNumber;
 use RuntimeException;
 
 /**
@@ -12,7 +13,7 @@ final class MediaLinkRefusedException extends RuntimeException
 {
     public static function tooLong(int $maxSeconds): self
     {
-        return new self(__('ui.upload.error_video_too_long', ['seconds' => $maxSeconds]));
+        return new self(__('ui.upload.error_video_too_long', ['seconds' => LocalNumber::format($maxSeconds)]));
     }
 
     /** yt-dlp could not answer — unavailable, too slow, cut short: to be tried again later. */

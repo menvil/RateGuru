@@ -9,6 +9,7 @@ use App\Models\EngagementMedalAward;
 use App\Models\User;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
+use App\Support\Locale\LocalNumber;
 use App\Support\Locale\PluralSelector;
 use App\Support\Media\MedalArtPresenter;
 use App\Support\Translations\TranslatableField;
@@ -77,7 +78,7 @@ final class SiteMedals
     /**
      * A tier's description with its threshold: the form for the number where the text gives several, separated by |
      * as Laravel's own plural lines are — "Cast {count} vote|Cast {count} votes" — by the rules of the language the text
-     * is in, then `{count}` filled in.
+     * is in, then `{count}` filled in as that language writes it.
      */
     public static function counted(string $text, int $count, string $locale): string
     {
@@ -87,7 +88,7 @@ final class SiteMedals
             $text = trim((new PluralSelector)->choose($text, $count, $locale));
         }
 
-        return str_replace('{count}', number_format($count), $text);
+        return str_replace('{count}', LocalNumber::format($count, $locale), $text);
     }
 
     /** The share of members who have a medal, any tier of it, to one decimal. */

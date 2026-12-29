@@ -12,5 +12,5 @@
         x-init="setTimeout(() => $el.remove(), {{ $minutes * 60_000 }})"
         {{ $attributes->merge(['class' => 'text-sm text-rg-text2']) }}
         data-server-error
-    >{{ __('auth.verify_email.throttled', ['minutes' => $minutes]) }}</p>
+    >{{ __('auth.verify_email.throttled', ['minutes' => \App\Support\Locale\LocalNumber::format((int) $minutes)]) }}</p>
 @endif

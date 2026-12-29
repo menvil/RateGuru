@@ -27,6 +27,7 @@ use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Http\Middleware\CaptureTrafficArrival;
 use App\Livewire\Admin\CampaignGoals;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\TrafficApiConnection;
@@ -237,7 +238,7 @@ final class TrafficSourcesView
 
         return [...$data, ...match ($page->tab) {
             'campaigns' => $this->campaigns($page, $filter, $sources),
-            'value' => $this->value($filter, $sources),
+            'value' => [...$this->value($filter, $sources), 'goals' => config('analytics.funnels.enabled') ? $this->goalPrices($page) : null],
             'spend' => $this->spendTab($page, $filter, $sources),
             'sources' => $this->sourcesTab($sources),
             'logs' => $this->logsTab($page, $sources),
@@ -1706,6 +1707,33 @@ final class TrafficSourcesView
                 'ratio' => $paid->isZero() ? null : (float) (string) $value->dividedBy($paid, 4, RoundingMode::HalfUp),
             ];
         })->all();
+    }
+
+    /**
+     * The goals priced beside the three the prices name, as typed so far, and
+     * those that can be given one. One typed for a goal that is none any more
+     * is there to be taken off: no price is saved with it.
+     *
+     * @return array{set: int, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
+     */
+    private function goalPrices(TrafficSourcesPage $page): array
+    {
+        $typed = array_map(intval(...), array_values(array_filter(array_keys($page->goalPrices), is_numeric(...))));
+        $goals = $this->goals->several($typed);
+        $offered = $this->goals->offered();
+        $own = array_filter([...$offered['own'], ...$offered['builtIn']], fn (Funnel $goal): bool => $goal->built_in?->price() === null && ! array_key_exists($goal->id, $page->goalPrices));
+
+        return [
+            'set' => $page->pricesFrom,
+            'gone' => array_values(array_diff($typed, array_map(fn (Funnel $goal): int => $goal->id, $goals))),
+            'priced' => array_map(fn (Funnel $goal): array => [
+                'id' => $goal->id,
+                'name' => $goal->name,
+                'note' => ($goal->built_in === null ? 'Your goal' : 'Built-in: counts when '.$goal->built_in->reached()).($goal->isArchived() ? ' · archived' : ''),
+                'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $goal->id]),
+            ], $goals),
+            'offered' => array_values(array_map(fn (Funnel $goal): array => ['id' => $goal->id, 'name' => $goal->name], $own)),
+        ];
     }
 
     /**

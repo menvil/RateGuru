@@ -16,6 +16,7 @@ use App\Queries\Engagement\OvertakesQuery;
 use App\Queries\Push\DailyPushFactsQuery;
 use App\Queries\Push\DuelPushFactsQuery;
 use App\Support\Engagement\EngagementOnSite;
+use App\Support\Locale\LocalNumber;
 use App\Support\Push\DailyPushChooser;
 use App\Support\Push\DailySlot;
 use App\Support\Settings\ProjectSettingsManager;
@@ -388,7 +389,8 @@ final class PlanDailyPushesAction
 
     /**
      * What an overtaken push's placeholders say of a pass, in a device's language: the passer, the board's name as its
-     * page shows it there, and the member's place — at planning, and again as the push goes (SendQueuedPushesAction).
+     * page shows it there, and the member's place as that language writes a number — at planning, and again as the push
+     * goes (SendQueuedPushesAction).
      *
      * @param  array<string, mixed>  $pass
      * @return array{'{rival}': string, '{board}': string, '{place}': string}
@@ -400,7 +402,7 @@ final class PlanDailyPushesAction
         return [
             '{rival}' => (string) ($pass['by_name'] ?? '') !== '' ? (string) $pass['by_name'] : '@'.$pass['by_username'],
             '{board}' => TranslatableField::resolve($translations, (string) $pass['name'], $locale),
-            '{place}' => (string) $pass['place'],
+            '{place}' => LocalNumber::format((int) $pass['place'], $locale),
         ];
     }
 

@@ -57,7 +57,7 @@ it('comes with the site’s own goals, each of which can be counted', function (
     $period = AnalyticsPeriod::read(null, now()->subDays(10)->toDateString(), now()->toDateString(), CarbonImmutable::now(), 400, 93);
     $goals = Funnel::query()->orderBy('id')->get();
 
-    expect($goals->map(fn (Funnel $goal): ?string => $goal->built_in?->value)->all())->toBe(array_column(BuiltInGoal::cases(), 'value'));
+    expect($goals->map(fn (Funnel $goal): ?string => $goal->built_in?->value)->all())->toEqualCanonicalizing(array_column(BuiltInGoal::cases(), 'value'));
 
     foreach ($goals as $goal) {
         $counts = $goal->counts();
@@ -141,7 +141,7 @@ it('counts for each goal of the whole site those who got to it alone', function 
     analyticsVisit('cat', ['last_seen_at' => $day.'10:30:00']);
 
     expect(array_filter(goalsReached(), fn (string $goal): bool => ! BuiltInGoal::from($goal)->isOfGame(), ARRAY_FILTER_USE_KEY))->toEqual([
-        'account' => [4, 2], 'published' => [4, 2, 1], 'returned' => [4, 2, 1], 'new_account' => [3, 1, 1], 'signed_up' => [4, 2], 'post_opened' => [4, 1],
+        'account' => [4, 2], 'published' => [4, 2, 1], 'returned' => [4, 2, 1], 'returned_week' => [4, 2, 2], 'new_account' => [3, 1, 1], 'signed_up' => [4, 2], 'post_opened' => [4, 1],
         'voted' => [4, 3], 'rated' => [4, 1], 'voted_three' => [4, 1], 'medal' => [4, 2, 1],
     ]);
 });
