@@ -1,0 +1,82 @@
+infrastructure/runbooks/host-nginx.md
+  s_b888557d4d545d::t_c46a3b37e12e6b 181-185
+  s_b888557d4d545d::t_c848d8c5deb4b5 176-180,188-191,193,197-199,204-212,216-220,225-228
+  s_b888557d4d545d::t_3dc8f1869b6c54 260-264
+  s_b888557d4d545d::t_fbb73aa04b4551 194-196
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_b888557d4d545d::t_ec06ccdefcd6ff 3673-3686,3691-3698
+  s_b888557d4d545d::t_5b3153770d2834 3649
+infrastructure/runbooks/file-hosts.md
+  s_b888557d4d545d::t_ca55acee37e809 68-71
+tests/Feature/Architecture/PublicHttpsTest.php
+  s_b888557d4d545d::t_64240588825f50 1160,1164,1166-1175
+infrastructure/runbooks/public-site.md
+  s_b888557d4d545d::t_c7ec4e6760d61d 648-652
+tests/Feature/Architecture/InstallFileHostTest.php
+  s_b888557d4d545d::t_aeed3e5c0a3f80 151
+  s_b888557d4d545d::t_81d930112b7d1f 301-302
+  s_b888557d4d545d::t_efb4d3de8a8ba8 93-98
+  s_b888557d4d545d::t_e8fe970289707b 316
+  s_b888557d4d545d::t_10e972bd1eb302 291-300,303-315,317-322
+infrastructure/scripts/prepare-public-https
+  s_b888557d4d545d::t_6a01a4d365ed6e 1054,1059,1061-1063,1066-1067,1069
+infrastructure/scripts/prepare-public-http
+  s_b888557d4d545d::t_3e0c0c2fc9e8ce 800-805,808,812,818-819
+infrastructure/runbooks/bootstrap-services.md
+  s_b888557d4d545d::t_ec43894b2a888b 48
+  s_b888557d4d545d::t_cbd02abd530310 437-445
+infrastructure/scripts/install-quic-listener
+  s_b888557d4d545d::t_62455146d1f971 80,93-99
+  s_b888557d4d545d::t_e418790df8158b 236,238-239
+  s_b888557d4d545d::t_51529e2c6f53cc 32-37,41-43,45-47,55-56
+  s_b888557d4d545d::t_92ec9e3b1d6fac 262-264
+  s_b888557d4d545d::t_fb0b28f69e8665 432-438
+  s_b888557d4d545d::t_647231b3aafeb0 261,266-267,273-277,279-280,288
+  s_b888557d4d545d::t_f328430350ff66 470
+  s_b888557d4d545d::t_780269fd24eabd 373-375,382,385-386
+  s_b888557d4d545d::t_5671291981810d 228-230
+  s_b888557d4d545d::t_bcd183c29b4502 290
+  s_b888557d4d545d::t_562af71c01a305 318
+  s_b888557d4d545d::t_8d04c5e2af5bd8 218-223,240-246,248,254-260,265,268-272,281-286,289,291-292,294
+  s_b888557d4d545d::t_c8606db91b3b0a 337,339
+  s_b888557d4d545d::t_8af1abc2f9834c 147
+infrastructure/scripts/install-bootstrap-services
+  s_b888557d4d545d::t_81effd64b4efcd 4053-4059,4061-4068,4070,4073-4076,4078-4083,4086-4087
+  s_b888557d4d545d::t_a66cf75601126a 82-84
+  s_b888557d4d545d::t_03c158cb4e0bf9 4071-4072,4085
+infrastructure/scripts/install-file-host
+  s_b888557d4d545d::t_3740ca216e2b8f 88-90
+  s_b888557d4d545d::t_57803d569db189 40-42
+  s_b888557d4d545d::t_f3ff67b24ba0cd 552-559
+tests/Feature/Architecture/QuicListenerTest.php
+  s_b888557d4d545d::t_dfe604f28d5088 183-188,192-210
+  s_b888557d4d545d::t_991aec5566be3b 354
+  s_b888557d4d545d::t_86ccfc6b1101a5 38
+  s_b888557d4d545d::t_3d7dd36f952f2d 233
+  s_b888557d4d545d::t_b21bf686232213 245-249,252-254
+  s_b888557d4d545d::t_b1e5398d1652b8 370-395
+  s_b888557d4d545d::t_2ef6aa9b8da6e9 153-154
+  s_b888557d4d545d::t_2b74a64cdaa2ff 308-311
+  s_b888557d4d545d::t_6b7742d3145cfe 47,55,60-67,70-81
+  s_b888557d4d545d::t_9b99bc0cfdd800 284,288-296
+  s_b888557d4d545d::t_329988b0477957 101
+  s_b888557d4d545d::t_b753fbcc8dbfe5 189
+  s_b888557d4d545d::t_aa573c1e3acad7 228-229,236-241,243-244,250-251,255-256
+  s_b888557d4d545d::t_c1a7d8bff4069b 242
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9655da0f4919a40cf50b5bcb6dab41c039265772",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
