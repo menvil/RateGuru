@@ -642,8 +642,8 @@ brought reached a goal, the share they are, and what one of them cost.
 - People are counted here, each once, by the click they came by when they
   started; the other tables count visits, so the two differ a little.
 - Goals are counted over 93 days at most. Counting takes a few seconds on a busy
-  month, and the figures are then kept for 10 minutes; **Refresh** counts them
-  now.
+  month, and what was counted is then kept for 10 minutes; **Refresh** counts it
+  now. Visits and Spend are always those of this moment.
 
 A goal's name opens it in Analytics, over the same days. A goal a campaign has
 can't be deleted or stop being one: archive it, and it goes on counting for

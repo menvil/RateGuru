@@ -119,5 +119,6 @@ it('leaves of two audiences those who are of both, or says nobody can be', funct
     'two landings' => [['landing' => 'feed'], ['landing' => 'game', 'landing_id' => 7], null],
     'paid and unpaid' => [['traffic' => 'unpaid'], ['traffic' => 'paid'], null],
     'paid from a source nothing is paid of' => [['source' => 'google:organic'], ['traffic' => 'paid'], null],
+    'paid of a campaign named by its tag, as a banner’s link is' => [['campaign' => 'tag:spring'], ['traffic' => 'paid'], ['traffic' => 'paid', 'campaign' => 'tag:spring']],
     'unpaid of a paid campaign' => [['traffic' => 'unpaid'], ['campaign' => 'paid:31'], null],
 ]);

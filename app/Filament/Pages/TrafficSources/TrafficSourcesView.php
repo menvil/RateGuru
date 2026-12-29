@@ -1466,7 +1466,7 @@ final class TrafficSourcesView
                     ...self::targeting($campaign, $this->connectors->reportedBy($connections->get($source->id)), $countries),
                     'id' => $campaign->id,
                     // Its name in the network once the API read it, whatever its stage.
-                    'name' => $campaign->name ?? ($campaign->status === TrafficCampaignStatus::New ? 'New campaign ' : 'Campaign ').$campaign->external_id,
+                    'name' => $campaign->listedAs(),
                     'new' => $campaign->status === TrafficCampaignStatus::New,
                     'sub' => implode(' · ', array_filter([$source->name, $campaign->external_id, $games->firstWhere('id', $campaign->game_id)?->title])),
                     'stage' => CampaignsInStageQuery::stageOf($campaign),

@@ -32,12 +32,14 @@ final class CampaignsInStageQuery
 
     /**
      * @param  string  $stage  one of STAGES
+     * @param  int|null  $campaignId  that campaign alone, however many are newer
      * @return Collection<int, TrafficCampaign>
      */
-    public function newest(?int $sourceId, string $stage): Collection
+    public function newest(?int $sourceId, string $stage, ?int $campaignId = null): Collection
     {
         return TrafficCampaign::query()
             ->when($sourceId !== null, fn (Builder $query) => $query->where('source_id', $sourceId))
+            ->when($campaignId !== null, fn (Builder $query) => $query->whereKey($campaignId))
             ->tap(fn (Builder $query) => match ($stage) {
                 'all' => $query->where('status', '!=', TrafficCampaignStatus::Archived),
                 'archived' => $query->where('status', TrafficCampaignStatus::Archived),

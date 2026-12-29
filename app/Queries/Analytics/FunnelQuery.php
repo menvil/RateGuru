@@ -57,6 +57,9 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     /** In seconds. */
     private const int DAY = 86400;
 
+    /** @var array<string, string|null> the first day each moment was recorded on, as far as it was asked for */
+    private array $firstDays = [];
+
     public function __construct(private readonly AnalyticsRollupGate $gate) {}
 
     /** Null until the moments can be read. */
@@ -161,8 +164,12 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $first = [];
 
         foreach (array_unique(array_merge(...array_map(fn (FunnelStep $step): array => $step->moments(), $funnel->steps))) as $moment) {
-            $day = AnalyticsMoment::query()->where('step', $moment)->orderBy('day')->toBase()->value('day');
-            $first[$moment] = $day === null ? null : substr((string) $day, 0, 10);
+            if (! array_key_exists($moment, $this->firstDays)) {
+                $day = AnalyticsMoment::query()->where('step', $moment)->orderBy('day')->toBase()->value('day');
+                $this->firstDays[$moment] = $day === null ? null : substr((string) $day, 0, 10);
+            }
+
+            $first[$moment] = $this->firstDays[$moment];
         }
 
         return array_map(function (FunnelStep $step) use ($first): ?string {

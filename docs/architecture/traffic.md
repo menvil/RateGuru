@@ -1860,14 +1860,19 @@ own (`CampaignGoals`), so nothing on the page waits for it.
   alone, everyone under the source and the campaign of the visit they entered
   on, in one statement for all campaigns. The page's filters are added to who
   enters the goal (`FunnelAudience::within()`), a game's as a landing on it; a
-  goal of people the filters leave out is not counted, and the table says so.
+  goal of people the filters leave out is not counted, and the table says so, of
+  the campaigns' own goals as well. Somebody who came by several clicks is in the
+  row of the one that got them furthest; while that one still has time, the
+  share counts what those before it came to, as it does in the funnel itself.
 - **What one cost.** All the campaign cost under the same filters by how many
   reached the goal; a banner's with the days of its price nobody came on.
-- **When.** The visits and spend are read first, then each goal the table needs,
-  one a request, every figure kept for 10 minutes for whoever asks next
-  (`CampaignGoalReadings`), a goal by what it counts and not by its name. No goal
-  is counted over more than `analytics.max_range_days`, nor while the moments
-  can't be read.
+- **When.** The visits and spend are read first, as they are now, so they are
+  those of the tables above. Then comes each goal the table needs, one a request,
+  kept for 10 minutes for whoever asks next (`CampaignGoalReadings`) by what it
+  counts and not by its name. A goal only some campaigns have is held in the
+  page for those alone, or 300 campaigns with goals of their own would outgrow a
+  Livewire request. No goal is counted over more than `analytics.max_range_days`,
+  nor while the moments can't be read.
 
 ## Reach
 

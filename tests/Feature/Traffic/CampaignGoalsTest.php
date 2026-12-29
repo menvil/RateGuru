@@ -25,6 +25,7 @@ use App\Models\TrafficSource;
 use App\Models\TrafficSpendDay;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Queries\Traffic\CampaignsInStageQuery;
 use App\Queries\Traffic\GoalUsesQuery;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -181,7 +182,7 @@ it('says which filters leave a goal nobody, counting nothing for it', function (
     expect(goalRows($table)['US popunder']['cells'][0])->toBe(['state' => 'none']);
 });
 
-it('draws the table at once, then reads one count a request, and what is kept with it for the next to open it', function () {
+it('draws the table at once, then reads one count a request, the goals kept already with the visits', function () {
     cameByAd('ann', $this->one, '05 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened]);
     fillAnalyticsRollup();
     readMoments();
@@ -198,12 +199,76 @@ it('draws the table at once, then reads one count a request, and what is kept wi
     $table->call('readNext')->assertViewHas('waiting', 0)->assertSee('Figures read 12:00 UTC');
     expect(goalRows($table)['US popunder']['cells'][0]['reached'])->toBe('1')->and($counted)->toBe(1);
 
-    Livewire::test(CampaignGoals::class, $given)->assertViewHas('waiting', 0);
+    Livewire::test(CampaignGoals::class, $given)->assertViewHas('waiting', 1)->call('readNext')->assertViewHas('waiting', 0);
     expect($counted)->toBe(1);
 
     $this->travel(2)->minutes();
     $table->call('refreshFigures')->assertViewHas('waiting', 1)->call('readNext')->call('readNext')->assertSee('Figures read 12:02 UTC');
     expect($counted)->toBe(2);
+});
+
+it('counts the campaigns’ own goals one a request, keeping of each the campaigns that have it', function () {
+    $this->one->forceFill(['goal_id' => $this->readers->id])->save();
+    cameByAd('ann', $this->one, '05 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened]);
+    cameByAd('bob', $this->other, '05 11:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened]);
+    fillAnalyticsRollup();
+    readMoments();
+    $counted = 0;
+    DB::listen(function ($query) use (&$counted): void {
+        $counted += (int) str_contains($query->sql, 'people_1');
+    });
+    $table = Livewire::test(CampaignGoals::class, ['period' => '30d']);
+
+    foreach ([[2, 0], [1, 1], [0, 2]] as [$waiting, $so]) {
+        $table->call('readNext')->assertViewHas('waiting', $waiting);
+        expect($counted)->toBe($so);
+    }
+
+    expect(array_values(array_map(fn (array $read): array => array_keys($read['rows']), array_diff_key($table->get('read'), ['clicks' => true]))))->toEqualCanonicalizing([['c'.$this->one->id], ['c'.$this->other->id]]);
+});
+
+it('says the visits and the spend as they are now, whatever is kept of the goals', function () {
+    $visit = cameByAd('ann', $this->one, '05 10:00', visit: ['spend' => '1']);
+    fillAnalyticsRollup();
+    readMoments();
+    expect(goalRows(goalsRead())['US popunder']['spend'])->toBe('$1.00');
+
+    $visit->forceFill(['spend' => '9'])->save();
+    expect(goalRows(goalsRead())['US popunder']['spend'])->toBe('$9.00');
+});
+
+it('says of a campaign’s own goal why it can’t be counted', function () {
+    $unpaid = keptFunnel('Friends', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened], audience: ['traffic' => 'unpaid'])->toArray()]);
+    $broken = keptFunnel('Broken', attributes: ['is_goal' => true, 'definition' => ['steps' => []]]);
+    $this->one->forceFill(['goal_id' => $unpaid->id])->save();
+    $this->other->forceFill(['goal_id' => $broken->id])->save();
+    cameByAd('ann', $this->one, '05 10:00');
+    cameByAd('bob', $this->other, '05 11:00');
+    fillAnalyticsRollup();
+    readMoments();
+
+    $table = goalsRead();
+
+    expect(array_column($table->viewData('notes'), 'note', 'of'))->toHaveKeys(['Friends', 'Broken'])
+        ->and(collect(goalRows($table))->map(fn (array $row): string => $row['cells'][0]['state'])->unique()->values()->all())->toBe(['none']);
+    $table->assertSee('nobody here can reach it')->assertSee('Can no longer be counted');
+});
+
+it('says so when the goal chosen is gone, never taking each campaign’s own for it', function () {
+    cameByAd('ann', $this->one, '05 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened]);
+    fillAnalyticsRollup();
+    readMoments();
+    $table = goalsRead(['goal' => (string) $this->readers->id]);
+    app(DeleteFunnelAction::class)->handle($this->admin, $this->readers->id, 1);
+
+    $looked = 0;
+    DB::listen(function ($query) use (&$looked): void {
+        $looked += (int) (str_contains($query->sql, 'funnels') && in_array($this->readers->id, $query->bindings, true));
+    });
+    $table->call('refreshFigures')->call('readNext')->assertViewHas('waiting', 0)->assertSee('Reached a goal no longer offered')->assertSee('Choose another above')->assertDontSee('Reached its goal');
+
+    // Once a request, however many campaigns there are.
+    expect(goalRows($table)['US popunder']['cells'])->toBe([['state' => 'none']])->and($looked)->toBeLessThanOrEqual(2);
 });
 
 it('leaves the other goals their figures when one can’t be counted', function () {
@@ -236,10 +301,25 @@ it('lists the campaigns of the stage chosen, and says how many had no visits', f
     fillAnalyticsRollup();
     readMoments();
 
-    expect(array_keys(goalRows(goalsRead()->assertSee('1 more campaign had no visits in these days.'))))->toBe(['US popunder'])
+    expect(array_keys(goalRows(goalsRead()->assertSee('1 more had no visits in these days.'))))->toBe(['US popunder'])
         ->and(array_keys(goalRows(goalsRead(['stage' => 'archived']))))->toBe(['DE popunder']);
 
     goalsRead(['where' => ['source_id' => null]])->assertSee('Unpaid traffic has no campaign here')->assertViewHas('waiting', 0);
+
+    // With a filter or a stage chosen it is those that leave no campaign, or no visits of it.
+    goalsRead(['where' => ['campaign_id' => $this->other->id]])->assertSee('None is of the stage and the filters chosen above')->assertDontSee('with its first click');
+    goalsRead(['where' => ['country' => 'FR']])->assertSee('among those the stage and the filters above leave');
+});
+
+it('finds the campaign the page is narrowed to however many are newer, by the name the other table has', function () {
+    $old = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'name' => null, 'external_id' => '777', 'status' => TrafficCampaignStatus::New, 'first_click_at' => '2026-10-01']);
+    TrafficCampaign::factory()->count(CampaignsInStageQuery::MOST)->create(['source_id' => $this->source->id, 'first_click_at' => '2026-11-01']);
+    cameByAd('ann', $old, '05 10:00');
+    fillAnalyticsRollup();
+    readMoments();
+
+    expect(array_keys(goalRows(goalsRead(['where' => ['campaign_id' => $old->id]]))))->toBe(['New campaign 777'])
+        ->and($old->fill(['name' => 'Named'])->listedAs())->toBe('Named');
 });
 
 it('lists the campaigns anew once one is changed, counting nothing again', function () {
@@ -253,7 +333,12 @@ it('lists the campaigns anew once one is changed, counting nothing again', funct
     expect(array_keys(goalRows($table)))->toBe(['DE popunder'])->and(array_keys($table->get('read')['clicks']['rows']))->toBe(['c'.$this->other->id]);
 
     $this->one->forceFill(['status' => TrafficCampaignStatus::Archived])->save();
-    $table->dispatch('campaigns-changed')->assertViewHas('waiting', 0);
+    $counted = 0;
+    DB::listen(function ($query) use (&$counted): void {
+        $counted += (int) str_contains($query->sql, 'people_1');
+    });
+    $table->dispatch('campaigns-changed')->assertViewHas('waiting', 1)->call('readNext')->assertViewHas('waiting', 0);
+    expect($counted)->toBe(0);
 
     expect(collect(goalRows($table))->map(fn (array $row): string => $row['cells'][0]['reached'])->sortKeys()->all())->toBe(['DE popunder' => '0', 'US popunder' => '1']);
 });
@@ -360,6 +445,12 @@ it('says in Funnels which campaigns a goal is of, with no Delete for it', functi
     expect($list())->keptFor->toBe('The goal of “PopAds · US popunder”. Archive it instead')->meta->toContain('Goal of 1 campaign');
     Livewire::test(FunnelList::class)->assertSee('Archive it instead')->assertDontSeeHtml('wire:click="delete(');
     Livewire::test(FunnelScreen::class, ['funnelId' => $this->readers->id])->assertSee('The goal of “PopAds · US popunder”')->assertDontSeeHtml('wire:click="delete(');
+
+    // One archived already is told apart: there is only another goal to give.
+    $this->readers->forceFill(['archived_at' => now()])->save();
+    Livewire::test(FunnelScreen::class, ['funnelId' => $this->readers->id])->assertSee('Give them another first')->assertDontSee('Archive it instead');
+    expect(fn () => app(DeleteFunnelAction::class)->handle($this->admin, $this->readers->id, 1))->toThrow(CannotManageTrafficException::class, 'Give them another goal first')
+        ->and(array_column(Livewire::test(FunnelList::class)->call('toggleArchived')->viewData('archivedRows'), 'keptFor', 'name')['Opened a post'])->toEndWith('Give them another first');
 });
 
 it('names the first few campaigns of a goal and counts the rest', function () {
