@@ -48,7 +48,12 @@ final class CampaignGoalsQuery
     /** A goal by its ID, one archived too; none of a funnel that isn't one. */
     public function find(int $id): ?Funnel
     {
-        return $this->found[$id] ??= Funnel::query()->where('is_goal', true)->find($id);
+        // One that isn't there is remembered as well.
+        if (! array_key_exists($id, $this->found)) {
+            $this->found[$id] = Funnel::query()->where('is_goal', true)->find($id);
+        }
+
+        return $this->found[$id];
     }
 
     /** The confirmed account: what every campaign without a goal of its own is judged by. */

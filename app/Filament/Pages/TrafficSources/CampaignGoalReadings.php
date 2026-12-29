@@ -14,15 +14,14 @@ use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use Carbon\CarbonImmutable;
-use Closure;
 use RuntimeException;
 
 /**
  * What Campaigns by goal reads: the visits and the spend of each campaign and
- * of each banner or link, as the tab's other tables count them, and how many
- * of the people each brought entered a goal and reached it. Each is kept for
- * a few minutes once read (AnalyticsReadCache), by what it depends on — a
- * goal by what it counts, so two that count the same are counted once.
+ * of each banner or link, read as the tab's other tables are, so they say the
+ * same; and how many of the people each brought entered a goal and reached
+ * it, kept for a few minutes once counted (AnalyticsReadCache) — by what the
+ * goal counts, so two that count the same are counted once.
  *
  * Every row goes by one name: `c{id}` for a campaign, `s{id}` for a source
  * bought with no campaigns.
@@ -32,8 +31,6 @@ use RuntimeException;
  */
 final readonly class CampaignGoalReadings
 {
-    private const string CLICKS = 'campaign-clicks';
-
     private const string GOAL = 'campaign-goal';
 
     public function __construct(
@@ -45,16 +42,13 @@ final readonly class CampaignGoalReadings
     ) {}
 
     /**
-     * The visits and the spend of every row.
+     * The visits and the spend of every row, read now.
      *
-     * @param  bool  $count  read now unless they are kept; false asks for what is kept alone
-     * @param  CarbonImmutable|null  $since  those kept count only if they were read then or later
-     * @return array{rows: array<string, Clicks>, at: string}|null
+     * @return array{rows: array<string, Clicks>, at: string}
      */
-    public function clicks(TrafficReportFilter $filter, bool $count, ?CarbonImmutable $since = null): ?array
+    public function clicks(TrafficReportFilter $filter): array
     {
-        /** @var array{rows: array<string, Clicks>, at: string}|null */
-        return $this->reading(self::CLICKS, ['days' => [$filter->fromDay, $filter->toDay], 'where' => $filter->where], $count, $since, fn (): array => $this->countClicks($filter));
+        return ['rows' => $this->countClicks($filter), 'at' => CarbonImmutable::now('UTC')->toIso8601String()];
     }
 
     /**
@@ -67,25 +61,42 @@ final readonly class CampaignGoalReadings
      */
     public function goal(FunnelDefinition $goal, AnalyticsPeriod $period, bool $count, ?CarbonImmutable $since = null): ?array
     {
-        /** @var array{rows: array<string, Reached>, at: string}|null */
-        return $this->reading(self::GOAL, ['counts' => $goal->toArray(), 'days' => [$period->fromDay, $period->toDay]], $count && $this->gate->readsMoments(), $since, function () use ($goal, $period): array {
-            $rows = [];
+        $state = ['counts' => $goal->toArray(), 'days' => [$period->fromDay, $period->toDay]];
+        $kept = $this->cache->find(self::GOAL, $state);
 
-            foreach ($this->funnels->byPaidCampaign($goal, $period) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.') as $paid) {
-                $row = self::row($paid['source'], $paid['campaign']);
-                $reached = self::reached($paid['figures']);
-                // A banner's visits may be of several campaigns of its own link; nobody is counted in two of them.
-                $rows[$row] = isset($rows[$row]) ? self::added($rows[$row], $reached) : $reached;
-            }
+        if ($kept === null || ($since !== null && $kept['readAt']->lessThan($since))) {
+            $kept = $count && $this->gate->readsMoments() ? $this->cache->remember(self::GOAL, $state, $since !== null, fn (): array => $this->countGoal($goal, $period)) : null;
+        }
 
-            return $rows;
-        });
+        if ($kept === null) {
+            return null;
+        }
+
+        /** @var array<string, Reached> $rows */
+        $rows = $kept['data'];
+
+        return ['rows' => $rows, 'at' => $kept['readAt']->toIso8601String()];
     }
 
     /** What a campaign, or a source bought with none, goes by. */
     public static function row(int $sourceId, ?int $campaignId): string
     {
         return $campaignId === null ? 's'.$sourceId : 'c'.$campaignId;
+    }
+
+    /** @return array<string, Reached> */
+    private function countGoal(FunnelDefinition $goal, AnalyticsPeriod $period): array
+    {
+        $rows = [];
+
+        foreach ($this->funnels->byPaidCampaign($goal, $period) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.') as $paid) {
+            $row = self::row($paid['source'], $paid['campaign']);
+            $reached = self::reached($paid['figures']);
+            // A banner's visits may be of several campaigns of its own link; nobody is counted in two of them.
+            $rows[$row] = isset($rows[$row]) ? self::added($rows[$row], $reached) : $reached;
+        }
+
+        return $rows;
     }
 
     /** @return array<string, Clicks> */
@@ -139,21 +150,5 @@ final readonly class CampaignGoalReadings
         $last = count($figures->people) - 1;
 
         return ['entered' => $figures->people[0], 'reached' => $figures->people[$last], 'enteredOver' => $figures->settled[0], 'reachedOver' => $figures->settled[$last], 'open' => $figures->open];
-    }
-
-    /**
-     * @param  array<string, mixed>  $state
-     * @param  Closure(): array<array-key, mixed>  $read
-     * @return array{rows: array<array-key, mixed>, at: string}|null
-     */
-    private function reading(string $name, array $state, bool $count, ?CarbonImmutable $since, Closure $read): ?array
-    {
-        $kept = $this->cache->find($name, $state);
-
-        if ($kept === null || ($since !== null && $kept['readAt']->lessThan($since))) {
-            $kept = $count ? $this->cache->remember($name, $state, $since !== null, $read) : null;
-        }
-
-        return $kept === null ? null : ['rows' => $kept['data'], 'at' => $kept['readAt']->toIso8601String()];
     }
 }

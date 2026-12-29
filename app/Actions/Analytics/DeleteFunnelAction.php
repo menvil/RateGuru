@@ -34,7 +34,7 @@ final class DeleteFunnelAction
                 throw CannotManageTrafficException::becauseItChanged('this funnel');
             }
 
-            $this->refuseWhileInUse($funnel, 'Archive it instead, or give them another goal first.');
+            $this->refuseWhileInUse($funnel, ($funnel->isArchived() ? 'Give' : 'Archive it instead, or give').' them another goal first.');
 
             return $this->change($funnel, $locked, ['deleted_at' => now()], FunnelEventKind::Deleted, 'Deleted');
         });

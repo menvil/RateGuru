@@ -39,8 +39,9 @@ use Throwable;
  *
  * People, counted by the click they entered on, each once (FunnelQuery),
  * while the tab's other tables count visits. Counting takes seconds on a busy
- * site, so the table is drawn at once and its figures come after: those kept
- * (CampaignGoalReadings) with it, the rest one read after another, each
+ * site, so the table is drawn at once and its figures come after: the visits
+ * and the spend, as they are now, then the goals — those kept
+ * (CampaignGoalReadings) at once, the rest one read after another, each
  * request asking for the next (readNext()). Refresh reads them all again. The
  * page draws another table for other days, filters or goals, so nothing chosen
  * there waits for a count or is put back by one; a campaign changed in its
@@ -103,6 +104,9 @@ final class CampaignGoals extends Component
     /** @var array<int, FunnelDefinition|null> what each goal counts among those the page is narrowed to; none it can't let in, or that can't be read */
     private array $counts = [];
 
+    /** @var non-empty-list<Funnel|false|null>|null */
+    private ?array $columns = null;
+
     private ?CampaignGoalsQuery $goals = null;
 
     public function boot(): void
@@ -141,7 +145,7 @@ final class CampaignGoals extends Component
     #[On('campaigns-changed')]
     public function campaignsChanged(): void
     {
-        [$this->read, $this->rows, $this->goals, $this->counts] = [[], null, null, []];
+        [$this->read, $this->rows, $this->columns, $this->goals, $this->counts] = [[], null, null, null, []];
     }
 
     public function render(): View
@@ -153,16 +157,21 @@ final class CampaignGoals extends Component
         $tooLong = self::isTooLong($period);
 
         return view('livewire.admin.campaign-goals', [
-            'columns' => array_map(fn (?Funnel $goal): array => ['name' => $goal?->name, 'about' => $goal === null ? null : $this->notes($goal, $period)], $this->columns()),
+            'columns' => array_map(fn (Funnel|false|null $goal): array => match ($goal) {
+                null => ['title' => 'Its own goal', 'head' => 'Reached its goal'],
+                false => ['title' => 'A goal no longer offered', 'head' => 'Reached a goal no longer offered'],
+                default => ['title' => $goal->name, 'head' => 'Reached “'.$goal->name.'”'],
+            }, $this->columns()),
+            'notes' => $this->notes($shown, $period),
             'rows' => array_map(fn (array $row): array => $this->drawn($row, $clicks[$row['key']] ?? null, $period), $shown),
             'quiet' => $clicks === null ? 0 : count($this->rows()) - count($shown),
+            'narrowed' => $this->stage !== 'all' || $this->where !== [],
             'none' => $this->rows() === [] || ($clicks !== null && $shown === []),
             'failed' => ($this->read['clicks'] ?? null) === false,
             'tooLong' => $tooLong ? (int) config('analytics.max_range_days') : null,
             'counts' => app(AnalyticsRollupGate::class)->readsMoments(),
             'waiting' => count($this->unread($period)),
             'readAt' => $this->readAt(),
-            'stage' => $this->stage,
         ]);
     }
 
@@ -179,19 +188,16 @@ final class CampaignGoals extends Component
     }
 
     /**
-     * The goals the columns are of; null for every campaign's own.
+     * The goals the columns are of: null for every campaign's own, false for
+     * one that was deleted or made a plain funnel since it was chosen.
      *
-     * @return non-empty-list<Funnel|null>
+     * @return non-empty-list<Funnel|false|null>
      */
     private function columns(): array
     {
-        $columns = [$this->goal === self::OWN ? null : $this->goals()->find((int) $this->goal)];
+        $of = fn (string $goal): Funnel|false|null => $goal === self::OWN ? null : $this->goals()->find((int) $goal) ?? false;
 
-        if ($this->with !== '') {
-            $columns[] = $this->with === self::OWN ? null : $this->goals()->find((int) $this->with);
-        }
-
-        return $columns;
+        return $this->columns ??= [$of($this->goal), ...($this->with === '' ? [] : [$of($this->with)])];
     }
 
     /**
@@ -215,19 +221,19 @@ final class CampaignGoals extends Component
         }
 
         $everyones = $this->goals()->everyones();
-        $rows = $channel === 'placement' ? [] : app(CampaignsInStageQuery::class)->newest($sourceId, $this->stage)
+        $campaignId = isset($this->where['campaign_id']) ? (int) $this->where['campaign_id'] : null;
+        $rows = $channel === 'placement' ? [] : app(CampaignsInStageQuery::class)->newest($sourceId, $this->stage, $campaignId)
             ->load(['source:id,name', 'goal'])
-            ->when(isset($this->where['campaign_id']), fn ($campaigns) => $campaigns->where('id', (int) $this->where['campaign_id']))
             ->map(fn (TrafficCampaign $campaign): array => [
                 'key' => CampaignGoalReadings::row($campaign->source_id, $campaign->id),
                 'campaign' => $campaign->id,
-                'name' => $campaign->label(),
+                'name' => $campaign->listedAs(),
                 'sub' => implode(' · ', array_unique([$campaign->source->name, $campaign->external_id])),
                 'goal' => $campaign->goal ?? $everyones,
                 'own' => $campaign->goal !== null,
             ])->values()->all();
 
-        if ($channel !== 'network' && $this->stage === 'all' && ! isset($this->where['campaign_id'])) {
+        if ($channel !== 'network' && $this->stage === 'all' && $campaignId === null) {
             foreach (TrafficSource::query()->where('type', TrafficSourceType::Placement)->when($sourceId !== null, fn ($sources) => $sources->whereKey($sourceId))->orderBy('name')->get(['id', 'name', 'place_site']) as $source) {
                 $rows[] = ['key' => CampaignGoalReadings::row($source->id, null), 'campaign' => null, 'name' => $source->name, 'sub' => implode(' · ', array_filter(['Banner or link', $source->place_site])), 'goal' => $everyones, 'own' => false];
             }
@@ -306,7 +312,11 @@ final class CampaignGoals extends Component
         $own = array_column($this->shown(), 'goal');
 
         foreach ($own === [] ? [] : $this->columns() as $goal) {
-            foreach ($goal === null ? $own : [$goal] as $one) {
+            foreach (match ($goal) {
+                null => $own,
+                false => [],
+                default => [$goal],
+            } as $one) {
                 $wanted[self::name($one)] = $one;
             }
         }
@@ -334,35 +344,36 @@ final class CampaignGoals extends Component
         return $unread;
     }
 
-    /** Fills in at once what is kept already: which goals there are to look for is known with the campaigns' visits. */
+    /** Fills in at once the goals that are kept already. */
     private function gather(AnalyticsPeriod $period): void
     {
-        do {
-            $kept = array_filter(array_map(fn (string $what): ?array => $this->reading($what, $period, count: false), array_combine($unread = $this->unread($period), $unread)));
-            $this->read = [...$this->read, ...$kept];
-        } while (isset($kept['clicks']));
+        $unread = $this->unread($period);
+        $this->read = [...$this->read, ...array_filter(array_map(fn (string $what): ?array => $this->reading($what, $period, count: false), array_combine($unread, $unread)))];
     }
 
     /**
-     * One of what is wanted, as it is kept — or read now.
+     * One of what is wanted, as it is kept — or read now. The visits and the
+     * spend are never kept: beside the page's other tables they say the same.
      *
      * @return array{rows: array<string, mixed>, at: string}|null
      */
     private function reading(string $what, AnalyticsPeriod $period, bool $count): ?array
     {
         $readings = app(CampaignGoalReadings::class);
-        $since = $this->since === '' ? null : CarbonImmutable::parse($this->since);
         $goal = $this->wanted()[$what] ?? null;
+        $rows = $this->rows();
 
         if ($goal === null) {
-            $read = $readings->clicks(new TrafficReportFilter($period->fromDay, $period->toDay, $this->where), $count, $since);
+            $read = $count ? $readings->clicks(new TrafficReportFilter($period->fromDay, $period->toDay, $this->where)) : null;
         } else {
             $counts = $this->counted($goal);
-            $read = $counts === null ? null : $readings->goal($counts, $period, $count, $since);
+            $read = $counts === null ? null : $readings->goal($counts, $period, $count, $this->since === '' ? null : CarbonImmutable::parse($this->since));
+            $forAll = array_filter($this->columns(), fn (Funnel|false|null $column): bool => $column instanceof Funnel && $column->id === $goal->id) !== [];
+            $rows = $forAll ? $rows : array_filter($rows, fn (array $row): bool => $row['goal']->id === $goal->id);
         }
 
-        // Of the campaigns listed alone: what is read is of every one there is, and comes and goes with each request.
-        return $read === null ? null : [...$read, 'rows' => array_intersect_key($read['rows'], array_column($this->rows(), 'key', 'key'))];
+        // Of the campaigns listed alone, and a goal only some of them have of those: what is read is of every one there is, and comes and goes with each request.
+        return $read === null ? null : [...$read, 'rows' => array_intersect_key($read['rows'], array_column($rows, 'key', 'key'))];
     }
 
     /**
@@ -381,7 +392,7 @@ final class CampaignGoals extends Component
             'goal' => ['name' => $row['goal']->name, 'archived' => $row['goal']->isArchived(), 'href' => $this->href($row['goal'])],
             'visits' => $clicks === null ? FunnelReport::NONE : number_format($clicks['visits']),
             'spend' => $spend === null ? FunnelReport::NONE : TrafficMoney::format($spend),
-            'cells' => array_map(fn (?Funnel $goal): array => $this->cell($goal ?? $row['goal'], $row['key'], $spend, $period), $this->columns()),
+            'cells' => array_map(fn (Funnel|false|null $goal): array => $goal === false ? ['state' => 'none'] : $this->cell($goal ?? $row['goal'], $row['key'], $spend, $period), $this->columns()),
         ];
     }
 
@@ -421,28 +432,59 @@ final class CampaignGoals extends Component
     }
 
     /**
-     * What has to be known of a goal chosen for all to read its column
-     * rightly.
+     * What has to be known of the goals shown to read their figures rightly,
+     * the same of several said once.
      *
-     * @return list<string>
+     * @param  list<Row>  $shown
+     * @return list<array{of: string, note: string}>
      */
-    private function notes(Funnel $goal, AnalyticsPeriod $period): array
+    private function notes(array $shown, AnalyticsPeriod $period): array
+    {
+        $goals = $notes = [];
+
+        foreach ($this->columns() as $goal) {
+            foreach (match ($goal) {
+                null => array_column($shown, 'goal'),
+                false => [],
+                default => [$goal],
+            } as $one) {
+                $goals[$one->id] = $one;
+            }
+        }
+
+        $funnels = app(FunnelQuery::class);
+
+        foreach ($goals as $goal) {
+            foreach ($this->notesOf($goal, $period, $funnels) as $note) {
+                $notes[$note][] = $goal->name;
+            }
+        }
+
+        if (in_array(false, $this->columns(), true)) {
+            $notes['It was deleted or is no goal any more. Choose another above.'][] = 'The goal chosen';
+        }
+
+        return array_map(fn (string $note, array $of): array => ['of' => implode(', ', $of), 'note' => $note], array_keys($notes), $notes);
+    }
+
+    /** @return list<string> */
+    private function notesOf(Funnel $goal, AnalyticsPeriod $period, FunnelQuery $funnels): array
     {
         try {
             $goal->counts();
         } catch (InvalidFunnelException $invalid) {
-            return ['It can no longer be counted: '.$invalid->getMessage()];
+            return ['Can no longer be counted: '.$invalid->getMessage()];
         }
 
         $counts = $this->counted($goal);
 
         if ($counts === null) {
-            return ['It is narrowed to people the filters above leave out, so nobody here can reach it.'];
+            return ['Narrowed to people who don’t come by a paid click, or whom the filters above leave out, so nobody here can reach it.'];
         }
 
         $notes = [];
 
-        foreach (rescue(fn (): array => app(FunnelQuery::class)->recordedSince($counts), []) as $step => $day) {
+        foreach (rescue(fn (): array => $funnels->recordedSince($counts), []) as $step => $day) {
             if ($step > 0 && ($day === null || $day > $period->fromDay)) {
                 $label = $counts->steps[$step]->type->label();
                 $notes[] = $day === null

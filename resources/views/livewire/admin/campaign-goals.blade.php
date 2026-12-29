@@ -16,10 +16,8 @@
     @if ($tooLong !== null)
         <x-admin.ui.inline-notice tone="info" data-testid="campaign-goals-too-long">Goals are counted over {{ $tooLong }} days at most. Choose a shorter period to see them.</x-admin.ui.inline-notice>
     @endif
-    @foreach ($columns as $column)
-        @foreach ($column['about'] ?? [] as $note)
-            <x-admin.ui.inline-notice tone="warning"><strong>{{ $column['name'] }}.</strong> {{ $note }}</x-admin.ui.inline-notice>
-        @endforeach
+    @foreach ($notes as $note)
+        <x-admin.ui.inline-notice tone="warning"><strong>{{ $note['of'] }}.</strong> {{ $note['note'] }}</x-admin.ui.inline-notice>
     @endforeach
     @if ($failed)
         <x-admin.ui.inline-notice tone="danger">
@@ -31,7 +29,9 @@
     @if ($none)
         <x-admin.ui.empty-state icon="megaphone" title="No campaigns to judge">
             @if ($quiet > 0)
-                None of them had a visit or a price in these days. Choose a longer period.
+                None of them had a visit or a price in these days{{ $narrowed ? ' among those the stage and the filters above leave' : '' }}. Choose a longer period.
+            @elseif ($narrowed)
+                None is of the stage and the filters chosen above. Unpaid traffic has no campaign here.
             @else
                 A campaign shows here by itself with its first click. Unpaid traffic has no campaign here.
             @endif
@@ -45,7 +45,7 @@
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Visits</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Spend</div>
                     @foreach ($columns as $column)
-                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-campaign-goals__first" role="columnheader" title="{{ $column['name'] ?? 'Its own goal' }}"><span class="rg-admin-campaign-goals__clip">Reached {{ $column['name'] === null ? 'its goal' : '“'.$column['name'].'”' }}</span></div>
+                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-campaign-goals__first" role="columnheader" title="{{ $column['title'] }}"><span class="rg-admin-campaign-goals__clip">{{ $column['head'] }}</span></div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Share</div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Cost of one</div>
                     @endforeach
@@ -103,7 +103,7 @@
         <p>
             People are counted here, each once, by the click they entered on; the tables above count visits. The share is of those whose time for the goal is over, and one costs all that was spent on the campaign by how many got there.
             @if ($quiet > 0 && $rows !== [])
-                {{ number_format($quiet) }} more {{ \Illuminate\Support\Str::plural('campaign', $quiet) }} had no visits in these days.
+                {{ number_format($quiet) }} more had no visits in these days{{ $narrowed ? ' among those the filters above leave' : '' }}.
             @endif
         </p>
         <span class="rg-admin-campaign-goals__read">
@@ -113,7 +113,7 @@
             @elseif ($readAt !== null)
                 <span data-testid="campaign-goals-read-at">Figures read {{ $readAt }} UTC</span>
             @endif
-            {{-- There while they are counted, or can't be: it goes on where a request that failed left off. --}}
+            {{-- There while they are counted, or can't be: it reads all of it again, for a request that never came back too. --}}
             <x-admin.ui.button variant="ghost" size="sm" icon="refresh-cw" wire:click="refreshFigures" wire:loading.attr="disabled" wire:target="refreshFigures" data-testid="campaign-goals-refresh">Refresh</x-admin.ui.button>
         </span>
     </div>

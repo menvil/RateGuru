@@ -307,7 +307,7 @@ final class FunnelList extends Component
             'archived' => $funnel->isArchived(),
             'meta' => ($funnel->built_in !== null ? 'Counts when '.$funnel->built_in->reached() : 'Saved '.$funnel->updated_at->format('d M Y'))
                 .($campaigns === [] ? '' : ' · Goal of '.count($campaigns).' '.Str::plural('campaign', count($campaigns))),
-            'keptFor' => $campaigns === [] ? null : 'The goal of '.GoalUsesQuery::named($campaigns).'. Archive it instead',
+            'keptFor' => $campaigns === [] ? null : 'The goal of '.GoalUsesQuery::named($campaigns).'. '.($funnel->isArchived() ? 'Give them another first' : 'Archive it instead'),
         ];
 
         if ($counts instanceof InvalidFunnelException) {

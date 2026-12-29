@@ -99,6 +99,12 @@ class TrafficCampaign extends Model
         return $this->name ?? 'Campaign '.$this->external_id;
     }
 
+    /** The same in a list of campaigns: one without a name yet says whether it is new. */
+    public function listedAs(): string
+    {
+        return $this->name === null && $this->status === TrafficCampaignStatus::New ? 'New campaign '.$this->external_id : $this->label();
+    }
+
     /** From when its network may be called about its block list again: once so many minutes have passed since the last call. */
     public function blockListCallableAt(int $everyMinutes, CarbonImmutable $now): CarbonImmutable
     {

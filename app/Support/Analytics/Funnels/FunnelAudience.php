@@ -133,15 +133,12 @@ final readonly class FunnelAudience
         }
 
         $audience = new self(...$both, newOnly: $this->newOnly || $others->newOnly);
-        // Of the source and the campaign, those named: whether a click of theirs is paid for.
-        $paid = array_filter([
-            $audience->source === null ? null : AnalyticsSource::paidSourceId($audience->source) !== null,
-            $audience->campaign === null ? null : CampaignKey::paidCampaignId($audience->campaign) !== null,
-        ], is_bool(...));
+        $paidSource = $audience->source !== null && AnalyticsSource::paidSourceId($audience->source) !== null;
 
+        // A campaign named by its tag may be of either: a banner's link carries one too.
         return match ($audience->traffic) {
-            self::PAID => in_array(false, $paid, true),
-            self::UNPAID => in_array(true, $paid, true),
+            self::PAID => $audience->source !== null && ! $paidSource,
+            self::UNPAID => $paidSource || ($audience->campaign !== null && CampaignKey::paidCampaignId($audience->campaign) !== null),
             default => false,
         } ? null : $audience;
     }
