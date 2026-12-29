@@ -2,6 +2,7 @@
 
 use App\Enums\AnalyticsStep;
 use App\Enums\FunnelStepType;
+use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Models\ProjectSettings;
 use App\Models\TrafficSource;
 use App\Models\User;
@@ -214,7 +215,7 @@ it('lists goals alone, by the address too, and starts a funnel from a template',
     $page->assertNoJavaScriptErrors();
 });
 
-/** From now on a count is answered only a while after it was asked for, as on a busy site; those shown are a second old, so Refresh reads them again. */
+/** From now on a count is answered only a while after it was asked for, as on a busy site; nothing kept answers for it, so Refresh counts again. */
 function countSlowly(mixed $page, int $milliseconds = 1500): void
 {
     $page->script(<<<JS
@@ -234,7 +235,7 @@ function countSlowly(mixed $page, int $milliseconds = 1500): void
             }
         })()
     JS);
-    $page->wait(1.1);
+    app(AnalyticsReadCache::class)->forgetAll();
 }
 
 it('shows another period, or goals alone, though the count of the one before is still on its way', function () {
@@ -314,8 +315,9 @@ it('leaves the focus with the steps as they are moved and removed, the source ch
 
     foreach (['Ccc', 'Bbb', 'Aaa'] as $name) {
         $choose($name);
-        // Long enough for the answer that puts the source chosen first.
-        $page->wait(1.5);
+        waitForScript($page, $chosen, $name.' · paid_ads paid:'.$sources[$name]);
+        // The answer that puts the source chosen first, a request later at most.
+        proveNothingHappensFor($page, 1.5, 'another source chosen by the options changing places');
         expect($page->script($chosen))->toBe($name.' · paid_ads paid:'.$sources[$name]);
     }
 
