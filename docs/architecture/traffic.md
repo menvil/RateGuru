@@ -283,6 +283,45 @@ return $0.20 more and a sign-in $0, and counts Tier 1 at 100 %, Tier 2 at 60 %
 and every other country — a visit whose country isn't known among them — at
 30 %.
 
+### Worth by goals
+
+Beside that worth, and in force nowhere yet, a step is also worked out by the
+goals with a price: the chance of each goal from the step times its price,
+added up, at the country group's share (`GoalWorth`). Traffic sources → Value
+shows both, step by step (`StepWorthComparison`, `GoalWorthQuery`); postbacks,
+settling and every report count by the worth above. It is there only while
+`analytics.funnels.enabled` is on.
+
+- **Prices** (`PricedGoalsQuery`). Three goals take the prices a set always has
+  (`BuiltInGoal::price()`): Account confirmed the account's, a source's own
+  included, Published a post and Came back next day the two bonuses. Any other
+  goal can have one in `traffic_price_sets.goal_prices` (goal id → price), kept
+  and carried over as a source's own price is. A sign-in stays outside: it is
+  no goal. A goal with a price can't be deleted or made a plain funnel until
+  the price is taken off (`GoalUsesQuery`); archived, it goes on counting.
+- **Chances** (`WorkOutGoalChancesAction`, `traffic_goal_chances`). They are
+  worked out right after those of an account, for the same run, from the same
+  matured visits, over the same slices and with the same shrinking
+  (`TrafficGoalSampleQuery`, `ChanceCalculator`). What a visit brought is read
+  from the moments: every attempt at the goal that got to its end
+  (`FunnelQuery::finished()`) counts for one visit, the last of the sample an
+  attempt ending then began on, so nothing brought is counted twice. A visit is
+  asked only for a goal it had the whole time for, and only from the day every
+  step of the goal was recorded; of a goal with a step nobody took yet there is
+  no chance.
+- **When.** Nightly with the rest, and within five minutes of a change of the
+  goals with a price or of what one of them counts
+  (`traffic:work-out-worth --when-changed`); a new price alone moves no chance.
+  While the moments aren't up to date the goals wait and the last chances stay.
+  The run notes which version of each goal it was asked for
+  (`traffic_chance_runs.goals`), and only the last three runs keep theirs.
+
+The two differ, with the same prices, for three reasons: an account counts for
+the visit whose source's window it came in above, and here for the last visit
+within the goal's week; the bonuses are one rate for every account above, and
+here each a chance of its own from the very step; and a goal beside the three
+has no part in the worth above at all.
+
 ## Conversions
 
 `MarkTrafficVisitAction` is the one writer of what a visit reached, under a lock

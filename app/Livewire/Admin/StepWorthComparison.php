@@ -124,11 +124,11 @@ final class StepWorthComparison extends Component
             'name' => $name,
             'goals' => array_map(fn (array $part): array => ! in_array($part['goal']->goal->id, $counted, true) ? ['chance' => null, 'value' => null, 'today' => null] : [
                 'chance' => GameValue::percent($part['chance']),
-                'value' => TrafficMoney::fine($part['value']),
+                'value' => self::money($part['value']),
                 'today' => $part['today'] === null ? null : GameValue::percent($part['today']['chance']),
             ], $row['parts']),
-            'byGoals' => TrafficMoney::fine($row['byGoals']),
-            'today' => TrafficMoney::fine($row['today']),
+            'byGoals' => self::money($row['byGoals']),
+            'today' => self::money($row['today']),
             'byHand' => $row['byHand'] === null ? null : TrafficMoney::fine($row['byHand']),
             'difference' => self::signed($difference),
             'percent' => $row['today']->isZero() ? null : self::share($difference, $row['today']),
@@ -170,6 +170,11 @@ final class StepWorthComparison extends Component
         $last = array_pop($names);
 
         return $names === [] ? $last : implode(', ', $names).' and '.$last;
+    }
+
+    private static function money(BigDecimal $amount): string
+    {
+        return $amount->isZero() ? '$0' : TrafficMoney::fine($amount);
     }
 
     private static function signed(BigDecimal $amount): string

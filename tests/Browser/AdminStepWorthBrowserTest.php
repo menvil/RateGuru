@@ -1,0 +1,92 @@
+<?php
+
+use App\Enums\AnalyticsStep;
+use App\Enums\FunnelStepType;
+use App\Enums\TrafficChannel;
+use App\Enums\TrafficDevice;
+use App\Models\Game;
+use App\Models\GameVersion;
+use App\Models\ProjectSettings;
+use App\Models\TrafficPriceSet;
+use App\Models\TrafficSource;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Artisan;
+
+use function Pest\Laravel\actingAs;
+
+/**
+ * Traffic sources → Value in a real browser: another goal given a price beside
+ * the three the site's prices name and saved with them, and each step's worth
+ * by the goals beside today's, narrowed to a game and a device — at desktop
+ * and phone width, the table wider than its card only inside it.
+ */
+beforeEach(function () {
+    config()->set('analytics.funnels.enabled', true);
+    ProjectSettings::factory()->create();
+    actingAs(User::factory()->admin()->create());
+    $came = CarbonImmutable::now('UTC')->startOfDay()->subDays(40);
+    $source = TrafficSource::factory()->create(['name' => 'PopAds']);
+    $game = Game::factory()->create(['title' => 'Trust your eyes']);
+    GameVersion::factory()->create(['game_id' => $game->id, 'round_count' => 4]);
+    $this->voters = keptFunnel('Voted within a week of coming to the site', [FunnelStepType::Landed, FunnelStepType::Voted], ['is_goal' => true]);
+
+    // Forty clicks: twenty started, ten confirmed an account, four of those published a post, and eight others voted.
+    foreach (range(1, 40) as $n) {
+        $at = $came->addMinutes($n);
+        $visit = analyticsVisit("p{$n}", [
+            'arrived_at' => $at, 'network_day' => $came->toDateString(), 'channel' => TrafficChannel::Network, 'source_id' => $source->id, 'game_id' => $game->id, 'device' => TrafficDevice::Mobile, 'country' => 'US',
+            'click_hash' => hash('sha256', "p{$n}"), 'source_key' => 'paid:'.$source->id, 'holds_until' => $at->addDay(),
+            'started_at' => $n <= 20 ? $at : null, 'signup_at' => $n <= 10 ? $at : null, 'account_at' => $n <= 10 ? $at : null, 'post_published_at' => $n <= 4 ? $at : null,
+        ]);
+        $did = [
+            AnalyticsStep::Arrived,
+            ...($n <= 10 ? [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed] : []),
+            ...($n <= 4 ? [AnalyticsStep::FirstPost] : []),
+            ...($n > 30 && $n <= 38 ? [AnalyticsStep::PostVoted] : []),
+        ];
+
+        foreach ($did as $minute => $step) {
+            moment(browserKey("p{$n}"), $step, $at->addMinutes($minute), ['visit_id' => $visit->id, 'session_id' => $visit->id]);
+        }
+    }
+
+    fillAnalyticsRollup();
+    readMoments();
+    priceGoals([$this->voters->id => '0.10']);
+    Artisan::call('traffic:work-out-worth');
+});
+
+/** The steps of the comparison as they read, each cell on one line. */
+function comparedSteps(mixed $page): array
+{
+    return $page->script(<<<'JS'
+        [...document.querySelectorAll('[data-testid="step-worth"] [role="row"][data-testid]')].map((row) => [...row.children].map((cell) => cell.innerText.trim().replace(/\s+/g, ' ')))
+    JS);
+}
+
+it('shows what each step is worth both ways, narrowed to a game and a device', function (int $width) {
+    $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"step-worth\"] [role=\"row\"][data-testid]').length", 4, 15.0);
+
+    expect(comparedSteps($page)[0])->toBe(['Page opened', '$0.225', '$0.245', '+$0.0200 +8.9%', '25% $0.125 today 25%', '10% $0.100 today 10%', '0.00% $0 today 0.00%', '20% $0.0200 today —'])
+        ->and($page->script('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))->toBeTrue();
+    $page->screenshot(fullPage: true, filename: "step-worth-{$width}");
+
+    chooseFromFilter($page, '#rg-admin-step-worth-device', 'Desktop');
+    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('from 0 visits')", true, 10.0);
+    chooseFromFilter($page, '#rg-admin-step-worth-of', 'Trust your eyes');
+    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('lean on the level above')", true, 10.0);
+})->with([1440, 390]);
+
+it('gives another goal a price, saved with the site’s own', function () {
+    $medal = keptFunnel('Commented', [FunnelStepType::Landed, FunnelStepType::Commented], ['is_goal' => true]);
+    $page = visitAdminEditor('/admin/traffic-sources?tab=value', 1440);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"traffic-value-goal\"]').length", 1, 15.0);
+
+    $page->select('[data-testid="traffic-value-add-goal"]', (string) $medal->id);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"traffic-value-goal\"]').length", 2, 10.0);
+    $page->fill('[aria-label="Price of Commented"]', '0.03')->press('Save prices');
+    eventually(fn () => expect(TrafficPriceSet::current()->goalPrices())->toBe([$this->voters->id => '0.1000', $medal->id => '0.0300']));
+    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('“Commented” is being counted')", true, 10.0);
+});

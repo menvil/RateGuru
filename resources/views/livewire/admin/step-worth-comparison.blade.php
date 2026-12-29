@@ -2,9 +2,9 @@
     /*
      * Traffic sources → Value: each step's worth by the goals with a price
      * beside today's (StepWorthComparison), for the game, source, device and
-     * country group chosen. A column a goal — its chance from the step, what
-     * that is worth, and the chance today's worth takes for it — then both
-     * worths and the difference. The table scrolls sideways inside the card.
+     * country group chosen. Both worths and the difference first, then a column a
+     * goal: its chance from the step, what that is worth, and the chance
+     * today's worth takes for it. The table scrolls sideways inside the card.
      */
 @endphp
 
@@ -33,36 +33,39 @@
             <div class="rg-admin-table__grid rg-admin-step-worth__table" style="--rg-admin-goal-columns: {{ count($goals) }}" role="table" aria-label="What each step is worth, by goals and today">
                 <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                     <div class="rg-admin-table__cell" role="columnheader">Step reached</div>
-                    @foreach ($goals as $goal)
-                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader" title="{{ $goal['name'] }}"><span class="rg-admin-campaign-goals__clip">{{ $goal['name'] }} · {{ $goal['price'] }}</span></div>
-                    @endforeach
-                    <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-campaign-goals__first" role="columnheader">By goals</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Today</div>
+                    <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">By goals</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Difference</div>
+                    @foreach ($goals as $goal)
+                        <div @class(['rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell', 'rg-admin-campaign-goals__first' => $loop->first]) role="columnheader">
+                            <a class="rg-admin-campaign-goals__clip" href="{{ $goal['href'] }}" title="{{ $goal['name'] }}">{{ $goal['name'] }}</a>
+                            <span class="rg-admin-campaign-goals__meta">{{ $goal['price'] }}</span>
+                        </div>
+                    @endforeach
                 </div>
                 @foreach ($rows as $row)
                     <div class="rg-admin-table__row" role="row" wire:key="step-worth-{{ $row['step'] }}" data-testid="step-worth-{{ $row['step'] }}">
                         <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell">{{ $row['name'] }}</div>
+                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell" role="cell">
+                            <span>{{ $row['today'] }}</span>
+                            @if ($row['byHand'] !== null)<span class="rg-admin-campaign-goals__meta">by hand {{ $row['byHand'] }}</span>@endif
+                        </div>
+                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-campaign-goals__figure" role="cell">{{ $row['byGoals'] }}</div>
+                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell" role="cell">
+                            <span>{{ $row['difference'] }}</span>
+                            @if ($row['percent'] !== null && $row['difference'] !== 'none')<span class="rg-admin-campaign-goals__meta">{{ $row['percent'] }}</span>@endif
+                        </div>
                         @foreach ($row['goals'] as $cell)
-                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell" role="cell">
+                            <div @class(['rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell', 'rg-admin-campaign-goals__first' => $loop->first]) role="cell">
                                 @if ($cell['chance'] === null)
                                     <span>—</span>
                                 @else
                                     <span>{{ $cell['chance'] }}</span>
                                     <span class="rg-admin-campaign-goals__meta">{{ $cell['value'] }}</span>
-                                    <span class="rg-admin-campaign-goals__meta">{{ $cell['today'] === null ? 'not counted today' : 'today '.$cell['today'] }}</span>
+                                    <span class="rg-admin-campaign-goals__meta">today {{ $cell['today'] ?? '—' }}</span>
                                 @endif
                             </div>
                         @endforeach
-                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-campaign-goals__first rg-admin-campaign-goals__figure" role="cell">{{ $row['byGoals'] }}</div>
-                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell" role="cell">
-                            <span>{{ $row['today'] }}</span>
-                            @if ($row['byHand'] !== null)<span class="rg-admin-campaign-goals__meta">by hand {{ $row['byHand'] }}</span>@endif
-                        </div>
-                        <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell" role="cell">
-                            <span>{{ $row['difference'] }}</span>
-                            @if ($row['percent'] !== null && $row['difference'] !== 'none')<span class="rg-admin-campaign-goals__meta">{{ $row['percent'] }}</span>@endif
-                        </div>
                     </div>
                 @endforeach
             </div>

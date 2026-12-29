@@ -25,6 +25,7 @@ use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Actions\Traffic\LinkAccountBrowserAction;
+use App\Actions\Traffic\SaveTrafficPricesAction;
 use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\ReadProjectTranslationGenerationAction;
 use App\Actions\Translations\StartProjectTranslationGenerationAction;
@@ -18036,6 +18037,14 @@ function analyticsClick(string $browser, TrafficCampaign $campaign, array $attri
     ]);
 }
 
+/** The prices in force saved again by whoever is signed in, with those of the goals given and of no other: goal id => price. */
+function priceGoals(array $prices): TrafficPriceSet
+{
+    $set = TrafficPriceSet::current();
+
+    return app(SaveTrafficPricesAction::class)->prices(auth()->user(), $set->only(['account_price', 'post_bonus', 'returned_bonus', 'login_price']), $set->id, goalPrices: $prices);
+}
+
 /**
  * A funnel on the list, as it was saved.
  *
@@ -18057,6 +18066,15 @@ function chooseFromMenu(mixed $page, string $button, string $item): void
 {
     $page->click($button);
     $found = "[...document.querySelectorAll('.rg-admin-menu__item')].find((item) => item.checkVisibility() && item.textContent.includes(".json_encode($item).'))';
+    waitForScript($page, $found.' !== undefined');
+    $page->script($found.'.click()');
+}
+
+/** Opens a filter of an admin screen, the button it is told by, and chooses the value that reads so. */
+function chooseFromFilter(mixed $page, string $button, string $value): void
+{
+    $page->click($button);
+    $found = "[...document.querySelectorAll('{$button}-menu [role=menuitemradio]')].find((item) => item.checkVisibility() && item.textContent.trim() === ".json_encode($value).')';
     waitForScript($page, $found.' !== undefined');
     $page->script($found.'.click()');
 }

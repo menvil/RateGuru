@@ -429,4 +429,6 @@ again before you ask. **Refresh** counts them now.
 **Archive** takes a funnel off wherever funnels are picked and keeps its
 figures; **Delete** can be undone from the message that follows. A goal a
 campaign is judged by (Traffic sources → Campaigns) is archived, not deleted;
-the list and its own screen say which campaigns those are.
+the list and its own screen say which campaigns those are. One with a price
+(Traffic sources → Value), said there as "Worth $0.05", can be deleted once the
+price is taken off.

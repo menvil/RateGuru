@@ -73,14 +73,6 @@ function votersGoal(array $attributes = []): Funnel
     return keptFunnel('Voted within a week', [FunnelStepType::Landed, FunnelStepType::Voted], ['is_goal' => true, ...$attributes]);
 }
 
-/** The prices in force, with those of the goals given. */
-function priceGoals(array $prices): TrafficPriceSet
-{
-    $set = TrafficPriceSet::current();
-
-    return app(SaveTrafficPricesAction::class)->prices(test()->admin, $set->only(['account_price', 'post_bonus', 'returned_bonus', 'login_price']), $set->id, goalPrices: $prices);
-}
-
 function builtIn(BuiltInGoal $goal): Funnel
 {
     return Funnel::query()->where('built_in', $goal)->sole();
@@ -337,7 +329,7 @@ it('shows both on Value, for the game, source, device and countries chosen', fun
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
 
     $table = Livewire::test(StepWorthComparison::class)
-        ->assertSee('Voted within a week · $0.10')->assertSee('not counted today')
+        ->assertSeeInOrder(['Voted within a week', '$0.10', 'today —'])
         ->assertSee('Fewer than 30 visits brought')->assertSee('from 40 visits');
     $rows = collect($table->viewData('rows'))->keyBy('step');
     expect([$rows['opened']['byGoals'], $rows['opened']['today'], $rows['opened']['difference'], $rows['opened']['percent']])->toBe(['$0.245', '$0.225', '+$0.0200', '+8.9%'])
