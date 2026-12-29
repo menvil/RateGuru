@@ -127,10 +127,11 @@ document.addEventListener('alpine:init', () => {
             this.card(postId)?.remove();
         },
 
-        count({ postId, count, label }) {
+        // The count as the site wrote it for the reader's language.
+        count({ postId, shown, label }) {
             const card = this.card(postId);
 
-            card?.querySelector('[data-comments-count]')?.replaceChildren(String(count));
+            card?.querySelector('[data-comments-count]')?.replaceChildren(shown);
             card?.querySelector('[data-comments-label]')?.replaceChildren(label);
         },
     }));

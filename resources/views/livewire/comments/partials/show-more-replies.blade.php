@@ -12,5 +12,5 @@
     class="flex cursor-pointer items-center gap-1 bg-transparent p-0 text-[12.5px] font-semibold text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
 >
     <x-ui.icon name="chevron-down" class="size-3.5" />
-    {{ trans_choice('ui.comments.show_more_replies', $count, ['count' => $count]) }}
+    {{ trans_choice('ui.comments.show_more_replies', $count, ['count' => \App\Support\Locale\LocalNumber::format($count)]) }}
 </button>

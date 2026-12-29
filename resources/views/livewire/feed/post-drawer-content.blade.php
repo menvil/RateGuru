@@ -99,7 +99,7 @@
                              again, and the feed would scroll back to its card. --}}
                         x-on:click="$dispatch('post-comments-requested', { postId: {{ $post->id }} })"
                     >
-                        {{ $post->comments_count ?? 0 }}
+                        {{ \App\Support\Locale\LocalNumber::format((int) ($post->comments_count ?? 0)) }}
                     </x-ui.action-button>
                     @endif
                     @if($projectSettings->featureEnabled('show_share_buttons'))
@@ -194,7 +194,7 @@
 
             <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" state="deleteOpen" size="sm" close-on-escape>
                 <div class="space-y-4">
-                    <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
+                    <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Locale\LocalNumber::format(\App\Support\Posts\PostRetention::days())]) }}</p>
 
                     @if($deleteError)
                         <p class="text-sm text-rg-dangerText">{{ $deleteError }}</p>

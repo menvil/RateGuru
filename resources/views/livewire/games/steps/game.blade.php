@@ -24,7 +24,7 @@
     data-round="{{ $round['index'] }}"
 >
     <div class="rg-game__progress">
-        <span class="rg-game__eyebrow">{{ __('games.play.pair_of', ['current' => $round['index'] + 1, 'total' => $round['total']]) }}</span>
+        <span class="rg-game__eyebrow">{{ __('games.play.pair_of', ['current' => \App\Support\Locale\LocalNumber::format($round['index'] + 1), 'total' => \App\Support\Locale\LocalNumber::format($round['total'])]) }}</span>
         {{-- The picks so far in colour, for the eye: the eyebrow says where the player is in words. --}}
         <ol class="rg-game__dots" aria-hidden="true">
             @foreach ($round['progress'] as $state)
@@ -79,8 +79,8 @@
                 @if ($share !== null || $isAnswer)
                     <span class="rg-game__overlay" id="game-option-{{ $position }}-overlay">
                         @if ($share !== null)
-                            <span class="rg-game__overlay-share" aria-hidden="true">{{ rtrim(rtrim(number_format($share, 1), '0'), '.') }}%</span>
-                            <span class="sr-only">{{ __('games.play.upvoted', ['share' => rtrim(rtrim(number_format($share, 1), '0'), '.')]) }}</span>
+                            <span class="rg-game__overlay-share" aria-hidden="true">{{ \App\Support\Locale\LocalNumber::percent($share, 1) }}</span>
+                            <span class="sr-only">{{ __('games.play.upvoted', ['share' => \App\Support\Locale\LocalNumber::decimal($share, 1)]) }}</span>
                         @endif
                         @if ($isAnswer)
                             <span class="rg-game__overlay-label">{{ $reveal['crowd'] ? __('games.play.crowd_pick') : __('games.play.correct_answer') }}</span>

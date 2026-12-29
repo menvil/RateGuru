@@ -116,6 +116,32 @@ it('lists the winners of the periods closed before', function () {
         ->assertSee('Players: 1');
 });
 
+it('writes a board’s numbers as the reader’s language does', function (string $locale, string $score, string $closedScore) {
+    offerEveryInstalledLocale();
+    allowEngagementOnSite();
+    [$member] = boardScores($this->board, [1234]);
+    EngagementBoardPeriod::query()->create(['board_id' => $this->board->id, 'period' => '2026-w49', 'closed_at' => CarbonImmutable::now(), 'members' => 1]);
+    EngagementBoardPlace::query()->create(['board_id' => $this->board->id, 'period' => '2026-w49', 'user_id' => $member->id, 'place' => 1, 'score' => 5678]);
+
+    // The running week's score beside the member, and the score that won the week before.
+    $this->withSession(['locale' => $locale])->get(route('boards.show', 'weekly-points'))
+        ->assertOk()
+        ->assertSeeInOrder(['@'.$member->username, $score])
+        ->assertSee($closedScore);
+})->with([
+    'English' => ['en', '1,234', '5,678'],
+    'German' => ['de', '1.234', '5.678'],
+    // ICU's no-break space, which keeps a number on one line.
+    'Russian' => ['ru', "1\u{a0}234", "5\u{a0}678"],
+]);
+
+it('writes an accuracy board’s share with the percent sign where the reader’s language puts it', function (string $locale, string $written) {
+    app()->setLocale($locale);
+    $this->board->forceFill(['measure' => EngagementBoard::ACCURACY])->save();
+
+    expect(SiteBoards::score($this->board, 8750))->toBe($written);
+})->with([['en', '87.5%'], ['de', "87,5\u{a0}%"], ['tr', '%87,5']]);
+
 it('shows a board no more, to a page kept open, once it is archived or Engagement is switched off', function () {
     allowEngagementOnSite();
     $board = Livewire::test(BoardPage::class, ['board' => 'weekly-points'])->assertOk();

@@ -7,7 +7,7 @@
         {{-- The largest thing on the page as it opens: fetched before the font and the scripts. --}}
         <x-games.picture class="rg-game__cover" :image="$game['cover']" fetchpriority="high" />
     @endif
-    <p class="rg-game__eyebrow">{{ __('games.play.pairs_meta', ['count' => $game['roundCount']]) }}</p>
+    <p class="rg-game__eyebrow">{{ __('games.play.pairs_meta', ['count' => \App\Support\Locale\LocalNumber::format($game['roundCount'])]) }}</p>
     <x-games.headline :text="$shown['title']" />
     @if (($texts['body'] ?? '') !== '')
         <p class="rg-game__lead" {{ $shown['body']->dir() }}>{{ $shown['body'] }}</p>

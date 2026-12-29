@@ -3,22 +3,22 @@
     @if ($count > 0)
         <section class="mb-4 border-b border-rg-border pb-4" data-testid="waiting-votes-summary" aria-labelledby="waiting-votes-summary-title">
             <h3 id="waiting-votes-summary-title" class="text-[17px] font-semibold text-rg-text [text-wrap:balance]">
-                {{ trans_choice('ui.waiting_votes.title', $count, ['count' => $count]) }}
+                {{ trans_choice('ui.waiting_votes.title', $count, ['count' => \App\Support\Locale\LocalNumber::format($count)]) }}
             </h3>
             <p class="mt-1 leading-relaxed text-rg-text2">{{ trans_choice('ui.waiting_votes.intro', $count) }}</p>
 
             @if ($taste !== null)
                 <div class="mt-3 flex items-center gap-3 rounded-rgCard bg-rg-accentSoft p-3" data-testid="waiting-votes-taste">
                     <span class="{{ $taste->known() ? 'text-rg-accent' : 'text-rg-muted' }} min-w-16 text-center text-2xl font-extrabold tabular-nums">
-                        {{ $taste->known() ? $taste->percent().'%' : '?' }}
+                        {{ $taste->known() ? \App\Support\Locale\LocalNumber::percent($taste->percent(), 0) : '?' }}
                     </span>
                     <span class="min-w-0 text-[13px] leading-snug">
                         <b class="block font-semibold text-rg-text">{{ __('ui.waiting_votes.taste_title') }}</b>
                         <span class="text-rg-text2">
                             @if ($taste->known())
-                                {{ __('ui.waiting_votes.taste', ['agree' => $taste->agreed, 'count' => $taste->votes]) }}
+                                {{ __('ui.waiting_votes.taste', ['agree' => \App\Support\Locale\LocalNumber::format($taste->agreed), 'count' => \App\Support\Locale\LocalNumber::format($taste->votes)]) }}
                             @else
-                                {{ __('ui.waiting_votes.taste_more', ['count' => $taste->votesToGo()]) }}
+                                {{ __('ui.waiting_votes.taste_more', ['count' => \App\Support\Locale\LocalNumber::format($taste->votesToGo())]) }}
                             @endif
                         </span>
                     </span>
@@ -50,11 +50,11 @@
                     </div>
                 @endforeach
                 @if ($count > count($votes))
-                    <span class="text-xs text-rg-muted">{{ __('ui.waiting_votes.and_more', ['count' => $count - count($votes)]) }}</span>
+                    <span class="text-xs text-rg-muted">{{ __('ui.waiting_votes.and_more', ['count' => \App\Support\Locale\LocalNumber::format($count - count($votes))]) }}</span>
                 @endif
             </div>
 
-            <p class="mt-3 text-xs text-rg-muted">{{ trans_choice('ui.waiting_votes.kept_for', $keepDays, ['count' => $keepDays]) }}</p>
+            <p class="mt-3 text-xs text-rg-muted">{{ trans_choice('ui.waiting_votes.kept_for', $keepDays, ['count' => \App\Support\Locale\LocalNumber::format($keepDays)]) }}</p>
         </section>
     @endif
 </div>

@@ -21,6 +21,8 @@
         $waitingRing = 'outline-1 -outline-offset-1 outline-dashed outline-current';
         $upRing = $waiting && $upActive ? $waitingRing : '';
         $downRing = $waiting && $downActive ? $waitingRing : '';
+        $upShown = \App\Support\Locale\LocalNumber::format((int) $upvotes);
+        $downShown = \App\Support\Locale\LocalNumber::format((int) $downvotes);
     @endphp
 
     @if($variant === 'rail')
@@ -40,11 +42,11 @@
         data-testid="post-upvote-button-{{ $postId }}"
         class="{{ $baseClass }} {{ $upClass }} {{ $upRing !== '' ? 'border-dashed' : '' }}"
     >
-        <span wire:loading.remove wire:target="vote">▲ {{ __('ui.voting.up') }} {{ $upvotes }}</span>
+        <span wire:loading.remove wire:target="vote">▲ {{ __('ui.voting.up') }} {{ $upShown }}</span>
         <span wire:loading wire:target="vote">…</span>
     </button>
 
-    <span class="sr-only" data-testid="post-upvote-count-{{ $postId }}">{{ $upvotes }}</span>
+    <span class="sr-only" data-testid="post-upvote-count-{{ $postId }}">{{ $upShown }}</span>
 
     @include('livewire.posts.partials.waiting-vote-mark')
 
@@ -60,7 +62,7 @@
         data-testid="post-downvote-button-{{ $postId }}"
         class="{{ $baseClass }} {{ $downClass }} {{ $downRing !== '' ? 'border-dashed' : '' }}"
     >
-        <span wire:loading.remove wire:target="vote">▼ {{ __('ui.voting.down') }} {{ $downvotes }}</span>
+        <span wire:loading.remove wire:target="vote">▼ {{ __('ui.voting.down') }} {{ $downShown }}</span>
         <span wire:loading wire:target="vote">…</span>
     </button>
     @endif
