@@ -10,6 +10,7 @@ use App\Enums\TrafficCostUnit;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendMode;
 use App\Exceptions\Traffic\CannotManageTrafficException;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\TrafficApiConnection;
 use App\Models\TrafficCampaign;
@@ -26,14 +27,14 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Saves a campaign as its editor holds it: its name and game, how its
- * targeting was set up in the network, its daily budget and target price of
- * an account, and how its spend is counted — as the source counts it, or at
- * a price per click or per thousand that takes effect from a day, so the
- * visits before that day keep the price they had. What the network reports
- * of it (ConnectorRegistry::reportedBy()) stays as the sync read it, whatever
- * the editor held; so does a detail the editor doesn't send. Each change is a
- * line of its history.
+ * Saves a campaign as its editor holds it: its name and game, the goal it is
+ * judged by, how its targeting was set up in the network, its daily budget
+ * and target price of an account, and how its spend is counted — as the
+ * source counts it, or at a price per click or per thousand that takes
+ * effect from a day, so the visits before that day keep the price they had.
+ * What the network reports of it (ConnectorRegistry::reportedBy()) stays as
+ * the sync read it, whatever the editor held; so does a detail the editor
+ * doesn't send. Each change is a line of its history.
  */
 final class SaveTrafficCampaignAction
 {
@@ -61,6 +62,7 @@ final class SaveTrafficCampaignAction
         Validator::make($input, [
             'name' => ['nullable', 'string', 'max:120'],
             'game_id' => ['nullable', 'integer', Rule::exists('games', 'id')],
+            'goal_id' => ['nullable', 'integer'],
             'format' => ['nullable', 'string', 'max:60'],
             'countries' => ['nullable', 'array', 'max:250'],
             'countries.*' => ['string', Rule::in(array_keys(Countries::all()))],
@@ -74,13 +76,14 @@ final class SaveTrafficCampaignAction
             'bid_mobile' => [...$money, 'max:100'],
             'bid_desktop' => [...$money, 'max:100'],
             'price_from' => ['nullable', 'date_format:Y-m-d'],
-        ], [], ['game_id' => 'game'])->validate();
+        ], [], ['game_id' => 'game', 'goal_id' => 'goal'])->validate();
 
         return DB::transaction(function () use ($admin, $campaign, $input, $has, $lockVersion): TrafficCampaign {
             $locked = $this->lockAdministrator($admin);
             $record = $this->lockCampaign((int) $campaign->id, $lockVersion);
             $amount = fn (string $key, int $scale): ?string => ($input[$key] ?? null) === null ? null : TrafficMoney::stored((string) $input[$key], $scale);
-            $before = $record->only(['name', 'game_id', 'daily_budget', 'target_cpa', 'whitelist_name', 'spend_mode', 'bid_model', 'bid_mobile', 'bid_desktop', 'countries', 'devices', 'format']);
+            $goal = $has('goal_id') ? $this->goal($record, ($input['goal_id'] ?? null) === null ? null : (int) $input['goal_id']) : $record->goal;
+            $before = $record->only(['name', 'game_id', 'goal_id', 'daily_budget', 'target_cpa', 'whitelist_name', 'spend_mode', 'bid_model', 'bid_mobile', 'bid_desktop', 'countries', 'devices', 'format']);
             $spendMode = ($input['spend_mode'] ?? null) === null ? null : TrafficSpendMode::from((string) $input['spend_mode']);
             $prices = [TrafficDevice::Mobile->value => $amount('bid_mobile', 6), TrafficDevice::Desktop->value => $amount('bid_desktop', 6)];
             // An empty list typed in is none chosen; the network's own, every one, is left as it is.
@@ -92,6 +95,7 @@ final class SaveTrafficCampaignAction
                 // What the panel doesn't name — what the network reports, first of all — stays as it is.
                 'name' => $has('name') ? (($input['name'] ?? '') !== '' ? trim((string) $input['name']) : null) : $record->name,
                 'game_id' => isset($input['game_id']) ? (int) $input['game_id'] : null,
+                'goal_id' => $goal?->id,
                 'format' => $has('format') ? (($input['format'] ?? '') !== '' ? trim((string) $input['format']) : null) : $record->format,
                 'countries' => $has('countries') ? $chosen('countries') : $record->countries,
                 'devices' => $has('devices') ? $chosen('devices') : $record->devices,
@@ -106,7 +110,7 @@ final class SaveTrafficCampaignAction
                 'lock_version' => $record->lock_version + 1,
             ])->save();
 
-            $this->recordChanges($record, $before, (int) $locked->id);
+            $this->recordChanges($record, $before, $goal, (int) $locked->id);
 
             // The network's own bid is counted from the day chosen as its price comes to be the campaign's; after that the sync notes each change of it.
             if (! $has('bid_model') && $before['spend_mode'] !== TrafficSpendMode::Price) {
@@ -119,6 +123,28 @@ final class SaveTrafficCampaignAction
 
             return $record;
         });
+    }
+
+    /**
+     * The goal chosen, held until the campaign is saved: it isn't deleted, or
+     * made no goal, meanwhile. One archived is offered to no campaign, and
+     * stays the goal of those that have it.
+     *
+     * @throws ValidationException
+     */
+    private function goal(TrafficCampaign $campaign, ?int $id): ?Funnel
+    {
+        if ($id === null) {
+            return null;
+        }
+
+        $goal = Funnel::query()->whereKey($id)->sharedLock()->first();
+
+        if ($goal === null || ! $goal->is_goal || ($goal->isArchived() && $campaign->goal_id !== $id)) {
+            throw ValidationException::withMessages(['goal_id' => 'This goal is no longer offered. Choose another.']);
+        }
+
+        return $goal;
     }
 
     /**
@@ -164,8 +190,12 @@ final class SaveTrafficCampaignAction
     }
 
     /** @param  array<string, mixed>  $before */
-    private function recordChanges(TrafficCampaign $campaign, array $before, int $userId): void
+    private function recordChanges(TrafficCampaign $campaign, array $before, ?Funnel $goal, int $userId): void
     {
+        if ($before['goal_id'] !== $campaign->goal_id) {
+            $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Goal, $goal === null ? 'Judged by the confirmed account, as every campaign without a goal of its own' : 'Judged by the goal “'.$goal->name.'”', TrafficActor::User, $userId);
+        }
+
         if ($before['name'] !== $campaign->name) {
             $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Targeting, 'Renamed to “'.($campaign->name ?? 'campaign '.$campaign->external_id).'”', TrafficActor::User, $userId);
         }

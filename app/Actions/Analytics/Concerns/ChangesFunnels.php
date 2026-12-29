@@ -9,6 +9,7 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Funnel;
 use App\Models\FunnelEvent;
 use App\Models\User;
+use App\Queries\Traffic\GoalUsesQuery;
 use App\Support\Analytics\Funnels\FunnelName;
 
 /**
@@ -43,6 +44,24 @@ trait ChangesFunnels
         }
 
         return $funnel;
+    }
+
+    /**
+     * Refuses what would take a goal away from the campaigns judged by it.
+     * Under the goal's lock: a campaign given it at that moment waits for
+     * this one, and finds it as it leaves it (SaveTrafficCampaignAction).
+     *
+     * @param  string  $instead  what can be done
+     *
+     * @throws CannotManageTrafficException
+     */
+    private function refuseWhileInUse(Funnel $funnel, string $instead): void
+    {
+        $campaigns = app(GoalUsesQuery::class)->campaigns([$funnel->id])[$funnel->id] ?? [];
+
+        if ($campaigns !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of '.GoalUsesQuery::named($campaigns).'. '.$instead);
+        }
     }
 
     /**

@@ -104,6 +104,14 @@ final readonly class FunnelDefinition
         return new self($this->steps, $this->order, $this->window, $this->audience->withTraffic($traffic));
     }
 
+    /** The same funnel, of those of the people who are among the others too; null when nobody it lets in can be. */
+    public function among(FunnelAudience $others): ?self
+    {
+        $both = $this->audience->within($others);
+
+        return $both === null ? null : new self($this->steps, $this->order, $this->window, $both);
+    }
+
     /** @return array{steps: list<array<string, int|string|bool>>, order: string, window: string, audience: array<string, int|string|bool>} */
     public function toArray(): array
     {

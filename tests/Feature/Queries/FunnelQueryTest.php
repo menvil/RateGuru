@@ -369,6 +369,34 @@ it('counts each source of the visit the first step was on, the most people first
         ->and(app(FunnelQuery::class)->by(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]), funnelPeriod('2026-11-01', '2026-11-30'), AnalyticsDimension::Source, 1))->toHaveCount(1);
 });
 
+it('counts each campaign and banner the first step’s paid click was of, whatever the funnel’s own traffic', function () {
+    $visits = [
+        1 => analyticsVisit('ann', ['network_day' => '2026-11-02', 'source_key' => 'paid:3', 'campaign_key' => 'paid:31']),
+        2 => analyticsVisit('bob', ['network_day' => '2026-11-02', 'source_key' => 'paid:3', 'campaign_key' => 'paid:31']),
+        3 => analyticsVisit('cid', ['network_day' => '2026-11-02', 'source_key' => 'paid:3', 'campaign_key' => 'paid:32']),
+        // A banner has no campaign.
+        4 => analyticsVisit('dan', ['network_day' => '2026-11-02', 'source_key' => 'paid:4']),
+        5 => analyticsVisit('eve', ['network_day' => '2026-11-02', 'source_key' => 'direct']),
+        // A link's own tag is no campaign bought here.
+        6 => analyticsVisit('fay', ['network_day' => '2026-11-02', 'source_key' => 'google:organic', 'campaign_key' => 'tag:spring']),
+    ];
+    fillAnalyticsRollup();
+    readMoments();
+
+    foreach ($visits as $person => $visit) {
+        moment($person, AnalyticsStep::Arrived, '02 10:00', ['visit_id' => $visit->id, 'session_id' => $visit->id]);
+
+        if ($person !== 2) {
+            moment($person, AnalyticsStep::SignedUp, '02 11:00');
+        }
+    }
+
+    $rows = app(FunnelQuery::class)->byPaidCampaign(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]), funnelPeriod());
+
+    expect(collect($rows)->mapWithKeys(fn (array $row): array => [$row['source'].' '.($row['campaign'] ?? '—') => $row['figures']->people])->sortKeys()->all())
+        ->toBe(['3 31' => [2, 1], '3 32' => [1, 1], '4 —' => [1, 1]]);
+});
+
 it('settles a tie of a split by its values, the one without last', function () {
     foreach ([1 => null, 2 => 'US', 3 => 'DE'] as $person => $country) {
         moment($person, AnalyticsStep::Arrived, '02 10:00', ['visit_id' => analyticsVisit("visitor-{$person}", ['network_day' => '2026-11-02', 'country' => $country])->id]);
@@ -386,7 +414,8 @@ it('is nothing until the moments are of every day, and none of a period nobody c
     app()->forgetScopedInstances();
 
     expect(app(FunnelQuery::class)->figures(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod()))->toBeNull()
-        ->and(app(FunnelQuery::class)->by(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod(), AnalyticsDimension::Source, 10))->toBe([]);
+        ->and(app(FunnelQuery::class)->by(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod(), AnalyticsDimension::Source, 10))->toBe([])
+        ->and(app(FunnelQuery::class)->byPaidCampaign(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod()))->toBeNull();
 });
 
 /**

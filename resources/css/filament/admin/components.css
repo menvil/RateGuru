@@ -24586,6 +24586,135 @@
     }
 
     /*
+     * Traffic sources → Campaigns, Campaigns by goal: a table as wide as the
+     * goals it is of, three figures each, scrolled inside its panel where
+     * that is narrower.
+     */
+    .rg-admin-campaign-goals {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-campaign-goals__choice {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-campaign-goals__table {
+        --rg-admin-table-columns: minmax(176px, 1.4fr) minmax(124px, 1fr) 68px 78px repeat(var(--rg-admin-goal-columns), minmax(116px, 0.8fr) 76px 92px);
+        --rg-admin-table-min-width: calc(446px + var(--rg-admin-goal-columns) * 284px);
+        border-block: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-campaign-goals__table > :last-child {
+        border-bottom: 0;
+    }
+
+    .rg-admin-campaign-goals__name {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .rg-admin-campaign-goals__title,
+    .rg-admin-campaign-goals__goal {
+        max-width: 100%;
+        font-size: var(--rg-admin-text-ui);
+        line-height: var(--rg-admin-leading-ui);
+        text-align: left;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-campaign-goals__title {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-campaign-goals__title--link {
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+    }
+
+    .rg-admin-campaign-goals__title--link:hover,
+    .rg-admin-campaign-goals__goal:hover {
+        text-decoration: underline;
+    }
+
+    .rg-admin-campaign-goals__title--link:focus-visible,
+    .rg-admin-campaign-goals__goal:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+
+    .rg-admin-campaign-goals__meta {
+        display: block;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-campaign-goals__figure {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    /* Where a goal's three figures begin, so two of them don't read as one. */
+    .rg-admin-campaign-goals__first {
+        display: flex;
+        flex-direction: column;
+        align-self: stretch;
+        align-items: flex-end;
+        justify-content: center;
+        border-left: 1px solid var(--rg-admin-border-default);
+    }
+
+    /* A goal's name is as long as its administrator made it; the whole of it is in the heading's title. */
+    .rg-admin-campaign-goals__clip {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-campaign-goals__skeleton {
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    .rg-admin-campaign-goals__foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-5);
+        font-size: var(--rg-admin-text-caption);
+        line-height: 18px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-campaign-goals__foot p {
+        flex: 1 1 420px;
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-campaign-goals__read {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        white-space: nowrap;
+    }
+
+    /*
      * A funnel's drawer: the steps as cards, what each is narrowed to beside
      * its kind, who enters as fields in two columns, and what it counts kept
      * at the bottom as the rest scrolls.

@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $external_id
  * @property string|null $name
  * @property int|null $game_id
+ * @property int|null $goal_id what Campaigns by goal judges it by; none for the confirmed account, as every campaign without one
  * @property TrafficCampaignStatus $status
  * @property TrafficCampaignStatus|null $status_before_archive
  * @property TrafficCampaignStage|null $stage
@@ -65,6 +66,7 @@ class TrafficCampaign extends Model
         return [
             'source_id' => 'integer',
             'game_id' => 'integer',
+            'goal_id' => 'integer',
             'status' => TrafficCampaignStatus::class,
             'status_before_archive' => TrafficCampaignStatus::class,
             'stage' => TrafficCampaignStage::class,
@@ -133,6 +135,12 @@ class TrafficCampaign extends Model
     public function game(): BelongsTo
     {
         return $this->belongsTo(Game::class, 'game_id');
+    }
+
+    /** @return BelongsTo<Funnel, $this> */
+    public function goal(): BelongsTo
+    {
+        return $this->belongsTo(Funnel::class, 'goal_id');
     }
 
     /** @return HasMany<TrafficCampaignStagePeriod, $this> */

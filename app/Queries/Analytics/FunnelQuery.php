@@ -11,6 +11,9 @@ use App\Enums\FunnelWindow;
 use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsVisit;
 use App\Support\Analytics\AnalyticsPeriod;
+use App\Support\Analytics\AnalyticsSource;
+use App\Support\Analytics\CampaignKey;
+use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelStep;
@@ -93,11 +96,41 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      */
     public function by(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $dimension, int $limit): array
     {
+        return $this->gate->readsMoments() ? $this->grouped($funnel, $period, $dimension->columns(), $limit) : [];
+    }
+
+    /**
+     * The same, by the paid source and the campaign the visit came by, the
+     * campaign null of a banner or a link, which have none: the figures of
+     * every one somebody entered by. Null until the moments can be read.
+     *
+     * @return list<array{source: int, campaign: int|null, figures: FunnelFigures}>|null
+     */
+    public function byPaidCampaign(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
+    {
         if (! $this->gate->readsMoments()) {
-            return [];
+            return null;
         }
 
-        $columns = $dimension->columns();
+        $paid = [];
+
+        foreach ($this->grouped($funnel->withTraffic(FunnelAudience::PAID), $period, ['source_key', 'campaign_key'], PHP_INT_MAX) as ['values' => $values, 'figures' => $figures]) {
+            $source = AnalyticsSource::paidSourceId((string) $values['source_key']);
+
+            if ($source !== null) {
+                $paid[] = ['source' => $source, 'campaign' => $values['campaign_key'] === null ? null : CampaignKey::paidCampaignId((string) $values['campaign_key']), 'figures' => $figures];
+            }
+        }
+
+        return $paid;
+    }
+
+    /**
+     * @param  non-empty-list<string>  $columns  of the visit the first step was counted with
+     * @return list<array{values: array<string, int|string|null>, figures: FunnelFigures}> of each of their values
+     */
+    private function grouped(FunnelDefinition $funnel, AnalyticsPeriod $period, array $columns, int $limit): array
+    {
         $rows = AnalyticsMoment::query()
             ->fromSub($this->people($funnel, $period, $columns), 'a')
             ->groupBy(array_map(fn (string $column): string => 'a.'.$column, $columns))

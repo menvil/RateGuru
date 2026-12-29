@@ -620,6 +620,35 @@ lists every block in force, whatever the period: one that sent no click in it
 shows with no figures. **Active**, next to All, lists every site or zone not
 blocked, whatever its segment.
 
+## Campaigns by goal
+
+A confirmed account isn't what every campaign is bought for: one may bring
+readers, another players who finish a game. **Campaigns by goal**, at the foot
+of Campaigns, says for each campaign, banner and link how many of the people it
+brought reached a goal, the share they are, and what one of them cost.
+
+- **Goal** is what every campaign is judged by: any goal of Analytics →
+  Funnels, or **Each campaign's own**. **Beside it** puts another goal next to
+  the first.
+- A campaign's own goal is chosen in its panel, under **Goal**. Without one it
+  is a confirmed account. Each change is a line of its History.
+- **Reached** counts so far, with how many still have time under it. **Share**
+  is of those whose time for the goal is over: "Too early" while everyone still
+  has time, "—" of fewer than 30 people. **Cost of one** is all that was spent
+  on the campaign in the period by how many reached the goal.
+- The rows are the campaigns of the stage chosen above that had a visit or a
+  price in the period, the most spent on first, and in All the banners and links
+  too. The filters at the top of the page narrow them.
+- People are counted here, each once, by the click they came by when they
+  started; the other tables count visits, so the two differ a little.
+- Goals are counted over 93 days at most. Counting takes a few seconds on a busy
+  month, and the figures are then kept for 10 minutes; **Refresh** counts them
+  now.
+
+A goal's name opens it in Analytics, over the same days. A goal a campaign has
+can't be deleted or stop being one: archive it, and it goes on counting for
+those campaigns without being offered to others.
+
 ## Period
 
 The period picker in the header — the same as a game's Analytics tab and

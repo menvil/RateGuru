@@ -873,7 +873,9 @@ goal is a funnel marked as one, its last step what is reached. At most 200.
   changes, archives or deletes them; one is copied to make another. What one
   counts changes with a migration alone.
 - **Deleting** only marks a funnel, so Undo (`RestoreFunnelAction`) brings it
-  back as it was; not while another has taken its name. **Archiving** takes it
+  back as it was; not while another has taken its name. A goal campaigns are
+  judged by is neither deleted nor made a plain funnel (docs/architecture/traffic.md,
+  "Campaigns by goal"). **Archiving** takes it
   off wherever funnels and goals are picked, its figures still read, until
   `UnarchiveFunnelAction` offers it again.
 - **A name** is compared as it looks: in any case, with one space between
@@ -911,7 +913,9 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
   they entered on was — its device, country, source, campaign or landing page —
   so the groups add up to everyone who entered. The first twenty are kept, the
   rest counted together: by their own figures, or — of more values than are
-  read, as campaign tags can have — as everyone but those shown.
+  read, as campaign tags can have — as everyone but those shown. Traffic
+  sources splits a goal the same way, by paid source and campaign together
+  (`byPaidCampaign()`).
 - **What each step cost** is there for a funnel only paid visits enter. It is
   what the clicks of its audience cost on the period's days
   (`FunnelSpendQuery`), whether their page ran or not, by how many got to the

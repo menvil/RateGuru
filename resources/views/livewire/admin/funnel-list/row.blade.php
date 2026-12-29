@@ -76,7 +76,7 @@
                     <x-admin.ui.menu-item icon="archive" hint="Kept to be read, offered nowhere" wire:click="archive({{ $row['id'] }}, {{ $row['version'] }})">Archive</x-admin.ui.menu-item>
                 @endif
                 <div class="rg-admin-menu__separator" role="separator"></div>
-                <x-admin.ui.menu-item icon="trash-2" tone="danger" wire:click="delete({{ $row['id'] }}, {{ $row['version'] }})">Delete</x-admin.ui.menu-item>
+                <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$row['keptFor'] !== null" :hint="$row['keptFor']" wire:click="delete({{ $row['id'] }}, {{ $row['version'] }})">Delete</x-admin.ui.menu-item>
             @endif
         </x-admin.ui.row-menu>
     </div>

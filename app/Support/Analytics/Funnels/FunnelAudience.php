@@ -117,6 +117,35 @@ final readonly class FunnelAudience
         return new self($traffic, $this->source, $this->campaign, $this->device, $this->country, $this->landing, $this->landingId, $this->newOnly);
     }
 
+    /** Those who are of both; null when nobody can be. */
+    public function within(self $others): ?self
+    {
+        $both = [];
+
+        foreach (['traffic', 'source', 'campaign', 'device', 'country', 'landing', 'landingId'] as $narrowed) {
+            [$these, $those] = [$this->{$narrowed}, $others->{$narrowed}];
+
+            if ($these !== null && $those !== null && $these !== $those) {
+                return null;
+            }
+
+            $both[$narrowed] = $these ?? $those;
+        }
+
+        $audience = new self(...$both, newOnly: $this->newOnly || $others->newOnly);
+        // Of the source and the campaign, those named: whether a click of theirs is paid for.
+        $paid = array_filter([
+            $audience->source === null ? null : AnalyticsSource::paidSourceId($audience->source) !== null,
+            $audience->campaign === null ? null : CampaignKey::paidCampaignId($audience->campaign) !== null,
+        ], is_bool(...));
+
+        return match ($audience->traffic) {
+            self::PAID => in_array(false, $paid, true),
+            self::UNPAID => in_array(true, $paid, true),
+            default => false,
+        } ? null : $audience;
+    }
+
     /**
      * The visits, among Analytics' own rows, of those who enter.
      *
