@@ -290,9 +290,10 @@ it('opens on the default, silently, once the period last chosen can no longer be
 });
 
 it('lists only the tabs that are built, each drawn from its own view and figures', function () {
+    config(['analytics.funnels.enabled' => true]);
     analyticsVisit('ann');
 
-    expect(GrowthAnalyticsPage::TABS)->toBe(['overview' => 'Overview', 'engagement' => 'Site engagement', 'campaigns' => 'Campaigns', 'links' => 'Tracking links', 'landings' => 'Landings', 'games' => 'Games', 'experiments' => 'Experiments', 'retention' => 'Retention', 'geo' => 'Geography', 'journeys' => 'Journeys'])
+    expect(GrowthAnalyticsPage::TABS)->toBe(['overview' => 'Overview', 'engagement' => 'Site engagement', 'campaigns' => 'Campaigns', 'links' => 'Tracking links', 'landings' => 'Landings', 'games' => 'Games', 'experiments' => 'Experiments', 'retention' => 'Retention', 'geo' => 'Geography', 'journeys' => 'Journeys', 'funnels' => 'Funnels'])
         ->and(array_keys(GrowthAnalyticsPage::TAB_DATA))->toBe(array_keys(GrowthAnalyticsPage::TABS));
 
     foreach (GrowthAnalyticsPage::TABS as $tab => $label) {
@@ -306,7 +307,7 @@ it('lists only the tabs that are built, each drawn from its own view and figures
     }
 
     // The reference's other tabs arrive with their own screens, never as an empty tab first.
-    foreach (['engagement', 'campaigns', 'links', 'landings', 'games', 'experiments', 'retention', 'geo', 'journeys', 'email'] as $later) {
+    foreach (['engagement', 'campaigns', 'links', 'landings', 'games', 'experiments', 'retention', 'geo', 'journeys', 'funnels', 'email'] as $later) {
         if (! array_key_exists($later, GrowthAnalyticsPage::TABS)) {
             Livewire::withQueryParams(['tab' => $later])->test(GrowthAnalyticsPage::class)->assertSet('tab', 'overview');
         }

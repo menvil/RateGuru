@@ -592,7 +592,8 @@ Everything else that keeps a tab quick is deliberate and kept together:
   with it;
 - every tab reads a bounded number of queries however many sources, campaigns,
   links, segments, posts or visitors there are, each checked by a test;
-- the tabs slow to read on a busy site — every tab but Journeys
+- the tabs slow to read on a busy site — every tab but Journeys, and Funnels,
+  which keeps each funnel's figures by itself
   (`GrowthAnalyticsPage::READ_CACHED`) — and the Source and Campaign options are
   kept for everyone who may open the page for `analytics.read_cache_minutes`
   (10) minutes once read (`AnalyticsReadCache`), keyed by the tab and what in
@@ -623,7 +624,7 @@ same step on the same thing, in the same second and on the same visit, is one
 row. It is worked out from what was recorded, wherever that is kept, and is
 written again when written wrong or lost — but for the session of a paid
 click's steps once the posts that showed it going on are past their days
-(below). No tab reads it yet.
+(below). The Funnels tab counts from it ("Counting a funnel" below).
 
 - **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
   unless a crawler made it — as a visitor is counted everywhere —, and whether
@@ -811,11 +812,14 @@ about the same; two to three times that on a machine busy with other work.
 
 **The people of a step** (`FunnelPeopleQuery`) are the same rows the figures
 are summed from (`FunnelQuery::people()`), so as many are listed as are
-counted. They are those who stopped after the step — did it, and not the next
-one in the time the funnel gave, now over — or everyone who got to it
-(`FunnelCrowd`). Whoever stopped once and has gone further since, by an attempt
-that still has time, is not among those who stopped, nor yet among the share
-that went on: the two add up to a little less than those whose time is over.
+counted. They are those who stopped after the step — did it, not the next one,
+and have no attempt that still has time — or everyone who got to it
+(`FunnelCrowd`). So who got to a step are those who got to the next, those who
+stopped and those who may still go on, as the funnel's own screen has them.
+The share who didn't go on is the screen's too: of those whose time was over
+once. Where a visit begins an attempt, some of them have come back since and may
+still go on: they are of that share and not listed, and the drawer says how
+many.
 
 - **Who they are** (`split()`): by source, device, country and kind of page
   landed on, how many got to each step and how many went no further, in one
@@ -841,6 +845,23 @@ Of a million people, who they are takes as long as the figures, and so does the
 list; a page of it, the first or the last, a few hundredths of a second, and one
 person as long as a page.
 
+They are shown in a drawer over the funnel's screen (`FunnelPeople`), a
+component of its own: drawn at once, then who they are, then the list, each
+kept as the figures are, so another tab, page or value counts only what it has
+not counted yet. What is looked at in it — the step, who, what they are told
+apart by, what the list is narrowed to and its page — is `FunnelPeopleChoice`,
+in the page's address as `people`: the drawer tells the page after each change,
+without asking it for anything. Once the screen's figures are asked for afresh,
+nothing of the drawer's kept from before then counts (`FunnelReadings`). An ID
+is looked for among everyone of the step, whatever the list is narrowed to; what
+that shows, like the list, is what the visit was, and only a journey opened is
+written to the log. A journey opened from there is looked up on the
+Journeys tab, written to the log as asked for from a funnel, with the funnel
+and the choice left in the address. The tab then says what became of whose
+journey it is — looked for among the people again (`find()`), since an address
+can name anybody — and leads back to the same page of them. Looking up somebody
+else drops the funnel.
+
 #### Saved funnels and goals
 
 A funnel is saved under a name no other has (`funnels`, `SaveFunnelAction`):
@@ -861,6 +882,60 @@ goal is a funnel marked as one, its last step what is reached. At most 200.
 - **Changes** are made at the version the editor was drawn from
   (`lock_version`), on the administrator's locked row, and each is a line of
   the funnel's history (`funnel_events`).
+
+**The Funnels tab** is there while `analytics.funnels.enabled` is on, as it is
+unless it is switched off; what is saved stays saved. It reads
+nothing itself (`FunnelsTab`): the list and the editor are Livewire components
+of their own, so nothing typed or counted there reads the page again. The page
+keeps in its address which list is shown, which funnel is open and what is
+looked at in it, and whose editor is open (`BuildsFunnels`).
+
+- **The list** (`FunnelList`) is drawn at once and its figures come after it:
+  what is kept already with it, the rest a few at a time, each request asking
+  for the next — the period's own first, then those they are compared with. One
+  that can't be counted leaves the others theirs. A click on the list itself
+  waits for the funnel being counted then; the page and the editor don't.
+  Another period, or goals alone, draws another list in its place (its key
+  names them), so a count asked for before never puts the old one back.
+- **One funnel** (`FunnelScreen`) is its own component too, and everything
+  looked at in it — the period before, a split of who entered, another funnel
+  beside it, of whose traffic and how both are drawn — the page's state, given
+  to it: another choice draws another screen in its place, so none waits for a
+  count or is put back by one. What it shows is read as the list's figures are,
+  one figure a request, in the order the screen is read. What it says of them
+  is `FunnelReport`'s: a share is of those whose time is over alone; **where
+  most are lost** is the step from which the largest share of them went
+  on no further; a step recorded only since a day inside the period says so, and
+  from one not recorded yet as the period before began nothing is compared.
+- **A split** (`FunnelQuery::by()`) puts each person under what the visit
+  they entered on was — its device, country, source, campaign or landing page —
+  so the groups add up to everyone who entered. The first twenty are kept, the
+  rest counted together: by their own figures, or — of more values than are
+  read, as campaign tags can have — as everyone but those shown.
+- **What each step cost** is there for a funnel only paid visits enter. It is
+  what the clicks of its audience cost on the period's days
+  (`FunnelSpendQuery`), whether their page ran or not, by how many got to the
+  step: of a funnel that begins further on than the landing, the clicks that
+  never got there too. What a network reported that no click took is no person's and left out.
+- **Another funnel** is counted beside it with both of the same traffic, all,
+  paid or unpaid, in place of each one's own; everything else either lets in
+  stays. Steps are matched by their place.
+- **The figures** (`FunnelReadings`) are kept as a slow tab's are, below, but
+  one funnel at a time, by what it counts and the days counted: the editor's
+  preview, the list and the screen, or two funnels that count the same, read
+  them once, and the same days are never taken for the ones another period
+  compares them with. A split and the spend are kept beside them. Nothing is
+  kept while the moments can't be read.
+- **The words** a funnel is said in (`FunnelWords`) take the names of today
+  (`FunnelNamesQuery`), read once for the whole list; whatever is no longer
+  there is called by its number.
+- **The editor** (`FunnelEditor`) holds each step as a form does — every field
+  as text (`FunnelStepDraft`) — by a key that stays with it as steps are moved.
+  What is wrong with a step is `FunnelDefinition`'s own refusal, said beside
+  it; a definition without one is counted under the form (`FunnelPreview`), a
+  component of its own for each, so counting never holds up the building. What
+  a funnel names already is offered whatever became of it (`FunnelChoices`).
+  Closing it with something changed asks first.
 
 #### The figures kept, and read ahead
 
@@ -912,10 +987,12 @@ address would. Opening the page, or choosing a period, notes the view
 view). Figures still kept a minute past the next run are not read again, so
 what an administrator just read is left alone and everything read ahead is read
 again before it lapses: the figures of a view read ahead are at most five
-minutes old. A run reads nothing once no administrator opened the page for
-`analytics.read_ahead.idle_hours` (24), nor while the tabs read the visits
-themselves (`AnalyticsRollupGate::reads()` false): every read would then be the
-slowest there is. It starts no read after `--seconds` (240), so a run ends
+minutes old. After the tabs come the funnels whose screens were opened last
+(`AnalyticsReadCache::openedFunnel()`, at most `analytics.read_ahead.funnels`,
+3): each one's figures alone, over the same views. A run reads nothing once no
+administrator opened the page for `analytics.read_ahead.idle_hours` (24), nor
+while the tabs read the visits themselves (`AnalyticsRollupGate::reads()`
+false): every read would then be the slowest there is. It starts no read after `--seconds` (240), so a run ends
 before the next is due, and logs each run (`analytics.figures.read_ahead`: the
 views, the figures read and found kept, the failures, the milliseconds).
 Measured on 5.2 million visits over 181 days, a run reading the default 30 days
@@ -940,6 +1017,7 @@ campaign. Some parts of the page read fewer of the filters, and each says so:
 | Games, Retention | the period and the device; "The source and campaign filters don’t apply on this tab." while one is chosen |
 | Experiments, Landings' comparison | none: a comparison reads the visitors each version was assigned |
 | Journeys | none: a journey is one visitor's or member's, whatever the period |
+| Funnels | the period: each funnel says itself who enters it |
 
 Overview's sources table, still counting every source, lights the one the page
 is narrowed to: the source chosen, or the paid source of a paid campaign chosen
@@ -1168,8 +1246,8 @@ step is never drawn later than it. A sign-up Google or Facebook confirmed within
 with its confirmation.
 
 Every lookup is written down (`LogJourneyLookupAction`, `analytics.journey.lookup`:
-who looked, the ID, and whether it was typed, picked or opened from an
-address) — once an ID is complete, never what was typed on the way to one.
+who looked, the ID, and whether it was typed, picked, opened from the people of
+a funnel's step or from an address) — once an ID is complete, never what was typed on the way to one.
 
 ## Access
 
@@ -1198,6 +1276,8 @@ action. A moderator sees neither.
 | The sums of each day's games' visits (`analytics_game_days`) | as the cells |
 | A tab's figures and the filter options, for everyone who may open the page (cache) | 10 minutes (`analytics.read_cache_minutes`), or until Refresh, a segment saved, deleted or restored, or a tracking link saved |
 | The view each administrator last opened or chose — the period and the site's address (cache) | 24 hours from their latest (`analytics.read_ahead.idle_hours`) |
+| Which funnels' screens were opened, and when each last was (cache) | 24 hours from the latest (`analytics.read_ahead.idle_hours`), no more than 5 of them |
+| Who stopped or got to the end of a funnel, by an attempt's number and time alone (cache) | 10 minutes (`analytics.read_cache_minutes`) |
 | The accounts of each day by the post their session opened first (`analytics_first_post_cells`) | as the cells |
 | The people of each day's registration steps (`analytics_funnel_cells`) | as the cells; who viewed a post as long as the posts each visit opened, 90 days (`traffic.retention_days.visit_details`), the day then written again without them |
 | The people who landed on each post (`analytics_landing_post_cells`) | as the cells, but a post only while the visits keep the post their session landed on, 90 days (`traffic.retention_days.visit_details`): `traffic:purge-expired` then lets it go and marks the day, written again without it |

@@ -30,6 +30,9 @@ it('comes back from what it is saved as, with nothing that says nothing', functi
         // As a form sends it: numbers and switches as text, what is not picked empty.
         ->and(FunnelStep::fromArray(['type' => 'voted', 'times' => '3', 'post' => '', 'rating' => '0', 'game' => 5])->toArray())->toBe(['type' => 'voted', 'times' => 3])
         ->and(FunnelStep::fromArray(['type' => 'voted', 'times' => '1', 'post' => '7', 'rating' => '1'])->toArray())->toBe(['type' => 'voted', 'post' => 7, 'rating' => true])
+        // The day after is the first a return can be on: a week is the same week said either way.
+        ->and(FunnelStep::fromArray(['type' => 'came_back', 'from_day' => 1, 'to_day' => 7])->toArray())->toBe(['type' => 'came_back', 'to_day' => 7])
+        ->and(FunnelStep::fromArray(['type' => 'came_back', 'from_day' => '1'])->toArray())->toBe(['type' => 'came_back'])
         ->and(FunnelStep::fromArray(['type' => 'duel_reached', 'at' => '3', 'won' => 0])->toArray())->toBe(['type' => 'duel_reached', 'at' => 3])
         ->and(FunnelAudience::fromArray(['landing' => 'post', 'landing_id' => '7', 'new_only' => '1'])->toArray())->toBe(['landing' => 'post', 'landing_id' => 7, 'new_only' => true])
         ->and(FunnelAudience::fromArray(['landing' => '', 'landing_id' => '', 'new_only' => '0'])->isEveryone())->toBeTrue();
@@ -70,6 +73,7 @@ it('says what is wrong with a funnel that can’t be counted, and with which ste
         'a version of no game' => [savedFunnel([$landed, ['type' => 'game_started', 'version' => 4]]), 'Pick the game', 1],
         'a level of no medal' => [savedFunnel([$landed, ['type' => 'medal_earned', 'level' => 2]]), 'Pick the medal', 1],
         'one post several times' => [savedFunnel([$landed, ['type' => 'voted', 'post' => 7, 'times' => 2]]), 'voted on once', 1],
+        'posts counted and an answer' => [savedFunnel([$landed, ['type' => 'voted', 'rating' => true, 'times' => 3]]), 'Count the posts voted on', 1],
         'a number below one' => [savedFunnel([$landed, ['type' => 'voted', 'times' => 0]]), 'number', 1],
         'a number that is none' => [savedFunnel([$landed, ['type' => 'post_opened', 'post' => '7 or 1=1']]), 'number', 1],
         'a word that is none' => [savedFunnel([$landed, ['type' => 'auth_opened', 'trigger' => "vote' --"]]), 'can’t be', 1],

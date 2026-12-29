@@ -1,3 +1,5 @@
+@props(['asks' => false])
+
 {{--
     The layer under the confirmation dialog (OVL-01) and the drawer (OVL-02):
     what both do the same way, so neither is used on its own. The Posts screen
@@ -6,7 +8,9 @@
     It is open for as long as it is rendered. dismiss() — Escape, the scrim,
     the close button, a Cancel — hides it at once and dispatches `dismiss` for
     the screen to forget it; hide() hides it without a word, for an action that
-    replaces it with something else. The focus trap on the panel inside is
+    replaces it with something else. With `asks`, dismiss() hides nothing and
+    only dispatches: the screen closes it, or asks first when something in it
+    would be lost. The focus trap on the panel inside is
     bound to `closing`, so it lets go the moment the layer hides.
 
     The layer itself keeps the page behind it from scrolling
@@ -33,7 +37,8 @@
                 return
             }
 
-            this.hide()
+            @unless ($asks) this.hide() @endunless
+
             this.$dispatch('dismiss')
         },
         destroy() {

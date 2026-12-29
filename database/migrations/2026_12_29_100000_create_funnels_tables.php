@@ -87,7 +87,7 @@ return new class extends Migration
         return [
             'account' => ['Account confirmed', 'week', [$landed, ['type' => 'confirmed']], []],
             'published' => ['Published a post', 'month', [$landed, $signedUp, ['type' => 'first_post']], []],
-            'returned' => ['Came back next day', 'week', [$landed, $signedUp, ['type' => 'came_back', 'from_day' => 1, 'to_day' => 1]], []],
+            'returned' => ['Came back next day', 'week', [$landed, $signedUp, ['type' => 'came_back', 'to_day' => 1]], []],
             'new_account' => ['New account confirmed', 'week', [$landed, $signedUp, ['type' => 'confirmed']], ['new_only' => true]],
             'signed_up' => ['Signed up', 'week', [$landed, $signedUp], []],
             'post_opened' => ['Opened a post', 'visit', [$landed, ['type' => 'post_opened']], []],

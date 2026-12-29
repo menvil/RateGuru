@@ -99,6 +99,9 @@ The reviewed boundaries are:
   `FunnelQuery`'s one row a person, how many of each source, device, country
   and landing page together got to every step and how many of them went no
   further (`SUM(CASE WHEN …)`, grouped by the four), in one read.
+- `FunnelSpendQuery` for what the paid clicks of who enters a funnel cost: the
+  whole and the part of it that is an estimate (`SUM(CASE WHEN …)`), in one
+  statement.
 - `AnalyticsVisitsQuery` for Growth → Analytics, which counts people rather
   than visits: conditional `COUNT(DISTINCT CASE WHEN … THEN visitor_hash END)`
   and sums over a period's visits — in all, per dimension of the visit with

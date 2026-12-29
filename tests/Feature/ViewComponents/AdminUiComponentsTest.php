@@ -424,6 +424,13 @@ it('offers Undo on a toast as a browser event the screen listens for, which take
         ->toMatch('/act\(toast\) \{[^}]*this\.remove\(toast\.id\)/');
 });
 
+it('leaves closing to the screen that has something to ask first', function () {
+    $dismiss = fn (string $drawer): string => preg_replace('/\s+/', ' ', str((string) $this->blade($drawer))->between('dismiss() {', 'destroy() {')->toString());
+
+    expect($dismiss('<x-admin.ui.drawer title="Edit category">Body</x-admin.ui.drawer>'))->toContain('this.hide()', "this.\$dispatch('dismiss')")
+        ->and($dismiss('<x-admin.ui.drawer title="Edit funnel" asks>Body</x-admin.ui.drawer>'))->toContain("this.\$dispatch('dismiss')")->not->toContain('this.hide()');
+});
+
 it('lays both overlays on one layer that dismisses, hides and finds focus a home', function () {
     $view = (string) $this->blade('<x-admin.ui.overlay class="rg-admin-dialog-layer" x-on:dismiss="open = false">Panel</x-admin.ui.overlay>');
 
@@ -890,6 +897,14 @@ it('pages a list the browser holds through the screen\'s own method, drawing the
         ->toThrow(ViewException::class, 'Admin pagination drawn in the browser needs the method each page calls.');
 });
 
+it('says on a toolbar’s menu button what the menu is of', function () {
+    $view = (string) $this->blade('<x-admin.ui.row-menu id="templates" text="Start from a template" icon="files">Items</x-admin.ui.row-menu>');
+    $button = str($view)->between('<button', '</button>')->toString();
+
+    expect($button)->toContain('rg-admin-button--secondary', 'Start from a template', 'aria-haspopup="menu"')
+        ->not->toContain('aria-label', 'title=', 'rg-admin-icon-button');
+});
+
 it('draws a row menu as a menu button over a menu fixed to the window', function () {
     $view = (string) $this->blade(<<<'BLADE'
         <x-admin.ui.row-menu id="row-4-actions" label="More actions for Dogs">
@@ -907,13 +922,15 @@ it('draws a row menu as a menu button over a menu fixed to the window', function
         // Opened from the keyboard on the first item, or the last with Up.
         ->toContain('x-on:keydown.arrow-down.prevent="show()"')
         ->toContain('x-on:keydown.arrow-up.prevent="show(true)"')
-        ->toContain('x-on:keydown.home.prevent="items()[0]?.focus({ preventScroll: true })"')
-        ->toContain('x-on:keydown.end.prevent="items().at(-1)?.focus({ preventScroll: true })"')
+        ->toContain('x-on:keydown.home.prevent="reach(items()[0])"')
+        ->toContain('x-on:keydown.end.prevent="reach(items().at(-1))"')
         ->toContain('x-on:keydown.escape.prevent.stop="close(true)"')
         ->toContain('x-on:keydown.tab="close(false)"')
         ->toContain('x-on:click.outside="close(false)"')
         // Shown, placed and focused at once: hidden until it opens, never on the next frame.
         ->toMatch('/role="menu"[^>]*hidden/')
+        // Drawn anew under it, the page leaves an open menu open.
+        ->toMatch('/role="menu"[^>]*wire:ignore\.self/')
         ->toContain('this.$refs.menu.hidden = false')
         // A scroll that moves its button, or a resize, closes it, so it never floats away from its row.
         ->toContain('this.onScroll = () => this.position() !== this.anchor && this.close(false)')

@@ -117,6 +117,29 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * The first day anything that can be each step was recorded on, whoever
+     * did it and in whatever post or game: before it nobody can have got
+     * there. Null of a step nothing was recorded of yet.
+     *
+     * @return non-empty-list<string|null> by step
+     */
+    public function recordedSince(FunnelDefinition $funnel): array
+    {
+        $first = [];
+
+        foreach (array_unique(array_merge(...array_map(fn (FunnelStep $step): array => $step->moments(), $funnel->steps))) as $moment) {
+            $day = AnalyticsMoment::query()->where('step', $moment)->orderBy('day')->toBase()->value('day');
+            $first[$moment] = $day === null ? null : substr((string) $day, 0, 10);
+        }
+
+        return array_map(function (FunnelStep $step) use ($first): ?string {
+            $days = array_filter(array_map(fn (string $moment): ?string => $first[$moment], $step->moments()));
+
+            return $days === [] ? null : min($days);
+        }, $funnel->steps);
+    }
+
+    /**
      * Everyone who entered, a row each: the moment and the visit of the
      * attempt they are counted by, the step it got to, the step their
      * furthest attempt whose time is over got to (0 of none), whether an
@@ -159,13 +182,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         return AnalyticsMoment::query()->fromSub($counted, 'c')->where('c.best', 1);
     }
 
-    /** The people of each step, those of them whose time is over, and who may still get to the last: sums over people() read as "a". */
+    /** The people of each step, those of them whose time is over, and who may still get to it: sums over people() read as "a". */
     private static function counts(FunnelDefinition $funnel): string
     {
         $steps = count($funnel->steps);
-        $counts = array_map(fn (int $step): string => "SUM(CASE WHEN a.depth >= {$step} THEN 1 ELSE 0 END) AS people_{$step}, SUM(CASE WHEN a.settled >= {$step} THEN 1 ELSE 0 END) AS settled_{$step}", range(1, $steps));
+        $counts = array_map(fn (int $step): string => "SUM(CASE WHEN a.depth >= {$step} THEN 1 ELSE 0 END) AS people_{$step}, SUM(CASE WHEN a.settled >= {$step} THEN 1 ELSE 0 END) AS settled_{$step}, SUM(CASE WHEN a.depth < {$step} AND a.still_open = 1 THEN 1 ELSE 0 END) AS waiting_{$step}", range(1, $steps));
 
-        return implode(', ', $counts).", SUM(CASE WHEN a.depth < {$steps} AND a.still_open = 1 THEN 1 ELSE 0 END) AS still_open";
+        return implode(', ', $counts);
     }
 
     /** @param  array<array-key, mixed>  $row */
@@ -175,7 +198,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $of = fn (string $figure): array => array_map(fn (int $step): int => (int) ($row["{$figure}_{$step}"] ?? 0), $places);
         $seconds = array_map(fn (int $step): ?int => isset($row["seconds_{$step}"]) ? (int) round((float) $row["seconds_{$step}"]) : null, $places);
 
-        return new FunnelFigures($of('people'), $of('settled'), (int) ($row['still_open'] ?? 0), $seconds);
+        return new FunnelFigures($of('people'), $of('settled'), $of('waiting')[$steps - 1], $seconds, $of('waiting'));
     }
 
     /**

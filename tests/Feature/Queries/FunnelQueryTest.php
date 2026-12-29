@@ -10,7 +10,6 @@ use App\Models\AnalyticsRollupState;
 use App\Models\AnalyticsVisit;
 use App\Queries\Analytics\FunnelQuery;
 use App\Support\Analytics\AnalyticsPeriod;
-use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelStep;
@@ -26,22 +25,8 @@ use Carbon\CarbonImmutable;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-30 12:00:00'));
-    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+    readMoments();
 });
-
-/** A moment of a person's, at “day hour:minute” of November 2026 (UTC). */
-function moment(int $person, AnalyticsStep $step, string $at, array $attributes = []): AnalyticsMoment
-{
-    $moment = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
-
-    return AnalyticsMoment::query()->create(['person_key' => $person, 'step' => $step, 'subject' => 0, 'detail' => '', 'happened_at' => $moment->getTimestamp(), 'day' => $moment->toDateString(), 'visit_id' => null, 'session_id' => null, ...$attributes]);
-}
-
-/** @param  list<FunnelStep|FunnelStepType>  $steps */
-function funnelOf(array $steps, FunnelWindow $window = FunnelWindow::Week, FunnelOrder $order = FunnelOrder::InOrder, array $audience = []): FunnelDefinition
-{
-    return new FunnelDefinition(array_map(fn ($step) => $step instanceof FunnelStep ? $step : FunnelStep::of($step), $steps), $order, $window, FunnelAudience::fromArray($audience));
-}
 
 function funnelPeriod(string $from = '2026-11-01', string $to = '2026-11-10'): AnalyticsPeriod
 {
@@ -424,7 +409,7 @@ function countedByHand(FunnelDefinition $funnel, AnalyticsPeriod $period, array 
     $day = fn (AnalyticsMoment $moment): int => intdiv($moment->happened_at, 86400);
     $people = $settled = array_fill(0, $steps, 0);
     $gaps = array_fill(0, $steps, []);
-    $open = 0;
+    $waiting = array_fill(0, $steps, 0);
 
     // Within one visit each session is a journey of its own, of the same person.
     foreach ($journeys as $of) {
@@ -512,10 +497,12 @@ function countedByHand(FunnelDefinition $funnel, AnalyticsPeriod $period, array 
             }
         }
 
-        $open += (int) ($best[0] < $steps && $still);
+        for ($step = 0; $step < $steps; $step++) {
+            $waiting[$step] += (int) ($best[0] <= $step && $still);
+        }
     }
 
-    return new FunnelFigures($people, $settled, $open, [null, ...array_map(fn (array $of): ?int => $of === [] ? null : (int) round((float) collect($of)->median()), array_slice($gaps, 1))]);
+    return new FunnelFigures($people, $settled, $waiting[$steps - 1], [null, ...array_map(fn (array $of): ?int => $of === [] ? null : (int) round((float) collect($of)->median()), array_slice($gaps, 1))], $waiting);
 }
 
 it('gives the figures of a count made one person at a time, over journeys made up at random', function (int $seed) {
