@@ -37,6 +37,7 @@ use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaUrlResolver;
 use App\Services\Media\ProcessMediaToolRunner;
 use App\Support\Assets\BuiltFiles;
+use App\Support\Assets\InlineStyles;
 use App\Support\Auth\DisposableDomainList;
 use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
@@ -100,6 +101,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\Events\NotificationSent;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -121,6 +123,9 @@ class AppServiceProvider extends ServiceProvider
 
         // The push services a subscription may point at, read from config/push.php wherever one is checked.
         $this->app->bind(PushServiceHosts::class, fn (): PushServiceHosts => PushServiceHosts::fromConfig());
+
+        // Compiled beside Blade's views, which the site's own account writes and view:clear empties.
+        $this->app->singleton(InlineStyles::class, fn (): InlineStyles => new InlineStyles((string) config('view.compiled')));
 
         // The package's own binding, with a list that cannot stop sign-ups.
         // Its cache stays off (config/disposable-email.php).
@@ -215,6 +220,8 @@ class AppServiceProvider extends ServiceProvider
         // Read as each tag is made: the address is the site's setting, not the deployment's.
         Vite::createAssetPathsUsing(fn (string $path, ?bool $secure = null): string => app(BuiltFiles::class)->url($path, $secure));
         Vite::useStyleTagAttributes(fn (): array => app(BuiltFiles::class)->styleAttributes());
+        // @inlineStyles('resources/css/app.css'): a built stylesheet written into the page, where @vite would link it.
+        Blade::directive('inlineStyles', fn (string $entry): string => '<?php echo app(\\'.InlineStyles::class."::class)->tags({$entry}); ?>");
 
         // Stamps every signed-in session with its account's session
         // generation; EnsureSessionGenerationIsCurrent ends older ones.

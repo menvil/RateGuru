@@ -189,6 +189,7 @@ use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\JourneyTimeline;
+use App\Support\Assets\InlineStyles;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
@@ -248,6 +249,8 @@ use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -9167,8 +9170,10 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
  */
 function pageWiderThanScreen(mixed $page): string
 {
-    // A page a form's redirect has just brought in is in the DOM before its stylesheets arrive, and a browser paints it
-    // only once they have: measured from then, as a visitor first sees it, not with half its styles.
+    // A page a form's redirect has just brought in is measured once it has loaded, as a visitor first sees it, not
+    // with half its styles. The site's own are in the page (App\Support\Assets\InlineStyles); a stylesheet it still
+    // links (the administration's, or any through Vite's dev server) arrives after the DOM, and a browser paints the
+    // page only once it has.
     waitForScript($page, "document.readyState === 'complete' && [...document.querySelectorAll('link[rel=\"stylesheet\"]')].every(link => link.sheet)", true, 10.0);
 
     $wider = (string) $page->script(<<<'JS'
@@ -9264,8 +9269,19 @@ function waitForScriptDiagnosis(mixed $page): string
  */
 function submitAndWaitForNewPage(mixed $page, string $submit): mixed
 {
+    return clickAndWaitForNewPage($page, $submit);
+}
+
+/**
+ * Presses what loads another page — a plain link, a form's button — and waits
+ * until that page has loaded whole, its scripts run. Its styles come in the
+ * page itself, so it is on screen, buttons and all, before those buttons
+ * listen: a press as soon as the address has changed can be lost.
+ */
+function clickAndWaitForNewPage(mixed $page, string $selector): mixed
+{
     $page->script('window.__rgPageBeforeSubmit = true');
-    $page->click($submit);
+    $page->click($selector);
 
     waitForScript($page, 'window.__rgPageBeforeSubmit !== true && document.readyState === "complete"');
 
@@ -10678,6 +10694,68 @@ function throughViteDevServer(Closure $test): mixed
     } finally {
         unlink($hotFile);
     }
+}
+
+/**
+ * A release's build in a public/ of the test's own, with Vite put back to read it: $files by path under public/
+ * ('build/assets/app-1.css' => 'body{}'), and a manifest naming each entry's file under build/
+ * ('resources/css/app.css' => 'assets/app-1.css'). The stylesheets a page writes in are compiled into $compiled
+ * (inlineStylesCompiledIn()), a scratch directory unless named.
+ *
+ * @param  array<string, string>  $entries
+ * @param  array<string, string>  $files
+ * @return array{public: string, compiled: string} the public directory, and where the stylesheets are compiled
+ */
+function useBuiltFiles(array $entries, array $files, ?string $compiled = null): array
+{
+    $public = makeScratchDir('built-files', ['', '/build/assets']);
+
+    foreach ($files as $path => $contents) {
+        file_put_contents("{$public}/{$path}", $contents);
+    }
+
+    $manifest = [];
+
+    foreach ($entries as $entry => $file) {
+        $manifest[$entry] = ['file' => $file, 'src' => $entry, 'isEntry' => true];
+    }
+
+    file_put_contents($public.'/build/manifest.json', json_encode($manifest));
+
+    app()->usePublicPath($public);
+    test()->withVite();
+
+    return ['public' => $public, 'compiled' => inlineStylesCompiledIn($compiled)];
+}
+
+/**
+ * The stylesheets a page writes in (App\Support\Assets\InlineStyles) compiled into $directory, a scratch directory
+ * unless named, rather than beside the checkout's compiled views.
+ *
+ * @return string the directory
+ */
+function inlineStylesCompiledIn(?string $directory = null): string
+{
+    $directory ??= makeScratchDir('inline-styles');
+    app()->instance(InlineStyles::class, new InlineStyles($directory));
+
+    return $directory;
+}
+
+/**
+ * The site's stylesheets the head of a page's $html writes in, in order; and
+ * the ones it links, by address.
+ *
+ * @return array{styles: list<string>, sheets: list<string>}
+ */
+function pageStylesIn(string $html): array
+{
+    $head = HTMLDocument::createFromString($html)->head;
+
+    return [
+        'styles' => array_map(fn (Element $style): string => $style->textContent, iterator_to_array($head?->querySelectorAll('style[data-site-styles]') ?? [], false)),
+        'sheets' => array_map(fn (Element $link): string => (string) $link->getAttribute('href'), iterator_to_array($head?->querySelectorAll('link[rel="stylesheet"]') ?? [], false)),
+    ];
 }
 
 /**

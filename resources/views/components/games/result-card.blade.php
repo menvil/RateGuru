@@ -16,7 +16,7 @@
 --}}
 {{-- Drawn by the game's own styles (resources/css/game.css), on whatever page shows it: once a page, whoever asks first. --}}
 @pushOnce('page-styles', 'game-styles')
-    @vite('resources/css/game.css')
+    @inlineStyles('resources/css/game.css')
 @endPushOnce
 @props(['game', 'name' => null, 'icon' => '', 'picture' => null, 'as' => 'h1', 'nameTestid' => null])
 <div {{ $attributes->class('rg-game__share-card') }}>

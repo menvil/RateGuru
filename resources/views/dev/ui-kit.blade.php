@@ -2,7 +2,7 @@
 
 {{-- The game's result and share cards below are drawn by its own styles (resources/css/game.css). --}}
 @pushOnce('page-styles', 'game-styles')
-    @vite('resources/css/game.css')
+    @inlineStyles('resources/css/game.css')
 @endPushOnce
 
 @section('content')
