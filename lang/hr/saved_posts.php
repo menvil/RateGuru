@@ -12,5 +12,5 @@ return [
     'login_required' => 'Prijavite se da biste spremali objave.',
     'feature_disabled' => 'Spremanje objava je isključeno.',
     'post_unavailable' => 'Ova objava nije dostupna.',
-    'no_connection' => 'Nema veze. Pokušajte ponovno.',
+    'no_connection' => 'Nema internetske veze. Pokušajte ponovno.',
 ];

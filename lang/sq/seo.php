@@ -13,7 +13,7 @@ return [
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Postimet e :name (@:username) në :site.',
+        'description' => 'Postimet nga :name (@:username) në :site.',
     ],
     'pages' => [
         'about' => 'Çfarë është :site dhe si funksionon.',
