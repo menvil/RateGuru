@@ -33,9 +33,14 @@ final class InlinePostModeration extends Component
 
     public string $variant = 'panel';
 
-    /** The live games hiding the post would stop, by title, while that is being said. */
+    /**
+     * The titles of the live games hiding the post would stop, while that is being said: as many as there are, so
+     * the warning speaks of one game or of several.
+     *
+     * @var list<string>|null
+     */
     #[Locked]
-    public ?string $stopsGames = null;
+    public ?array $stopsGames = null;
 
     private ?Post $cachedPost = null;
 
@@ -96,7 +101,7 @@ final class InlinePostModeration extends Component
             $stopped = array_filter($games->ifTheyLeft([$this->postId]), fn (GameLosingPosts $game): bool => $game->whom() !== null);
 
             if ($stopped !== []) {
-                $this->stopsGames = implode(', ', array_map(fn (GameLosingPosts $game): string => $game->title, $stopped));
+                $this->stopsGames = array_values(array_map(fn (GameLosingPosts $game): string => $game->title, $stopped));
 
                 return;
             }

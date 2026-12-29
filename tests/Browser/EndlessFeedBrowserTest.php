@@ -38,7 +38,7 @@ const FEED_CARDS = "document.querySelectorAll('[data-testid=\"post-card\"]').len
 const FEED_IDS_ONCE = "(() => { const ids = [...document.querySelectorAll('[data-testid=\"post-card\"]')].map((card) => card.dataset.postId); return new Set(ids).size === ids.length; })()";
 
 /** Whether the page says that its request failed, as the site does while a release is under way (failed-requests.js). */
-const FEED_FAILURE_TOLD = "document.querySelector('[data-testid=\"toast-container\"]').textContent.includes('The site is being updated.')";
+const FEED_FAILURE_TOLD = "document.querySelector('[data-testid=\"toast-container\"]').textContent.includes('The site is temporarily unavailable.')";
 
 const TO_THE_END = 'window.scrollTo(0, document.body.scrollHeight)';
 

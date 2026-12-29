@@ -257,5 +257,5 @@ it('keeps a Duel\'s sets as the preview froze them for the rest of the playthrou
     GameRoundPersonaPick::query()->whereIn('round_id', $first->rounds()->pluck('id'))->where('persona_user_id', $alex->id)->update(['option_position' => 1]);
 
     $preview->call('choose', 0, 0)
-        ->assertSeeHtml('<bdi>@alex</bdi> matched the crowd here');
+        ->assertSeeHtml('<bdi>@alex</bdi> scored here');
 });

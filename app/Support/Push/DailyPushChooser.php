@@ -17,7 +17,7 @@ use Carbon\CarbonImmutable;
  *   day old at least, and nobody has told them since it was cast.
  * - Come back: not seen for 3 days — once; then once more at 7, 4 days after
  *   the first at the earliest; never after 30, when both have had their day.
- * - Top of the day: every day it is switched on.
+ * - Top posts: every day it is switched on.
  */
 final class DailyPushChooser
 {
