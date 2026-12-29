@@ -13,6 +13,7 @@ namespace App\Enums;
 enum AnalyticsStep: string
 {
     case Arrived = 'arrived';
+    case CameBack = 'came_back';
     case PostOpened = 'post_opened';
     case PostShared = 'post_shared';
     case GuestVoted = 'guest_voted';
@@ -35,6 +36,7 @@ enum AnalyticsStep: string
     case ResultShared = 'result_shared';
     case GameReplayed = 'game_replayed';
     case GameLeft = 'game_left';
+    case GameQuit = 'game_quit';
     case DuelStarted = 'duel_started';
     case DuelFinished = 'duel_finished';
     case LadderFinished = 'ladder_finished';

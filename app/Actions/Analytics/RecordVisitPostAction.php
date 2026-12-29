@@ -18,10 +18,12 @@ use Illuminate\Database\Eloquent\Builder;
  * `analytics.session_minutes` (VisitorVisitQuery::current()). With no such
  * visit, while visits aren't recorded, or for a crawler's visit, nothing is
  * written; a visit to the rest of the site it goes on is seen again, so its
- * session lasts while the visitor reads without loading a page. A post is opened through its own page (OpenTrafficVisitAction,
- * from the arrival token), the feed's detail column and the overlays
- * (CountsPostViews); shared through a provider's redirect
- * (SharePostController) or the page's script (`post_shared`).
+ * session lasts while the visitor reads without loading a page, and so does
+ * the visitor's stay kept beside a paid click (RecordHeldBrowserStayAction).
+ * A post is opened through its own page (OpenTrafficVisitAction, from the
+ * arrival token), the feed's detail column and the overlays (CountsPostViews);
+ * shared through a provider's redirect (SharePostController) or the page's
+ * script (`post_shared`).
  *
  * The visit's row of the post (`traffic_visit_posts`) is made once,
  * whichever request makes it first, on every engine: an insert that skips a
@@ -49,6 +51,7 @@ final class RecordVisitPostAction
         private readonly VisitorVisitQuery $visits,
         private readonly PublishedPostDetailsQuery $posts,
         private readonly MarkAnalyticsDayAction $analytics,
+        private readonly RecordHeldBrowserStayAction $stays,
     ) {}
 
     /** The browser opened the post, which its own page would show. */
@@ -140,6 +143,9 @@ final class RecordVisitPostAction
         if (! $visit->isTracked()) {
             TrafficVisit::query()->whereKey($visit->id)->where('last_seen_at', '<', $now)->update(['last_seen_at' => $now]);
         }
+
+        // Of the paid click holding the browser, that is kept beside it.
+        $this->stays->handle($visit, $now);
 
         return $visit;
     }
