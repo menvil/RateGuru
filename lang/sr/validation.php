@@ -6,7 +6,7 @@ return [
     'string' => 'Поље :attribute мора бити текст.',
     'max' => [
         'array' => 'Изаберите највише :max у пољу :attribute.',
-        'file' => 'Датотека у пољу :attribute не сме бити већа од :max KB.',
+        'file' => 'Датотека у пољу :attribute не сме бити већа од :max КБ.',
         'string' => 'Поље :attribute не сме да има више од :max карактера.',
     ],
     'min' => [
@@ -28,7 +28,7 @@ return [
     'mimes' => 'Поље :attribute мора бити датотека типа: :values.',
     'not_regex' => 'Формат поља :attribute није исправан.',
     'regex' => 'Формат поља :attribute није исправан.',
-    'uploaded' => 'Отпремање поља :attribute није успело.',
+    'uploaded' => 'Отпремање датотеке у пољу :attribute није успело.',
     'url' => 'Поље :attribute мора да садржи исправан линк.',
 
     // The field names public forms submit, so a message reads as a sentence

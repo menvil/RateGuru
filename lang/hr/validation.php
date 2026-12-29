@@ -2,15 +2,15 @@
 
 return [
     'accepted' => 'Polje :attribute mora biti prihvaćeno.',
-    'required' => 'Polje :attribute je obavezno.',
+    'required' => 'Polje :attribute je obvezno.',
     'string' => 'Polje :attribute mora biti tekst.',
     'max' => [
         'array' => 'Odaberite najviše :max u polju :attribute.',
         'file' => 'Datoteka u polju :attribute ne smije biti veća od :max KB.',
-        'string' => 'Polje :attribute ne smije imati više od :max znakova.',
+        'string' => 'Najveći dopušteni broj znakova u polju :attribute je :max.',
     ],
     'min' => [
-        'string' => 'Polje :attribute mora sadržavati najmanje :min znakova.',
+        'string' => 'Najmanji dopušteni broj znakova u polju :attribute je :min.',
     ],
     'in' => 'Odabrana vrijednost polja :attribute nije valjana.',
     'unique' => 'Vrijednost polja :attribute je već zauzeta.',
@@ -28,7 +28,7 @@ return [
     'mimes' => 'Polje :attribute mora biti datoteka vrste: :values.',
     'not_regex' => 'Format polja :attribute nije valjan.',
     'regex' => 'Format polja :attribute nije valjan.',
-    'uploaded' => 'Prijenos polja :attribute nije uspio.',
+    'uploaded' => 'Prijenos datoteke u polju :attribute nije uspio.',
     'url' => 'Polje :attribute mora sadržavati ispravnu poveznicu.',
 
     // The field names public forms submit, so a message reads as a sentence
