@@ -7,6 +7,7 @@ use App\Enums\FunnelStepType;
 use App\Enums\FunnelWindow;
 use App\Enums\UserRole;
 use App\Models\AccountAttribution;
+use App\Models\AccountBrowser;
 use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\TrafficVisit;
@@ -239,11 +240,28 @@ it('finds one person by the ID of their browser, of another they signed in with,
         ->and($find('user_'.($cid->id + 1)))->toBe([]);
 });
 
+it('finds everyone who signed in with a browser, however many other browsers one of them had', function () {
+    $digits = str_repeat('a1', 8);
+    [$ann, $bob] = User::factory()->count(2)->create()->all();
+    AccountBrowser::query()->create(['user_id' => $bob->id, 'visitor_hash' => str_pad($digits, 64, 'f'), 'linked_at' => '2026-11-01 09:00:00']);
+
+    foreach (range(1, 12) as $n) {
+        AccountBrowser::query()->create(['user_id' => $ann->id, 'visitor_hash' => str_pad($digits, 64, dechex($n)), 'linked_at' => '2026-11-02 09:00:00']);
+    }
+
+    lander('phone', '02 10:00', person: AnalyticsVisitRow::keyOfAccount($bob->id));
+    fillAnalyticsRollup();
+
+    expect(array_column(app(FunnelPeopleQuery::class)->find(postFunnel(), november(), new FunnelCrowd(1), JourneyTimeline::read('visitor_'.$digits)), 'last'))->toHaveCount(1);
+});
+
 it('names neither the account nor the browser of a member who deleted it, before the next refresh or after', function (bool $refreshed) {
     $ann = memberOf('ann', '2026-11-02 09:00:00');
     AccountAttribution::query()->where('user_id', $ann->id)->update(['person_key' => browserKey('ann')]);
     lander('ann', '02 10:00', visit: ['city' => 'Berlin'], person: $refreshed ? AnalyticsVisitRow::keyOfAccount($ann->id) : null);
     fillAnalyticsRollup();
+    $query = app(FunnelPeopleQuery::class);
+    $kept = $query->crowd(postFunnel(), november(), new FunnelCrowd(1));
     app(AnonymizeUserAccountAction::class)->execute($ann);
 
     if ($refreshed) {
@@ -251,10 +269,11 @@ it('names neither the account nor the browser of a member who deleted it, before
         AccountAttribution::query()->update(['person_key' => null]);
     }
 
-    $query = app(FunnelPeopleQuery::class);
     $list = $query->crowd(postFunnel(), november(), new FunnelCrowd(1));
     [$person] = $query->page($list, 1);
 
+    // A list kept from before the account was deleted says who they are now, not who they were then.
+    expect($query->page($kept, 1))->toEqual([$person]);
     // Counted and listed all the same, at most by the new name the browser was given when the account was deleted.
     expect($person)->toMatchArray(['user' => null, 'journey' => $person['visitor']])->and($person['visitor'])->not->toBe(visitorOf('ann'))
         ->and($person['visitor'] === null)->toBe(! $refreshed)
@@ -360,6 +379,8 @@ it('says there are more people than a list holds, the latest of them on it', fun
     $list = fn (int $most): FunnelCrowdList => $query->crowd(postFunnel(), november(), new FunnelCrowd(1), $most);
 
     expect($list(2)->more)->toBeTrue()->and($list(3)->more)->toBeFalse()
+        // Whatever is asked for, a list never holds more than the most.
+        ->and($list(PHP_INT_MAX)->count())->toBe(3)
         ->and(array_column($query->page($list(2), 1), 'journey'))->toBe([visitorOf('cid'), visitorOf('bob')]);
 });
 

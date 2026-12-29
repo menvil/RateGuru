@@ -75,7 +75,7 @@ final class FunnelPeopleQuery implements RawSqlPersistenceBoundary
     /**
      * Null until the moments can be read.
      *
-     * @param  int  $most  the most it holds
+     * @param  int  $most  the most it holds, MOST at most
      */
     public function crowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd, int $most = self::MOST): ?FunnelCrowdList
     {
@@ -83,6 +83,7 @@ final class FunnelPeopleQuery implements RawSqlPersistenceBoundary
             return null;
         }
 
+        $most = min($most, self::MOST);
         $people = $this->of($this->funnels->people($funnel, $period, self::BY), $crowd)
             ->select('c.id', 'c.last_at')
             ->orderByDesc('c.last_at')
@@ -182,7 +183,8 @@ final class FunnelPeopleQuery implements RawSqlPersistenceBoundary
     private function membersOf(string $digits): array
     {
         return array_values(AccountBrowser::query()->where('visitor_hash', '>=', str_pad($digits, 64, '0'))->where('visitor_hash', '<=', str_pad($digits, 64, 'f'))
-            ->orderByDesc('linked_at')->orderByDesc('id')->limit(self::MOST_FOUND)->pluck('user_id')->map(fn (mixed $user): int => (int) $user)->unique()->all());
+            ->groupBy('user_id')->select('user_id')->selectRaw('MAX(linked_at) AS last_linked_at', [])
+            ->orderByDesc('last_linked_at')->orderByDesc('user_id')->limit(self::MOST_FOUND)->toBase()->pluck('user_id')->map(fn (mixed $user): int => (int) $user)->all());
     }
 
     /**
@@ -255,7 +257,8 @@ final class FunnelPeopleQuery implements RawSqlPersistenceBoundary
     /**
      * A visit of each person, to tell who they are by: the one the attempt
      * began on, or, when it began on none — a member's medal, a vote long
-     * after anything else —, the latest of theirs.
+     * after anything else —, the last recorded of theirs: any of them tells
+     * the same person, and the last is there the longest.
      *
      * @param  Collection<array-key, stdClass>  $moments
      * @return array<int, int> its ID, by the person's number
