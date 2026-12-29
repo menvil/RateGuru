@@ -270,6 +270,23 @@ it('takes a visit for over once nothing was done in it for as long as ends a ses
     }
 });
 
+it('counts the longest funnel there can be, on every engine', function (FunnelOrder $order, FunnelWindow $window) {
+    // Six posts voted on, one a minute: every step but the first is of several, each more than the one before.
+    moment(1, AnalyticsStep::GameStarted, '02 10:00', ['session_id' => 1]);
+    moment(2, AnalyticsStep::GameStarted, '02 10:00', ['session_id' => 2]);
+
+    foreach (range(1, 6) as $post) {
+        moment(1, AnalyticsStep::PostVoted, '02 10:0'.$post, ['subject' => $post, 'session_id' => 1]);
+        moment(2, AnalyticsStep::PostVoted, '02 10:0'.$post, ['subject' => min($post, 4), 'session_id' => 2]);
+    }
+
+    $votes = array_map(fn (int $times): FunnelStep => FunnelStep::of(FunnelStepType::Voted, ['times' => $times]), range(2, 6));
+    $figures = countFunnel(funnelOf([FunnelStepType::GameStarted, ...$votes], $window, $order));
+
+    // One vote is of one step where they are in order: the second needs two votes more than the first took.
+    expect($figures->people)->toBe($order === FunnelOrder::InOrder ? [2, 2, 1, 0, 0, 0] : [2, 2, 2, 2, 1, 1]);
+})->with([FunnelOrder::InOrder, FunnelOrder::AnyOrder])->with([FunnelWindow::Visit, FunnelWindow::Week]);
+
 it('gives a moment of one second to the step fewer others can be', function (array $posts) {
     moment(1, AnalyticsStep::Arrived, '02 10:00');
 

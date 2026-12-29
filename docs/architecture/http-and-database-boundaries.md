@@ -89,8 +89,9 @@ The reviewed boundaries are:
   moments of each step (`analytics_moments`): the next moment of every step
   after each row by windows over a person's moments (`MIN(CASE WHEN … END) OVER
   (…)`, by rows from the last step back to the second, by `RANGE` over the
-  first second of a day for coming back, `LAG` for votes on several posts), each
-  person's best attempt (`ROW_NUMBER()`), then the people of each step
+  first second of a day for coming back, `LAG` for votes on several posts) —
+  each step's a query of one `WITH`, read through `fromRaw`, as an older SQLite
+  can't parse six steps nested in one another —, each person's best attempt (`ROW_NUMBER()`), then the people of each step
   (`SUM(CASE WHEN …)`) and the median seconds between two (`AVG` over the
   middle ranks), a tie of a split settled by its values, the one without last.
 - `AnalyticsVisitsQuery` for Growth → Analytics, which counts people rather

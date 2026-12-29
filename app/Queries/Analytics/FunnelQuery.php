@@ -189,17 +189,18 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, $of));
         $is = self::is($funnel);
         $latest = self::latestFirst($funnel);
+        $levels = [];
 
         for ($step = $steps; $step >= 2; $step--) {
             $ahead = range($step, $steps);
-            [$rows, $values] = $this->values($rows, $funnel, $step, array_diff($ahead, [$step]));
+            [$before, $values] = self::values($funnel, $step, array_diff($ahead, [$step]));
             $return = $funnel->steps[$step - 1]->returnDays();
 
             if ($return === null) {
                 // From the last row back, all before the row alone: what is ahead of it.
                 $over = "OVER (PARTITION BY {$attempt} ORDER BY {$latest} ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING)";
                 $next = array_map(fn (int $at): string => "MIN(CASE WHEN {$is[$step]} THEN {$values[$at]} END) {$over} AS x{$at}", $ahead);
-                $rows = AnalyticsMoment::query()->fromSub($rows, 'q')->selectRaw(implode(', ', [...$kept, ...$next]), []);
+                $levels = [...$levels, ...$before, [implode(', ', [...$kept, ...$next]), []]];
 
                 continue;
             }
@@ -207,7 +208,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             // Of a return, the first on a day at least so many after the row's.
             $over = "OVER (PARTITION BY {$attempt} ORDER BY ".self::day('q.t').' DESC RANGE BETWEEN UNBOUNDED PRECEDING AND '.$return[0] * self::DAY.' PRECEDING)';
             $next = array_map(fn (int $at): string => "MIN(CASE WHEN {$is[$step]} THEN {$values[$at]} END) {$over} AS x{$at}", $ahead);
-            $rows = AnalyticsMoment::query()->fromSub($rows, 'q')->selectRaw(implode(', ', [...$kept, ...$next]), []);
+            $levels = [...$levels, ...$before, [implode(', ', [...$kept, ...$next]), []]];
         }
 
         [$inTime, $bindings] = self::inTime($funnel, 'q.t');
@@ -220,8 +221,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             $all = [...$all, ...$bindings];
         }
 
-        return AnalyticsMoment::query()
-            ->fromSub($rows, 'q')
+        return self::through($rows, $levels)
             ->whereRaw($is[1], [])
             ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', ...self::last($funnel), ...$of, ...array_map(fn (int $step): string => "x{$step}", range(2, $steps))]))
             ->selectRaw('CASE '.implode(' ', $depth)." ELSE {$steps} END AS depth", $all);
@@ -242,10 +242,11 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $attempt = self::partition($funnel);
         $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, $of));
         $is = self::is($funnel);
-        $next = [];
+        $levels = $next = [];
 
         foreach (range(1, $steps) as $step) {
-            [$rows, $values] = $this->values($rows, $funnel, $step, []);
+            [$before, $values] = self::values($funnel, $step, []);
+            $levels = [...$levels, ...$before];
             $next[] = "MIN(CASE WHEN {$is[$step]} THEN {$values[$step]} END) OVER (PARTITION BY {$attempt} ORDER BY q.t DESC RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS x{$step}";
         }
 
@@ -257,12 +258,15 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             $all = [...$all, ...$bindings];
         }
 
-        $from = AnalyticsMoment::query()->fromSub($rows, 'q')->selectRaw(implode(', ', [...$kept, ...$next]), []);
-        $each = AnalyticsMoment::query()->fromSub($from, 'q')->selectRaw(implode(', ', $kept).', q.x1, CASE '.implode(' ', $depth)." ELSE {$steps} END AS reached", $all);
-        // Of the first step's own moment, the first of it from there on is itself: it is among the attempts it is the first step of.
-        $most = AnalyticsMoment::query()->fromSub($each, 'q')->selectRaw(implode(', ', $kept).", MAX(q.reached) OVER (PARTITION BY {$attempt}, q.x1) AS depth", []);
+        $levels = [
+            ...$levels,
+            [implode(', ', [...$kept, ...$next]), []],
+            [implode(', ', $kept).', q.x1, CASE '.implode(' ', $depth)." ELSE {$steps} END AS reached", $all],
+            // Of the first step's own moment, the first of it from there on is itself: it is among the attempts it is the first step of.
+            [implode(', ', $kept).", MAX(q.reached) OVER (PARTITION BY {$attempt}, q.x1) AS depth", []],
+        ];
 
-        return AnalyticsMoment::query()->fromSub($most, 'q')->whereRaw($is[1], [])
+        return self::through($rows, $levels)->whereRaw($is[1], [])
             ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', ...self::last($funnel), ...$of, 'depth']));
     }
 
@@ -354,11 +358,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * counted at its first of the attempt's rows: the first ever, or in a
      * funnel of one visit the first in it.
      *
-     * @param  Builder<AnalyticsMoment>  $rows
      * @param  array<int, int>  $after  the steps after it
-     * @return array{0: Builder<AnalyticsMoment>, 1: array<int, string>} the rows to read them from, and each by step
+     * @return array{0: list<array{0: string, 1: list<int>}>, 1: array<int, string>} the levels that work them out (through()), and each by step
      */
-    private function values(Builder $rows, FunnelDefinition $funnel, int $step, array $after): array
+    private static function values(FunnelDefinition $funnel, int $step, array $after): array
     {
         $values = [$step => 'q.t'];
 
@@ -369,13 +372,12 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $times = $funnel->steps[$step - 1]->times();
 
         if ($times === 1) {
-            return [$rows, $values];
+            return [[], $values];
         }
 
         $of = self::partition($funnel);
         $is = self::is($funnel)[$step];
-        $first = AnalyticsMoment::query()->fromSub($rows, 'q')->select('q.*')
-            ->selectRaw("CASE WHEN {$is} AND ROW_NUMBER() OVER (PARTITION BY {$of}, CASE WHEN {$is} THEN 1 ELSE 0 END, q.subject ORDER BY q.t, q.id) = 1 THEN 1 ELSE 0 END AS first_{$step}", []);
+        $first = "CASE WHEN {$is} AND ROW_NUMBER() OVER (PARTITION BY {$of}, CASE WHEN {$is} THEN 1 ELSE 0 END, q.subject ORDER BY q.t, q.id) = 1 THEN 1 ELSE 0 END AS first_{$step}";
         $later = $times - 1;
         $latest = self::latestFirst($funnel);
         $complete = array_map(
@@ -385,9 +387,35 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         );
 
         return [
-            AnalyticsMoment::query()->fromSub($first, 'q')->select('q.*')->selectRaw(implode(', ', $complete), []),
+            [['q.*, '.$first, []], ['q.*, '.implode(', ', $complete), []]],
             array_combine(array_keys($values), array_map(fn (int $at): string => "q.complete_{$step}_{$at}", array_keys($values))),
         ];
+    }
+
+    /**
+     * The rows read level by level, each level — what it reads of the one
+     * before it, called q — written after that one rather than around it: a
+     * step takes up to three, and SQLite, before it grew its parser's stack,
+     * gave up on a query some fifteen deep. Each is read once, so an engine
+     * plans them as it would the same nested; the last is no level of its
+     * own, or PostgreSQL would forget the order its rows come in.
+     *
+     * @param  Builder<AnalyticsMoment>  $rows
+     * @param  non-empty-list<array{0: string, 1: list<int>}>  $levels
+     * @return Builder<AnalyticsMoment>
+     */
+    private static function through(Builder $rows, array $levels): Builder
+    {
+        $rows = $rows->toBase();
+        $named = ['l0 AS ('.$rows->toSql().')'];
+        $bindings = array_merge($rows->getBindings(), ...array_column($levels, 1));
+        [$last] = array_pop($levels);
+
+        foreach ($levels as $at => [$reads]) {
+            $named[] = 'l'.($at + 1)." AS (SELECT {$reads} FROM l{$at} AS q)";
+        }
+
+        return AnalyticsMoment::query()->fromRaw('(WITH '.implode(', ', $named)." SELECT {$last} FROM l".count($levels).' AS q) AS q', $bindings);
     }
 
     /**
