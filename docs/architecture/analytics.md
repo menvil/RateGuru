@@ -868,7 +868,7 @@ A funnel is saved under a name no other has (`funnels`, `SaveFunnelAction`):
 what it counts, as `FunnelDefinition` stores it, and whether it is a goal — a
 goal is a funnel marked as one, its last step what is reached. At most 200.
 
-- **The site's own goals** (`BuiltInGoal`, 17 rows the migration writes) are of
+- **The site's own goals** (`BuiltInGoal`, 18 rows the migrations write) are of
   the whole site, from any arrival, or of a game, from its start. Nobody
   changes, archives or deletes them; one is copied to make another. What one
   counts changes with a migration alone.
@@ -940,6 +940,17 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
   component of its own for each, so counting never holds up the building. What
   a funnel names already is offered whatever became of it (`FunnelChoices`).
   Closing it with something changed asks first.
+- **From another tab** (`openAsFunnel()`) a new one starts with the steps of a
+  card, or the way from a campaign to an account (`FunnelStart`), of the people
+  the tab is narrowed to: `build=as-{start}` in the address and the audience in
+  `for`, read back as a saved one is. The registration card's other pages take
+  in a game's, which a funnel's don't, and the editor says so.
+- **A goal over Overview's sources** (`SourceGoals`) is a component under the
+  table, which stays the tab's own: it counts the goal chosen by source, of the
+  page's days and device alone as the table is (`FunnelReadings::sources()`),
+  and hands the figures to the column's cells in the browser. The goal is the
+  page's state and no part of what Overview is kept by, so choosing one reads
+  nothing of the tab again.
 
 #### The figures kept, and read ahead
 

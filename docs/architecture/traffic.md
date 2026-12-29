@@ -283,6 +283,61 @@ return $0.20 more and a sign-in $0, and counts Tier 1 at 100 %, Tier 2 at 60 %
 and every other country — a visit whose country isn't known among them — at
 30 %.
 
+### Worth by goals
+
+Beside that worth, and in force nowhere yet, a step is also worked out by the
+goals with a price: the chance of each goal from the step times its price,
+added up, at the country group's share (`GoalWorth`). Traffic sources → Value
+shows both, step by step (`StepWorthComparison`, `GoalWorthQuery`); postbacks,
+settling and every report count by the worth above. It is there only while
+`analytics.funnels.enabled` is on.
+
+- **Prices** (`PricedGoalsQuery`). Three goals take the prices a set always has
+  (`BuiltInGoal::price()`): Account confirmed the account's, a source's own
+  included, Published a post and Came back within a week the two bonuses. Any other
+  goal can have one in `traffic_price_sets.goal_prices` (goal id → price), kept
+  and carried over as a source's own price is. A sign-in stays outside: it is
+  no goal. A goal with a price can't be deleted or made a plain funnel until
+  the price is taken off (`GoalUsesQuery`); archived, it goes on counting.
+- **Chances** (`WorkOutGoalChancesAction`, `traffic_goal_chances`). They are
+  worked out right after those of an account, for the same run, from the same
+  matured visits, over the same slices and with the same shrinking
+  (`TrafficGoalSampleQuery`, `ChanceCalculator`). What a visit brought is read
+  from the moments: every attempt at the goal that got to its end
+  (`FunnelQuery::finished()`) counts for one visit, the last of a new visitor's
+  an attempt ending then began on, matured or not: given to an earlier one until
+  the later had matured, it would count for both in turn. Where two times a
+  person got there can share what they did — three votes, or steps in any order — only those that share
+  nothing count, walked in the order they ended
+  (`TrafficGoalSampleQuery::timesApart()`), so nothing brought is counted twice.
+  It rather counts too little there: an attempt takes the first votes after it
+  began, so of two votes on one visit and four on the next only the first three
+  count, for the first visit. Steps in any order count for the visit of the
+  first step the attempt came to, from its earliest moment on. A
+  visit is asked only for a goal it had the whole time for, and only from the
+  day every way to do each step of the goal was recorded and is still kept — a
+  guest's vote goes after 90 days, a member's stays; a return under a paid click
+  is seen whole since the stays under it are kept
+  (`FunnelQuery::recordedWholeSince()`). Of a goal with a step nobody took yet
+  there is no chance, nor of one whose time limit outlasts what is kept of its
+  steps (`isOutOfReach()`), which the page says.
+- **When.** Nightly with the rest, and within five minutes of a change of the
+  goals with a price or of what one of them counts
+  (`traffic:work-out-worth --when-changed`); a new price alone moves no chance.
+  While the moments aren't up to date the goals wait and the last chances stay.
+  Each goal is written with the version of it that was counted
+  (`traffic_chance_runs.goals`); one that fails leaves the others theirs, is
+  tried three times and then left until the next night (`goals_failed`). A new
+  run is read once each of its goals was asked for, and only the last three
+  runs keep theirs.
+
+The two differ, with the same prices, for four reasons: an account counts for
+the visit whose source's window it came in above, and here for the last visit
+within the goal's week; the bonuses are one rate for every account above, and
+here each a chance of its own from the very step; a goal is counted from those
+of the visits above that had its whole time, so from fewer and older ones; and a
+goal beside the three has no part in the worth above at all.
+
 ## Conversions
 
 `MarkTrafficVisitAction` is the one writer of what a visit reached, under a lock
@@ -1865,7 +1920,11 @@ own (`CampaignGoals`), so nothing on the page waits for it.
   row of the one that got them furthest; while that one still has time, the
   share counts what those before it came to, as it does in the funnel itself.
 - **What one cost.** All the campaign cost under the same filters by how many
-  reached the goal; a banner's with the days of its price nobody came on.
+  reached the goal, with what no visit took of it (`TrafficSpendQuery::waiting()`):
+  a day billed to a campaign nobody came by, a banner's price on the days nobody
+  came. None of that while only a game's, a device's or a country's visits are
+  kept, since it has none; the campaigns' and the banners' tables above count
+  the same.
 - **When.** The visits and spend are read first, as they are now, so they are
   those of the tables above. Then comes each goal the table needs, one a request,
   kept for 10 minutes for whoever asks next (`CampaignGoalReadings`) by what it

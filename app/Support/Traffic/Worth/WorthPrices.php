@@ -22,6 +22,7 @@ final readonly class WorthPrices
     /**
      * @param  string  $accountPrice  the site's account price, or the one these prices were resolved to
      * @param  array<int, string>  $sourceAccountPrices  the account price of each paid source that has its own, by source id; empty once resolved
+     * @param  bool  $isAverage  whether the account price is several sources' weighed together (mixed)
      */
     public function __construct(
         public string $accountPrice,
@@ -29,6 +30,7 @@ final readonly class WorthPrices
         public string $returnedBonus,
         public string $loginPrice,
         public array $sourceAccountPrices = [],
+        public bool $isAverage = false,
     ) {}
 
     /** The account price a visit from this source counts: its own, else the site's — always the site's for unpaid traffic, which has no source. */
@@ -50,7 +52,7 @@ final readonly class WorthPrices
      */
     public function forSource(?int $sourceId): self
     {
-        return new self($this->accountPriceOf($sourceId), $this->postBonus, $this->returnedBonus, $this->loginPrice);
+        return new self($this->accountPriceOf($sourceId), $this->postBonus, $this->returnedBonus, $this->loginPrice, isAverage: $this->isAverage);
     }
 
     /**
@@ -75,7 +77,7 @@ final readonly class WorthPrices
             $sum = $sum->plus(TrafficMoney::of($price)->minus($site)->multipliedBy(max(0, min($accounts, $accountsBySource[$sourceId] ?? 0))));
         }
 
-        return new self((string) $sum->dividedBy($accounts, TrafficMoney::SCALE, RoundingMode::HalfUp), $this->postBonus, $this->returnedBonus, $this->loginPrice);
+        return new self((string) $sum->dividedBy($accounts, TrafficMoney::SCALE, RoundingMode::HalfUp), $this->postBonus, $this->returnedBonus, $this->loginPrice, isAverage: true);
     }
 
     /** A: what an account from a group of this percent is expected to be worth. */

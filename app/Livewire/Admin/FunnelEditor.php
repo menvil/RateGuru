@@ -3,8 +3,10 @@
 namespace App\Livewire\Admin;
 
 use App\Actions\Analytics\SaveFunnelAction;
+use App\Enums\AnalyticsDimension;
 use App\Enums\AuthTrigger;
 use App\Enums\FunnelOrder;
+use App\Enums\FunnelStart;
 use App\Enums\FunnelStepType;
 use App\Enums\FunnelTemplate;
 use App\Enums\FunnelWindow;
@@ -57,7 +59,7 @@ final class FunnelEditor extends Component
     /** @var Audience everyone, whoever they are and wherever from */
     private const array EVERYONE = ['traffic' => '', 'source' => '', 'campaign' => '', 'device' => '', 'country' => '', 'landing' => '', 'landing_id' => '', 'new_only' => ''];
 
-    /** What is asked to be built: `new`, an ID, `copy-{id}` or `from-{template}`. */
+    /** What is asked to be built: `new`, an ID, `copy-{id}`, `from-{template}` or `as-{start}`. */
     #[Locked]
     public string $build = 'new';
 
@@ -121,12 +123,14 @@ final class FunnelEditor extends Component
         abort_unless(GrowthAnalyticsPage::canAccess(), 403);
     }
 
-    public function mount(string $build, string $period = AnalyticsPeriod::DEFAULT, string $from = '', string $to = ''): void
+    /** @param  array<string, int|string|bool>  $who  whom one started from another tab is of, as FunnelAudience is saved */
+    public function mount(string $build, string $period = AnalyticsPeriod::DEFAULT, string $from = '', string $to = '', array $who = []): void
     {
         [$this->build, $this->period, $this->from, $this->to] = [$build, $period, $from, $to];
 
         match (true) {
             str_starts_with($build, 'from-') => $this->startFrom(FunnelTemplate::from(substr($build, 5))),
+            str_starts_with($build, 'as-') => $this->startAs(FunnelStart::from(substr($build, 3)), FunnelAudience::fromArray($who)),
             str_starts_with($build, 'copy-') => $this->copy(Funnel::query()->findOrFail((int) substr($build, 5))),
             $build === 'new' => $this->start(),
             default => $this->draw(Funnel::query()->whereNull('built_in')->findOrFail((int) $build)),
@@ -326,6 +330,15 @@ final class FunnelEditor extends Component
 
         $this->origin = 'Started from the template “'.$template->label().'”';
         $this->fillFrom($template->definition(is_numeric($medal) ? (int) $medal : null), self::freeName($template->label()), $template->isGoal());
+    }
+
+    private function startAs(FunnelStart $start, FunnelAudience $who): void
+    {
+        $counts = $start->definition($who);
+        $campaign = $who->campaign === null ? null : app(FunnelNamesQuery::class)->values(AnalyticsDimension::Campaign, [$who->campaign])[$who->campaign]['label'];
+
+        $this->origin = $start->origin($who);
+        $this->fillFrom($counts, self::freeName($start->name($campaign)), false);
     }
 
     private function copy(Funnel $funnel): void

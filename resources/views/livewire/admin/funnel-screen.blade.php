@@ -46,6 +46,9 @@
                         @if ($funnel['campaigns'] !== null)
                             <li data-testid="funnel-campaigns"><x-admin.ui.icon name="megaphone" :size="13" />The goal of {{ $funnel['campaigns'] }}</li>
                         @endif
+                        @if ($funnel['price'] !== null)
+                            <li data-testid="funnel-price"><x-admin.ui.icon name="circle-dollar-sign" :size="13" />Worth {{ $funnel['price'] }}</li>
+                        @endif
                     </ul>
                 </div>
                 <div class="rg-admin-funnel__actions">
@@ -71,7 +74,7 @@
                                 <x-admin.ui.menu-item icon="archive" hint="Kept to be read, offered nowhere" wire:click="archive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Archive</x-admin.ui.menu-item>
                             @endif
                             <div class="rg-admin-menu__separator" role="separator"></div>
-                            <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$funnel['campaigns'] !== null" :hint="$funnel['campaigns'] === null ? null : 'The goal of '.$funnel['campaigns'].'. '.($funnel['archived'] ? 'Give them another first' : 'Archive it instead')" wire:click="delete({{ $funnel['id'] }}, {{ $funnel['version'] }})">Delete</x-admin.ui.menu-item>
+                            <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$funnel['keptFor'] !== null" :hint="$funnel['keptFor']" wire:click="delete({{ $funnel['id'] }}, {{ $funnel['version'] }})">Delete</x-admin.ui.menu-item>
                         </x-admin.ui.row-menu>
                     @endif
                 </div>
