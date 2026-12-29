@@ -7,7 +7,6 @@ use App\Models\GameFlowStep;
 use App\Models\GameVersion;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
-use App\Support\Games\Duel\DuelDefaultTexts;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -65,18 +64,6 @@ it('brings each push text to the one config/push_messages.php ships', function (
                 foreach ($pairs as $now) {
                     expect($now)->toBe(config("push_messages.{$kind}.{$field}.{$locale}"), "{$kind}.{$field} in {$locale}");
                 }
-            }
-        }
-    }
-});
-
-it('brings each Duel text to the site\'s own words now', function () {
-    $duel = (new ReflectionClass(rewordedTextsMigration()))->getConstant('DUEL');
-
-    foreach ($duel as $key => $byLocale) {
-        foreach ($byLocale as $locale => $pairs) {
-            foreach ($pairs as $now) {
-                expect($now)->toBe(DuelDefaultTexts::in($locale)[$key] ?? null, "games.duel.{$key} in {$locale}");
             }
         }
     }
@@ -204,9 +191,12 @@ it('brings a Duel text reworded twice to its last words, from the first and from
 
     rewordedTextsMigration()->up();
 
-    $hindi = DuelDefaultTexts::in('hi')['rematch_button'];
+    // The last words as the migration writes them, whatever the site's lines become later.
+    $rematch = (new ReflectionClass(rewordedTextsMigration()))->getConstant('DUEL')['rematch_button'];
+    $hindi = $rematch['hi']['नए सेट पर रीमैच'];
 
-    expect($first->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => $hindi, 'ar' => DuelDefaultTexts::in('ar')['rematch_button']]])
+    expect($rematch['hi']['नई तस्वीरों के साथ रीमैच'])->toBe($hindi)
+        ->and($first->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => $hindi, 'ar' => $rematch['ar']['أعد النزال بمواجهات جديدة']]])
         ->and($between->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => $hindi]]);
 });
 
