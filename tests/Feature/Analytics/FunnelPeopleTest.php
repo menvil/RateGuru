@@ -1,18 +1,24 @@
 <?php
 
+use App\Actions\Traffic\LinkAccountBrowserAction;
 use App\Enums\AnalyticsStep;
 use App\Enums\FunnelOrder;
 use App\Enums\FunnelStepType;
 use App\Enums\FunnelWindow;
 use App\Enums\TrafficDevice;
 use App\Enums\UserRole;
+use App\Filament\Pages\Analytics\FunnelReadings;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Livewire\Admin\FunnelPeople;
 use App\Livewire\Admin\FunnelScreen;
+use App\Models\AccountAttribution;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
 use App\Models\TrafficSource;
 use App\Models\User;
+use App\Support\Analytics\AnalyticsPeriod;
+use App\Support\Analytics\AnalyticsVisitRow;
+use App\Support\Analytics\Funnels\FunnelCrowd;
 use App\Support\Analytics\JourneyTimeline;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
@@ -345,6 +351,59 @@ it('says of a journey what is true of it in the funnel, whatever the address say
     $journey(visitorOf('ann'), ['step' => '1'])->set('who', visitorOf('dan'))->assertSet('funnel', '')->assertSet('people', [])->assertDontSee('Back to the funnel');
     $journey(visitorOf('ann'), ['step' => '1'])->call('pickJourney', visitorOf('dan'))->assertSet('funnel', '')->assertSet('people', []);
     $journey('', ['step' => '1'])->assertSet('funnel', '')->assertDontSee('Back to the funnel');
+});
+
+it('says of a browser what became of it, not of a member whose other browser has an ID that begins alike', function () {
+    [$shown, $alike] = ['abcdef12'.str_repeat('0', 56), 'abcdef12'.str_repeat('f', 56)];
+    $member = memberOf('their phone', '2026-11-20 09:00:00');
+    app(LinkAccountBrowserAction::class)->handle($member->id, $alike, CarbonImmutable::parse('2026-11-21 09:00:00'));
+    cameAndDid('their phone', '21 10:00', [AnalyticsStep::Arrived], person: AnalyticsVisitRow::keyOfAccount($member->id));
+    AccountAttribution::query()->where('user_id', $member->id)->update(['person_key' => AnalyticsVisitRow::keyOfAccount($member->id)]);
+    cameAndDid('shown', '22 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened, AnalyticsStep::SignedUp], 10, ['visitor_hash' => $shown], AnalyticsVisitRow::key($shown));
+    fillAnalyticsRollup();
+    readMoments();
+    $journey = fn (string $who): mixed => Livewire::withQueryParams(['tab' => 'journeys', 'who' => $who, 'funnel' => (string) $this->funnel->id, 'people' => ['step' => '1']])->test(GrowthAnalyticsPage::class)->call('load')
+        ->assertViewHas('data', fn (array $data): bool => $data['state'] === 'journey');
+
+    $journey('visitor_abcdef12')->assertSee('Not among the people of “Ad to sign-up” who were looked at.');
+    $journey('visitor_'.$shown)->assertSee('Not among the people of “Ad to sign-up” who were looked at.');
+    $journey('user_'.$member->id)->assertSee('Stopped after “Landed”');
+});
+
+it('looks for the same person again on the way back from the journey of one found by ID', function () {
+    foreach (range(1, 55) as $person) {
+        walker('p'.$person, '10 10:'.str_pad((string) $person, 2, '0', STR_PAD_LEFT));
+    }
+
+    fillAnalyticsRollup();
+    readMoments();
+    $page = Livewire::withQueryParams(['tab' => 'funnels', 'funnel' => (string) $this->funnel->id, 'people' => ['step' => '1']])->test(GrowthAnalyticsPage::class)->call('load')
+        ->dispatch('open-funnel-journey', who: visitorOf('p1'), people: ['step' => '1'], q: visitorOf('p1'))->call('backToFunnel')->assertSet('lookedFor', visitorOf('p1'));
+
+    // On the second page of the list, and found.
+    $people = stepPeople($this->funnel, ['step' => '1'], ['at' => $page->get('cameBackFrom'), 'q' => $page->get('lookedFor')]);
+    expect(listedPeople($people))->toBe([visitorOf('p1')]);
+    $people->assertSee('autofocus', false);
+
+    // Not by it any longer once the drawer is closed, or somebody else is looked up.
+    $page->dispatch('look-at-funnel', people: '')->assertSet('lookedFor', '')
+        ->dispatch('open-funnel-journey', who: visitorOf('p1'), people: ['step' => '1'], q: visitorOf('p1'))->set('who', visitorOf('p2'))->assertSet('lookedFor', '');
+});
+
+it('lists people of the same Refresh as who they are, though somebody refreshes between the two', function () {
+    walker('ann', '02 10:00');
+    $people = readPeople(stepPeople($this->funnel, ['step' => '1']));
+    $readings = app(FunnelReadings::class);
+    [$counts, $period] = [$this->funnel->counts(), AnalyticsPeriod::read(null, '2026-11-01', '2026-11-30', CarbonImmutable::now(), 400, 93)];
+    $since = $readings->refreshed($counts, $period);
+    $readings->read($counts, $period, since: CarbonImmutable::now()->addSecond());
+
+    expect($readings->refreshed($counts, $period))->not->toBe($since)
+        ->and($readings->findPeople($counts, $period, $since))->not->toBeNull()
+        ->and($readings->findCrowd($counts, $period, new FunnelCrowd(1), $since))->not->toBeNull()
+        ->and($readings->findPeople($counts, $period, $readings->refreshed($counts, $period)))->toBeNull();
+    // The next thing done in the drawer counts both again.
+    expect($people->call('tellApartBy', 'device')->viewData('waiting'))->toBe(['people', 'crowd']);
 });
 
 it('is nobody’s who may not open Analytics', function (UserRole $role) {

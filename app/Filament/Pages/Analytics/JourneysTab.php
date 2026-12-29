@@ -83,7 +83,10 @@ final class JourneysTab implements AnalyticsTab
         );
         $visits = [...$journey['visits'], ...$journey['credited'], ...array_filter([$journey['first'], $journey['lastNamed']])];
 
-        return [...$base, 'funnel' => $this->funnel($page, $filter, $id), 'state' => 'journey', 'journey' => (new JourneyTimeline(
+        // A browser's journey is one browser's, however many others have an ID that begins as it was typed.
+        $whose = $id['kind'] === 'visitor' ? ['kind' => 'visitor', 'value' => $found['browsers'][0] ?? $id['value']] : $id;
+
+        return [...$base, 'funnel' => $this->funnel($page, $filter, $whose), 'state' => 'journey', 'journey' => (new JourneyTimeline(
             ['kind' => $id['kind'], 'browsers' => $found['browsers'], 'user' => $found['user'], 'account' => $found['account'], 'more' => $found['more'], ...$journey],
             $this->view->sourceNames(array_column($visits, 'source')),
             $this->view->campaignNames(array_column($visits, 'campaign')),

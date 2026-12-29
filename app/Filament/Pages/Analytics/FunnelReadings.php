@@ -129,50 +129,50 @@ final readonly class FunnelReadings
         return $read === null ? null : self::spendReading($read);
     }
 
-    /** @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, as it is kept (people()) */
-    public function findPeople(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
+    /**
+     * The last time the figures were asked for afresh, as who the people are
+     * is kept by it: nobody counted before then is listed beside them. Asked
+     * once by whoever shows several of the readings below, so all of them
+     * are of the same time.
+     */
+    public function refreshed(FunnelDefinition $funnel, AnalyticsPeriod $period): string
     {
-        $kept = $this->kept(self::PEOPLE, $this->peopleState($funnel, $period), null);
+        return (string) ($this->cache->find(self::REFRESHED, self::state($funnel, $period))['data']['name'] ?? '');
+    }
+
+    /**
+     * @param  string  $since  refreshed()
+     * @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, as it is kept (people())
+     */
+    public function findPeople(FunnelDefinition $funnel, AnalyticsPeriod $period, string $since): ?array
+    {
+        $kept = $this->kept(self::PEOPLE, [...self::state($funnel, $period), 'since' => $since], null);
 
         return $kept === null ? null : self::peopleReading($kept);
     }
 
     /** @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, of every step at once */
-    public function people(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
+    public function people(FunnelDefinition $funnel, AnalyticsPeriod $period, string $since): ?array
     {
-        $read = $this->remember(self::PEOPLE, $this->peopleState($funnel, $period), null, fn (): array => ($this->people->split($funnel, $period) ?? throw self::stopped())->toArray());
+        $read = $this->remember(self::PEOPLE, [...self::state($funnel, $period), 'since' => $since], null, fn (): array => ($this->people->split($funnel, $period) ?? throw self::stopped())->toArray());
 
         return $read === null ? null : self::peopleReading($read);
     }
 
     /** @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}|null the list of some of them, as it is kept (crowd()) */
-    public function findCrowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd): ?array
+    public function findCrowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd, string $since): ?array
     {
-        $kept = $this->kept(self::CROWD, [...$this->peopleState($funnel, $period), 'crowd' => (array) $crowd], null);
+        $kept = $this->kept(self::CROWD, [...self::state($funnel, $period), 'since' => $since, 'crowd' => (array) $crowd], null);
 
         return $kept === null ? null : self::crowdReading($kept);
     }
 
     /** @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}|null the list of some of them, whole: any page of it is opened without counting again */
-    public function crowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd): ?array
+    public function crowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd, string $since): ?array
     {
-        $read = $this->remember(self::CROWD, [...$this->peopleState($funnel, $period), 'crowd' => (array) $crowd], null, fn (): array => ($this->people->crowd($funnel, $period, $crowd) ?? throw self::stopped())->toArray());
+        $read = $this->remember(self::CROWD, [...self::state($funnel, $period), 'since' => $since, 'crowd' => (array) $crowd], null, fn (): array => ($this->people->crowd($funnel, $period, $crowd) ?? throw self::stopped())->toArray());
 
         return $read === null ? null : self::crowdReading($read);
-    }
-
-    /**
-     * What who the people are depends on: what the figures do, and the last
-     * time those were asked for afresh — nobody counted before then is
-     * listed beside them.
-     *
-     * @return array<string, mixed>
-     */
-    private function peopleState(FunnelDefinition $funnel, AnalyticsPeriod $period): array
-    {
-        $state = self::state($funnel, $period);
-
-        return [...$state, 'since' => $this->cache->find(self::REFRESHED, $state)['data']['name'] ?? ''];
     }
 
     private static function stopped(): RuntimeException

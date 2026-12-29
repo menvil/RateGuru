@@ -91,6 +91,9 @@ class FunnelPeople extends Component
     /** @var array<string, array{people?: FunnelSplit, crowd?: FunnelCrowdList, readAt: CarbonImmutable}> what this request read, whether or not it is kept */
     private array $read = [];
 
+    /** The Refresh all this request reads is of (FunnelReadings::refreshed()). */
+    private ?string $since = null;
+
     private ?Funnel $funnel = null;
 
     private ?AnalyticsPeriod $days = null;
@@ -292,10 +295,11 @@ class FunnelPeople extends Component
         $readings = app(FunnelReadings::class);
         $period = $this->readPeriod();
         $crowd = $looked->crowd(count($counts->steps));
+        $since = $this->since ??= $readings->refreshed($counts, $period);
 
         return $this->read[$what] ??= match (true) {
-            $what === 'people' => $count ? $readings->people($counts, $period) : $readings->findPeople($counts, $period),
-            default => $count ? $readings->crowd($counts, $period, $crowd) : $readings->findCrowd($counts, $period, $crowd),
+            $what === 'people' => $count ? $readings->people($counts, $period, $since) : $readings->findPeople($counts, $period, $since),
+            default => $count ? $readings->crowd($counts, $period, $crowd, $since) : $readings->findCrowd($counts, $period, $crowd, $since),
         };
     }
 

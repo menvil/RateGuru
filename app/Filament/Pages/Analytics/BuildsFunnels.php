@@ -71,6 +71,10 @@ trait BuildsFunnels
     #[Locked]
     public string $cameBackFrom = '';
 
+    /** The ID the people were looked for by when that journey was opened: looked for again on the way back. */
+    #[Locked]
+    public string $lookedFor = '';
+
     /** Its screen, or — none given — the list again. */
     #[On('open-funnel')]
     public function openFunnel(mixed $id = ''): void
@@ -89,19 +93,19 @@ trait BuildsFunnels
         $this->over = $over ?? $this->over;
         $this->before = $before ?? $this->before;
         $this->people = $people ?? $this->people;
-        $this->cameBackFrom = '';
+        [$this->cameBackFrom, $this->lookedFor] = ['', ''];
         $this->normalize();
     }
 
     /** One of the people of a step, or whoever was looked for among them: their journey, looked up, with the way back to the same people. */
     #[On('open-funnel-journey')]
-    public function openFunnelJourney(mixed $who = '', mixed $people = null): void
+    public function openFunnelJourney(mixed $who = '', mixed $people = null, mixed $q = ''): void
     {
         if ($this->tab !== 'funnels' || $this->funnel === '') {
             return;
         }
 
-        [$this->tab, $this->who, $this->people] = ['journeys', $who, $people ?? $this->people];
+        [$this->tab, $this->who, $this->people, $this->lookedFor] = ['journeys', $who, $people ?? $this->people, is_string($q) ? $q : ''];
         $this->normalize();
         $this->logJourneyLookup('funnel');
     }
@@ -118,7 +122,7 @@ trait BuildsFunnels
     /** Somebody else is looked up: what funnel the one before was opened from is nothing to them. */
     private function leaveFunnel(): void
     {
-        $this->funnel = '';
+        [$this->funnel, $this->lookedFor] = ['', ''];
         $this->settleFunnels();
     }
 

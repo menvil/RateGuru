@@ -42,6 +42,7 @@ final class FunnelsTab implements AnalyticsTab
             'building' => self::canBuild((string) $page->build) ? (string) $page->build : '',
             'people' => $funnel === '' ? [] : FunnelPeopleChoice::read($page->people)?->toArray() ?? [],
             'cameBackFrom' => $page->cameBackFrom,
+            'lookedFor' => $page->lookedFor,
         ];
     }
 

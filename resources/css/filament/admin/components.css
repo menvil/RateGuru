@@ -25659,9 +25659,15 @@
         scroll-margin-top: 8px;
     }
 
-    /* Focused by the script alone, once another page of the people is drawn. */
+    /* Focused by the script alone, once another page of the people is drawn: marked for whoever got there by the keyboard. */
     .rg-admin-funnel-people__title:focus {
         outline: none;
+    }
+
+    .rg-admin-funnel-people__title:focus-visible,
+    .rg-admin-analytics__journey-funnel:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -2px;
     }
 
     .rg-admin-funnel-people__bar {
@@ -25768,7 +25774,7 @@
         color: var(--rg-admin-text-secondary);
     }
 
-    .rg-admin-analytics__journey-funnel:focus {
+    .rg-admin-analytics__journey-funnel:focus:not(:focus-visible) {
         outline: none;
     }
 

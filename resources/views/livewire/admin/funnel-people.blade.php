@@ -163,7 +163,7 @@
                             <span role="cell">{{ $row['when'] }}@if ($row['after'] !== null)<small>{{ $row['after'] }}</small>@endif</span>
                             <span role="cell" class="rg-admin-funnel-people__open">
                                 @if ($row['journey'] !== null)
-                                    <x-admin.ui.button size="sm" :autofocus="$row['journey'] === $at" aria-label="Open journey of {{ $row['journey'] }}" x-on:click="$dispatch('open-funnel-journey', {{ \Illuminate\Support\Js::from(['who' => $row['journey'], 'people' => $people]) }})" data-testid="funnel-person-journey">Open journey</x-admin.ui.button>
+                                    <x-admin.ui.button size="sm" :autofocus="$row['journey'] === $at" aria-label="Open journey of {{ $row['journey'] }}" x-on:click="$dispatch('open-funnel-journey', {{ \Illuminate\Support\Js::from(['who' => $row['journey'], 'people' => $people, 'q' => $search['q']]) }})" data-testid="funnel-person-journey">Open journey</x-admin.ui.button>
                                 @endif
                             </span>
                         </div>
@@ -172,7 +172,7 @@
             @elseif ($search['id'] && $reads)
                 <x-admin.ui.empty-state icon="search" title="Not among these people" data-testid="funnel-people-missing">
                     {{ $search['q'] }} isn’t one of them. Journeys finds anyone the site has seen.
-                    <x-slot:action><x-admin.ui.button size="sm" x-on:click="$dispatch('open-funnel-journey', {{ \Illuminate\Support\Js::from(['who' => $search['q'], 'people' => $people]) }})" data-testid="funnel-people-look-up">Look up in Journeys</x-admin.ui.button></x-slot:action>
+                    <x-slot:action><x-admin.ui.button size="sm" x-on:click="$dispatch('open-funnel-journey', {{ \Illuminate\Support\Js::from(['who' => $search['q'], 'people' => $people, 'q' => $search['q']]) }})" data-testid="funnel-people-look-up">Look up in Journeys</x-admin.ui.button></x-slot:action>
                 </x-admin.ui.empty-state>
             @elseif ($search['q'] !== '' && $reads)
                 <p class="rg-admin-funnel-people__none" data-testid="funnel-people-typing">{{ $search['typing'] ? 'Keep typing: an ID looks like visitor_3f9a12c8 or user_10482.' : 'People are found by ID here: visitor_3f9a12c8 or user_10482.' }}</p>

@@ -39,7 +39,7 @@
 </div>
 
 @if ($data['people'] !== [] && $data['building'] === '')
-    <livewire:admin.funnel-people :funnel-id="(int) $data['funnel']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :choice="$data['people']" :at="$data['cameBackFrom']" :key="implode(' ', ['funnel-people', $data['funnel'], $data['people']['step'], $data['period'], $data['from'], $data['to']])" />
+    <livewire:admin.funnel-people :funnel-id="(int) $data['funnel']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :choice="$data['people']" :at="$data['cameBackFrom']" :q="$data['lookedFor']" :key="implode(' ', ['funnel-people', $data['funnel'], $data['people']['step'], $data['period'], $data['from'], $data['to']])" />
 @endif
 
 @if ($data['building'] !== '')
