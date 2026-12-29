@@ -3,7 +3,6 @@
 use App\Enums\PushKind;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
-use App\Support\Translations\Generation\ProjectTranslationSourceFingerprint;
 
 /*
  * The push about votes not counted yet, kept in the database, says what gets them counted once it is still as shipped:
@@ -16,7 +15,7 @@ function votesCountedPushTextsMigration(): object
 }
 
 it('no longer promises that logging in counts the votes, and leaves what the project wrote', function () {
-    $message = PushMessage::query()->where('kind', PushKind::VotesWaiting->value)->sole();
+    $message = pushMessage(PushKind::VotesWaiting);
     $message->forceFill([
         'title' => 'Your votes are still waiting',
         'title_translations' => ['ru' => 'Ваши голоса ещё ждут', 'de' => 'Unser eigener Titel'],
@@ -34,16 +33,12 @@ it('no longer promises that logging in counts the votes, and leaves what the pro
 });
 
 it('leaves out of date the translation a project wrote from the English that promised too much', function () {
-    $message = PushMessage::query()->where('kind', PushKind::VotesWaiting->value)->sole();
+    $message = pushMessage(PushKind::VotesWaiting);
     $old = 'Log in and they count right away.';
     $message->forceFill(['body' => $old, 'body_translations' => ['ru' => 'Войдите в аккаунт — и они сразу засчитаются.', 'pl' => 'Nasz własny tekst.']])->save();
 
-    $madeFromOld = fn (string $locale) => ProjectTranslationSource::query()->create([
-        'unit_id' => "push_messages:{$message->id}:body", 'locale' => $locale, 'reference' => $old,
-        'fingerprint' => ProjectTranslationSourceFingerprint::for("push_messages:{$message->id}:body", $old),
-    ]);
-    $madeFromOld('ru');
-    $madeFromOld('pl');
+    recordTranslationMadeFrom("push_messages:{$message->id}:body", 'ru', $old);
+    recordTranslationMadeFrom("push_messages:{$message->id}:body", 'pl', $old);
 
     votesCountedPushTextsMigration()->up();
 

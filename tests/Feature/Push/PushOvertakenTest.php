@@ -54,8 +54,8 @@ it('tells a member who passed them, on which board and where they stand, ahead o
     $push = PushDelivery::query()->sole();
 
     expect($push->kind)->toBe(PushKind::Overtaken)
-        ->and($push->title)->toBe('Bob passed you on Weekly points')
-        ->and($push->body)->toBe('You’re #2 now. Come back and take your place back.')
+        ->and($push->title)->toBe('Bob passed you on the “Weekly points” leaderboard')
+        ->and($push->body)->toBe('You’re #2 now. Ready to take your place back?')
         ->and($push->url)->toBe('/boards/weekly-points')
         ->and($push->subject)->toBe('overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-12');
 });
@@ -139,7 +139,7 @@ it('tells the next evening of a pass made in the hour between planning and sendi
     planDailyPushesAt('2026-12-13 18:30');
 
     expect(PushDelivery::query()->where('kind', PushKind::Overtaken->value)->orderBy('id')->pluck('title')->all())
-        ->toBe(['Bob passed you on Weekly points', 'Carol passed you on Weekly points']);
+        ->toBe(['Bob passed you on the “Weekly points” leaderboard', 'Carol passed you on the “Weekly points” leaderboard']);
 });
 
 it('cancels a queued pass that no longer holds when it goes, or a device that is no longer its member\'s', function (string $case) {
@@ -176,7 +176,7 @@ it('knows what a member was told by the account, not by a browser another accoun
     planDailyPushesAt('2026-12-13 18:30');
 
     expect(PushDelivery::query()->where('kind', PushKind::Overtaken->value)->orderBy('id')->get(['person_key', 'title'])->map(fn (PushDelivery $push): string => $push->person_key.' '.$push->title)->all())
-        ->toBe(['u:'.$this->ann->id.' Bob passed you on Weekly points', 'u:'.$dan->id.' Bob passed you on Weekly points']);
+        ->toBe(['u:'.$this->ann->id.' Bob passed you on the “Weekly points” leaderboard', 'u:'.$dan->id.' Bob passed you on the “Weekly points” leaderboard']);
 });
 
 it('tells the next evening of a pass the board\'s count wrote while that evening\'s planning ran, stamped a moment before it', function () {
@@ -195,7 +195,7 @@ it('tells the member their place as it stands when the push goes', function () {
     overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00');
     planDailyPushesAt('2026-12-12 18:30');
 
-    expect(PushDelivery::query()->sole()->body)->toBe('You’re #2 now. Come back and take your place back.');
+    expect(PushDelivery::query()->sole()->body)->toBe('You’re #2 now. Ready to take your place back?');
 
     // Another member goes ahead of her before 19:00.
     EngagementBoardScore::query()->create(['board_id' => $this->board->id, 'period' => $this->period, 'user_id' => User::factory()->create()->id, 'score' => 30]);
@@ -204,7 +204,7 @@ it('tells the member their place as it stands when the push goes', function () {
 
     expect(PushDelivery::query()->sole())
         ->status->toBe(PushDeliveryStatus::Sent)
-        ->body->toBe('You’re #3 now. Come back and take your place back.');
+        ->body->toBe('You’re #3 now. Ready to take your place back?');
 });
 
 it('cancels a pass whose board moved on to a new period before it went', function () {
