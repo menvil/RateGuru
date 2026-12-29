@@ -15,8 +15,9 @@
 
     "Forgot your password?" and "Set a password" email the link to that same
     email at once (password-link-form). "Forgot your password?" stands on the
-    email step too, under the field, for whoever knows before Continue; what
-    is refused of it comes back on that step.
+    email step too, under the field, for whoever knows before Continue: with
+    an address typed it emails the link to it, and what is refused of it comes
+    back on that step; with none, it leads to the form that asks for one.
 
     `email` is an address to start with, behind the screen that says where a
     link went.
@@ -103,24 +104,34 @@
                  below — an address with no account — said under this field. --}}
             <template data-refusal data-too-many="{{ __('auth.email_first.too_many') }}"><x-input-error :messages="['']" class="mt-2" role="alert" /></template>
         @endif
-        {{-- Who knows already that the password is gone looks for this before Continue: the link goes to the
-             address typed here (password-link-form), and the field says first when there is none yet. Its name marks
-             the request as this step's, so a refusal comes back here, under the field, and not on the password step;
-             the words of a Continue that went wrong go, since they are not about this.
-             The script is what puts the address into that other form: without one, the page that asks for it. --}}
+        {{-- Who knows already that the password is gone looks for this before Continue. Once an address is typed, the
+             link goes to it (password-link-form), and the field says first when it is not one. Its name marks the
+             request as this step's, so a refusal comes back here, under the field, and not on the password step; the
+             words of a Continue that went wrong go, since they are not about this.
+             With none typed, it leads to the form that asks for the address: in the dialog its own screen for it,
+             switched to in place; on a page, the page of its own, by a link, since it goes there. That link stands
+             without a script as well, whatever is typed: the script is what puts the address into that other form. --}}
         <div class="mt-2 flex justify-end">
             <x-auth.forgot-password-button
                 :form="$prefix.'-password-link'"
                 :name="EmailSignInRequest::STEP_FIELD"
                 value="1"
                 x-cloak
+                x-show="email !== ''"
                 x-bind:disabled="checking"
                 x-on:click="if ($el.closest('form').elements.email.reportValidity()) { error = '' } else { $event.preventDefault() }"
                 data-testid="{{ $prefix }}-email-first-forgot-password"
             />
-            @unless ($isModal)
-                <noscript><x-auth.forgot-password-button :href="route('password.request')" data-testid="page-email-first-forgot-password-page" /></noscript>
-            @endunless
+            @if ($isModal)
+                <x-auth.forgot-password-button
+                    x-cloak
+                    x-show="email === ''"
+                    x-on:click="error = ''; $dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
+                    data-testid="modal-email-first-forgot-password-switch"
+                />
+            @else
+                <x-auth.forgot-password-button :href="route('password.request')" x-show="email === ''" data-testid="page-email-first-forgot-password-page" />
+            @endif
         </div>
         <x-primary-button class="mt-6 w-full" x-bind:disabled="checking" data-testid="{{ $prefix }}-email-first-continue">
             {{ __('auth.email_first.continue') }}

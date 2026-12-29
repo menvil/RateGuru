@@ -366,11 +366,12 @@ it('emails the reset link from the email step as well, before Continue, once the
     // The requests for a link, counted as they are made; and Continue, left without an answer while offline.
     $page->script('(() => { const ask = window.fetch.bind(window); window.__rgLinkAsks = 0; window.__rgOffline = false; window.fetch = (...request) => { const to = String(request[0]); if (to.endsWith("/forgot-password")) { window.__rgLinkAsks++; } if (window.__rgOffline && to === document.querySelector(\'[data-testid="modal-email-step"]\').dataset.emailStepUrl) { return Promise.reject(new TypeError("offline")); } return ask(...request); }; })()');
 
-    // No address yet: the field says so, and nothing is asked for.
+    // Not an address yet: the field says so, and nothing is asked for.
+    $page->type('[data-testid="modal-email-first-email"]', 'forgetful');
     $page->click(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]')
         ->assertVisible('[data-testid="modal-email-step"]')
         ->assertMissing('[data-testid="auth-modal-reset-link-sent"]')
-        ->assertScript('document.querySelector(\'[data-testid="modal-email-first-email"]\').validity.valueMissing', true)
+        ->assertScript('document.querySelector(\'[data-testid="modal-email-first-email"]\').validity.typeMismatch', true)
         ->assertScript('window.__rgLinkAsks', 0);
     Notification::assertNothingSent();
 
@@ -395,6 +396,78 @@ it('emails the reset link from the email step as well, before Continue, once the
 
     pressAndStayOnThePage($page, SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]', RESET_LINK_SENT)
         ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+});
+
+it('switches to the reset-link screen from the email step while no address is typed there, and asks for it there', function () {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed', ['sort' => 'top']))->click('[data-testid="header-login-link"]');
+    $page->script('window.__rgSameDocument = "yes"');
+
+    // An address typed: the button that emails the link to it. None: the one that goes to the form that asks for it.
+    $page->assertVisible(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
+        ->assertMissing(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]')
+        ->type('[data-testid="modal-email-first-email"]', 'someone@rateguru.test')
+        ->assertVisible(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]')
+        ->assertMissing(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
+        ->type('[data-testid="modal-email-first-email"]', '')
+        ->assertVisible(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
+        ->assertMissing(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]');
+
+    // The dialog's own screen for it, in place: the page under the dialog stays, and nothing is asked for yet.
+    $page->click(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
+        ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
+        ->assertVisible('[data-testid="auth-modal-title-forgot-password"]')
+        ->assertMissing('[data-testid="modal-email-step"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', '')
+        ->assertPathIs('/')
+        ->assertQueryStringHas('sort', 'top')
+        ->assertScript('window.__rgSameDocument', 'yes');
+
+    waitForScript($page, 'document.activeElement.id', 'modal-forgot-password-email');
+    Notification::assertNothingSent();
+
+    // The address typed there gets the link.
+    $page->type('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
+
+    pressAndStayOnThePage($page, '[data-testid="auth-modal-forgot-password-submit"]', RESET_LINK_SENT)
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+});
+
+it('leads from the email step of the login page to the page that asks for the address while none is typed, and emails the link to one typed', function () {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    // Alpine has drawn the step: the button that waits for it is no longer cloaked.
+    $drawn = "! document.querySelector('[data-testid=\"page-email-first-forgot-password\"]').hasAttribute('x-cloak')";
+
+    $page = visit(route('login'));
+    waitForScript($page, $drawn);
+
+    // An address typed: the button that emails the link to it. None: the link to the page that asks for it.
+    $page->assertVisible('[data-testid="page-email-first-forgot-password-page"]')
+        ->type('[data-testid="page-email-first-email"]', 'forgetful@rateguru.test')
+        ->assertVisible('[data-testid="page-email-first-forgot-password"]')
+        ->assertMissing('[data-testid="page-email-first-forgot-password-page"]')
+        ->type('[data-testid="page-email-first-email"]', '')
+        ->assertVisible('[data-testid="page-email-first-forgot-password-page"]')
+        ->assertMissing('[data-testid="page-email-first-forgot-password"]');
+
+    $page->click('[data-testid="page-email-first-forgot-password-page"]');
+    waitForScript($page, 'window.location.pathname', '/forgot-password');
+    $page->assertVisible('[data-testid="forgot-password-form"]');
+    Notification::assertNothingSent();
+
+    // Typed, the link goes to it at once, as it did.
+    $page = visit(route('login'));
+    waitForScript($page, $drawn);
+    $page->type('[data-testid="page-email-first-email"]', 'forgetful@rateguru.test');
+
+    submitAndWaitForNewPage($page, '[data-testid="page-email-first-forgot-password"]')
+        ->assertVisible('[data-testid="reset-link-sent"]');
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });
 

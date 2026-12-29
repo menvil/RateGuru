@@ -86,7 +86,11 @@ email the link at once to the address on screen (`<x-auth.password-link-form>`),
 and the dialog comes back in that state, saying where the link went: nobody
 types an address twice. "Set a password" marks its request (`_auth_set_password`),
 and the screen speaks of setting a password, not of resetting one. A game's
-sign-up does the same. "Set a password" in the notice of a switched-off
+sign-up does the same. On the email step, before Continue, "Forgot your
+password?" emails the link the same way once an address is typed there; with
+the field empty it switches to the state's form instead, without navigation
+(on the standalone page it is a link to `/forgot-password`, which is also what
+stands there without a script). "Set a password" in the notice of a switched-off
 provider switches to the state's form without navigation, reload or URL
 change, with whatever address was typed so far in it (on the standalone page
 it is a link to `/forgot-password`); the link at the bottom leads back. The
