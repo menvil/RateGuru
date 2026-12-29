@@ -172,6 +172,12 @@ it('asks a vote of no visit from before guests’ votes were recorded, or since 
         ->and($since(Funnel::query()->where('built_in', BuiltInGoal::Rated)->sole())['any'])->toBe('2026-11-10')
         ->and(sampled($goal))->toBe(['visits' => 2, 'brought' => 2, 'started' => [0, 0]]);
 
+    // A post shared for the first time long after posts are kept: seldom, not unrecorded.
+    moment(browserKey('cat'), AnalyticsStep::PostShared, CarbonImmutable::parse('2026-12-20 10:00:00'), ['subject' => 1]);
+    moment(browserKey('zoe'), AnalyticsStep::PostOpened, CarbonImmutable::parse('2026-11-02 10:00:00'), ['subject' => 1]);
+    app()->forgetScopedInstances();
+    expect($since(keptFunnel('Shares', [FunnelStepType::Landed, FunnelStepType::PostShared], ['is_goal' => true]))['any'])->toBe('2026-11-02');
+
     // None of a guest's at all: any there were would be gone after 90 days.
     AnalyticsMoment::query()->whereIn('step', [AnalyticsStep::GuestVoted, AnalyticsStep::GuestRated])->delete();
     app()->forgetScopedInstances();
@@ -200,6 +206,7 @@ it('counts each time a person got there, but for what two of them share', functi
 
     foreach ($visits as $day => $did) {
         $visit = paidVisit('ann', '0'.($day + 3).' 10:00');
+        TrafficVisitStay::query()->create(['visit_id' => $visit->id, 'began_at' => $visit->arrived_at, 'last_at' => $visit->arrived_at]);
 
         foreach ($did as $minute => [$step, $post]) {
             moment(browserKey('ann'), $step, CarbonImmutable::parse('2026-11-0'.($day + 3).' 10:01:00')->addMinutes($minute), ['visit_id' => $visit->id, 'session_id' => $visit->id, 'subject' => $post]);
@@ -224,8 +231,25 @@ it('counts each time a person got there, but for what two of them share', functi
         'three votes, four over two visits' => [FunnelOrder::InOrder, $three, [$voted(1), $voted(2, 3, 4)], 1],
         'three votes, six over three visits' => [FunnelOrder::InOrder, $three, [$voted(1), $voted(2, 3), $voted(4, 5, 6)], 2],
         'three votes, one a visit' => [FunnelOrder::InOrder, $three, [$voted(1), $voted(2), $voted(3), $voted(4), $voted(5), $voted(6)], 2],
+        'back two days later, a visit a day' => [FunnelOrder::InOrder, [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::CameBack, ['from_day' => 2])], [[], [], [], []], 2],
         'a game after a game, three of them' => [FunnelOrder::InOrder, [FunnelStepType::GameStarted, FunnelStepType::GameStarted], [$started, $started, $started], 2],
     ];
+});
+
+it('walks along more times of one person than a database takes turns', function () {
+    $goal = keptFunnel('Read and voted', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::PostOpened, FunnelStepType::Voted], order: FunnelOrder::AnyOrder)->toArray()]);
+    $first = paidVisit('ann', '03 10:00');
+    $last = paidVisit('ann', '04 10:00');
+    $rows = [];
+
+    // Opened and voted on six hundred posts, then on one more the day after: each time shares its beginning with the one before it.
+    foreach ([...array_fill(0, 600, $first), $last] as $n => $visit) {
+        foreach ([AnalyticsStep::PostOpened, AnalyticsStep::PostVoted] as $later => $step) {
+            $rows[] = moment(browserKey('ann'), $step, $visit->arrived_at->addSeconds(1 + 2 * ($n % 600) + $later), ['visit_id' => $visit->id, 'session_id' => $visit->id, 'subject' => $n + 1]);
+        }
+    }
+
+    expect($rows)->toHaveCount(1202)->and(sampled($goal)['brought'])->toBe(2);
 });
 
 it('asks as much of the database however many visits there are', function () {

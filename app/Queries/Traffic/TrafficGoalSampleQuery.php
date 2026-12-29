@@ -35,6 +35,9 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
     /** The steps the chances of a goal are worked out from, beside opened and the rounds: those of an account, and the account itself. */
     public const array MILESTONES = [...ChanceCalculator::MILESTONES, 'account'];
 
+    /** How many turns a walk along the times of a person takes at most: MariaDB stops one at a thousand and says nothing. */
+    private const int TURNS = 500;
+
     public function __construct(private readonly TrafficChanceSampleQuery $sample, private readonly FunnelQuery $funnels) {}
 
     /**
@@ -109,7 +112,8 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      * over. What ended one of steps in order can begin the next — the game
      * gone on to is the one gone on from —, of steps in any order it can't.
      * A row a step of the walk, each beginning where no time before it goes
-     * on, so it takes as many turns as the longest run of times that do.
+     * on, so it takes as many turns as the longest run of times that do — or
+     * TURNS, where one longer is begun anew, which can count a time too many.
      *
      * @param  Builder<AnalyticsMoment>  $times  read as "e": person_key, visit_id, began_at, done_at, no two of a person done at once
      * @return Builder<AnalyticsMoment> brought_by, the visit each of them counts for
@@ -117,13 +121,14 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
     private static function timesApart(Builder $times, FunnelDefinition $goal): Builder
     {
         $after = $goal->order === FunnelOrder::InOrder ? '>=' : '>';
+        $anew = 'place % '.self::TURNS.' = 0';
         $times = $times->select(['e.person_key', 'e.visit_id', 'e.began_at', 'e.done_at'])
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS place, LAG(e.done_at) OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS done_before', [])
             ->toBase();
         $walked = 'WITH RECURSIVE times AS ('.$times->toSql().'),'
-            ." walk AS (SELECT person_key, place, visit_id, done_at AS over_at, 1 AS counts FROM times WHERE done_before IS NULL OR began_at {$after} done_before"
+            ." walk AS (SELECT person_key, place, visit_id, done_at AS over_at, 1 AS counts FROM times WHERE done_before IS NULL OR began_at {$after} done_before OR {$anew}"
             ." UNION ALL SELECT n.person_key, n.place, n.visit_id, CASE WHEN n.began_at {$after} w.over_at THEN n.done_at ELSE w.over_at END, CASE WHEN n.began_at {$after} w.over_at THEN 1 ELSE 0 END"
-            ." FROM walk AS w JOIN times AS n ON n.person_key = w.person_key AND n.place = w.place + 1 WHERE NOT (n.began_at {$after} n.done_before))"
+            ." FROM walk AS w JOIN times AS n ON n.person_key = w.person_key AND n.place = w.place + 1 WHERE NOT (n.began_at {$after} n.done_before OR n.{$anew}))"
             .' SELECT visit_id FROM walk WHERE counts = 1';
 
         return AnalyticsMoment::query()->fromRaw('('.$walked.') AS e', $times->getBindings())->select('e.visit_id as brought_by');

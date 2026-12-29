@@ -308,7 +308,11 @@ settling and every report count by the worth above. It is there only while
   attempt ending then began on. Where two times a person got there can share
   what they did — three votes, or steps in any order — only those that share
   nothing count, walked in the order they ended
-  (`TrafficGoalSampleQuery::timesApart()`), so nothing brought is counted twice. A
+  (`TrafficGoalSampleQuery::timesApart()`), so nothing brought is counted twice.
+  It rather counts too little there: an attempt takes the first votes after it
+  began, so of two votes on one visit and four on the next only the first three
+  count, for the first visit. Steps in any order count for the visit of the
+  first step the attempt came to, from its earliest moment on. A
   visit is asked only for a goal it had the whole time for, and only from the
   day every way to do each step of the goal was recorded and is still kept — a
   guest's vote goes after 90 days, a member's stays; a return under a paid click

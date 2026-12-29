@@ -187,11 +187,11 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
         $guests = [AnalyticsStep::GuestVoted->value, AnalyticsStep::GuestRated->value];
 
-        foreach ($funnel->steps as $step) {
+        foreach ($funnel->steps as $at => $step) {
             if (self::isKeptWithPosts($step)) {
                 // Those kept alike tell the day, however seldom this one of them happens; with none left, any there were are gone by now.
-                $since[] = $this->firstDay(array_intersect($step->moments(), $guests) === [] ? AnalyticsStep::ofPosts() : $guests)
-                    ?? $now->utc()->subDays((int) config('traffic.retention_days.visit_details'))->toDateString();
+                $since[$at] = $this->firstDay(array_intersect($step->moments(), $guests) === [] ? AnalyticsStep::ofPosts() : $guests)
+                    ?? max($since[$at], $now->utc()->subDays((int) config('traffic.retention_days.visit_details'))->toDateString());
             }
         }
 
@@ -214,13 +214,18 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
     /**
      * Whether two attempts of a person that ended at different moments can
-     * have counted one thing they did. Of steps in order, each of another
-     * kind, they can't: whichever step they shared, they would have gone on
-     * alike from there.
+     * have counted one thing they did. Of steps in order, each once, they
+     * can't but for one of two kinds: whichever step they shared, they would
+     * have gone on alike from there. Nor does it matter that the last can be
+     * of the first's kind, as coming back is an arrival too: that the end of
+     * one begins the next is no sharing.
      */
     public static function canShare(FunnelDefinition $funnel): bool
     {
-        return $funnel->order === FunnelOrder::AnyOrder || self::overlap($funnel) || array_any($funnel->steps, fn (FunnelStep $step): bool => $step->times() > 1);
+        return $funnel->order === FunnelOrder::AnyOrder
+            || self::overlapping(array_slice($funnel->steps, 1))
+            || self::overlapping(array_slice($funnel->steps, 0, -1))
+            || array_any($funnel->steps, fn (FunnelStep $step): bool => $step->times() > 1);
     }
 
     /** @param  list<string>  $moments  any one of them */
@@ -633,7 +638,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     /** Whether one moment can be of two of the steps: a vote and a vote on one post, landed and came back. */
     private static function overlap(FunnelDefinition $funnel): bool
     {
-        return count(self::momentsOf($funnel->steps)) < array_sum(array_map(fn (FunnelStep $step): int => count($step->type->moments()), $funnel->steps));
+        return self::overlapping($funnel->steps);
+    }
+
+    /** @param  list<FunnelStep>  $steps */
+    private static function overlapping(array $steps): bool
+    {
+        return count(self::momentsOf($steps)) < array_sum(array_map(fn (FunnelStep $step): int => count($step->type->moments()), $steps));
     }
 
     /**
