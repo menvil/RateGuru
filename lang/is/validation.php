@@ -1,16 +1,16 @@
 <?php
 
 return [
-    'accepted' => 'Það verður að samþykkja reitinn „:attribute“.',
+    'accepted' => 'Hakaðu í „:attribute“.',
     'required' => 'Reiturinn „:attribute“ er nauðsynlegur.',
     'string' => 'Reiturinn „:attribute“ verður að vera texti.',
     'max' => [
         'array' => 'Veldu ekki fleiri en :max í reitnum „:attribute“.',
         'file' => 'Skráin í reitnum „:attribute“ má ekki vera stærri en :max KB.',
-        'string' => 'Reiturinn „:attribute“ má ekki vera lengri en :max stafir.',
+        'string' => 'Hámarksfjöldi stafa í reitnum „:attribute“ er :max.',
     ],
     'min' => [
-        'string' => 'Reiturinn „:attribute“ verður að vera að minnsta kosti :min stafir.',
+        'string' => 'Lágmarksfjöldi stafa í reitnum „:attribute“ er :min.',
     ],
     'in' => 'Valið gildi í reitnum „:attribute“ er ógilt.',
     'unique' => 'Gildið í reitnum „:attribute“ er þegar í notkun.',

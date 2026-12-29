@@ -2,7 +2,7 @@
 
 return [
     'follow' => 'Jälgi',
-    'following' => 'Jälgitav',
+    'following' => 'Jälgite',
     'unfollow' => 'Lõpeta jälgimine',
     'followers' => 'Jälgijad',
     'following_count' => 'Jälgitavad',

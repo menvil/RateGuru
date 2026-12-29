@@ -4,7 +4,7 @@ return [
     'greeting' => 'Dobrý deň, :name!',
     'salutation' => 'S pozdravom :app',
     'fallback_greeting' => 'Dobrý deň!',
-    'error_greeting' => 'Ups!',
+    'error_greeting' => 'Niečo sa pokazilo.',
     'rights_reserved' => 'Všetky práva vyhradené.',
     'action_fallback' => 'Ak tlačidlo „:action“ nefunguje, skopírujte tento odkaz do prehliadača:',
 
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nová správa z kontaktného formulára: :subject',
+        'subject' => 'Nová správa z webu: :subject',
         'heading' => 'Nová správa z kontaktného formulára',
         'name' => 'Meno',
         'email' => 'E-mail',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Vaša výhra z :site je pripravená',
-        'line' => 'Výborne: splnili ste :challenge. Tu je vaša výhra:',
+        'line' => 'Výborne! Splnili ste výzvu „:challenge“. Tu je vaša výhra:',
         'action' => 'Zobraziť výhru',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => 'Účet :provider bol prepojený s vaším účtom',
             'line' => 'Účet :provider bol prepojený s vaším účtom na :site. Odteraz ho môžete použiť na prihlásenie.',
-            'not_you' => 'Ak ste to neboli vy, otvorte svoj profil a hneď ho odpojte.',
+            'not_you' => 'Ak ste to neboli vy, otvorte svoj profil a hneď tento účet odpojte.',
         ],
         'disconnected' => [
             'subject' => 'Účet :provider bol odpojený od vášho účtu',

@@ -19,9 +19,9 @@ return [
         'about' => 'Cos’è :site e come funziona.',
         'contact' => 'Come contattare il team di :site.',
         'cookies' => 'I cookie e lo spazio di archiviazione del browser usati da :site.',
-        'copyright' => 'Come segnalare contenuti su :site che violano il suo copyright.',
+        'copyright' => 'Contenuti che violano il suo copyright: come segnalarli su :site.',
         'guidelines' => 'Le regole per pubblicare, votare e commentare su :site.',
-        'privacy' => 'Quali suoi dati conserva :site, perché e per quanto tempo.',
+        'privacy' => 'Quali dati personali conserva :site, perché e per quanto tempo.',
         'terms' => 'Le condizioni d’uso di :site.',
     ],
 ];

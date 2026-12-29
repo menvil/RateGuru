@@ -7,17 +7,17 @@ return [
     'max' => [
         'array' => 'Alegeți cel mult :max în câmpul :attribute.',
         'file' => 'Fișierul din câmpul :attribute nu poate depăși :max KB.',
-        'string' => 'Câmpul :attribute nu poate avea mai mult de :max caractere.',
+        'string' => 'Câmpul :attribute are prea multe caractere (maximum :max).',
     ],
     'min' => [
-        'string' => 'Câmpul :attribute trebuie să aibă cel puțin :min caractere.',
+        'string' => 'Câmpul :attribute are prea puține caractere (minimum :min).',
     ],
     'in' => 'Valoarea selectată pentru :attribute nu este validă.',
     'unique' => 'Valoarea câmpului :attribute este deja folosită.',
     'email' => 'Câmpul :attribute trebuie să fie o adresă de e-mail validă.',
     'confirmed' => 'Confirmarea câmpului :attribute nu se potrivește.',
     'array' => 'Câmpul :attribute trebuie să fie o listă.',
-    'boolean' => 'Câmpul :attribute trebuie să fie adevărat sau fals.',
+    'boolean' => 'Câmpul :attribute trebuie să fie „da” sau „nu”.',
     'current_password' => 'Parola este incorectă.',
     'dimensions' => 'Imaginea din câmpul :attribute are dimensiuni nevalide.',
     'enum' => 'Valoarea selectată pentru :attribute nu este validă.',
@@ -28,7 +28,7 @@ return [
     'mimes' => 'Câmpul :attribute trebuie să fie un fișier de tipul: :values.',
     'not_regex' => 'Formatul câmpului :attribute nu este valid.',
     'regex' => 'Formatul câmpului :attribute nu este valid.',
-    'uploaded' => 'Încărcarea câmpului :attribute a eșuat.',
+    'uploaded' => 'Fișierul din câmpul :attribute nu a putut fi încărcat.',
     'url' => 'Câmpul :attribute trebuie să conțină un link valid.',
 
     // The field names public forms submit, so a message reads as a sentence

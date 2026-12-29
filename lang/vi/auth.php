@@ -51,7 +51,7 @@ return [
 
         'failed' => 'Không thể kiểm tra email này. Hãy thử lại.',
 
-        'too_many' => 'Thử quá nhiều lần. Hãy đợi một phút rồi thử lại.',
+        'too_many' => 'Bạn đã thử quá nhiều lần. Hãy đợi một phút rồi thử lại.',
 
     ],
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Địa chỉ email của bạn đã được xác nhận.',
         'link_expired' => 'Liên kết xác nhận này đã hết hạn. Hãy yêu cầu liên kết mới bên dưới.',
         'throttled' => 'Bạn có thể yêu cầu liên kết mới sau :minutes phút.',
-        'notice_changed_address' => 'Hãy xác nhận địa chỉ email mới :email để đăng bài, bình luận, bình chọn và theo dõi người khác. Nếu chưa có liên kết, hãy yêu cầu liên kết mới.',
+        'notice_changed_address' => 'Hãy xác nhận địa chỉ email mới :email để đăng bài, bình luận, bình chọn và theo dõi người khác. Nếu chưa nhận được email, hãy yêu cầu liên kết mới.',
     ],
 
     'social' => [
@@ -102,7 +102,7 @@ return [
         'email_missing' => 'Tài khoản :provider của bạn không chia sẻ địa chỉ email nên không thể dùng để đăng nhập.',
         'email_taken' => 'Địa chỉ email của tài khoản :provider này thuộc về một tài khoản :site khác. Hãy đăng nhập vào tài khoản đó để liên kết :provider tại đó.',
         'link_expired' => 'Phiên liên kết tài khoản của bạn đã hết hạn hoặc đã thay đổi. Vui lòng bắt đầu liên kết tài khoản lại.',
-        'already_signed_in' => 'Bạn đã đăng nhập. Để đăng nhập thêm bằng :provider, hãy liên kết trong mục “Tài khoản đã liên kết”.',
+        'already_signed_in' => 'Bạn đã đăng nhập. Để có thể đăng nhập bằng cả :provider, hãy liên kết tài khoản đó trong mục “Tài khoản đã liên kết”.',
         'already_linked' => 'Tài khoản :provider này đã được liên kết với một tài khoản khác.',
         'provider_already_linked' => 'Tài khoản của bạn đã được liên kết với một tài khoản :provider khác.',
         'pending_link' => 'Địa chỉ email này đã có tài khoản. Hãy đăng nhập theo cách bạn đã dùng trước đây — bằng mật khẩu hoặc bằng một tài khoản mạng xã hội khác — và tài khoản :provider của bạn sẽ được liên kết tự động.',

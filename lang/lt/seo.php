@@ -13,7 +13,7 @@ return [
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => ':name (@:username) įrašai svetainėje :site.',
+        'description' => 'Naudotojo :name (@:username) įrašai svetainėje :site.',
     ],
     'pages' => [
         'about' => 'Kas yra :site ir kaip ji veikia.',

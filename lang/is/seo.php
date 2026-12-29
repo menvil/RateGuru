@@ -13,7 +13,7 @@ return [
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Færslur frá :name (@:username) á :site.',
+        'description' => 'Færslur frá notandanum :name (@:username) á :site.',
     ],
     'pages' => [
         'about' => 'Hvað :site er og hvernig það virkar.',

@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Din e-postadress är bekräftad.',
         'link_expired' => 'Den här bekräftelselänken har gått ut. Begär en ny nedan.',
         'throttled' => 'Du kan begära en ny länk om :minutes min.',
-        'notice_changed_address' => 'Bekräfta din nya e-postadress, :email, för att kunna publicera, kommentera, rösta och följa andra. Om du inte har någon länk kan du begära en ny.',
+        'notice_changed_address' => 'Bekräfta din nya e-postadress, :email, för att kunna publicera, kommentera, rösta och följa andra. Om mejlet inte har kommit fram kan du begära en ny länk.',
     ],
 
     'social' => [

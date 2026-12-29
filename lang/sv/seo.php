@@ -18,7 +18,7 @@ return [
     'pages' => [
         'about' => 'Vad :site är och hur det fungerar.',
         'contact' => 'Så når du teamet bakom :site.',
-        'cookies' => 'Kakorna och webbläsarlagringen som :site använder.',
+        'cookies' => 'Cookies och webbläsarlagring som :site använder.',
         'copyright' => 'Så anmäler du innehåll på :site som gör intrång i din upphovsrätt.',
         'guidelines' => 'Reglerna för att lägga upp, rösta och kommentera på :site.',
         'privacy' => 'Vad :site sparar om dig, varför och hur länge.',

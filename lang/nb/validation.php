@@ -12,7 +12,7 @@ return [
     'min' => [
         'string' => 'Feltet :attribute må være minst :min tegn.',
     ],
-    'in' => 'Valgt :attribute er ugyldig.',
+    'in' => 'Valget i feltet :attribute er ugyldig.',
     'unique' => 'Verdien i feltet :attribute er allerede i bruk.',
     'email' => 'Feltet :attribute må være en gyldig e-postadresse.',
     'confirmed' => 'Bekreftelsen av feltet :attribute stemmer ikke.',
@@ -20,15 +20,15 @@ return [
     'boolean' => 'Feltet :attribute må være sann eller usann.',
     'current_password' => 'Passordet er feil.',
     'dimensions' => 'Feltet :attribute har ugyldige bildedimensjoner.',
-    'enum' => 'Valgt :attribute er ugyldig.',
-    'exists' => 'Valgt :attribute er ugyldig.',
+    'enum' => 'Valget i feltet :attribute er ugyldig.',
+    'exists' => 'Valget i feltet :attribute er ugyldig.',
     'image' => 'Feltet :attribute må være et bilde.',
     'integer' => 'Feltet :attribute må være et heltall.',
     'lowercase' => 'Feltet :attribute må skrives med små bokstaver.',
     'mimes' => 'Feltet :attribute må være en fil av typen: :values.',
     'not_regex' => 'Formatet på feltet :attribute er ugyldig.',
     'regex' => 'Formatet på feltet :attribute er ugyldig.',
-    'uploaded' => 'Feltet :attribute kunne ikke lastes opp.',
+    'uploaded' => 'Filen i feltet :attribute kunne ikke lastes opp.',
     'url' => 'Feltet :attribute må inneholde en gyldig lenke.',
 
     // The field names public forms submit, so a message reads as a sentence

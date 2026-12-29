@@ -5,7 +5,7 @@ return [
     'required' => 'Il campo :attribute è obbligatorio.',
     'string' => 'Il campo :attribute deve essere un testo.',
     'max' => [
-        'array' => 'Scelga al massimo :max nel campo :attribute.',
+        'array' => 'Nel campo :attribute può sceglierne al massimo :max.',
         'file' => 'Il file del campo :attribute non può superare :max KB.',
         'string' => 'Il campo :attribute non può superare :max caratteri.',
     ],

@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Jūsu e-pasta adrese ir apstiprināta.',
         'link_expired' => 'Šīs apstiprinājuma saites derīguma termiņš ir beidzies. Zemāk pieprasiet jaunu.',
         'throttled' => 'Jaunu saiti varēsiet pieprasīt pēc :minutes min.',
-        'notice_changed_address' => 'Apstipriniet savu jauno e-pasta adresi :email, lai varētu publicēt ierakstus, komentēt, balsot un sekot citiem. Ja jums nav saites, pieprasiet jaunu.',
+        'notice_changed_address' => 'Apstipriniet savu jauno e-pasta adresi :email, lai varētu publicēt ierakstus, komentēt, balsot un sekot citiem. Ja e-pasts nav pienācis, pieprasiet jaunu saiti.',
     ],
 
     'social' => [
@@ -98,8 +98,8 @@ return [
         'unavailable_set_password' => 'Iestatīt paroli',
         'cancelled' => 'Pieteikšanās ar :provider tika atcelta. Lūdzu, mēģiniet vēlreiz.',
         'failed' => 'Neizdevās pieteikties ar :provider. Mēģiniet vēlreiz.',
-        'expired' => 'Pieteikšanās ar :provider ilga pārāk ilgi. Sāciet no jauna.',
-        'email_missing' => 'Jūsu :provider konts nekopīgoja e-pasta adresi, tāpēc to nevar izmantot pieteikšanās vajadzībām.',
+        'expired' => 'Pieteikšanās ar :provider aizņēma pārāk ilgu laiku. Sāciet no jauna.',
+        'email_missing' => 'Jūsu :provider konts nenodeva e-pasta adresi, tāpēc ar to nevar pieteikties.',
         'email_taken' => 'Šī :provider konta e-pasta adrese pieder citam :site kontam. Piesakieties tajā kontā, lai tur savienotu :provider.',
         'link_expired' => 'Konta savienošanas sesija ir beigusies vai mainījusies. Lūdzu, sāciet konta savienošanu no jauna.',
         'already_signed_in' => 'Pieteikšanās jau ir veikta. Lai pieteiktos arī ar :provider, savienojiet to sadaļā „Savienotie konti”.',

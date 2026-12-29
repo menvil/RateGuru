@@ -13,7 +13,7 @@ return [
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Αναρτήσεις του/της :name (@:username) στο :site.',
+        'description' => 'Αναρτήσεις του χρήστη :name (@:username) στο :site.',
     ],
     'pages' => [
         'about' => 'Τι είναι το :site και πώς λειτουργεί.',
