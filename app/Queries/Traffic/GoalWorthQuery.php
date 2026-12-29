@@ -14,6 +14,7 @@ use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\StepWorth;
 use App\Support\Traffic\Worth\TrafficStep;
+use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
@@ -40,7 +41,7 @@ final class GoalWorthQuery
 
     /**
      * @param  int  $rounds  how many a game of the slice has
-     * @return array{run: TrafficChanceRun|null, goals: list<PricedGoal>, percent: int, visitors: int, counted: array<int, int>, steps: array<string, Step>} visitors being how many visits of the slice today's is of; counted, how many each goal there is a chance of is
+     * @return array{run: TrafficChanceRun|null, latest: TrafficChanceRun|null, prices: WorthPrices, goals: list<PricedGoal>, percent: int, visitors: int, counted: array<int, int>, steps: array<string, Step>} latest being the newest run, whose goals may not be counted yet; prices, those of the slice; visitors, how many visits of it today's is of; counted, how many each goal there is a chance of is
      */
     public function compare(Slice $slice, int $rounds): array
     {
@@ -48,9 +49,10 @@ final class GoalWorthQuery
         $set = TrafficPriceSet::current();
         $goals = $this->goals->in($set);
         $percent = $this->worth->percent($run, $slice, $set);
+        $latest = TrafficChanceRun::query()->where('status', 'finished')->orderByDesc('id')->first();
 
         if ($run === null) {
-            return ['run' => null, 'goals' => $goals, 'percent' => $percent, 'visitors' => 0, 'counted' => [], 'steps' => []];
+            return ['run' => null, 'latest' => $latest, 'prices' => $set->worth()->forSource($slice->sourceId), 'goals' => $goals, 'percent' => $percent, 'visitors' => 0, 'counted' => [], 'steps' => []];
         }
 
         $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
@@ -80,7 +82,7 @@ final class GoalWorthQuery
             ];
         }
 
-        return ['run' => $run, 'goals' => $goals, 'percent' => $percent, 'visitors' => (int) TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', $slice->key())->where('step', 'opened')->value('visitors'), 'counted' => $counted, 'steps' => $steps];
+        return ['run' => $run, 'latest' => $latest, 'prices' => $prices->forSource($slice->sourceId), 'goals' => $goals, 'percent' => $percent, 'visitors' => (int) TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', $slice->key())->where('step', 'opened')->value('visitors'), 'counted' => $counted, 'steps' => $steps];
     }
 
     /** @return array{0: array<int, ChanceTable>, 1: array<int, int>} each goal's chances in the slice and every one above it, and how many visits the slice's own are of */

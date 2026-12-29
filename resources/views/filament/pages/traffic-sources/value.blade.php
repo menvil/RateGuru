@@ -152,8 +152,17 @@
                     </div>
                     @error('goal_prices.'.$goal['id'])<p class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</p>@enderror
                 @empty
-                    <p class="rg-admin-games__note">None yet.</p>
+                    @if ($goals['gone'] === [])<p class="rg-admin-games__note">None yet.</p>@endif
                 @endforelse
+                @foreach ($goals['gone'] as $gone)
+                    <div class="rg-admin-goal-price" wire:key="goal-price-{{ $gone }}" data-testid="traffic-value-goal-gone">
+                        <span>
+                            <span class="rg-admin-goal-price__name">A goal no longer there</span>
+                            <span class="rg-admin-games__note rg-admin-games__note--danger">Deleted or made a plain funnel since. Take it off to save the prices.</span>
+                        </span>
+                        <x-admin.ui.icon-button icon="trash-2" label="Take off the goal no longer there" variant="ghost" size="sm" wire:click="removeGoalPrice({{ $gone }})" />
+                    </div>
+                @endforeach
                 <div class="rg-admin-traffic__rule-actions">
                     <x-admin.ui.button size="sm" variant="primary" type="submit" form="traffic-value-prices-form">Save prices</x-admin.ui.button>
                     <span class="rg-admin-games__note">Saved with the prices above, as a new set. One left blank or taken off has no price.</span>

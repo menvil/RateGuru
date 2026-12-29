@@ -38,7 +38,7 @@ final class TrafficWorkOutWorthCommand extends Command
             return self::SUCCESS;
         }
 
-        $counted = $goals->handle($last, $now);
+        $counted = $goals->handle($last);
         $this->info($counted === null ? 'The chances of the goals wait for the moments to be up to date.' : "The chances of {$counted} goals worked out.");
 
         return self::SUCCESS;

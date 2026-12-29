@@ -304,9 +304,10 @@ settling and every report count by the worth above. It is there only while
   matured visits, over the same slices and with the same shrinking
   (`TrafficGoalSampleQuery`, `ChanceCalculator`). What a visit brought is read
   from the moments: every attempt at the goal that got to its end
-  (`FunnelQuery::finished()`) counts for one visit, the last of the sample an
-  attempt ending then began on. Where two times a person got there can share
-  what they did — three votes, or steps in any order — only those that share
+  (`FunnelQuery::finished()`) counts for one visit, the last of a new visitor's
+  an attempt ending then began on, matured or not: given to an earlier one until
+  the later had matured, it would count for both in turn. Where two times a
+  person got there can share what they did — three votes, or steps in any order — only those that share
   nothing count, walked in the order they ended
   (`TrafficGoalSampleQuery::timesApart()`), so nothing brought is counted twice.
   It rather counts too little there: an attempt takes the first votes after it

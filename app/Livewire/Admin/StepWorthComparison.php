@@ -22,6 +22,7 @@ use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\StepLabels;
+use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Contracts\View\View;
@@ -83,7 +84,7 @@ final class StepWorthComparison extends Component
             'goals' => array_map(fn (PricedGoal $priced): array => [
                 'id' => $priced->goal->id,
                 'name' => $priced->goal->name,
-                'price' => TrafficMoney::exact($priced->price),
+                'price' => self::price($priced, $read['prices']),
                 'visits' => isset($read['counted'][$priced->goal->id]) ? number_format($read['counted'][$priced->goal->id]) : null,
                 'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $priced->goal->id]),
                 'today' => $priced->isCountedToday(),
@@ -92,8 +93,17 @@ final class StepWorthComparison extends Component
             'left' => count($read['steps']) - count($shown),
             'read' => $read['run'] === null ? null : ['at' => $read['run']->goals_counted_at?->format('j M H:i'), 'visits' => number_format($read['visitors'])],
             'percent' => $read['percent'],
-            'notes' => $read['run'] === null ? [] : $this->notes($read, $game === null && $slice->key() === '*'),
+            'notes' => $this->notes($read, $game === null && $slice->key() === '*'),
         ]);
+    }
+
+    /** What a goal is worth to the slice: an account, what the source chosen pays for one, or of every source at once their average. */
+    private static function price(PricedGoal $priced, WorthPrices $prices): string
+    {
+        $price = $priced->priceAt($prices);
+        $isAverage = $priced->goal->built_in?->price() === 'account_price' && $prices->isAverage;
+
+        return $isAverage ? TrafficMoney::fine($price).' on average' : TrafficMoney::exact($price);
     }
 
     /** @return array{of: list<array{value: string, label: string}>, source: list<array{value: string, label: string}>, device: list<array{value: string, label: string}>, group: list<array{value: string, label: string}>} */
@@ -143,8 +153,10 @@ final class StepWorthComparison extends Component
     /**
      * What can't be read from the table alone: goals not counted yet, or with
      * nothing to count them from, and those this slice brought too few of.
+     * What the newest run lacks is said of it, though the table is still of
+     * the one before.
      *
-     * @param  array{run: TrafficChanceRun|null, goals: list<PricedGoal>, counted: array<int, int>, steps: array<string, Step>, ...}  $read
+     * @param  array{run: TrafficChanceRun|null, latest: TrafficChanceRun|null, goals: list<PricedGoal>, counted: array<int, int>, steps: array<string, Step>, ...}  $read
      * @return list<array{tone: string, text: string}>
      */
     private function notes(array $read, bool $everything): array
@@ -152,8 +164,8 @@ final class StepWorthComparison extends Component
         $waiting = $failed = $never = $empty = $thin = [];
 
         foreach ($read['goals'] as $at => $priced) {
-            if (($read['run']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
-                [$version, $times] = $read['run']->goals_failed[$priced->goal->id] ?? [null, 0];
+            if (($read['latest']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
+                [$version, $times] = $read['latest']->goals_failed[$priced->goal->id] ?? [null, 0];
 
                 if ($version === $priced->goal->lock_version && $times >= WorkOutGoalChancesAction::TRIES) {
                     $failed[] = $priced->goal->name;
@@ -172,7 +184,8 @@ final class StepWorthComparison extends Component
         }
 
         return array_values(array_filter([
-            $waiting === [] ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change, and what is shown of '.(count($waiting) === 1 ? 'it' : 'them').' until then is from before.'],
+            // With nothing counted at all, the table says so itself.
+            $waiting === [] || $read['run'] === null ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change, and what is shown of '.(count($waiting) === 1 ? 'it' : 'them').' until then is from before.'],
             $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight.'],
             $never === [] ? null : ['tone' => 'warning', 'text' => self::named($never).' can’t be counted: by the time a visit had all the time '.(count($never) === 1 ? 'it gives' : 'they give').', what tells it was reached isn’t kept any more. A shorter time limit in Analytics → Funnels solves it.'],
             $empty === [] ? null : ['tone' => 'info', 'text' => 'Nothing to count '.self::named($empty).' from yet: that takes visits two weeks old or more, from days when every step of it was recorded, with all the time it gives behind them.'],

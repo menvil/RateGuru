@@ -239,10 +239,30 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      */
     public static function canShare(FunnelDefinition $funnel): bool
     {
-        return $funnel->order === FunnelOrder::AnyOrder
-            || self::overlapping(array_slice($funnel->steps, 1))
-            || self::overlapping(array_slice($funnel->steps, 0, -1))
-            || array_any($funnel->steps, fn (FunnelStep $step): bool => $step->times() > 1);
+        if ($funnel->order === FunnelOrder::AnyOrder || array_any($funnel->steps, fn (FunnelStep $step): bool => $step->times() > 1)) {
+            return true;
+        }
+
+        $last = count($funnel->steps) - 1;
+
+        foreach ($funnel->steps as $at => $step) {
+            foreach (array_slice($funnel->steps, $at + 1, preserve_keys: true) as $later => $other) {
+                if (! ($at === 0 && $later === $last) && self::canBeBoth($step, $other)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether one moment can be both steps, as each is narrowed: two posts of their own can't. */
+    private static function canBeBoth(FunnelStep $one, FunnelStep $other): bool
+    {
+        return array_any($one->conditions(), fn (array $mine): bool => array_any($other->conditions(), fn (array $that): bool => array_all(
+            array_intersect_key($mine, $that),
+            fn (array $values, string $column): bool => array_intersect($values, $that[$column]) !== [],
+        )));
     }
 
     /** @param  list<string>  $moments  any one of them */
@@ -655,13 +675,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     /** Whether one moment can be of two of the steps: a vote and a vote on one post, landed and came back. */
     private static function overlap(FunnelDefinition $funnel): bool
     {
-        return self::overlapping($funnel->steps);
-    }
-
-    /** @param  list<FunnelStep>  $steps */
-    private static function overlapping(array $steps): bool
-    {
-        return count(self::momentsOf($steps)) < array_sum(array_map(fn (FunnelStep $step): int => count($step->type->moments()), $steps));
+        return count(self::momentsOf($funnel->steps)) < array_sum(array_map(fn (FunnelStep $step): int => count($step->type->moments()), $funnel->steps));
     }
 
     /**

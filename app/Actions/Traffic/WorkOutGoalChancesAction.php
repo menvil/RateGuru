@@ -23,8 +23,9 @@ use Throwable;
  * slices the chances of an account are worked out for, and keeps them with
  * the run those are of: what the worth by goals is made of (GoalWorth).
  *
- * A goal is counted at a time, each reading months of moments, and written
- * at once with the version of it that was counted — so a goal reads as
+ * Of the visits the run's own chances are of, however much later a goal is
+ * counted. A goal is counted at a time, each reading months of moments, and
+ * written at once with the version of it that was counted — so a goal reads as
  * counted only once it is, and one changed meanwhile is counted again. One
  * that fails leaves the others theirs and is tried twice more, then left
  * until the next night or until it changes. A new run is read by nobody
@@ -49,7 +50,7 @@ final class WorkOutGoalChancesAction
     }
 
     /** How many goals were counted; null when the moments can't be read now, and nothing changed. */
-    public function handle(TrafficChanceRun $run, CarbonImmutable $now): ?int
+    public function handle(TrafficChanceRun $run): ?int
     {
         if (! $this->gate->readsMoments()) {
             return null;
@@ -62,7 +63,7 @@ final class WorkOutGoalChancesAction
 
         foreach ($this->missing($run, $priced) as $goal) {
             try {
-                $this->write($run, $goal->goal, ChanceCalculator::calculate($this->cells($goal, $now), $groups, TrafficGoalSampleQuery::MILESTONES));
+                $this->write($run, $goal->goal, ChanceCalculator::calculate($this->cells($goal, $run->matured_before), $groups, TrafficGoalSampleQuery::MILESTONES));
                 $counted++;
             } catch (Throwable $failed) {
                 report($failed);
@@ -143,7 +144,7 @@ final class WorkOutGoalChancesAction
     }
 
     /** @return list<array<string, mixed>> none of a goal that can no longer be counted */
-    private function cells(PricedGoal $priced, CarbonImmutable $now): array
+    private function cells(PricedGoal $priced, CarbonImmutable $matured): array
     {
         try {
             $goal = $priced->goal->counts();
@@ -151,7 +152,7 @@ final class WorkOutGoalChancesAction
             return [];
         }
 
-        return $this->sample->rows($goal, $now) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.');
+        return $this->sample->rows($goal, $matured) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.');
     }
 
     private function keepLatest(): void

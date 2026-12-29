@@ -1711,18 +1711,21 @@ final class TrafficSourcesView
 
     /**
      * The goals priced beside the three the prices name, as typed so far, and
-     * those that can be given one.
+     * those that can be given one. One typed for a goal that is none any more
+     * is there to be taken off: no price is saved with it.
      *
-     * @return array{set: int, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
+     * @return array{set: int, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
      */
     private function goalPrices(TrafficSourcesPage $page): array
     {
-        $goals = $this->goals->several(array_map(intval(...), array_values(array_filter(array_keys($page->goalPrices), is_numeric(...)))));
+        $typed = array_map(intval(...), array_values(array_filter(array_keys($page->goalPrices), is_numeric(...))));
+        $goals = $this->goals->several($typed);
         $offered = $this->goals->offered();
         $own = array_filter([...$offered['own'], ...$offered['builtIn']], fn (Funnel $goal): bool => $goal->built_in?->price() === null && ! array_key_exists($goal->id, $page->goalPrices));
 
         return [
             'set' => $page->pricesFrom,
+            'gone' => array_values(array_diff($typed, array_map(fn (Funnel $goal): int => $goal->id, $goals))),
             'priced' => array_map(fn (Funnel $goal): array => [
                 'id' => $goal->id,
                 'name' => $goal->name,

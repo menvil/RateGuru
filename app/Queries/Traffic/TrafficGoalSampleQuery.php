@@ -22,13 +22,14 @@ use Illuminate\Database\Eloquent\Builder;
  *
  * What was brought is counted from the moments (FunnelQuery::finished()), and
  * each time a goal is reached counts for one visit — of those an attempt that
- * got there began on, the last — so an account two visits led to is never
- * worth two. Nor is a vote that two attempts at three votes share
- * (timesApart()). Only what a visit had the goal's whole time to bring is
- * asked of it: one held by a paid click, from when the click lets it go. And
- * no visit is asked for what wasn't recorded yet, or isn't kept any more:
- * they count from the day every way to do each step of the goal is
- * (recordedWholeSince()). Conditional sums with every value bound.
+ * got there began on, the last, matured or not: it is the one that counts
+ * for good — so an account two visits led to is never worth two. Nor is a
+ * vote that two attempts at three votes share (timesApart()). Only what a
+ * visit had the goal's whole time to bring is asked of it: one held by a paid
+ * click, from when the click lets it go. And no visit is asked for what
+ * wasn't recorded yet, or isn't kept any more: they count from the day every
+ * way to do each step of the goal is (recordedWholeSince()). Conditional sums
+ * with every value bound.
  */
 final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
 {
@@ -113,7 +114,8 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      * gone on to is the one gone on from —, of steps in any order it can't.
      * A row a step of the walk, each beginning where no time before it goes
      * on, so it takes as many turns as the longest run of times that do — or
-     * TURNS, where one longer is begun anew, which can count a time too many.
+     * TURNS, where one longer is begun anew after a time that isn't counted,
+     * so that none shares anything with one counted before.
      *
      * @param  Builder<AnalyticsMoment>  $times  read as "e": person_key, visit_id, began_at, done_at, no two of a person done at once
      * @return Builder<AnalyticsMoment> brought_by, the visit each of them counts for
@@ -126,7 +128,7 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS place, LAG(e.done_at) OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS done_before', [])
             ->toBase();
         $walked = 'WITH RECURSIVE times AS ('.$times->toSql().'),'
-            ." walk AS (SELECT person_key, place, visit_id, done_at AS over_at, 1 AS counts FROM times WHERE done_before IS NULL OR began_at {$after} done_before OR {$anew}"
+            ." walk AS (SELECT person_key, place, visit_id, done_at AS over_at, CASE WHEN done_before IS NULL OR began_at {$after} done_before THEN 1 ELSE 0 END AS counts FROM times WHERE done_before IS NULL OR began_at {$after} done_before OR {$anew}"
             ." UNION ALL SELECT n.person_key, n.place, n.visit_id, CASE WHEN n.began_at {$after} w.over_at THEN n.done_at ELSE w.over_at END, CASE WHEN n.began_at {$after} w.over_at THEN 1 ELSE 0 END"
             ." FROM walk AS w JOIN times AS n ON n.person_key = w.person_key AND n.place = w.place + 1 WHERE NOT (n.began_at {$after} n.done_before OR n.{$anew}))"
             .' SELECT visit_id FROM walk WHERE counts = 1';
