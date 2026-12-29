@@ -43,12 +43,28 @@
 
             // Shown, placed and focused at once, before anything is painted. Not x-show, which
             // shows on the next frame: the menu has to be on screen to be measured and focused.
-            // Focus never scrolls: the menu is fixed, but the card that scrolls sideways is its
-            // ancestor.
             this.$refs.menu.hidden = false
             this.place()
-            const items = this.items()
-            ;(last ? items.at(-1) : items[0])?.focus({ preventScroll: true })
+            this.reach(this.items().at(last ? -1 : 0))
+        },
+        // Focus itself never scrolls: the menu is fixed, but the card that scrolls sideways is its
+        // ancestor. Only the menu does, to an item out of its sight.
+        reach(item) {
+            if (! item) {
+                return
+            }
+
+            item.focus({ preventScroll: true })
+            const menu = this.$refs.menu
+            const [box, frame] = [item.getBoundingClientRect(), menu.getBoundingClientRect()]
+
+            if (item === this.items()[0]) {
+                menu.scrollTop = 0
+            } else if (box.top < frame.top) {
+                menu.scrollTop -= Math.ceil(frame.top - box.top) + 6
+            } else if (box.bottom > frame.bottom) {
+                menu.scrollTop += Math.ceil(box.bottom - frame.bottom) + 6
+            }
         },
         position() {
             const box = this.$refs.trigger.getBoundingClientRect()
@@ -90,7 +106,7 @@
             const items = this.items()
             const at = items.indexOf(document.activeElement)
 
-            items[(at + by + items.length) % items.length]?.focus({ preventScroll: true })
+            this.reach(items[(at + by + items.length) % items.length])
         },
         chose(event) {
             const item = event.target.closest('[role=menuitem]')
@@ -144,8 +160,8 @@
         x-on:click="chose($event)"
         x-on:keydown.arrow-down.prevent="step(1)"
         x-on:keydown.arrow-up.prevent="step(-1)"
-        x-on:keydown.home.prevent="items()[0]?.focus({ preventScroll: true })"
-        x-on:keydown.end.prevent="items().at(-1)?.focus({ preventScroll: true })"
+        x-on:keydown.home.prevent="reach(items()[0])"
+        x-on:keydown.end.prevent="reach(items().at(-1))"
         x-on:keydown.escape.prevent.stop="close(true)"
         x-on:keydown.tab="close(false)"
     >

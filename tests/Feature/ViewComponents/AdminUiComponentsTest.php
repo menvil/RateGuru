@@ -922,8 +922,8 @@ it('draws a row menu as a menu button over a menu fixed to the window', function
         // Opened from the keyboard on the first item, or the last with Up.
         ->toContain('x-on:keydown.arrow-down.prevent="show()"')
         ->toContain('x-on:keydown.arrow-up.prevent="show(true)"')
-        ->toContain('x-on:keydown.home.prevent="items()[0]?.focus({ preventScroll: true })"')
-        ->toContain('x-on:keydown.end.prevent="items().at(-1)?.focus({ preventScroll: true })"')
+        ->toContain('x-on:keydown.home.prevent="reach(items()[0])"')
+        ->toContain('x-on:keydown.end.prevent="reach(items().at(-1))"')
         ->toContain('x-on:keydown.escape.prevent.stop="close(true)"')
         ->toContain('x-on:keydown.tab="close(false)"')
         ->toContain('x-on:click.outside="close(false)"')

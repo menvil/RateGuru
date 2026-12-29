@@ -151,13 +151,27 @@ it('keeps every funnel to compare with within reach in a low window', function (
     expect($page->script(<<<'JS'
         (() => {
             const menu = document.activeElement.closest('.rg-admin-row-menu__menu')
-            const box = menu.getBoundingClientRect()
-            const last = [...menu.querySelectorAll('[role=menuitem]')].at(-1)
-            menu.scrollTop = menu.scrollHeight
+            const frame = menu.getBoundingClientRect()
+            const items = [...menu.querySelectorAll('[role=menuitem]')]
+            // Every item the keys get to is seen whole inside the menu.
+            const press = (key) => {
+                document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
+                const box = document.activeElement.getBoundingClientRect()
 
-            return [box.top >= 0, box.bottom <= window.innerHeight, menu.scrollHeight > menu.clientHeight, last.getBoundingClientRect().bottom <= window.innerHeight]
+                return box.height > 0 && box.top >= frame.top && box.bottom <= frame.bottom ? items.indexOf(document.activeElement) - items.length : 'out of sight'
+            }
+
+            return {
+                inTheWindow: frame.top >= 0 && frame.bottom <= window.innerHeight,
+                scrolls: menu.scrollHeight > menu.clientHeight,
+                end: press('End'),
+                up: items.slice(1).map(() => press('ArrowUp')).includes('out of sight'),
+                down: items.slice(1).map(() => press('ArrowDown')).includes('out of sight'),
+                home: press('Home') + items.length,
+                fromTheTop: menu.scrollTop,
+            }
         })()
-    JS))->toBe([true, true, true, true]);
+    JS))->toBe(['inTheWindow' => true, 'scrolls' => true, 'end' => -1, 'up' => false, 'down' => false, 'home' => 0, 'fromTheTop' => 0]);
 });
 
 it('shows what is asked for next, though the count of what was before is still on its way, and keeps the focus on what asked', function () {
