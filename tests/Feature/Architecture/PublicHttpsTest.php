@@ -1157,13 +1157,22 @@ it('takes the QUIC socket\'s options from the host\'s one QUIC listener alone', 
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(1, $output);
     expect($output)
-        ->toContain('reuseport for UDP *:443 comes from /etc/nginx/sites-enabled/other-quic, not from the host\'s one QUIC listener /etc/nginx/conf.d/rateguru-quic.conf')
+        ->toContain('the options of UDP *:443 come from /etc/nginx/sites-enabled/other-quic, not from the host\'s one QUIC listener /etc/nginx/conf.d/rateguru-quic.conf alone')
         ->toContain('REFRESH: REFUSED');
     expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-http3'));
 
-    // A QUIC listener of another site's own that gives no option is no one's business: the refresh goes through.
+    // Beside the listener, any other option of the socket is a second server giving them.
     file_put_contents($this->host['fs'].'/etc/nginx/conf.d/rateguru-quic.conf', publicHttpQuicListener());
-    file_put_contents($this->host['fs'].'/etc/nginx/sites-available/other-quic', "server {\n    listen 443 quic;\n    listen [::]:443 quic;\n    server_name n8n.example;\n}\n");
+    file_put_contents($this->host['fs'].'/etc/nginx/sites-available/other-quic', "server {\n    listen [::]:443 quic rcvbuf=1m;\n    server_name n8n.example;\n}\n");
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)
+        ->toContain('PASS     nginx:quic:*:443')
+        ->toContain('the options of UDP [::]:443 come from /etc/nginx/conf.d/rateguru-quic.conf, /etc/nginx/sites-enabled/other-quic');
+
+    // A QUIC listener of another site's own that gives no option is no one's business, nor is one on an
+    // address of its own, which is another socket: the refresh goes through.
+    file_put_contents($this->host['fs'].'/etc/nginx/sites-available/other-quic', "server {\n    listen 443 quic;\n    listen [::]:443 quic;\n    listen 127.0.0.1:443 quic reuseport;\n    server_name n8n.example;\n}\n");
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(0, $output);
     expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active'));

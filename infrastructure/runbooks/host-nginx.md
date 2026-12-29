@@ -173,34 +173,59 @@ its options:
 - `--check` refuses, before anything changes, an Nginx built without HTTP/3
   (`--with-http_v3_module`, which this page's release has), a file of that
   name RateGuru did not write, and another server — in `conf.d` or
-  `sites-enabled` — that gives UDP 443 `reuseport` or `default_server`;
+  `sites-enabled` — whose QUIC listener on `*:443` or `[::]:443` (written
+  `443`, `*:443`, `0.0.0.0:443` or `[::]:443`) gives the socket an option of
+  its own: `reuseport`, `default_server`/`default`, `backlog=`, `rcvbuf=`,
+  `sndbuf=`, `bind`, `ipv6only=`, `fastopen=`, `so_keepalive=`, `deferred`
+  or `accept_filter=`. Nginx takes those from one server of an address and
+  port, and refuses every site over a second (`backlog=`, `so_keepalive=`
+  and the like it refuses on a QUIC listener outright; `--check` names them
+  all the same). A QUIC listener on an address of its own (`127.0.0.1:443`)
+  is another socket, and is no business of this one; `prepare-public-http`'s
+  analysis of the loaded configuration knows the same options;
 - `--apply` writes the file beside its place and moves it in, runs
   `nginx -t`, and reloads Nginx when it runs; a refusal puts back what was
-  there. A reload a run cut short never made is made by the next one;
+  there, written beside it and moved over it the same way. A file whose
+  content is the render and whose owner or mode alone is wrong is put right
+  in place, with no `nginx -t` and no reload. A reload a run cut short never
+  made is made by the next one;
 - `--verify` fails on a file that is not the render and, while Nginx runs, on
-  no UDP socket on port 443 of each address (`ss`): the file is there and the
-  running Nginx has not taken it.
+  any count of UDP sockets on port 443 but one for each worker, on each
+  address: the sockets `ss -p` names Nginx's (the master holds every one, for
+  the next reload; another program's is not counted), against its processes
+  titled `nginx: worker process`.
+  `reuseport` gives each worker a socket of its own; one socket the workers
+  share is an Nginx that has not taken the listener, though its sites listen
+  for QUIC. `--apply` reloads it.
 
 The sites that speak it — the public site (`prepare-public-https`, the
 current `public-active` render), staging's vhost (`install-bootstrap-services`)
 and the file hosts (`install-file-host`) — say a plain `listen 443 quic;`,
-`http3 on;`, and `Alt-Svc: h3=":443"; ma=86400` on every answer.
-`prepare-public-https` refuses GO LIVE and a refresh, and **Verify tits.guru
-HTTPS** fails the live site, on a host where `reuseport` for UDP 443 does not
-come from this file.
+`http3 on;`, and `Alt-Svc: h3=":443"; ma=86400` on every answer. Each is
+written only beside the listener: Prepare's host run converges it first; a
+target-scoped repair, which never touches it, and `install-file-host` run on
+its own refuse to write or enable such a site, with nothing changed, where
+the listener's `--verify` fails. Writing the site without QUIC there instead
+would leave a file that is neither render, which `--verify` could not tell
+from drift. `prepare-public-https` refuses GO LIVE and a refresh, and
+**Verify tits.guru HTTPS** fails the live site, on a host where the options
+of UDP 443 come from anywhere but this file, or `reuseport` is not among them.
 
 **Every other site of the host** — the owner's n8n site among them — may
 speak HTTP/3 the same way: a plain `listen 443 quic;` in its own server, with
-its own certificate, beside ours. It must never give that listener
-`reuseport` or `default_server`: `nginx -t` would refuse every site, and
-Prepare's `--check` stops before it changes anything. Today the n8n site
-listens on TCP alone, and a QUIC handshake for its name is refused by the
-listener, so a browser keeps asking it over TCP, as before.
+its own certificate, beside ours. It must never give that listener an option
+of the socket: `nginx -t` would refuse every site, and Prepare's `--check`
+stops before it changes anything. Today the n8n site listens on TCP alone,
+and a QUIC handshake for its name is refused by the listener, so a browser
+keeps asking it over TCP, as before.
 
 The firewall rule for 443/udp is above. Behind Cloudflare's proxy a visitor
 speaks to Cloudflare, which speaks HTTP/2 to the host over TCP, so HTTP/3 on
 the host matters for what reaches it directly: a name on the grey cloud,
-staging (not proxied), and the file hosts while no CDN answers them.
+staging (not proxied), and the file hosts while no CDN answers them. Both
+proxied zones have HTTP/3 on, so the `Alt-Svc` the origin sends names a
+QUIC endpoint Cloudflare's edge does answer; if HTTP/3 is ever switched off
+in a proxied zone, the origin's `Alt-Svc` should go with it.
 
 ### What a release with it does
 
@@ -232,6 +257,11 @@ QUIC. HTTP/3 was asked with aioquic.
 | The n8n site given a plain `listen 443 quic;` | `nginx -t` passes, it answers over HTTP/3 beside ours, ours still do, `--verify` passes |
 | … or `listen 443 quic reuseport;` | `nginx -t` refuses: "duplicate listen options for 0.0.0.0:443"; `--check` names it |
 | Without the listener | the sites pass `nginx -t` and share one socket an address; `--verify` fails; `--apply` on the running Nginx gives a socket for each worker again, and HTTP/3 answers |
+| Another server of the owner's with `listen [::]:443 quic rcvbuf=1m;`, `listen 443 quic sndbuf=1m;`, `listen 0.0.0.0:443 quic bind;` or `listen *:443 quic reuseport;` | `nginx -t` refuses each: "duplicate listen options for [::]:443" / "for 0.0.0.0:443"; `--check` names the line |
+| … with `listen [::]:443 quic backlog=511;` | `nginx -t` refuses it on QUIC at all ("incompatible with quic"); `--check` names it |
+| … with `listen 127.0.0.1:443 quic reuseport;` | `nginx -t` and `--check` take it: another socket |
+| The listener written, the running Nginx not told, its sites on one shared socket | `--verify`: "for its 8 worker(s) Nginx holds 1 UDP socket(s) on 0.0.0.0:443, not one each"; `--apply` reloads, and 8 sockets an address |
+| `install-file-host` writing a site of the render before HTTP/3 | without the listener it refuses, and the site stays as it was; beside it, it writes the site, and the name answers over HTTP/3 |
 
 ## The switch, and the way back
 

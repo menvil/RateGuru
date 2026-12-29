@@ -645,8 +645,11 @@ HTTP/1.1. Its 443 server adds:
   installs (`install-quic-listener`, host-nginx.md, "HTTP/3: the host's one
   QUIC listener"). Nginx takes a socket's options from one server only, and
   refuses every site over a second. `--activate` and `--refresh` refuse, and
-  **Verify tits.guru HTTPS** fails the live site, on a host where `reuseport`
-  for UDP `*:443` or `[::]:443` does not come from that file (`nginx:quic`).
+  **Verify tits.guru HTTPS** fails the live site, on a host where the options
+  of UDP `*:443` or `[::]:443` — `reuseport`, `default_server`, `rcvbuf=` and
+  the rest — come from anywhere but that file, or `reuseport` is not among
+  them (`nginx:quic`). A QUIC listener on an address of its own
+  (`127.0.0.1:443`) is another socket, and is not judged.
   The analysis of the loaded configuration keeps a QUIC listener apart from
   TCP's: it routes no TCP name, so the default server and every other HTTPS
   name are judged on TCP as before.

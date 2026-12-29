@@ -1051,18 +1051,22 @@ judge_https_routing() {
 # worker has a socket of its own. Prepare installs it (install-quic-listener)
 # before any site that speaks HTTP/3 is written.
 judge_quic_listener() {
-    local socket files
+    local socket files reuseport
     [[ -n "${FACTS_HTTPS}" ]] || return 0
 
     section "QUIC LISTENER"
     for socket in "${QUIC_SOCKETS[@]}"; do
+        # Every file that gives the socket an option, and whether reuseport is among them.
         files="$(jq -r --arg s "${socket}" '[.quic_options[] | select(.socket == $s) | .file] | unique | join(", ")' <<<"${FACTS_HTTPS}")"
-        if [[ "${files}" == "${QUIC_LISTENER_FILE}" ]]; then
-            item PASS "nginx:quic:${socket}" "reuseport from the host's one QUIC listener, ${QUIC_LISTENER_FILE}"
+        reuseport="$(jq -r --arg s "${socket}" --arg own "${QUIC_LISTENER_FILE}" 'any(.quic_options[]; .socket == $s and .file == $own and any(.options[]; . == "reuseport"))' <<<"${FACTS_HTTPS}")"
+        if [[ "${files}" == "${QUIC_LISTENER_FILE}" && "${reuseport}" == true ]]; then
+            item PASS "nginx:quic:${socket}" "reuseport from the host's one QUIC listener, ${QUIC_LISTENER_FILE}, and the socket's options from nowhere else"
         elif [[ -z "${files}" ]]; then
             item FAIL "nginx:quic:${socket}" "no server gives UDP ${socket} reuseport — the host's one QUIC listener (${QUIC_LISTENER_FILE}, which Prepare installs) comes before a site that speaks HTTP/3"
+        elif [[ "${files}" == "${QUIC_LISTENER_FILE}" ]]; then
+            item FAIL "nginx:quic:${socket}" "${QUIC_LISTENER_FILE} gives UDP ${socket} no reuseport — it is not the host's one QUIC listener as Prepare installs it"
         else
-            item FAIL "nginx:quic:${socket}" "reuseport for UDP ${socket} comes from ${files}, not from the host's one QUIC listener ${QUIC_LISTENER_FILE}"
+            item FAIL "nginx:quic:${socket}" "the options of UDP ${socket} come from ${files}, not from the host's one QUIC listener ${QUIC_LISTENER_FILE} alone"
         fi
     done
 }

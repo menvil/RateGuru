@@ -65,7 +65,10 @@ as they always did.
 
 A site of the render before HTTP/3 is not the render: `--verify` says so, and
 the next Prepare Host writes the current one, with one `nginx -t` and one
-reload, after the host's QUIC listener is in place.
+reload, after the host's QUIC listener is in place. `install-file-host
+--apply` writes a site only where `install-quic-listener --verify` passes —
+run on its own, or by a target-scoped repair, it refuses otherwise, with
+nothing changed: without the listener no server gives the socket `reuseport`.
 
 `/storage/media/…` and `/build/assets/…` on the site itself are served as
 before. The administration always loads its own from there, so an address that

@@ -3646,7 +3646,7 @@ it('stops before the first change when the proxy\'s addresses could never be ins
     }
 });
 
-it('converges the host\'s one QUIC listener before it writes the sites, reports it, and never in a target-scoped run', function () {
+it('converges the host\'s one QUIC listener before it writes the sites, reports it, and in a target-scoped run writes no vhost that speaks HTTP/3 without it', function () {
     $scratch = bsvcScratchDir();
 
     try {
@@ -3670,13 +3670,32 @@ it('converges the host\'s one QUIC listener before it writes the sites, reports 
             file_put_contents($log, '');
         }
 
-        // One listener for every site: a target-scoped run never asks it, and writes staging's vhost all the same.
+        // One listener for every site: a target-scoped run never converges it, and so writes no vhost that
+        // speaks HTTP/3 where it is not in place — it asks the listener's --verify alone, and changes nothing.
+        $before = file_get_contents($vhost);
+        [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        expect($targetExit)->not->toBe(0, $targetOutput)
+            ->and($targetOutput)->toContain('staging-main\'s Nginx site speaks HTTP/3, and the host\'s one QUIC listener is not in place (install-quic-listener --verify fails): a target-scoped run writes it only beside the listener — Prepare Host installs the listener first; nothing was changed')
+            ->and(file_get_contents($vhost))->toBe($before)
+            ->and(bsvcLog($scratch, 'children.log'))->toContain('quic-listener-installer --verify')
+            ->not->toContain('quic-listener-installer --apply')
+            ->not->toContain('quic-listener-installer --check')
+            ->not->toContain('-installer --apply');
+
+        // With the listener in place, the same repair writes it.
+        touch($scratch.'/toggles/quic-listener-installer-compliant');
         [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
         expect($targetExit)->toBe(0, $targetOutput)
-            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('quic-listener-installer')
             ->and(file_get_contents($vhost))->toBe(stagingVhost());
 
-        file_put_contents($vhost, (string) preg_replace('/^    http3 on;\n/m', '', stagingVhost()));
+        // A target whose vhost is already the committed one is repaired with the listener gone all the same.
+        @unlink($scratch.'/toggles/quic-listener-installer-compliant');
+        expect(bsvcRun(['--apply', '--target', 'staging-main'], $env)[0])->toBe(0);
+
+        foreach (glob($scratch.'/log/*') ?: [] as $log) {
+            file_put_contents($log, '');
+        }
+        file_put_contents($vhost, nginxWithoutHttp3(stagingVhost()));
         [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
         expect($applyExit)->toBe(0, $applyOutput)
             ->and(file_get_contents($vhost))->toBe(stagingVhost());

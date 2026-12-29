@@ -45,7 +45,7 @@ installer's logic:
 | `install-media-fetch-isolation` | the account each target's yt-dlp runs as, the sudo rule, and the nftables table that keeps them off this host's network (bootstrap-host.md, "Media fetch isolation"); its `--check` is a gate before the first change |
 | `install-nginx-brotli` | brotli for the host's Nginx: the modules the prepare action built, their load configuration and link, the http-level brotli configuration and the record of what `--apply` concluded (bootstrap-host.md, "Nginx brotli"). Brotli disabled for a stated reason passes its `--verify`, and the reason shows in this report; its `--check` is a gate before the first change, and its `--disable-unfit` runs before the Nginx sites are tested |
 | `install-trusted-proxies` | the proxy's addresses Nginx reads the visitor's own address from, for every site of the host — `/etc/nginx/conf.d/rateguru-trusted-proxies.conf`, from `infrastructure/config/trusted-proxies.json` — and the timer that refreshes them once a day (public-site.md, "The visitor's address behind a proxy"). Its `--check` is a gate before the first change; a refresh that could not take a list is a WARN of its own `--verify`, never a failure |
-| `install-quic-listener` | the host's one QUIC listener, `/etc/nginx/conf.d/rateguru-quic.conf`: the one server that gives UDP port 443 its socket options (`reuseport`) for every site that speaks HTTP/3 (host-nginx.md, "HTTP/3: the host's one QUIC listener"). Every site this repository renders — staging's vhost below among them — says a plain `listen 443 quic;`. Its `--check` is a gate before the first change: it refuses an Nginx built without HTTP/3, and another server of the host that gives UDP 443 `reuseport` or `default_server`; host run only, a target-scoped run never asks it |
+| `install-quic-listener` | the host's one QUIC listener, `/etc/nginx/conf.d/rateguru-quic.conf`: the one server that gives UDP port 443 its socket options (`reuseport`) for every site that speaks HTTP/3 (host-nginx.md, "HTTP/3: the host's one QUIC listener"). Every site this repository renders — staging's vhost below among them — says a plain `listen 443 quic;`. Its `--check` is a gate before the first change: it refuses an Nginx built without HTTP/3, and another server of the host that gives UDP `*:443` or `[::]:443` an option of the socket (`reuseport`, `default_server`, `rcvbuf=`, …); host run only. A target-scoped run never converges it, and refuses — before the first change — to write or enable a target's vhost that speaks HTTP/3 where its `--verify` fails |
 | `install-public-storage-access` | the narrow `user:www-data:--x` POSIX ACL on `shared` and `shared/storage` (active targets only) |
 | `install-file-host` (`--host media` / `--host static`) | the host names a target's pictures and video, and its built scripts, styles and fonts, are served from: the certificate and the Nginx site of each ([`file-hosts.md`](file-hosts.md)). One whose name does not lead to this host yet waits, which this report shows as a `WARN` with the reason |
 | `install-mail-capture` (+ `verify-mail-capture --read-only`) | Mailpit/Mailtrap Local end to end: users, state, units, pinned binaries, their Nginx vhosts — a shared-host-service, never per-target |
@@ -434,10 +434,15 @@ media and static hosts of `install-file-host` do the same
 
 The vhost gives its QUIC listener no socket option: `reuseport` is the host's
 one QUIC listener's (step 10, host-nginx.md). Without it the vhost still
-passes `nginx -t`, but every worker shares one UDP socket, so **Prepare
-Staging Host** converges the listener before it writes the vhost, and a
-target-scoped repair, which never touches the listener, writes the vhost
-beside the one Prepare left.
+passes `nginx -t`, but every worker shares one UDP socket, which spreads a
+connection's packets among them. So **Prepare Staging Host** converges the
+listener before it writes the vhost, and a target-scoped repair, which never
+touches the listener, writes or enables the vhost only where
+`install-quic-listener --verify` passes; elsewhere it refuses before the first
+change, naming Prepare Host. It refuses rather than write the vhost without
+QUIC: that file would be neither the committed one nor any other, and
+`--verify` could not tell it from drift. A repair whose vhost is already the
+committed one does not ask.
 
 A host on the vhost before HTTP/3 is drift for `--verify` (the installed file
 is not the committed one), and **Prepare Staging Host** takes it there: the

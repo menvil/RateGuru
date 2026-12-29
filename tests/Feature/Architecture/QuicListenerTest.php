@@ -35,6 +35,7 @@ function quicListenerHost(): array
                     else echo 'configure arguments: --with-http_ssl_module --with-http_v2_module --with-http_v3_module' >&2; fi ;;
                 # It refuses the listener the toggle holds, and nothing else.
                 -t) echo "nginx -t" >> "$LOG/commands.log"
+                    stat -c %i "$FS/etc/nginx/conf.d/rateguru-quic.conf" >> "$STATE/inodes" 2>/dev/null
                     if [[ -f "$STATE/nginx-refuses" ]] && cmp -s "$STATE/nginx-refuses" "$FS/etc/nginx/conf.d/rateguru-quic.conf"; then
                         echo 'nginx: [emerg] duplicate listen options for 0.0.0.0:443' >&2
                         exit 1
@@ -43,7 +44,7 @@ function quicListenerHost(): array
                 *) echo "nginx $*" >> "$LOG/commands.log"; exit 1 ;;
             esac
             SH,
-        // A reload: the new workers hold UDP 443 on both addresses while the listener is there.
+        // A reload: the new workers hold a UDP 443 socket each, on both addresses, while the listener is there.
         'systemctl' => <<<'SH'
             #!/bin/bash
             case "$1" in
@@ -51,18 +52,33 @@ function quicListenerHost(): array
                 reload) echo "systemctl $*" >> "$LOG/commands.log"
                     [[ -f "$STATE/reload-fails" ]] && exit 1
                     [[ -f "$STATE/reload-ignored" ]] && exit 0
+                    rm -f "$STATE/shared-socket"
                     if [[ -f "$FS/etc/nginx/conf.d/rateguru-quic.conf" ]]; then touch "$STATE/listening"; else rm -f "$STATE/listening"; fi ;;
                 *) echo "systemctl $*" >> "$LOG/commands.log"; exit 1 ;;
             esac
             SH,
+        // Nginx's three workers, as their titles name them.
+        'pgrep' => <<<'SH'
+            #!/bin/bash
+            [[ "$*" == "-f ^nginx: worker process *\$" && -f "$STATE/nginx-active" ]] || exit 1
+            printf '4101\n4102\n4103\n'
+            SH,
+        // The UDP sockets and who holds them. With reuseport, a socket each worker holds beside the master;
+        // without it, one that every worker shares. Another program's socket on 443 is no worker's.
         'ss' => <<<'SH'
             #!/bin/bash
-            [[ "$*" == '-H -l -u -n' ]] || exit 1
-            echo 'UNCONN 0      0      127.0.0.53%lo:53        0.0.0.0:*'
-            if [[ -f "$STATE/listening" ]]; then
-                echo 'UNCONN 0      0            0.0.0.0:443       0.0.0.0:*'
-                echo 'UNCONN 0      0               [::]:443          [::]:*'
-            fi
+            [[ "$*" == '-H -l -u -n -p' ]] || exit 1
+            echo 'UNCONN 0      0      127.0.0.53%lo:53        0.0.0.0:*    users:(("systemd-resolve",pid=500,fd=13))'
+            for address in 0.0.0.0:443 '[::]:443'; do
+                [[ -f "$STATE/other-program" ]] && echo "UNCONN 0      0      ${address}       *:*    users:((\"other\",pid=999,fd=3))"
+                if [[ -f "$STATE/shared-socket" ]]; then
+                    echo "UNCONN 0      0      ${address}       *:*    users:((\"nginx\",pid=4103,fd=7),(\"nginx\",pid=4102,fd=7),(\"nginx\",pid=4101,fd=7),(\"nginx\",pid=4100,fd=7))"
+                elif [[ -f "$STATE/listening" ]]; then
+                    for worker in 4101 4102 4103; do
+                        echo "UNCONN 0      0      ${address}       *:*    users:((\"nginx\",pid=${worker},fd=7),(\"nginx\",pid=4100,fd=7))"
+                    done
+                fi
+            done
             SH,
     ];
 
@@ -82,6 +98,7 @@ function quicListenerHost(): array
         'RATEGURU_QUICLISTENER_NGINX_BIN' => $root.'/bin/nginx',
         'RATEGURU_QUICLISTENER_SYSTEMCTL_BIN' => $root.'/bin/systemctl',
         'RATEGURU_QUICLISTENER_SS_BIN' => $root.'/bin/ss',
+        'RATEGURU_QUICLISTENER_PGREP_BIN' => $root.'/bin/pgrep',
         'RATEGURU_QUICLISTENER_FILE_OWNER' => (string) (posix_getpwuid(posix_getuid())['name'] ?? ''),
         'RATEGURU_QUICLISTENER_FILE_GROUP' => (string) (posix_getgrgid(posix_getgid())['name'] ?? ''),
         'RATEGURU_QUICLISTENER_LISTEN_WAIT' => '1',
@@ -133,7 +150,8 @@ it('installs the host\'s one QUIC listener, reloads Nginx onto it, and changes n
     ]));
 
     [$exit, $output] = runQuicListener($host, 'verify');
-    expect($exit)->toBe(0, $output)->and($output)->toContain('PASS     nginx:listening')->toContain('Nginx holds UDP 0.0.0.0:443 [::]:443');
+    expect($exit)->toBe(0, $output)->and($output)->toContain('PASS     nginx:listening')
+        ->toContain('Nginx holds a UDP socket on port 443 for each of its 3 worker(s), on 0.0.0.0:443 [::]:443');
 
     file_put_contents($host['log'].'/commands.log', '');
     [$exit, $output] = runQuicListener($host, 'apply');
@@ -162,7 +180,34 @@ it('writes an edited listener again, and reloads Nginx onto one it has not taken
     'a reload a run cut short never made' => [function (array $host): void {
         unlink($host['state'].'/listening');
     }, 'DRIFT    nginx:listening', "systemctl reload nginx\n"],
+    // The sites' QUIC listeners loaded, the listener not: one socket every worker shares, which only a count
+    // of the workers' sockets tells from reuseport. Another program's socket on the port is no worker's.
+    'one socket every worker shares' => [function (array $host): void {
+        unlink($host['state'].'/listening');
+        touch($host['state'].'/shared-socket');
+        touch($host['state'].'/other-program');
+    }, 'DRIFT    nginx:listening                          for its 3 worker(s) Nginx holds 1 UDP socket(s) on 0.0.0.0:443, not one each — reuseport has not taken effect', "systemctl reload nginx\n"],
 ]);
+
+it('puts the owner and mode of a listener whose content is the render right in place, and reloads nothing', function () {
+    $host = quicListenerHost();
+    runQuicListener($host, 'apply');
+    chmod($host['fs'].QUIC_LISTENER_FILE, 0o600);
+    $inode = fileinode($host['fs'].QUIC_LISTENER_FILE);
+    file_put_contents($host['log'].'/commands.log', '');
+
+    [$exit, $output] = runQuicListener($host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('DRIFT    file:'.QUIC_LISTENER_FILE)->toContain(' 600, not ');
+
+    [$exit, $output] = runQuicListener($host, 'apply');
+    clearstatcache();
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('putting '.QUIC_LISTENER_FILE.'\'s owner and mode right')->not->toContain('writing')
+        ->and(quicListenerLog($host))->toBe('')
+        ->and(fileinode($host['fs'].QUIC_LISTENER_FILE))->toBe($inode)
+        ->and(substr(sprintf('%o', fileperms($host['fs'].QUIC_LISTENER_FILE)), -3))->toBe('644')
+        ->and(runQuicListener($host, 'verify')[0])->toBe(0);
+});
 
 it('puts back what was there when Nginx refuses the listener, cannot be reloaded, or never takes it', function (string $toggle, string $refusal, string $commands) {
     $host = quicListenerHost();
@@ -180,12 +225,35 @@ it('puts back what was there when Nginx refuses the listener, cannot be reloaded
         ->and($output)->toContain($refusal)->toContain('what it replaced was put back')
         ->and(file_get_contents($host['fs'].QUIC_LISTENER_FILE))->toBe($earlier)
         ->and(quicListenerLog($host))->toBe($commands)
-        ->and(glob($host['fs'].'/etc/nginx/conf.d/.*incoming*') ?: [])->toBe([]);
+        // Written and put back beside its place: nothing half-written is left there.
+        ->and(glob($host['fs'].'/etc/nginx/conf.d/*') ?: [])->toBe([$host['fs'].QUIC_LISTENER_FILE]);
 })->with([
     'nginx -t refuses it' => ['nginx-refuses', 'nginx -t refuses '.QUIC_LISTENER_FILE, "nginx -t\nnginx -t\n"],
     'the reload fails' => ['reload-fails', 'systemctl reload nginx failed', "nginx -t\nsystemctl reload nginx\nnginx -t\n"],
-    'Nginx never takes it' => ['reload-ignored', 'after the reload Nginx holds no UDP socket on port 443 of each address', "nginx -t\nsystemctl reload nginx\nnginx -t\nsystemctl reload nginx\n"],
+    'Nginx never takes it' => ['reload-ignored', 'after the reload for its 3 worker(s) Nginx holds 0 UDP socket(s) on 0.0.0.0:443, not one each', "nginx -t\nsystemctl reload nginx\nnginx -t\nsystemctl reload nginx\n"],
 ]);
+
+it('puts the file it replaced back by a rename, never by writing over it', function () {
+    $host = quicListenerHost();
+    runQuicListener($host, 'apply');
+    $earlier = publicHttpQuicListener()."# an earlier render\n";
+    file_put_contents($host['fs'].QUIC_LISTENER_FILE, $earlier);
+    file_put_contents($host['state'].'/nginx-refuses', publicHttpQuicListener());
+    @unlink($host['state'].'/inodes');
+
+    [$exit, $output] = runQuicListener($host, 'apply');
+    clearstatcache();
+
+    // nginx -t saw the render this run wrote; the file it replaced came back as another file moved over it,
+    // so a reader never meets one half written back.
+    $seen = array_values(array_filter(explode("\n", (string) file_get_contents($host['state'].'/inodes'))));
+    expect($exit)->toBe(1, $output)
+        ->and(file_get_contents($host['fs'].QUIC_LISTENER_FILE))->toBe($earlier)
+        ->and($seen)->toHaveCount(2)
+        ->and((int) $seen[0])->not->toBe(fileinode($host['fs'].QUIC_LISTENER_FILE))
+        ->and((int) $seen[1])->toBe(fileinode($host['fs'].QUIC_LISTENER_FILE))
+        ->and(glob($host['fs'].'/etc/nginx/conf.d/*rateguru-restore*') ?: [])->toBe([]);
+});
 
 it('takes a listener it writes on a host with none back out when Nginx refuses it', function () {
     $host = quicListenerHost();
@@ -213,10 +281,19 @@ it('refuses before anything changes what it could never install beside', functio
     // Nginx gives a socket's options from one server only, and refuses every site over a second.
     'another site giving UDP 443 reuseport' => [function (array $host): void {
         quicListenerSite($host, 'n8n', "server {\n    listen 443 ssl;\n    listen 443 quic reuseport; # its own\n    server_name n8n.example;\n}\n");
-    }, '/etc/nginx/sites-enabled/n8n: listen 443 quic reuseport — only the host\'s one QUIC listener gives UDP port 443 reuseport or default_server'],
+    }, '/etc/nginx/sites-enabled/n8n: listen 443 quic reuseport — only the host\'s one QUIC listener gives UDP *:443 and [::]:443 the socket\'s options'],
     'another site the default for QUIC on [::]:443' => [function (array $host): void {
         quicListenerSite($host, 'n8n', "server {\n    listen [::]:443 quic default_server;\n    server_name n8n.example;\n}\n");
     }, '/etc/nginx/sites-enabled/n8n: listen [::]:443 quic default_server'],
+    'another site giving the socket a buffer of its own' => [function (array $host): void {
+        quicListenerSite($host, 'n8n', "server {\n    listen 443 quic rcvbuf=1m;\n    server_name n8n.example;\n}\n");
+    }, '/etc/nginx/sites-enabled/n8n: listen 443 quic rcvbuf=1m'],
+    'another file of conf.d binding 0.0.0.0:443 by name' => [function (array $host): void {
+        file_put_contents($host['fs'].'/etc/nginx/conf.d/other.conf', "server {\n    listen 0.0.0.0:443 quic bind;\n}\n");
+    }, '/etc/nginx/conf.d/other.conf: listen 0.0.0.0:443 quic bind'],
+    'another site giving *:443 a backlog' => [function (array $host): void {
+        quicListenerSite($host, 'n8n', "server { listen *:443 quic backlog=1024; }\n");
+    }, '/etc/nginx/sites-enabled/n8n: listen *:443 quic backlog=1024'],
     'an Nginx built without HTTP/3' => [function (array $host): void {
         touch($host['state'].'/no-http3');
     }, 'the host\'s Nginx is built without HTTP/3 (--with-http_v3_module)'],
@@ -228,8 +305,10 @@ it('refuses before anything changes what it could never install beside', functio
 it('lets any other site of the host say a plain listen 443 quic of its own, before it and after it', function () {
     $host = quicListenerHost();
     quicListenerSite($host, 'n8n', "server {\n    listen 443 ssl;\n    listen [::]:443 ssl;\n    listen 443 quic;\n    listen [::]:443 quic;\n    server_name n8n.example;\n    # listen 443 quic reuseport; once, and no more\n}\n");
-    // Another port is another socket, with options of its own.
-    quicListenerSite($host, 'other', "server {\n    listen 8443 quic reuseport;\n}\n");
+    // Another port is another socket, with options of its own; so is one address of its own on 443, and a
+    // TCP listener's options are TCP's.
+    quicListenerSite($host, 'other', "server {\n    listen 8443 quic reuseport;\n    listen 127.0.0.1:443 quic reuseport;\n    listen [::1]:443 quic rcvbuf=1m;\n}\n");
+    quicListenerSite($host, 'tcp', "server {\n    listen 443 ssl backlog=1024;\n}\n");
 
     [$exit, $output] = runQuicListener($host, 'apply');
     expect($exit)->toBe(0, $output)->and(runQuicListener($host, 'verify')[0])->toBe(0);
@@ -272,11 +351,10 @@ it('leaves reuseport for QUIC to the listener alone, in every site this reposito
 
     // Each address of UDP 443: one listener in every render, and reuseport in one only.
     foreach (['443', '[::]:443'] as $address) {
-        $quic = $reuseport = [];
+        $reuseport = [];
         foreach ($renders as $name => $render) {
             preg_match_all('/^\s*listen '.preg_quote($address, '/').' quic\b([^;]*);/m', executableSourceLines($render), $listeners);
             expect($listeners[0])->toHaveCount(1, "{$name} listens for QUIC on {$address} once");
-            $quic[] = $name;
             if (str_contains($listeners[1][0], 'reuseport')) {
                 $reuseport[] = $name;
             }
@@ -288,4 +366,30 @@ it('leaves reuseport for QUIC to the listener alone, in every site this reposito
     foreach (glob(base_path('infrastructure/config/nginx/*')) ?: [] as $path) {
         expect(executableSourceLines(File::get($path)))->not->toMatch('/^\s*listen [^;]*\bquic\b[^;]*\b(reuseport|default_server)\b/m');
     }
+});
+
+it('names the listener, the Alt-Svc and the options of the socket alike in every script that is installed on its own', function () {
+    // Each script runs from the bundle by itself and keeps its own copy; held equal here.
+    $value = static function (string $script, string $name): string {
+        expect(preg_match('/^'.$name.'=(["\'])(.*)\1$/m', File::get(infraScript($script)), $found))->toBe(1, "{$script} sets {$name}");
+
+        return $found[2];
+    };
+
+    expect($value('prepare-public-https', 'QUIC_LISTENER_FILE'))->toBe(QUIC_LISTENER_FILE)
+        ->and($value('install-file-host', 'QUIC_LISTENER_FILE'))->toBe(QUIC_LISTENER_FILE)
+        ->and($value('install-quic-listener', 'LISTENER_FILE'))->toBe(QUIC_LISTENER_FILE)
+        ->and(stagingVhost())->toContain('one QUIC listener\'s ('.QUIC_LISTENER_FILE.')');
+
+    $altSvc = "'".$value('prepare-public-https', 'ALT_SVC')."'";
+    expect("add_header Alt-Svc {$altSvc} always;")->toBe(NGINX_ALT_SVC)
+        ->and("'".$value('install-file-host', 'ALT_SVC')."'")->toBe($altSvc)
+        ->and(stagingVhost())->toContain('    '.NGINX_ALT_SVC."\n");
+
+    // The options of a socket the listener alone gives: install-quic-listener's pattern and
+    // prepare-public-http's analysis name the same parameters.
+    $options = $value('install-quic-listener', 'SOCKET_OPTIONS');
+    expect(preg_match('/def socket_option: IN\(([^)]*)\)\s*or test\("\^\(([^)]*)\)="\);/', File::get(infraScript('prepare-public-http')), $analysis))->toBe(1);
+    $named = static fn (string $list): array => array_map(static fn (string $word): string => trim($word, ' "'), explode(',', $list));
+    expect($options)->toBe('^('.implode('|', $named($analysis[1])).'|('.$analysis[2].')=.*)$');
 });

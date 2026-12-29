@@ -79,7 +79,9 @@
 #                                plain `listen 443 quic;`. Host run only,
 #                                BEFORE the sites are written, so a site's QUIC
 #                                listener always meets it; a target-scoped run
-#                                never touches it;
+#                                never touches it, and refuses to write or enable
+#                                a vhost that speaks HTTP/3 where its --verify
+#                                does not pass;
 #   install-public-storage-access owns the narrow www-data POSIX ACL on
 #                                shared and shared/storage;
 #   install-file-host            owns the host names a target's pictures and
@@ -4048,17 +4050,41 @@ apply_gate_trusted_proxies() {
         || fail "install-trusted-proxies --check refuses (run it for the reason) — nothing was changed"
 }
 
-# apply_gate_quic_listener — host scope, before the first mutation: the child
+# nginx_source_speaks_quic SRC — the vhost listens for QUIC: it relies on the
+# host's one QUIC listener for the socket's options.
+nginx_source_speaks_quic() {
+    grep -Eq '^[[:space:]]*listen[[:space:]][^;#]*[[:space:]]quic([[:space:];]|$)' "$1"
+}
+
+# apply_gate_quic_listener — before the first mutation. Host scope: the child
 # is there to run, the host's Nginx speaks HTTP/3, and no other server gives
-# UDP port 443 the options only the listener may give.
+# UDP port 443 the options only the listener may give; the host run converges
+# the listener before it writes a site. Target scope never touches the
+# listener, so a target whose vhost speaks HTTP/3, and which this run would
+# write or enable, needs it in place already (its own --verify): without it no
+# server gives the socket reuseport, and the workers share one socket that
+# spreads a connection's packets among them. Written without QUIC instead, the
+# vhost would be another file than the committed one, which --verify could not
+# tell from drift, so the run refuses and Prepare Host comes first.
 apply_gate_quic_listener() {
-    target_scoped && return 0
+    if ! target_scoped; then
+        [[ -x "${QUIC_LISTENER_INSTALLER_BIN}" ]] \
+            || fail "install-quic-listener is not executable: ${QUIC_LISTENER_INSTALLER_BIN} — run from a full repository checkout"
+        "${QUIC_LISTENER_INSTALLER_BIN}" --check >/dev/null 2>&1 \
+            || fail "install-quic-listener --check refuses (run it for the reason) — nothing was changed"
+        return 0
+    fi
 
-    [[ -x "${QUIC_LISTENER_INSTALLER_BIN}" ]] \
-        || fail "install-quic-listener is not executable: ${QUIC_LISTENER_INSTALLER_BIN} — run from a full repository checkout"
+    local target_id
+    for target_id in "${ACTIVE_TARGETS[@]}"; do
+        nginx_source_speaks_quic "$(src_nginx_site "${target_id}")" || continue
+        target_file_drifted "$(dst_nginx_site "${target_id}")" "$(src_nginx_site "${target_id}")" \
+            || [[ "$(enabled_link_state "${target_id}")" != ok ]] \
+            || continue
 
-    "${QUIC_LISTENER_INSTALLER_BIN}" --check >/dev/null 2>&1 \
-        || fail "install-quic-listener --check refuses (run it for the reason) — nothing was changed"
+        [[ -x "${QUIC_LISTENER_INSTALLER_BIN}" ]] && "${QUIC_LISTENER_INSTALLER_BIN}" --verify >/dev/null 2>&1 \
+            || fail "${target_id}'s Nginx site speaks HTTP/3, and the host's one QUIC listener is not in place (install-quic-listener --verify fails): a target-scoped run writes it only beside the listener — Prepare Host installs the listener first; nothing was changed"
+    done
 }
 
 # --- Apply --------------------------------------------------------------------

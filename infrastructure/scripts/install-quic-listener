@@ -29,17 +29,22 @@
 # Every site this repository renders with HTTP/3 — the public site
 # (prepare-public-https), staging's (install-bootstrap-services) and the file
 # hosts (install-file-host) — says a plain `listen 443 quic;`, and so may any
-# other site of the host. A server elsewhere that gives a QUIC listener of 443
-# reuseport or default_server is refused by --check before anything changes:
-# nginx -t would refuse this file beside it, and that server is not this
-# installer's to change.
+# other site of the host. Each of the three writes such a site only where this
+# --verify passes. A server elsewhere that gives a QUIC listener on *:443 or
+# [::]:443 any option of the socket (SOCKET_OPTIONS) is refused by --check
+# before anything changes: nginx -t would refuse this file beside it, and that
+# server is not this installer's to change. A listener on one address of its
+# own (127.0.0.1:443) is another socket, and no business of this one.
 #
 # --verify fails on a file that is not the render, an Nginx built without HTTP/3
 # (--with-http_v3_module, which nginx.org's build carries and install-host-nginx
-# requires), or, while Nginx runs, no UDP socket on port 443 of each address:
-# the file is there and the running Nginx has not taken it. --apply writes the
+# requires), or, while Nginx runs, a UDP socket on port 443 of each address
+# that is not one for each worker: the file is there and the running Nginx has
+# not taken it, as one socket all the workers share says. --apply writes the
 # file beside its place and moves it in, puts it to nginx -t, and reloads Nginx
-# when it runs; a refusal puts back what was there. A reload a run cut short
+# when it runs; a refusal puts back what was there, the same way. A file whose
+# content is the render and whose owner or mode alone is wrong is put right in
+# place, and Nginx is not asked to read it again. A reload a run cut short
 # never made is made by the next --apply. Nginx is never started or restarted
 # here — install-bootstrap-services owns whether it runs.
 #
@@ -47,8 +52,8 @@
 # host run, before it writes the sites, so a site's QUIC listener always meets
 # the one that gives the socket its options. A target-scoped repair never
 # touches it. Like every installer an orchestrator invokes, it takes no lock of
-# its own. Every mode needs root: the configuration, nginx -T and the sockets
-# are root's.
+# its own. Every mode needs root: the configuration and the sockets of other
+# processes are root's.
 #
 # Test overrides: the RATEGURU_QUICLISTENER_* variables below are honoured only
 # alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
@@ -72,6 +77,7 @@ FS_ROOT="$(gated_default RATEGURU_QUICLISTENER_FS_ROOT '')"
 NGINX_BIN="$(gated_default RATEGURU_QUICLISTENER_NGINX_BIN nginx)"
 SYSTEMCTL_BIN="$(gated_default RATEGURU_QUICLISTENER_SYSTEMCTL_BIN systemctl)"
 SS_BIN="$(gated_default RATEGURU_QUICLISTENER_SS_BIN ss)"
+PGREP_BIN="$(gated_default RATEGURU_QUICLISTENER_PGREP_BIN pgrep)"
 FILE_OWNER="$(gated_default RATEGURU_QUICLISTENER_FILE_OWNER root)"
 FILE_GROUP="$(gated_default RATEGURU_QUICLISTENER_FILE_GROUP root)"
 
@@ -83,6 +89,14 @@ OWNER_MARKER="# RateGuru — the host's one QUIC listener, owned by install-quic
 
 # The UDP sockets the listener opens, as ss names their local address.
 SOCKETS=("0.0.0.0:443" "[::]:443")
+
+# The addresses of a listen directive that are those sockets, as Nginx reads
+# them, and the listen parameters that are options of the socket rather than
+# of the server: Nginx takes them from one server of an address and port, and
+# refuses every site over a second. prepare-public-http's analysis of the
+# loaded configuration knows the same ones.
+WILDCARD_ADDRESSES='^((\*|0\.0\.0\.0|\[::\]):)?443$'
+SOCKET_OPTIONS='^(reuseport|default_server|default|bind|deferred|(backlog|rcvbuf|sndbuf|ipv6only|fastopen|so_keepalive|accept_filter)=.*)$'
 
 # --- Output ---------------------------------------------------------------------
 
@@ -130,7 +144,7 @@ require_root() {
 
 require_tools() {
     local tool
-    for tool in cmp stat install mktemp mv rm awk grep "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${SS_BIN}"; do
+    for tool in cmp stat install mktemp mv rm cp chown chmod awk grep "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${SS_BIN}" "${PGREP_BIN}"; do
         command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
     done
 }
@@ -201,40 +215,83 @@ nginx_active() {
     "${SYSTEMCTL_BIN}" is-active --quiet nginx >/dev/null 2>&1
 }
 
-# foreign_socket_options — every listener outside this file that gives UDP port
-# 443 reuseport or default_server, as "FILE: listen ...", one a line. Read from
-# the files Ubuntu's layout includes in the http block (conf.d and
-# sites-enabled), not from nginx -T: a second reuseport is exactly what makes
-# Nginx refuse to print the configuration at all.
+# foreign_socket_options — every QUIC listener outside this file, on *:443 or
+# [::]:443, that gives the socket an option of its own (SOCKET_OPTIONS), as
+# "FILE: listen ...", one a line. Read from the files Ubuntu's layout includes
+# in the http block (conf.d and sites-enabled), not from nginx -T: a second
+# server giving them is exactly what makes Nginx refuse to print the
+# configuration at all.
 foreign_socket_options() {
     local path
     for path in "$(physical /etc/nginx/conf.d)"/*.conf "$(physical /etc/nginx/sites-enabled)"/*; do
         [[ -f "${path}" && "${path}" != "$(physical "${LISTENER_FILE}")" ]] || continue
-        awk -v file="${path#"${FS_ROOT}"}" '
+        # The patterns through the environment: awk -v would undo their backslashes.
+        QUIC_ADDRESSES="${WILDCARD_ADDRESSES}" QUIC_OPTIONS="${SOCKET_OPTIONS}" awk -v file="${path#"${FS_ROOT}"}" '
+            BEGIN { addresses = ENVIRON["QUIC_ADDRESSES"]; options = ENVIRON["QUIC_OPTIONS"] }
             {
                 line = $0
                 sub(/#.*/, "", line)
                 count = split(line, statements, ";")
                 for (i = 1; i <= count; i++) {
+                    # What follows the last brace is the directive: "server { listen ...".
                     statement = statements[i]
-                    gsub(/^[[:space:]{}]+|[[:space:]]+$/, "", statement)
-                    if (statement ~ /^listen[[:space:]]+([^[:space:]]*:)?443([[:space:]]|$)/ \
-                        && statement ~ /[[:space:]]quic([[:space:]]|$)/ \
-                        && statement ~ /[[:space:]](reuseport|default_server|default)([[:space:]]|$)/) {
-                        print file ": " statement
+                    sub(/^.*[{}]/, "", statement)
+                    gsub(/^[[:space:]]+|[[:space:]]+$/, "", statement)
+                    words = split(statement, word, /[[:space:]]+/)
+                    if (word[1] != "listen" || word[2] !~ addresses) continue
+                    quic = 0
+                    given = 0
+                    for (k = 3; k <= words; k++) {
+                        if (word[k] == "quic") quic = 1
+                        else if (word[k] ~ options) given = 1
                     }
+                    if (quic && given) print file ": " statement
                 }
             }' "${path}"
     done
 }
 
-# listening — Nginx holds a UDP socket on port 443 of each address.
+# worker_pids — the running Nginx's workers, one a line: the ones that serve,
+# never a reload's old ones shutting down, nor a cache manager. Nginx titles
+# each "nginx: worker process", padded to the length of its command line.
+worker_pids() {
+    "${PGREP_BIN}" -f '^nginx: worker process *$' 2>/dev/null || true
+}
+
+# held_sockets SOCKET — how many UDP sockets on SOCKET Nginx holds, as ss -p
+# names their holders. The master holds every one of them, for the next
+# reload, beside the worker each is for; another program's socket on the port
+# is not counted.
+held_sockets() {
+    "${SS_BIN}" -H -l -u -n -p 2>/dev/null | awk -v socket="$1" '
+        $4 == socket && /\("nginx",pid=[0-9]+/ { held++ }
+        END { print held + 0 }'
+}
+
+LISTENING_DETAIL=""
+
+# listening — on each address, as many UDP sockets on port 443 as the running
+# Nginx has workers: what reuseport gives, a socket of each worker's own.
+# Nginx without it, as one that has not taken the listener while its sites
+# listen for QUIC, holds one socket that every worker shares. Its finding in
+# LISTENING_DETAIL.
 listening() {
-    local sockets socket
-    sockets="$("${SS_BIN}" -H -l -u -n 2>/dev/null | awk '{ print $4 }')" || return 1
+    local count socket held
+    count="$(worker_pids | grep -c .)" || true
+    if (( count == 0 )); then
+        LISTENING_DETAIL="Nginx runs no worker process"
+        return 1
+    fi
+
+    LISTENING_DETAIL=""
     for socket in "${SOCKETS[@]}"; do
-        grep -Fxq -- "${socket}" <<<"${sockets}" || return 1
+        held="$(held_sockets "${socket}")"
+        if (( held != count )); then
+            LISTENING_DETAIL="for its ${count} worker(s) Nginx holds ${held} UDP socket(s) on ${socket}, not one each — reuseport has not taken effect"
+            return 1
+        fi
     done
+    LISTENING_DETAIL="a UDP socket on port 443 for each of its ${count} worker(s), on ${SOCKETS[*]}"
 }
 
 # report_preconditions — what must hold before --apply may write anything: a
@@ -258,7 +315,7 @@ report_preconditions() {
         || item FAIL "file:${LISTENER_FILE}" "${state#foreign:} — a file of that name RateGuru did not write is never taken over"
 
     while IFS= read -r line; do
-        [[ -z "${line}" ]] || item FAIL "nginx:quic" "${line} — only the host's one QUIC listener gives UDP port 443 reuseport or default_server; nginx -t would refuse it beside this one"
+        [[ -z "${line}" ]] || item FAIL "nginx:quic" "${line} — only the host's one QUIC listener gives UDP *:443 and [::]:443 the socket's options (reuseport, default_server, backlog=, rcvbuf=, …); nginx -t would refuse it beside this one"
     done < <(foreign_socket_options)
 }
 
@@ -277,9 +334,9 @@ report() {
     if ! nginx_active; then
         item PASS "nginx:listening" "Nginx is not running: it opens the listener when it starts"
     elif listening; then
-        item PASS "nginx:listening" "Nginx holds UDP ${SOCKETS[*]}"
+        item PASS "nginx:listening" "Nginx holds ${LISTENING_DETAIL}"
     else
-        item DRIFT "nginx:listening" "Nginx holds no UDP socket on port 443 of each address — it has not taken the listener; --apply reloads it"
+        item DRIFT "nginx:listening" "${LISTENING_DETAIL} — the running Nginx has not taken the listener; --apply reloads it"
     fi
 }
 
@@ -313,18 +370,20 @@ SAVED=false
 WRITTEN=false
 RELOADED=false
 
-# put_back — the file as it was before this run, or none; Nginx tested on what
-# is left, and reloaded when this run had reloaded it.
+# put_back — the file as it was before this run, or none, written beside its
+# place and moved over it as the run wrote it; Nginx tested on what is left,
+# and reloaded when this run had reloaded it.
 put_back() {
     local path incomplete=false
     trap - ERR
     set +e
     path="$(physical "${LISTENER_FILE}")"
 
-    rm -f -- "${path}.rateguru-incoming"
+    rm -f -- "${path}.rateguru-incoming" "${path}.rateguru-restore"
     if [[ "${WRITTEN}" == true ]]; then
         if [[ "${SAVED}" == true ]]; then
-            cp -p -- "${WORK}/saved" "${path}" || incomplete=true
+            { cp -p -- "${WORK}/saved" "${path}.rateguru-restore" \
+                && mv -f -- "${path}.rateguru-restore" "${path}"; } || incomplete=true
         else
             rm -f -- "${path}" || incomplete=true
         fi
@@ -370,7 +429,13 @@ run_apply() {
     MAIN_BASHPID="${BASHPID}"
     trap on_apply_error ERR
 
-    if [[ "${state}" != current ]]; then
+    if [[ "${state}" == mode:* ]]; then
+        # The content is the render, so Nginx has nothing new to read: the
+        # owner and mode are put right where the file is, and nothing reloads.
+        action "putting ${LISTENER_FILE}'s owner and mode right (${state#mode:}); its content is the render"
+        chown -- "${FILE_OWNER}:${FILE_GROUP}" "${path}"
+        chmod 0644 -- "${path}"
+    elif [[ "${state}" != current ]]; then
         if [[ -f "${path}" ]]; then
             cp -p -- "${path}" "${WORK}/saved"
             SAVED=true
@@ -402,7 +467,7 @@ run_apply() {
         until listening; do
             if (( waited >= LISTEN_WAIT_SECONDS )); then
                 trap - ERR
-                fail "after the reload Nginx holds no UDP socket on port 443 of each address — $(put_back)"
+                fail "after the reload ${LISTENING_DETAIL} — $(put_back)"
             fi
             waited=$((waited + 1))
             sleep 1

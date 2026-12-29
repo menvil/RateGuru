@@ -90,6 +90,12 @@ function fileHost(array $options = []): array
             #!/bin/bash
             echo '203.0.113.7 2001:db8::7 '
             SH,
+        // The host's one QUIC listener: in place, unless a test takes it away.
+        'quic-listener' => <<<'SH'
+            #!/bin/bash
+            echo "quic-listener $*" >> "$LOG/commands.log"
+            [[ "$*" == --verify && ! -f "$STATE/no-quic-listener" ]]
+            SH,
         'getent' => <<<'SH'
             #!/bin/bash
             [[ -f "$STATE/leads-here" ]] && echo '203.0.113.7     STREAM' || echo '198.51.100.1    STREAM'
@@ -142,6 +148,7 @@ function fileHost(array $options = []): array
         'RATEGURU_FILEHOST_FILE_OWNER' => (string) posix_getuid(),
         'RATEGURU_FILEHOST_FILE_GROUP' => (string) posix_getgid(),
         'RATEGURU_FILEHOST_ANSWER_WAIT' => '1',
+        'RATEGURU_FILEHOST_QUIC_LISTENER_BIN' => $root.'/bin/quic-listener',
     ]];
 }
 
@@ -279,6 +286,38 @@ it('takes a site of the render before HTTP/3 for drift, and writes the current o
         ->and($output)->toContain('installing the media host\'s site rateguru-staging-media')
         ->and(file_get_contents($host['fs'].MEDIA_HOST_SITE))->toBe($current)
         ->and(fileHostLog($host))->toContain('nginx -t')->toContain('systemctl reload nginx');
+});
+
+it('writes a site that speaks HTTP/3 only beside the host\'s one QUIC listener, as run on its own or in a target-scoped repair', function () {
+    $host = fileHost();
+    touch($host['state'].'/no-quic-listener');
+
+    // A new site: refused, and nothing of it in place.
+    [$exit, $output] = runFileHost($host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('the host\'s one QUIC listener is not in place (install-quic-listener --verify fails), and rateguru-staging-media speaks HTTP/3 beside it alone — Prepare Host installs the listener first; nothing was changed')
+        ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse()
+        ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeFalse()
+        // No nginx -t and no reload: nothing was put to Nginx.
+        ->and(fileHostLog($host))->not->toMatch('/^(nginx |systemctl reload)/m');
+
+    // A site of the render before HTTP/3 stays as it is until the listener is there.
+    unlink($host['state'].'/no-quic-listener');
+    expect(runFileHost($host, 'apply')[0])->toBe(0);
+    $current = (string) file_get_contents($host['fs'].MEDIA_HOST_SITE);
+    file_put_contents($host['fs'].MEDIA_HOST_SITE, nginxWithoutHttp3($current));
+    touch($host['state'].'/no-quic-listener');
+    file_put_contents($host['log'].'/commands.log', '');
+
+    [$exit, $output] = runFileHost($host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('nothing was changed')
+        ->and(file_get_contents($host['fs'].MEDIA_HOST_SITE))->toBe(nginxWithoutHttp3($current))
+        ->and(fileHostLog($host))->toContain('quic-listener --verify')->not->toMatch('/^(nginx |systemctl reload)/m');
+
+    unlink($host['state'].'/no-quic-listener');
+    expect(runFileHost($host, 'apply')[0])->toBe(0)
+        ->and(file_get_contents($host['fs'].MEDIA_HOST_SITE))->toBe($current);
 });
 
 it('lets search engines list a production target’s pictures, and lets every site of it time them', function () {
