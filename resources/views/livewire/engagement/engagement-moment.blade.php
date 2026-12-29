@@ -34,7 +34,7 @@
                     <p class="mt-1 text-xs text-rg-muted">{{ $medal['description'] }}</p>
                 @else
                     <h2 id="engagement-moment-title" class="text-lg font-bold text-rg-text">{{ __('engagement.moment.medals_title') }}</h2>
-                    <p class="mt-1 text-sm text-rg-text2">{{ __('engagement.medals_earned', ['count' => $what['count'] ?? 0]) }}</p>
+                    <p class="mt-1 text-sm text-rg-text2">{{ __('engagement.medals_earned', ['count' => \App\Support\Locale\LocalNumber::format((int) ($what['count'] ?? 0))]) }}</p>
                 @endif
                 <div class="mt-4 flex flex-wrap justify-center gap-2">
                     <x-ui.button variant="secondary" size="sm" wire:click="seen">{{ __('engagement.moment.close') }}</x-ui.button>

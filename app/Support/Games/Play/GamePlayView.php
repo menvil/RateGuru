@@ -34,6 +34,7 @@ use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
 use App\Support\Locale\LanguagePrefix;
+use App\Support\Locale\LocalNumber;
 use App\Support\Media\ImageOrientationClassifier;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Media\ResponsiveImage;
@@ -431,11 +432,12 @@ final readonly class GamePlayView
      */
     private static function texts(SnapshotStep $step, string $locale, ?array $result, string $gameTitle): array
     {
+        // As the player's language writes a number.
         $numbers = [
-            '{matches}' => (string) ($result['matches'] ?? 0),
-            '{total}' => (string) ($result['scored'] ?? 0),
-            '{score}' => (string) ($result['score'] ?? 0),
-            '{max}' => (string) ($result['max'] ?? 0),
+            '{matches}' => LocalNumber::format((int) ($result['matches'] ?? 0), $locale),
+            '{total}' => LocalNumber::format((int) ($result['scored'] ?? 0), $locale),
+            '{score}' => LocalNumber::format((int) ($result['score'] ?? 0), $locale),
+            '{max}' => LocalNumber::format((int) ($result['max'] ?? 0), $locale),
         ];
         // Written in the admin too: each reads its own way in the step's text.
         $names = [
@@ -744,8 +746,9 @@ final readonly class GamePlayView
         return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height, $image->srcset !== null ? $image->avifSrcset : null, adult: AdultContent::notKnownSafe($asset));
     }
 
+    /** A share to one decimal, as the reader's language writes it: the text puts the % in. */
     private static function percent(float $share): string
     {
-        return rtrim(rtrim(number_format($share, 1), '0'), '.');
+        return LocalNumber::decimal($share, 1);
     }
 }

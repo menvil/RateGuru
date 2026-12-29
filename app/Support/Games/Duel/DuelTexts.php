@@ -6,16 +6,18 @@ use App\Support\Games\Play\StepText;
 use App\Support\Games\Snapshot\LocalizedText;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
+use App\Support\Locale\LocalNumber;
 use Closure;
 
 /**
  * A Duel step's texts in the player's language: what the administrator wrote
  * for the step — {rival}, {target}, {count}, {wins} and {percent} put in, the
- * rival's name read its own way — or, left empty or still the site's own
- * words (DuelDefaultTexts), the site's line (games.duel.*) with the plural
- * form its number asks for. A text that speaks of {percent} where there is
- * no share of players to say — too few players yet, or the player behind
- * half of them — gives way to the site's own words.
+ * rival's name read its own way and the numbers as that language writes
+ * them — or, left empty or still the site's own words (DuelDefaultTexts), the
+ * site's line (games.duel.*) with the plural form its number asks for. A
+ * text that speaks of {percent} where there is no share of players to say —
+ * too few players yet, or the player behind half of them — gives way to the
+ * site's own words.
  */
 final readonly class DuelTexts
 {
@@ -46,14 +48,14 @@ final readonly class DuelTexts
 
         if (trim($written) !== '' && ! $untouched && ($percent !== null || ! str_contains($written, '{percent}'))) {
             return StepText::written($written, ['{rival}' => $rival], [
-                '{target}' => (string) $target,
-                '{count}' => (string) $this->count,
-                '{wins}' => (string) $this->wins,
+                '{target}' => LocalNumber::format($target, $this->locale),
+                '{count}' => LocalNumber::format($this->count, $this->locale),
+                '{wins}' => LocalNumber::format($this->wins, $this->locale),
                 '{percent}' => (string) $percent,
             ]);
         }
 
-        $replace = ['target' => $target, 'count' => $this->count, 'wins' => $this->wins];
+        $replace = ['target' => LocalNumber::format($target, $this->locale), 'count' => LocalNumber::format($this->count, $this->locale), 'wins' => LocalNumber::format($this->wins, $this->locale)];
         $plural = self::PLURALS[$key] ?? null;
 
         return StepText::own($plural === null

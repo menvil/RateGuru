@@ -11,6 +11,7 @@ use App\Queries\Feed\FeedQuery;
 use App\Support\Feed\PostCardViewerState;
 use App\Support\Languages\FreshWindow;
 use App\Support\Locale\LanguagePrefix;
+use App\Support\Locale\LocalNumber;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVotingStateLoader;
 use App\Support\Settings\ProjectSettingsManager;
@@ -177,7 +178,9 @@ class PostFeed extends Component
 
         if ($postId !== null && in_array($postId, $this->shown, true)) {
             $count = (int) Post::query()->whereKey($postId)->value('comments_count');
-            $this->dispatch('post-comments-counted', postId: $postId, count: $count, label: trans_choice('ui.comments.count', $count, ['count' => $count]));
+            $shown = LocalNumber::format($count);
+            // As the card writes it, in the reader's language, and the sentence read out beside it.
+            $this->dispatch('post-comments-counted', postId: $postId, shown: $shown, label: trans_choice('ui.comments.count', $count, ['count' => $shown]));
         }
     }
 

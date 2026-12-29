@@ -7,6 +7,7 @@ use App\Models\EngagementBoardPeriod;
 use App\Models\EngagementBoardPlace;
 use App\Models\EngagementBoardScore;
 use App\Models\User;
+use App\Support\Locale\LocalNumber;
 use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,13 +32,13 @@ final class SiteBoards
         return TranslatableField::resolve($board->name_translations, $board->name);
     }
 
-    /** A score as a reader reads it: points, a share to one decimal, XP. */
+    /** A score as the reader's language writes it: points, a share to one decimal with its percent sign, XP. */
     public static function score(EngagementBoard $board, int $score): string
     {
         return match ($board->measure) {
-            EngagementBoard::ACCURACY => number_format($score / 100, 1).'%',
-            EngagementBoard::XP => number_format($score).' XP',
-            default => number_format($score),
+            EngagementBoard::ACCURACY => LocalNumber::percent($score / 100, 1),
+            EngagementBoard::XP => LocalNumber::format($score).' XP',
+            default => LocalNumber::format($score),
         };
     }
 

@@ -9,6 +9,7 @@
     $pillUpRing = $waiting && $upActive ? $pillWaitingRing : '';
     $pillDownRing = $waiting && $downActive ? $pillWaitingRing : '';
     $pillCard = $wiring === 'card';
+    $pillScore = \App\Support\Locale\LocalNumber::format((int) $score);
 @endphp
 <div class="inline-flex items-center gap-1.5 rounded-rgPill border border-rg-border2 bg-rg-card2 px-2.5 py-1" data-testid="post-voting-pill">
     <button
@@ -34,10 +35,10 @@
     <span
         class="{{ $upActive ? 'text-rg-good' : ($downActive ? 'text-rg-accent2' : 'text-rg-text') }} min-w-4 text-center text-[13px] font-bold"
         title="{{ __('ui.voting.score') }}"
-        aria-label="{{ __('ui.a11y.score', ['score' => $score]) }}"
+        aria-label="{{ __('ui.a11y.score', ['score' => $pillScore]) }}"
         data-testid="post-upvote-count-{{ $postId }}"
     >
-        {{ $score }}
+        {{ $pillScore }}
     </span>
     @include('livewire.posts.partials.waiting-vote-mark')
 
