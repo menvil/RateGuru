@@ -1,0 +1,186 @@
+<?php
+
+namespace App\Livewire\Admin;
+
+use App\Enums\TrafficChannel;
+use App\Enums\TrafficDevice;
+use App\Enums\TrafficSourceType;
+use App\Filament\Pages\GrowthAnalyticsPage;
+use App\Filament\Pages\TrafficSourcesPage;
+use App\Filament\Resources\Games\Pages\GameValue;
+use App\Models\Game;
+use App\Models\TrafficChanceRun;
+use App\Models\TrafficPriceSet;
+use App\Models\TrafficSource;
+use App\Queries\Traffic\GameWorthQuery;
+use App\Queries\Traffic\GoalWorthQuery;
+use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Worth\PricedGoal;
+use App\Support\Traffic\Worth\Slice;
+use App\Support\Traffic\Worth\StepLabels;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+use Illuminate\Contracts\View\View;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+
+/**
+ * Traffic sources → Value: what each step is worth by the goals with a price,
+ * beside what it is worth today, for a game or for all of them, a source, a
+ * device and a country group — goal by goal, so where the two differ is seen
+ * (GoalWorthQuery). Reading alone: postbacks and reports count by today's.
+ *
+ * @phpstan-import-type Step from GoalWorthQuery
+ */
+final class StepWorthComparison extends Component
+{
+    /** The set of prices the page shows: another draws the table anew. */
+    #[Locked]
+    public int $prices = 0;
+
+    /** A game's ID; all of them while it is empty. */
+    public mixed $of = '';
+
+    /** “s12”, a paid source; “c:search”, an unpaid channel; every one while it is empty. */
+    public mixed $source = '';
+
+    public mixed $device = '';
+
+    /** A country group's key; every one while it is empty. */
+    public mixed $group = '';
+
+    public function boot(): void
+    {
+        abort_unless(TrafficSourcesPage::canAccess(), 403);
+    }
+
+    public function render(GoalWorthQuery $worth, GameWorthQuery $games): View
+    {
+        $options = $this->options();
+
+        foreach ($options as $filter => $offered) {
+            $this->{$filter} = in_array($this->{$filter}, array_column($offered, 'value'), true) ? $this->{$filter} : '';
+        }
+
+        $game = $this->of === '' ? null : Game::query()->findOrFail((int) $this->of);
+        $slice = new Slice(
+            $game?->id,
+            str_starts_with($this->source, 's') ? (int) substr($this->source, 1) : null,
+            str_starts_with($this->source, 'c:') ? substr($this->source, 2) : null,
+            $this->device === '' ? null : $this->device,
+            $this->group === '' ? null : $this->group,
+        );
+        $rounds = $game === null ? 1 : $games->rounds($game);
+        $read = $worth->compare($slice, $rounds);
+        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['today']->isZero() || ! $step['byGoals']->isZero());
+
+        return view('livewire.admin.step-worth-comparison', [
+            'filters' => $options,
+            'goals' => array_map(fn (PricedGoal $priced): array => [
+                'id' => $priced->goal->id,
+                'name' => $priced->goal->name,
+                'price' => TrafficMoney::brief($priced->price),
+                'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $priced->goal->id]),
+                'today' => $priced->isCountedToday(),
+            ], $read['goals']),
+            'rows' => array_map(fn (string $step, array $row): array => $this->row($step, $row, $game === null && $step === 'completed' ? 'Game finished' : StepLabels::name($step, $rounds), $read['counted']), array_keys($shown), $shown),
+            'left' => count($read['steps']) - count($shown),
+            'read' => $read['run'] === null ? null : ['at' => $read['run']->goals_counted_at?->format('j M H:i'), 'visits' => number_format($read['visitors'])],
+            'percent' => $read['percent'],
+            'notes' => $read['run'] === null ? [] : $this->notes($read, $game === null && $slice->key() === '*'),
+        ]);
+    }
+
+    /** @return array{of: list<array{value: string, label: string}>, source: list<array{value: string, label: string}>, device: list<array{value: string, label: string}>, group: list<array{value: string, label: string}>} */
+    private function options(): array
+    {
+        $option = fn (string $value, string $label): array => ['value' => $value, 'label' => $label];
+        $sources = TrafficSource::query()->whereIn('type', [TrafficSourceType::Network, TrafficSourceType::Placement])->orderBy('name')->orderBy('id')->get(['id', 'name']);
+        $unpaid = array_filter(TrafficChannel::cases(), fn (TrafficChannel $channel): bool => ! $channel->isPaid());
+
+        return [
+            'of' => [$option('', 'All games'), ...Game::query()->orderBy('title')->orderBy('id')->get(['id', 'title'])->map(fn (Game $game): array => $option((string) $game->id, $game->title))->all()],
+            'source' => [
+                $option('', 'Any'),
+                ...$sources->map(fn (TrafficSource $source): array => $option('s'.$source->id, $source->name))->all(),
+                ...array_map(fn (TrafficChannel $channel): array => $option('c:'.$channel->value, 'Unpaid · '.$channel->label()), array_values($unpaid)),
+            ],
+            'device' => [$option('', 'Any'), ...array_map(fn (TrafficDevice $device): array => $option($device->value, $device->label()), TrafficDevice::cases())],
+            'group' => [$option('', 'Any'), ...array_map(fn (array $group): array => $option($group['key'], $group['name']), TrafficPriceSet::current()->country_groups)],
+        ];
+    }
+
+    /**
+     * @param  Step  $row
+     * @param  list<int>  $counted
+     * @return array<string, mixed>
+     */
+    private function row(string $step, array $row, string $name, array $counted): array
+    {
+        $difference = $row['byGoals']->minus($row['today']);
+
+        return [
+            'step' => $step,
+            'name' => $name,
+            'goals' => array_map(fn (array $part): array => ! in_array($part['goal']->goal->id, $counted, true) ? ['chance' => null, 'value' => null, 'today' => null] : [
+                'chance' => GameValue::percent($part['chance']),
+                'value' => TrafficMoney::fine($part['value']),
+                'today' => $part['today'] === null ? null : GameValue::percent($part['today']['chance']),
+            ], $row['parts']),
+            'byGoals' => TrafficMoney::fine($row['byGoals']),
+            'today' => TrafficMoney::fine($row['today']),
+            'byHand' => $row['byHand'] === null ? null : TrafficMoney::fine($row['byHand']),
+            'difference' => self::signed($difference),
+            'percent' => $row['today']->isZero() ? null : self::share($difference, $row['today']),
+        ];
+    }
+
+    /**
+     * What can't be read from the table alone: goals not counted yet, or with
+     * nothing to count them from, and those this slice brought too few of.
+     *
+     * @param  array{run: TrafficChanceRun|null, goals: list<PricedGoal>, counted: list<int>, steps: array<string, Step>, ...}  $read
+     * @return list<array{tone: string, text: string}>
+     */
+    private function notes(array $read, bool $everything): array
+    {
+        $waiting = $empty = $thin = [];
+
+        foreach ($read['goals'] as $at => $priced) {
+            if (($read['run']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
+                $waiting[] = $priced->goal->name;
+            } elseif (! in_array($priced->goal->id, $read['counted'], true)) {
+                $empty[] = $priced->goal->name;
+            } elseif ($read['steps']['opened']['parts'][$at]['thin'] ?? true) {
+                $thin[] = $priced->goal->name;
+            }
+        }
+
+        return array_values(array_filter([
+            $waiting === [] ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change.'],
+            $empty === [] ? null : ['tone' => 'info', 'text' => 'Nothing to count '.self::named($empty).' from yet: that takes visits two weeks old or more, from days when every step of it was recorded, with all the time it gives behind them.'],
+            $thin === [] ? null : ['tone' => 'warning', 'text' => 'Fewer than 30 visits '.($everything ? 'brought ' : 'of this slice brought ').self::named($thin).($everything ? ': those chances can still move a lot.' : ': those chances lean on the level above, the source, then the game, then the whole site.')],
+        ]));
+    }
+
+    /** @param  non-empty-list<string>  $names */
+    private static function named(array $names): string
+    {
+        $names = array_map(fn (string $name): string => '“'.$name.'”', $names);
+        $last = array_pop($names);
+
+        return $names === [] ? $last : implode(', ', $names).' and '.$last;
+    }
+
+    private static function signed(BigDecimal $amount): string
+    {
+        return $amount->isZero() ? 'none' : ($amount->isNegative() ? '−' : '+').TrafficMoney::fine($amount->abs());
+    }
+
+    private static function share(BigDecimal $difference, BigDecimal $of): string
+    {
+        $percent = $difference->multipliedBy(100)->dividedBy($of, 1, RoundingMode::HalfUp);
+
+        return $percent->isZero() ? '0%' : ($percent->isNegative() ? '−' : '+').rtrim(rtrim((string) $percent->abs(), '0'), '.').'%';
+    }
+}

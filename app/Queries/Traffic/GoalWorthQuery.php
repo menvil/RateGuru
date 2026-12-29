@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Queries\Traffic;
+
+use App\Enums\TrafficValueBasis;
+use App\Models\TrafficChanceRun;
+use App\Models\TrafficGoalChance;
+use App\Models\TrafficPriceSet;
+use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Worth\ChanceTable;
+use App\Support\Traffic\Worth\GoalWorth;
+use App\Support\Traffic\Worth\PricedGoal;
+use App\Support\Traffic\Worth\Slice;
+use App\Support\Traffic\Worth\StepWorth;
+use App\Support\Traffic\Worth\TrafficStep;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
+
+/**
+ * The worth of each step worked out both ways, side by side (Traffic sources
+ * → Value): as it is in force — the chance of an account times what an
+ * account brings (StepWorth) — and by the goals with a price, each by its own
+ * chance (GoalWorth). Both from the last run that has the goals' chances, at
+ * the prices in force, so nothing but the two ways of counting tells them
+ * apart.
+ *
+ * @phpstan-type Part array{goal: PricedGoal, chance: float, price: string, value: BigDecimal, thin: bool, today: array{chance: float, value: BigDecimal}|null}
+ * @phpstan-type Step array{today: BigDecimal, byGoals: BigDecimal, parts: list<Part>, byHand: BigDecimal|null}
+ */
+final class GoalWorthQuery
+{
+    public function __construct(private readonly TrafficWorthQuery $worth, private readonly PricedGoalsQuery $goals) {}
+
+    /** The last run whose goals were counted; null before any was. */
+    public function lastRun(): ?TrafficChanceRun
+    {
+        return TrafficChanceRun::query()->where('status', 'finished')->whereNotNull('goals_counted_at')->orderByDesc('id')->first();
+    }
+
+    /**
+     * @param  int  $rounds  how many a game of the slice has
+     * @return array{run: TrafficChanceRun|null, goals: list<PricedGoal>, percent: int, visitors: int, counted: list<int>, steps: array<string, Step>} counted being the goals there is a chance of
+     */
+    public function compare(Slice $slice, int $rounds): array
+    {
+        $run = $this->lastRun();
+        $set = TrafficPriceSet::current();
+        $goals = $this->goals->in($set);
+        $percent = $this->worth->percent($run, $slice, $set);
+
+        if ($run === null) {
+            return ['run' => null, 'goals' => $goals, 'percent' => $percent, 'visitors' => 0, 'counted' => [], 'steps' => []];
+        }
+
+        $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
+        $table = $this->worth->table($run, $slice);
+        [$tables, $visitors] = $this->tables($run, $slice);
+        $manual = $this->worth->manualValues($slice->gameId);
+        $rates = ['account_price' => 1.0, 'post_bonus' => $table->of($slice, 'post_bonus')['chance'], 'returned_bonus' => $table->of($slice, 'returned_bonus')['chance']];
+        $steps = [];
+
+        // A sign-in is priced on its own, and leads to no goal.
+        foreach (array_diff(TrafficStep::all($rounds), ['login']) as $step) {
+            $today = StepWorth::of($slice, $step, $prices, $percent, false, null, $table);
+            $inForce = isset($manual[$step]) ? StepWorth::of($slice, $step, $prices, $percent, false, $manual[$step], $table) : $today;
+            $byGoals = GoalWorth::of($slice, $step, $goals, $prices, $percent, $tables);
+            $steps[$step] = [
+                'today' => $today['value'],
+                'byGoals' => $byGoals['value'],
+                'parts' => array_map(function (array $part) use ($today, $rates, $percent): array {
+                    $rate = $rates[$part['goal']->goal->built_in?->price() ?? ''] ?? null;
+
+                    return [...$part, 'today' => $rate === null ? null : [
+                        'chance' => $today['chance'] * $rate,
+                        'value' => TrafficMoney::of($part['price'])->multipliedBy(BigDecimal::of(number_format($today['chance'] * $rate, 8, '.', '')))->multipliedBy($percent)->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp),
+                    ]];
+                }, $byGoals['parts']),
+                'byHand' => $inForce['basis'] === TrafficValueBasis::Manual ? $inForce['value'] : null,
+            ];
+        }
+
+        return ['run' => $run, 'goals' => $goals, 'percent' => $percent, 'visitors' => $visitors, 'counted' => array_keys($tables), 'steps' => $steps];
+    }
+
+    /** @return array{0: array<int, ChanceTable>, 1: int} each goal's chances in the slice and every one above it, and how many visits the slice's own are of */
+    private function tables(TrafficChanceRun $run, Slice $slice): array
+    {
+        $rows = [];
+        $visitors = 0;
+        $keys = array_map(fn (Slice $candidate): string => $candidate->key(), $slice->chain());
+
+        foreach (TrafficGoalChance::query()->where('run_id', $run->id)->whereIn('slice_key', $keys)->get(['goal_id', 'slice_key', 'step', 'visitors', 'chance', 'thin']) as $row) {
+            $rows[$row->goal_id][$row->slice_key][$row->step] = ['chance' => (string) $row->chance, 'thin' => $row->thin];
+            $visitors = $row->step === 'opened' && $row->slice_key === $slice->key() ? max($visitors, $row->visitors) : $visitors;
+        }
+
+        return [array_map(fn (array $chances): ChanceTable => new ChanceTable($chances), $rows), $visitors];
+    }
+}

@@ -24777,6 +24777,65 @@
         vertical-align: middle;
     }
 
+    /* Traffic sources → Value: the worth by goals beside today's, and the goals with a price. */
+    .rg-admin-step-worth {
+        min-width: 0;
+    }
+
+    .rg-admin-step-worth__filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-step-worth__scroll {
+        margin-inline: -14px;
+    }
+
+    .rg-admin-step-worth__table {
+        --rg-admin-table-columns: minmax(150px, 1.4fr) repeat(var(--rg-admin-goal-columns), minmax(118px, 1fr)) 92px 92px 92px;
+        --rg-admin-table-min-width: calc(426px + var(--rg-admin-goal-columns) * 118px);
+        border-block: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-step-worth__table > :last-child {
+        border-bottom: 0;
+    }
+
+    .rg-admin-step-worth__cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        padding-block: 6px;
+    }
+
+    .rg-admin-step-worth__why > summary {
+        cursor: pointer;
+        font-size: var(--rg-admin-text-ui);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-step-worth__why > ul {
+        margin-top: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-goal-price {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: var(--rg-admin-space-3);
+        align-items: center;
+        padding: 8px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: 13px;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-goal-price__name {
+        display: block;
+        overflow-wrap: anywhere;
+        color: inherit;
+    }
+
     .rg-admin-campaign-goals__foot {
         display: flex;
         flex-wrap: wrap;

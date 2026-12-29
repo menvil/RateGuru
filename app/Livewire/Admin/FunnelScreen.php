@@ -14,6 +14,7 @@ use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Traffic\GoalUsesQuery;
+use App\Queries\Traffic\PricedGoalsQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
@@ -197,6 +198,9 @@ final class FunnelScreen extends Component
         $since ??= [];
         $blind = $compares === null ? null : self::blind($since, $compares);
 
+        $uses = app(GoalUsesQuery::class);
+        $campaigns = $uses->campaigns([$funnel->id])[$funnel->id] ?? [];
+
         return view('livewire.admin.funnel-screen', [
             'funnel' => [
                 'id' => $funnel->id,
@@ -206,7 +210,9 @@ final class FunnelScreen extends Component
                 'builtIn' => $funnel->built_in !== null,
                 'reached' => $funnel->built_in?->reached(),
                 'archived' => $funnel->isArchived(),
-                'campaigns' => ($campaigns = app(GoalUsesQuery::class)->campaigns([$funnel->id])[$funnel->id] ?? []) === [] ? null : GoalUsesQuery::named($campaigns),
+                'campaigns' => $campaigns === [] ? null : GoalUsesQuery::named($campaigns),
+                'price' => ($price = app(PricedGoalsQuery::class)->prices()[$funnel->id] ?? null) === null ? null : TrafficMoney::brief($price),
+                'keptFor' => GoalUsesQuery::keeps($campaigns, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
                 'inOrder' => $counts->order === FunnelOrder::InOrder,
                 'window' => $counts->window->label(),
                 'who' => $words->narrowed($counts->audience) ?: ['Everyone'],

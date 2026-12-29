@@ -5,6 +5,7 @@ namespace App\Actions\Traffic;
 use App\Actions\Traffic\Concerns\LocksTrafficRecords;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Traffic\CannotManageTrafficException;
+use App\Models\Funnel;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
 use App\Models\User;
@@ -20,7 +21,7 @@ use Illuminate\Validation\ValidationException;
  * Sets what an account is worth to the site — the account, its first post,
  * its return on another day — and what a sign-in to an account the visitor
  * already had is worth, with the account price of each paid source that has
- * one of its own; or the country groups and the share of those prices each
+ * one of its own and the price of any other goal; or the country groups and the share of those prices each
  * is worth. Either way a new set of prices, carrying over whatever the save
  * leaves alone: a set is never changed, every visit keeps the set it arrived
  * under, and postbacks already sent keep what they said. The editor names the
@@ -35,18 +36,20 @@ final class SaveTrafficPricesAction
     /**
      * @param  array{account_price: mixed, post_bonus: mixed, returned_bonus: mixed, login_price: mixed}  $prices
      * @param  array<int|string, mixed>  $sourcePrices  the account price typed for a paid source, by source id: blank gives it the site price again, and a source not named keeps what it had
+     * @param  array<int|string, mixed>|null  $goalPrices  the price typed for every other goal that is to have one, by goal id: blank or not named, it has none; null keeps what they had
      *
      * @throws CannotManageTrafficException|ValidationException
      */
-    public function prices(User $admin, array $prices, int $drawnFrom, array $sourcePrices = []): TrafficPriceSet
+    public function prices(User $admin, array $prices, int $drawnFrom, array $sourcePrices = [], ?array $goalPrices = null): TrafficPriceSet
     {
         $typed = [];
 
         foreach ($sourcePrices as $sourceId => $price) {
-            $price = is_string($price) ? trim($price) : $price;
-            $typed[(string) $sourceId] = $price === '' ? null : $price;
+            $typed[(string) $sourceId] = self::typed($price);
         }
 
+        $priced = $goalPrices === null ? [] : array_filter(array_map(self::typed(...), $goalPrices), fn (mixed $price): bool => $price !== null);
+        $goals = $this->goals(array_keys($priced));
         $sources = TrafficSource::query()->whereIn('type', [TrafficSourceType::Network, TrafficSourceType::Placement])
             ->whereIn('id', array_map('intval', array_filter(array_map('strval', array_keys($typed)), 'ctype_digit')))
             ->pluck('name', 'id');
@@ -59,8 +62,19 @@ final class SaveTrafficPricesAction
             $names['source_account_prices.'.$sourceId] = 'account price of '.($sources[(int) $sourceId] ?? 'the source');
         }
 
-        $validator = Validator::make([...$prices, 'source_account_prices' => $typed], $rules, [], $names);
-        $validator->after(function ($validator) use ($typed, $sources): void {
+        foreach (array_keys($priced) as $goalId) {
+            $rules['goal_prices.'.$goalId] = $money;
+            $names['goal_prices.'.$goalId] = 'price of '.($goals[(int) $goalId] ?? 'the goal');
+        }
+
+        $validator = Validator::make([...$prices, 'source_account_prices' => $typed, 'goal_prices' => $priced], $rules, [], $names);
+        $validator->after(function ($validator) use ($typed, $sources, $priced, $goals): void {
+            foreach (array_keys($priced) as $goalId) {
+                if (! ctype_digit((string) $goalId) || ! isset($goals[(int) $goalId])) {
+                    $validator->errors()->add('goal_prices.'.$goalId, 'Only a goal of Analytics → Funnels has a price, and a confirmed account, a first post and coming back have theirs above.');
+                }
+            }
+
             foreach (array_keys($typed) as $sourceId) {
                 if (! ctype_digit((string) $sourceId) || ! $sources->has((int) $sourceId)) {
                     $validator->errors()->add('source_account_prices.'.$sourceId, 'Only a paid source has an account price of its own.');
@@ -69,7 +83,16 @@ final class SaveTrafficPricesAction
         });
         $validator->validate();
 
-        return $this->save($admin, $drawnFrom, function (TrafficPriceSet $current) use ($prices, $typed, $sources): array {
+        return $this->save($admin, $drawnFrom, function (TrafficPriceSet $current) use ($prices, $typed, $sources, $goalPrices, $priced): array {
+            $goalsWere = $current->goalPrices();
+            $goalsAre = $goalPrices === null ? $goalsWere : self::keyed($priced);
+            $named = $this->goals(array_keys($goalsWere + $goalsAre), lock: true);
+
+            // One that stopped being a goal since it was chosen: its row is held from here on, so none does until this is saved.
+            if (array_diff_key($goalPrices === null ? [] : $goalsAre, $named) !== []) {
+                throw CannotManageTrafficException::becauseItChanged('the goals');
+            }
+
             $was = $current->sourceAccountPrices();
             $now = $was;
 
@@ -90,12 +113,81 @@ final class SaveTrafficPricesAction
                 'login_price' => TrafficMoney::stored($prices['login_price'], 4),
                 'country_groups' => $current->country_groups,
                 'source_account_prices' => $now === [] ? null : $now,
+                'goal_prices' => $goalsAre === [] ? null : $goalsAre,
                 'summary' => Str::limit(implode('; ', array_filter([
                     'Prices: account '.TrafficMoney::format($prices['account_price']).', first post '.TrafficMoney::format($prices['post_bonus']).', return '.TrafficMoney::format($prices['returned_bonus']).', existing account signed in '.TrafficMoney::format($prices['login_price']),
                     self::sourceChanges($was, $now, $sources->all()),
+                    self::goalChanges($goalsWere, $goalsAre, $named),
                 ])), 299, '…'),
             ];
         });
+    }
+
+    /** A price as typed; null of one left blank. */
+    private static function typed(mixed $price): mixed
+    {
+        $price = is_string($price) ? trim($price) : $price;
+
+        return $price === '' ? null : $price;
+    }
+
+    /**
+     * @param  array<int|string, mixed>  $prices
+     * @return array<int, string>
+     */
+    private static function keyed(array $prices): array
+    {
+        $keyed = [];
+
+        foreach ($prices as $id => $price) {
+            $keyed[(int) $id] = TrafficMoney::stored($price, 4);
+        }
+
+        ksort($keyed);
+
+        return $keyed;
+    }
+
+    /**
+     * The names of those of the goals that can have a price here: one of the
+     * three with a price of its own can't.
+     *
+     * @param  list<int|string>  $ids
+     * @return array<int, string>
+     */
+    private function goals(array $ids, bool $lock = false): array
+    {
+        $ids = array_map(intval(...), array_filter(array_map(strval(...), $ids), ctype_digit(...)));
+
+        return $ids === [] ? [] : Funnel::query()->where('is_goal', true)->whereIn('id', $ids)->orderBy('id')->when($lock, fn ($goals) => $goals->lockForUpdate())->get(['id', 'name', 'built_in'])
+            ->filter(fn (Funnel $goal): bool => $goal->built_in?->price() === null)
+            ->mapWithKeys(fn (Funnel $goal): array => [$goal->id => $goal->name])
+            ->all();
+    }
+
+    /**
+     * The prices of goals a save changed: “Voted on 3 posts $0.05, Earned a
+     * medal has no price any more”.
+     *
+     * @param  array<int, string>  $was
+     * @param  array<int, string>  $now
+     * @param  array<int, string>  $names
+     */
+    private static function goalChanges(array $was, array $now, array $names): string
+    {
+        $changes = [];
+
+        foreach ($now as $goalId => $price) {
+            if (! isset($was[$goalId]) || ! TrafficMoney::of($was[$goalId])->isEqualTo(TrafficMoney::of($price))) {
+                $changes[] = '“'.($names[$goalId] ?? 'Goal #'.$goalId).'” '.TrafficMoney::brief($price);
+            }
+        }
+
+        foreach (array_keys(array_diff_key($was, $now)) as $goalId) {
+            $changes[] = '“'.($names[$goalId] ?? 'Goal #'.$goalId).'” has no price any more';
+        }
+
+        return implode(', ', $changes);
     }
 
     /**
@@ -172,6 +264,7 @@ final class SaveTrafficPricesAction
             'login_price' => $current->login_price,
             'country_groups' => $clean,
             'source_account_prices' => $current->source_account_prices,
+            'goal_prices' => $current->goal_prices,
             'summary' => Str::limit('Country groups: '.implode(', ', array_map(fn (array $group): string => $group['name'].' '.$group['percent'].'%', $clean)), 299, '…'),
         ]);
     }

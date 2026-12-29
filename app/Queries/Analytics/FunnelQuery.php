@@ -222,6 +222,29 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         return AnalyticsMoment::query()->fromSub($counted, 'c')->where('c.best', 1);
     }
 
+    /**
+     * Every attempt that got to the end, a row each: the person, the moment
+     * and the visit it began at, and the moment the last of the funnel was
+     * done. Attempts begun at different moments can end at one: whoever tells
+     * them apart does it by that. Null until the moments can be read.
+     *
+     * @return Builder<AnalyticsMoment>|null person_key, id, t, visit_id, done_at
+     */
+    public function finished(FunnelDefinition $funnel, AnalyticsPeriod $period): ?Builder
+    {
+        if (! $this->gate->readsMoments()) {
+            return null;
+        }
+
+        $steps = count($funnel->steps);
+        $ordered = $funnel->order === FunnelOrder::InOrder;
+
+        return AnalyticsMoment::query()
+            ->fromSub($ordered ? $this->inOrder($funnel, $period, [], null) : $this->inAnyOrder($funnel, $period, [], null, whenDone: true), 'r')
+            ->where('r.depth', $steps)
+            ->select(['r.person_key', 'r.id', 'r.t', 'r.visit_id', ($ordered ? 'r.x'.$steps : 'r.done_at').' as done_at']);
+    }
+
     /** The people of each step, those of them whose time is over, and who may still get to it: sums over people() read as "a". */
     private static function counts(FunnelDefinition $funnel): string
     {
@@ -302,9 +325,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      *
      * @param  list<string>  $of
      * @param  non-empty-list<array{0: int, 1: int}>|null  $persons
-     * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth
+     * @param  bool  $whenDone  with the moment the last of all the steps was done, of an attempt that has them all
+     * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth, and done_at when asked for
      */
-    private function inAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of, ?array $persons): Builder
+    private function inAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of, ?array $persons, bool $whenDone = false): Builder
     {
         $steps = count($funnel->steps);
         $rows = $this->rows($funnel, $period, $of, $persons);
@@ -330,13 +354,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $levels = [
             ...$levels,
             [implode(', ', [...$kept, ...$next]), []],
-            [implode(', ', $kept).', q.x1, CASE '.implode(' ', $depth)." ELSE {$steps} END AS reached", $all],
+            [implode(', ', $kept).', q.x1, CASE '.implode(' ', $depth)." ELSE {$steps} END AS reached".($whenDone ? ', '.self::latestOf(array_map(fn (int $step): string => "q.x{$step}", range(1, $steps))).' AS done' : ''), $all],
             // Of the first step's own moment, the first of it from there on is itself: it is among the attempts it is the first step of.
-            [implode(', ', $kept).", MAX(q.reached) OVER (PARTITION BY {$attempt}, q.x1) AS depth", []],
+            [implode(', ', $kept).", MAX(q.reached) OVER (PARTITION BY {$attempt}, q.x1) AS depth".($whenDone ? ", MIN(CASE WHEN q.reached = {$steps} THEN q.done END) OVER (PARTITION BY {$attempt}, q.x1) AS done_at" : ''), []],
         ];
 
         return self::through($rows, $levels)->whereRaw($is[1], [])
-            ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', ...self::last($funnel), ...$of, 'depth']));
+            ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', ...self::last($funnel), ...$of, 'depth', ...($whenDone ? ['done_at'] : [])]));
     }
 
     /**
@@ -551,6 +575,24 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     private static function last(FunnelDefinition $funnel): array
     {
         return $funnel->window === FunnelWindow::Visit ? ['last_t'] : [];
+    }
+
+    /**
+     * The latest of several moments, none of them missing: no function for it
+     * goes by one name on every engine.
+     *
+     * @param  non-empty-list<string>  $moments
+     */
+    private static function latestOf(array $moments): string
+    {
+        $last = array_pop($moments);
+        $when = [];
+
+        foreach ($moments as $at => $moment) {
+            $when[] = 'WHEN '.implode(' AND ', array_map(fn (string $other): string => "{$moment} >= {$other}", [...array_slice($moments, $at + 1), $last]))." THEN {$moment}";
+        }
+
+        return $when === [] ? $last : 'CASE '.implode(' ', $when)." ELSE {$last} END";
     }
 
     /** The first second of the UTC day a moment is on. */

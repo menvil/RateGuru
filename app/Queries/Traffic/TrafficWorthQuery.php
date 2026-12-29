@@ -99,6 +99,28 @@ final class TrafficWorthQuery
         return [array_map(fn (string $key): int => (int) ($accounts[$key] ?? 0), $keys), (int) ($accounts[$slice->key()] ?? 0)];
     }
 
+    /**
+     * The share of the prices an account from the slice is worth: its country
+     * group's, or, of every group at once, theirs as the slice's visitors are
+     * spread over them in the run; a full share before any run counted them.
+     */
+    public function percent(?TrafficChanceRun $run, Slice $slice, TrafficPriceSet $set): int
+    {
+        if ($slice->group !== null) {
+            return (int) (collect($set->country_groups)->firstWhere('key', $slice->group)['percent'] ?? 100);
+        }
+
+        if ($run === null) {
+            return 100;
+        }
+
+        $groups = collect($set->country_groups)->mapWithKeys(fn (array $group): array => [(new Slice($slice->gameId, $slice->sourceId, $slice->channel, $slice->device, (string) $group['key']))->key() => (int) $group['percent']]);
+        $visitors = TrafficStepChance::query()->where('run_id', $run->id)->where('step', 'opened')->whereIn('slice_key', $groups->keys()->all())->pluck('visitors', 'slice_key');
+        $total = (int) $visitors->sum();
+
+        return $total === 0 ? 100 : (int) round($visitors->reduce(fn (int $sum, mixed $count, string $key): int => $sum + (int) $count * (int) $groups[$key], 0) / $total);
+    }
+
     /** @return array<string, array{value: string, mode: TrafficStepValueMode}> by step */
     public function manualValues(?int $gameId): array
     {

@@ -56,4 +56,15 @@ enum BuiltInGoal: string
     {
         return in_array($this, [self::Completed, self::Shared, self::Replayed, self::NextGame, self::Feed, self::Page, self::Email], true);
     }
+
+    /** Which price of a set of prices is this goal's own (TrafficPriceSet); none of a goal priced like those administrators make. */
+    public function price(): ?string
+    {
+        return match ($this) {
+            self::Account => 'account_price',
+            self::Published => 'post_bonus',
+            self::Returned => 'returned_bonus',
+            default => null,
+        };
+    }
 }

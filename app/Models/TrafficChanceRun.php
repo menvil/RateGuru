@@ -20,6 +20,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $started_at
  * @property CarbonImmutable|null $finished_at
  * @property string|null $error
+ * @property array<int|string, int>|null $goals the goals with a price whose chances were asked of it last, each with the version it was at
+ * @property CarbonImmutable|null $goals_counted_at when they were counted; null while none were
  */
 class TrafficChanceRun extends Model
 {
@@ -40,6 +42,8 @@ class TrafficChanceRun extends Model
             'confirmation_curve' => 'array',
             'started_at' => 'immutable_datetime',
             'finished_at' => 'immutable_datetime',
+            'goals' => 'array',
+            'goals_counted_at' => 'immutable_datetime',
         ];
     }
 
