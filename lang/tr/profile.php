@@ -35,7 +35,7 @@ return [
         'title' => 'Profil bilgileri',
         'description' => 'Hesabınızın profil bilgilerini ve e-posta adresini güncelleyin.',
         'email_unverified' => 'E-posta adresiniz henüz doğrulanmadı.',
-        'email_changed_meanwhile' => 'E-posta adresiniz başka bir sekmede veya oturumda değiştirildi. Kaydetmeden önce görmek için sayfayı yeniden yükleyin.',
+        'email_changed_meanwhile' => 'E-posta adresiniz başka bir sekmede veya oturumda değiştirildi. Kaydetmeden önce yeni adresi görmek için sayfayı yeniden yükleyin.',
         'resend_verification' => 'Doğrulama e-postasını yeniden gönder.',
         'verification_sent' => 'E-posta adresinize yeni bir doğrulama bağlantısı gönderildi.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Hesabı sil',
-        'description' => 'Profiliniz kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Gönderilerinizi ve yorumlarınızı da kaldırmak istiyorsanız önce onları silin.',
+        'description' => 'Hesabınız kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Gönderilerinizi ve yorumlarınızı da kaldırmak istiyorsanız önce onları silin.',
         'action' => 'Hesabı sil',
         'confirm_title' => 'Hesabınız silinsin mi?',
-        'confirm_with_password' => 'Profiliniz kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Onaylamak için şifrenizi girin.',
-        'confirm_with_email' => 'Profiliniz kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Hesabınızın şifresi olmadığından, onaylamak için e-posta adresinizi (:email) yazın.',
+        'confirm_with_password' => 'Hesabınız kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Onaylamak için şifrenizi girin.',
+        'confirm_with_email' => 'Hesabınız kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Hesabınızın şifresi olmadığından, onaylamak için e-posta adresinizi (:email) yazın.',
         'email_mismatch' => 'Bu, hesabınızın e-posta adresi değil.',
     ],
 
@@ -76,8 +76,8 @@ return [
         'confirm_title' => ':provider bağlantısı kesilsin mi?',
         'confirm_body' => 'Artık bu :provider hesabıyla giriş yapamayacaksınız. İstediğiniz zaman yeniden bağlayabilirsiniz.',
         'unavailable' => ':provider ile giriş şu anda kapalı.',
-        'not_connected_error' => ':provider hesabınıza bağlı değil.',
+        'not_connected_error' => 'Hesabınıza bağlı bir :provider hesabı yok.',
         'last_method_error' => ':provider, hesabınıza giriş yapmanın tek yolu. Önce bir şifre belirleyin veya başka bir hesap bağlayın.',
-        'confirm_email_first' => 'Google veya Facebook bağlamak için e-posta adresinizi doğrulayın.',
+        'confirm_email_first' => 'Google veya Facebook hesabı bağlamak için e-posta adresinizi doğrulayın.',
     ],
 ];

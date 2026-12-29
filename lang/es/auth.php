@@ -47,7 +47,7 @@ return [
 
         'change' => 'Cambiar',
 
-        'signs_in_with' => 'Con este correo se entra a través de :provider.',
+        'signs_in_with' => 'Con este correo se inicia sesión a través de :provider.',
 
         'failed' => 'No pudimos comprobar este correo. Inténtelo de nuevo.',
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Su dirección de correo electrónico está confirmada.',
         'link_expired' => 'Este enlace de confirmación ha caducado. Solicite uno nuevo a continuación.',
         'throttled' => 'Podrá solicitar un nuevo enlace en :minutes min.',
-        'notice_changed_address' => 'Confirme su nueva dirección de correo electrónico, :email, para publicar, comentar, votar y seguir a otras personas. Si no tiene un enlace, solicite uno nuevo.',
+        'notice_changed_address' => 'Confirme su nueva dirección de correo electrónico, :email, para publicar, comentar, votar y seguir a otras personas. Si el correo no le ha llegado, solicite un enlace nuevo.',
     ],
 
     'social' => [
@@ -105,8 +105,8 @@ return [
         'already_signed_in' => 'Ya ha iniciado sesión. Para iniciar sesión también con :provider, conéctelo en «Cuentas conectadas».',
         'already_linked' => 'Esta cuenta de :provider ya está conectada a otra cuenta.',
         'provider_already_linked' => 'Su cuenta ya está conectada a otra cuenta de :provider.',
-        'pending_link' => 'Ya existe una cuenta con esta dirección de correo electrónico. Inicie sesión como lo hacía antes —con su contraseña o con otra cuenta social— y su cuenta de :provider se conectará automáticamente.',
-        'password_removed' => 'Su correo electrónico está confirmado a través de :provider. Se eliminó la contraseña que tenía esta dirección; puede crear una nueva en su perfil.',
+        'pending_link' => 'Ya existe una cuenta con esta dirección de correo electrónico. Inicie sesión como lo hacía antes —con su contraseña o con otra red social— y su cuenta de :provider se conectará automáticamente.',
+        'password_removed' => 'Su correo electrónico está confirmado a través de :provider. Se eliminó la contraseña anterior; puede crear una nueva en su perfil.',
         'address_unconfirmed' => 'Primero confirme su dirección de correo electrónico y luego conecte :provider.',
     ],
 ];

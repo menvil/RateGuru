@@ -4,7 +4,7 @@ return [
     'greeting' => '¡Hola, :name!',
     'salutation' => 'Saludos, :app',
     'fallback_greeting' => '¡Hola!',
-    'error_greeting' => '¡Vaya!',
+    'error_greeting' => 'Algo salió mal.',
     'rights_reserved' => 'Todos los derechos reservados.',
     'action_fallback' => 'Si el botón «:action» no funciona, copie este enlace en su navegador:',
 
@@ -12,7 +12,7 @@ return [
         'subject' => 'Confirme su dirección de correo electrónico',
         'line' => 'Confirme su dirección de correo electrónico para terminar de configurar su cuenta.',
         'action' => 'Confirmar dirección de correo electrónico',
-        'expires' => 'Una cuenta que no se confirma en los :days días siguientes al registro se elimina.',
+        'expires' => 'Si una cuenta no se confirma en los :days días siguientes al registro, se elimina.',
         'ignore' => 'Si no creó una cuenta, no tiene que hacer nada.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nuevo mensaje de contacto: :subject',
-        'heading' => 'Nuevo mensaje de contacto',
+        'subject' => 'Nuevo mensaje del sitio: :subject',
+        'heading' => 'Nuevo mensaje del formulario de contacto',
         'name' => 'Nombre',
         'email' => 'Correo electrónico',
         'message_subject' => 'Asunto',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Su premio de :site está listo',
-        'line' => '¡Bien hecho! Ha completado :challenge. Aquí tiene su premio:',
+        'line' => '¡Bien hecho! Ha completado el reto «:challenge». Aquí tiene su premio:',
         'action' => 'Ver el premio',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider se conectó a su cuenta',
             'line' => 'Se conectó una cuenta de :provider a su cuenta de :site. Ahora se puede usar para iniciar sesión.',
-            'not_you' => 'Si no fue usted, abra su perfil y desconéctela de inmediato.',
+            'not_you' => 'Si no fue usted, abra su perfil y desconecte esa cuenta de inmediato.',
         ],
         'disconnected' => [
             'subject' => ':provider se desconectó de su cuenta',

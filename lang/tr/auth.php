@@ -32,7 +32,7 @@ return [
         'title' => 'Kaydol',
         'action' => 'Kaydol',
         'refused' => 'Kaydınızı tamamlayamadık. Daha sonra yeniden deneyin.',
-        'javascript_required' => 'Güvenlik kontrolü yüklenemedi. Kaydı tamamlamak için JavaScript\'i açın veya sayfayı yeniden yükleyin.',
+        'javascript_required' => 'Güvenlik kontrolü yüklenemedi. Kaydı tamamlamak için JavaScript’i açın veya sayfayı yeniden yükleyin.',
         'age_terms' => '18 yaşında veya daha büyüğüm; :terms ve :privacy kabul ediyorum.',
         'age_terms_required' => '18 yaşında veya daha büyük olduğunuzu ve Kullanım Koşulları ile Gizlilik Politikası’nı kabul ettiğinizi onaylayın.',
         'terms_link' => 'Kullanım Koşulları’nı',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Değiştir',
 
-        'signs_in_with' => 'Bu e-posta adresiyle giriş yapmak için :provider kullanın.',
+        'signs_in_with' => 'Bu e-posta adresiyle :provider üzerinden giriş yapın.',
 
         'failed' => 'Bu e-postayı kontrol edemedik. Tekrar deneyin.',
 
@@ -87,12 +87,12 @@ return [
         'confirmed' => 'E-posta adresiniz doğrulandı.',
         'link_expired' => 'Bu doğrulama bağlantısının süresi doldu. Aşağıdan yenisini isteyin.',
         'throttled' => ':minutes dk sonra yeni bir bağlantı isteyebilirsiniz.',
-        'notice_changed_address' => 'Gönderi paylaşmak, yorum yapmak, oy vermek ve başkalarını takip etmek için yeni e-posta adresinizi (:email) doğrulayın. Bağlantınız yoksa yenisini isteyin.',
+        'notice_changed_address' => 'Gönderi paylaşmak, yorum yapmak, oy vermek ve başkalarını takip etmek için yeni e-posta adresinizi (:email) doğrulayın. E-posta gelmediyse yeni bir bağlantı isteyin.',
     ],
 
     'social' => [
         'continue_with' => ':provider ile devam et',
-        'age_terms' => 'Devam ederek 18 yaşında veya daha büyük olduğunuzu ve :terms ve :privacy kabul ettiğinizi onaylarsınız.',
+        'age_terms' => 'Devam ederek 18 yaşında veya daha büyük olduğunuzu, :terms ve :privacy kabul ettiğinizi onaylarsınız.',
         'unavailable' => ':provider ile giriş şu anda kullanılamıyor.',
         'unavailable_notice' => ':provider ile giriş kapatıldı. Daha önce :provider ile giriş yapıyorduysanız hesabınız için bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',
         'unavailable_set_password' => 'Şifre belirle',
@@ -102,7 +102,7 @@ return [
         'email_missing' => ':provider hesabınız bir e-posta adresi paylaşmadı, bu nedenle giriş için kullanılamaz.',
         'email_taken' => 'Bu :provider hesabının e-posta adresi başka bir :site hesabına ait. :provider bağlantısını orada kurmak için o hesaba giriş yapın.',
         'link_expired' => 'Hesap bağlama oturumunuzun süresi doldu veya oturum değişti. Lütfen hesabı bağlamaya yeniden başlayın.',
-        'already_signed_in' => 'Zaten giriş yaptınız. :provider ile de giriş yapabilmek için “Bağlı hesaplar” bölümünden bağlantı kurun.',
+        'already_signed_in' => 'Zaten giriş yaptınız. :provider ile de giriş yapabilmek için onu “Bağlı hesaplar” bölümünden bağlayın.',
         'already_linked' => 'Bu :provider hesabı zaten başka bir hesaba bağlı.',
         'provider_already_linked' => 'Hesabınız zaten başka bir :provider hesabına bağlı.',
         'pending_link' => 'Bu e-posta adresine ait bir hesap zaten var. Daha önce nasıl giriş yaptıysanız öyle giriş yapın — şifrenizle veya başka bir sosyal hesapla — :provider hesabınız otomatik olarak bağlanacak.',
