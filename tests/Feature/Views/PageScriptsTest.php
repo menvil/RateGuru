@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Blade;
  * brings in has it before Alpine draws it: push.js where the page offers
  * notifications or the app, or is where they are set; games.js on a game.
  * And its styles: the site's on every page, a game's own after them where a
- * game is drawn.
+ * game is drawn — links through the dev server, as read here; written into
+ * the page from a build (PageStylesTest).
  */
 beforeEach(function () {
     ProjectSettings::factory()->create();

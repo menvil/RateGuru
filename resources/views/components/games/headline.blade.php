@@ -17,7 +17,7 @@
 --}}
 {{-- Drawn by the game's own styles (resources/css/game.css), on whatever page shows it: once a page, whoever asks first. --}}
 @pushOnce('page-styles', 'game-styles')
-    @vite('resources/css/game.css')
+    @inlineStyles('resources/css/game.css')
 @endPushOnce
 @props(['text', 'as' => 'h1', 'size' => 'title'])
 @php

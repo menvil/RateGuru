@@ -65,7 +65,7 @@ it('disconnects the provider once confirmed, after the password has confirmed it
     $page->assertPathIs('/confirm-password')
         ->assertSee(__('auth.confirm_password.intro'));
     $page->type('#password', 'password');
-    $page->click('form[action$="/confirm-password"] button[type="submit"]');
+    clickAndWaitForNewPage($page, 'form[action$="/confirm-password"] button[type="submit"]');
 
     $page->assertPathIs('/profile');
     expect($user->socialAccounts()->count())->toBe(1);
