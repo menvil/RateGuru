@@ -57,11 +57,14 @@
 
         <script>{!! file_get_contents(resource_path('js/theme-bootstrap.js')) !!}</script>
 
-        {{-- The site's bundle, Livewire and Alpine in it; Livewire starts once the scripts below have run. --}}
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        {{-- The site's styles, written into the page so it is drawn without waiting for a file of its own
+             (App\Support\Assets\InlineStyles); then its bundle, Livewire and Alpine in it; Livewire starts once the
+             scripts below have run. --}}
+        @inlineStyles('resources/css/app.css')
+        @vite('resources/js/app.js')
         {{-- What only some pages draw, after the site's own styles so it joins their layers: a game's (game.css), pushed
-             once by whatever shows a game. A page wire:navigate brings in gets it too, but Livewire draws that page
-             without waiting for a new stylesheet, so no link leads into a game that way. --}}
+             once by whatever shows a game and written into the page as the site's are, so a page wire:navigate
+             brings in has it before Livewire draws that page. --}}
         @stack('page-styles')
 
         @php

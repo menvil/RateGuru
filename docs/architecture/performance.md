@@ -125,6 +125,51 @@ site's look, at sizes of their own (`App\Support\View\ButtonLook`, which
 `x-ui.button` draws itself with too), so the look stays in one place. Anywhere a page draws a few
 buttons, `x-ui.button` is the one to use.
 
+## Styles in the page
+
+A public page carries its styles in a `<style>` of its head, not a link:
+`@inlineStyles('resources/css/app.css')` in both layouts, and
+`@inlineStyles('resources/css/game.css')` where a game is drawn, pushed once
+onto `page-styles` (`App\Support\Assets\InlineStyles`). A linked stylesheet
+blocks the first paint until it has arrived. On a phone on a slow network, most
+of that wait is opening a new connection to the static address before the file
+can even be asked for. In the page, the styles come with the HTML. Each page is
+then about 17 KB larger over the wire (brotli), and a browser no longer keeps
+the styles between pages. That is the price of the first paint. The scripts stay
+files of their own.
+
+- **Whole files.** Every page carries all of `app.css`, whatever it draws, so
+  every page has the same element (`<style data-site-styles>`) and Livewire's
+  `wire:navigate`, which compares a head's elements as written, keeps the one
+  it has. The files under `resources/css/site/` are for reading the code, not
+  for loading. A game's styles come in with the page that draws one, even
+  through `wire:navigate`. After a release that changed a stylesheet, a page
+  brought in that way adds the new element beside the old, as it added a new
+  link before: Livewire reloads only for a tracked file whose address is the
+  same with another query string, which a built file's name never is.
+- **Read once.** The first page that needs a stylesheet reads the built file
+  named by Vite's manifest and writes it as PHP beside Blade's compiled views
+  (`view.compiled`, the shared `storage/framework/views`), which the site's own
+  account writes. From then on OPcache keeps it in memory for every worker, so
+  a Livewire update that draws a game's push again costs next to nothing. The
+  compiled file is named after the built one, whose name changes with its
+  content, so releases with the same file share it. `view:clear`, which
+  `view:cache` runs at every deploy, empties it with the views. Where it cannot
+  be written, every page reads the built file again (slower, never wrong), and
+  a warning is logged once an hour.
+- **Addresses.** A font is named from the build's root, `url(/build/assets/…)`,
+  which a linked stylesheet resolved against its own host. In the page, each
+  request puts the host its built files come from in front of such an address,
+  in `url()` or quoted as `image-set()` and `@import` give one (`BuiltFiles`:
+  the static address, or the site), so the fonts still come from the static
+  address. Other addresses are left as they are.
+- **Size.** `tests/Browser/BuiltPageStylesTest.php` keeps what a page writes in
+  under 200 KB, measured on a real build. The site's styles are about 105 KB,
+  a game's about 23 KB more.
+- **The dev server.** While Vite's hot file is there the styles stay links,
+  which Vite swaps as their sources change. The administration links its own
+  theme, as before.
+
 ## Compression
 
 Every text response — pages, stylesheets, scripts, JSON, SVG — is
