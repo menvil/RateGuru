@@ -10,12 +10,12 @@ use App\Support\Analytics\Funnels\FunnelName;
 it('keeps a name in one form', function (string $typed, string $kept) {
     expect(FunnelName::tidy($typed))->toBe($kept);
 })->with([
-    ["  Ad to\n sign-up\t", 'Ad to sign-up'],
-    ["Ad \u{200b} to\u{a0}sign-up\u{feff}", 'Ad to sign-up'],
-    ["Cafe\u{301}", "Caf\u{e9}"],
-    ['0', '0'],
-    [" \u{200b} ", ''],
-    ["\xff", ''],
+    'spaces, tabs and line breaks' => ["  Ad to\n sign-up\t", 'Ad to sign-up'],
+    'characters nobody sees' => ["Ad \u{200b} to\u{a0}sign-up\u{feff}", 'Ad to sign-up'],
+    'a letter written two ways' => ["Cafe\u{301}", "Caf\u{e9}"],
+    'a nought' => ['0', '0'],
+    'nothing to see' => [" \u{200b} ", ''],
+    'what is no text at all' => ["\xff", ''],
 ]);
 
 it('finds a name taken in any case of any script', function (string $name, bool $taken) {
