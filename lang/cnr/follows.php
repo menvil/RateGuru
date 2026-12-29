@@ -10,7 +10,7 @@ return [
     'cannot_follow_self' => 'Ne možete da pratite sami sebe.',
     'cannot_follow_author' => 'Ovog autora nije moguće pratiti.',
     'cannot_follow' => 'Trenutno ne možete da pratite autore.',
-    'feature_disabled' => 'Praćenje je isključeno.',
+    'feature_disabled' => 'Praćenje autora je isključeno.',
     'notifications' => [
         'followed_author_posted' => ':author ima novu objavu: :title',
     ],

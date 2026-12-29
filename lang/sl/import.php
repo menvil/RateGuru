@@ -18,7 +18,7 @@ return [
         'timeout' => 'Stran se ni pravočasno odzvala. Poskusite znova.',
         'too_large' => 'Ta slika je prevelika za uvoz.',
         'unsupported' => 'Datoteke s te povezave ni mogoče samodejno prenesti.',
-        'provider_blocked' => 'Ta stran je blokirala prenos.',
+        'provider_blocked' => 'Ta storitev je blokirala zahtevo.',
         'feature_disabled' => 'Uvoz s povezave je trenutno izklopljen.',
         'fetch_failed' => 'Datoteke s te povezave ni bilo mogoče prenesti. Poskusite znova.',
         'site_refusing' => 'Stran ne dovoli samodejnega prenosa te datoteke. Prenesite jo in jo naložite s svoje naprave.',

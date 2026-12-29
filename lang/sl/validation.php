@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'o meni',
+        'bio' => '„O meni“',
         'categoryId' => 'kategorija',
         'current_password' => 'trenutno geslo',
         'description' => 'opis',

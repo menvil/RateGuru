@@ -35,13 +35,13 @@ return [
         'title' => 'Podatki profila',
         'description' => 'Posodobite podatke profila in e-poštni naslov.',
         'email_unverified' => 'Vaš e-poštni naslov še ni potrjen.',
-        'email_changed_meanwhile' => 'Vaš e-poštni naslov je bil spremenjen v drugem zavihku ali seji. Pred shranjevanjem znova naložite stran, da ga vidite.',
+        'email_changed_meanwhile' => 'Vaš e-poštni naslov je bil spremenjen v drugem zavihku ali seji. Pred shranjevanjem znova naložite stran, da vidite novi naslov.',
         'resend_verification' => 'Znova pošlji potrditveno e-pošto.',
         'verification_sent' => 'Na vaš e-poštni naslov smo poslali novo povezavo za potrditev.',
     ],
 
     'password' => [
-        'update_title' => 'Posodobi geslo',
+        'update_title' => 'Spremeni geslo',
         'update_description' => 'Dolgo naključno geslo varuje vaš račun.',
         'current' => 'Trenutno geslo',
         'new' => 'Novo geslo',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Izbriši račun',
-        'description' => 'Vaš profil bo trajno izbrisan. Vaše objave, komentarji in glasovi ostanejo na strani brez vašega imena. Če želite odstraniti tudi objave in komentarje, jih najprej izbrišite.',
+        'description' => 'Vaš račun bo trajno izbrisan. Vaše objave, komentarji in glasovi ostanejo na spletnem mestu brez vašega imena. Če želite odstraniti tudi objave in komentarje, jih najprej izbrišite.',
         'action' => 'Izbriši račun',
         'confirm_title' => 'Želite izbrisati svoj račun?',
-        'confirm_with_password' => 'Vaš profil bo trajno izbrisan. Vaše objave, komentarji in glasovi ostanejo na strani brez vašega imena. Za potrditev vnesite geslo.',
-        'confirm_with_email' => 'Vaš profil bo trajno izbrisan. Vaše objave, komentarji in glasovi ostanejo na strani brez vašega imena. Račun nima gesla, zato za potrditev vpišite svoj e-poštni naslov (:email).',
+        'confirm_with_password' => 'Vaš račun bo trajno izbrisan. Vaše objave, komentarji in glasovi ostanejo na spletnem mestu brez vašega imena. Za potrditev vnesite geslo.',
+        'confirm_with_email' => 'Vaš račun bo trajno izbrisan. Vaše objave, komentarji in glasovi ostanejo na spletnem mestu brez vašega imena. Račun nima gesla, zato za potrditev vpišite svoj e-poštni naslov (:email).',
         'email_mismatch' => 'To ni e-poštni naslov vašega računa.',
     ],
 

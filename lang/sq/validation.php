@@ -12,7 +12,7 @@ return [
     'min' => [
         'string' => 'Fusha :attribute duhet të ketë të paktën :min karaktere.',
     ],
-    'in' => 'Vlera e zgjedhur për :attribute është e pavlefshme.',
+    'in' => 'Vlera e zgjedhur në fushën :attribute është e pavlefshme.',
     'unique' => 'Vlera e fushës :attribute është marrë tashmë.',
     'email' => 'Fusha :attribute duhet të jetë një adresë email-i e vlefshme.',
     'confirmed' => 'Konfirmimi i fushës :attribute nuk përputhet.',
@@ -20,15 +20,15 @@ return [
     'boolean' => 'Fusha :attribute duhet të jetë e vërtetë ose e gabuar.',
     'current_password' => 'Fjalëkalimi është i pasaktë.',
     'dimensions' => 'Imazhi në fushën :attribute ka përmasa të pavlefshme.',
-    'enum' => 'Vlera e zgjedhur për :attribute është e pavlefshme.',
-    'exists' => 'Vlera e zgjedhur për :attribute është e pavlefshme.',
+    'enum' => 'Vlera e zgjedhur në fushën :attribute është e pavlefshme.',
+    'exists' => 'Vlera e zgjedhur në fushën :attribute është e pavlefshme.',
     'image' => 'Fusha :attribute duhet të jetë një imazh.',
     'integer' => 'Fusha :attribute duhet të jetë një numër i plotë.',
     'lowercase' => 'Fusha :attribute duhet të jetë me shkronja të vogla.',
     'mimes' => 'Fusha :attribute duhet të jetë një skedar i llojit: :values.',
     'not_regex' => 'Formati i fushës :attribute është i pavlefshëm.',
     'regex' => 'Formati i fushës :attribute është i pavlefshëm.',
-    'uploaded' => 'Ngarkimi i fushës :attribute dështoi.',
+    'uploaded' => 'Ngarkimi i skedarit në fushën :attribute dështoi.',
     'url' => 'Fusha :attribute duhet të jetë një lidhje e vlefshme.',
 
     // The field names public forms submit, so a message reads as a sentence
