@@ -20,6 +20,7 @@ install-media-fetch-isolation
 install-nginx-brotli
 install-nightwatch-agent
 install-public-storage-access
+install-quic-listener
 install-target-database
 install-target-operations
 install-target-perimeter

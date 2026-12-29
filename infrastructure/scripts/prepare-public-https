@@ -96,6 +96,14 @@
 # LIVE but the confirmation, the same transaction and proof — and only from
 # public-active: a closed site gets the current render when it is opened.
 #
+# HTTP/3. The current public-active render answers over QUIC too, on UDP port
+# 443, with a plain `listen 443 quic;`, and tells the browser so (Alt-Svc). The
+# socket's options — reuseport — are the host's one QUIC listener's,
+# /etc/nginx/conf.d/rateguru-quic.conf, which Prepare installs
+# (install-quic-listener), never the site's: --activate and --refresh refuse a
+# host without it, and --verify fails a live site on the current render there.
+# tls-ready, closed to everyone, stays on TCP.
+#
 # NEVER: issue, renew or remove a certificate, run Certbot, touch the mail
 # gateway or its certificates, DNS, the firewall, the internal site, another
 # site, PHP-FPM, the release, the registry or the lifecycle.
@@ -142,7 +150,7 @@ HTTPS_SOCKETS=("*:443" "[::]:443")
 # exactly as render_https_site public-active NAME writes it, so that --refresh
 # can recognise it and take it to the current render. A name stays until no
 # live site holds its render.
-EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations no-avif-type no-live-updates no-proxy-upload-limit)
+EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations no-avif-type no-live-updates no-proxy-upload-limit no-http3)
 
 # The cache and the AVIF type the public-active render gives post media.
 MEDIA_CACHE_CONTROL="public, max-age=604800"
@@ -164,9 +172,18 @@ LIVE_UPDATES_CONNECTIONS=860
 # so the one it replaces answers otherwise.
 RENDER_PROOF_PATH="/.well-known/rateguru-render"
 RENDER_PROOF_CODE=200
-RENDER_PROOF_BODY="proxy-upload-limit"
+RENDER_PROOF_BODY="http3"
 # What that answer's body hashes to, as https_probe reports it.
 RENDER_PROOF_SHA="$(printf '%s\n' "${RENDER_PROOF_BODY}" | sha256sum | cut -c1-64)"
+
+# HTTP/3: what the current render tells a browser — the site answers over QUIC
+# on this host's UDP port 443, for a day — and the host's one QUIC listener,
+# which gives that socket its options (install-quic-listener). The site's own
+# listeners give none: a second server giving them makes nginx -t refuse every
+# site of the host.
+ALT_SVC='h3=":443"; ma=86400'
+QUIC_LISTENER_FILE="/etc/nginx/conf.d/rateguru-quic.conf"
+QUIC_SOCKETS=("*:443" "[::]:443")
 
 # The largest body the upload endpoint takes: a 95 MB video
 # (uploads.videos.max_upload_kilobytes) and its multipart envelope, under the
@@ -418,7 +435,7 @@ render_https_site() {
     # A name without a branch of its own would render the current site under
     # another name, and a live site holding it would never read as current.
     case "${render}" in
-        current|no-media-locations|no-avif-type|no-live-updates|no-proxy-upload-limit) ;;
+        current|no-media-locations|no-avif-type|no-live-updates|no-proxy-upload-limit|no-http3) ;;
         *) die "no public-active render is named '${render}' — every earlier render needs its own branch here" ;;
     esac
 
@@ -429,6 +446,16 @@ render_https_site() {
     case "${render}" in
         no-media-locations|no-avif-type|no-live-updates) live_updates=false ;;
     esac
+
+    # no-http3: the render before the site answered over HTTP/3. The renders
+    # before it, and the closed site, answer over TCP alone. A location with an
+    # add_header of its own inherits none from the server, so each of them
+    # says Alt-Svc again (alt_svc_line).
+    local http3=false alt_svc_line=()
+    if [[ "${state}" == public-active && "${render}" == current ]]; then
+        http3=true
+        alt_svc_line=("        add_header Alt-Svc '${ALT_SVC}' always;")
+    fi
 
     printf '%s\n' \
         "${OWNER_MARKER}" \
@@ -479,7 +506,16 @@ render_https_site() {
     printf '%s\n' \
         "server {" \
         "    listen 443 ssl;" \
-        "    listen [::]:443 ssl;" \
+        "    listen [::]:443 ssl;"
+
+    [[ "${http3}" == false ]] || printf '%s\n' \
+        "    # HTTP/3, over QUIC on UDP port 443. The socket's options are the host's" \
+        "    # one QUIC listener's (${QUIC_LISTENER_FILE}), never a site's." \
+        "    listen 443 quic;" \
+        "    listen [::]:443 quic;" \
+        "    http3 on;"
+
+    printf '%s\n' \
         "" \
         "    server_name ${PUBLIC_HOSTNAMES[*]};" \
         "" \
@@ -513,6 +549,13 @@ render_https_site() {
             "    client_max_body_size 64m;" \
             ""
 
+        [[ "${http3}" == false ]] || printf '%s\n' \
+            "    # A browser that reads it asks over HTTP/3 next, for a day. A location" \
+            "    # with an add_header of its own inherits none from here, so it says this" \
+            "    # again." \
+            "    add_header Alt-Svc '${ALT_SVC}' always;" \
+            ""
+
         # no-media-locations: the render GO LIVE first wrote, before text
         # answers were compressed, build files cached, post media given a cache
         # of its own and video uploads a limit of their own.
@@ -540,6 +583,7 @@ render_https_site() {
             "    # on every page." \
             "    location /build/assets/ {" \
             "        add_header Cache-Control \"public, max-age=31536000, immutable\";" \
+            ${alt_svc_line[@]+"${alt_svc_line[@]}"} \
             "" \
             "        try_files \$uri =404;" \
             "    }" \
@@ -550,6 +594,7 @@ render_https_site() {
             "    # locations away: nothing under it is ever handed to PHP." \
             "    location ^~ /storage/media/ {" \
             "        add_header Cache-Control \"${MEDIA_CACHE_CONTROL}\";" \
+            ${alt_svc_line[@]+"${alt_svc_line[@]}"} \
             "" \
             "        # ^~ also keeps the server's dotfile rule away; it is restated here." \
             "        location ~ /\\. {" \
@@ -580,7 +625,7 @@ render_https_site() {
         # no-proxy-upload-limit: the render before an upload had to fit one
         # request through Cloudflare's proxy, when the endpoint took 128 MB.
         case "${render}" in
-            current) printf '%s\n' \
+            current|no-http3) printf '%s\n' \
                 "    # Livewire's file upload endpoint alone takes a 95 MB video plus its" \
                 "    # multipart envelope, under the 100 MB Cloudflare's proxy lets one" \
                 "    # request carry; every other request keeps the server's limit. It is" \
@@ -639,13 +684,21 @@ render_https_site() {
             "    }" \
             ""
 
-        [[ "${render}" != current ]] || printf '%s\n' \
+        # The render's own word: no-http3 had its own, and the renders before
+        # it had no such address at all.
+        local word=""
+        case "${render}" in
+            current)  word="${RENDER_PROOF_BODY}" ;;
+            no-http3) word="proxy-upload-limit" ;;
+        esac
+        [[ -z "${word}" ]] || printf '%s\n' \
             "    # Which render this is: the word prepare-public-https --refresh reads to" \
             "    # prove the change was taken. Nothing of a file or of the application." \
             "    location = ${RENDER_PROOF_PATH} {" \
             "        add_header Cache-Control \"no-store\" always;" \
+            ${alt_svc_line[@]+"${alt_svc_line[@]}"} \
             "        default_type text/plain;" \
-            "        return ${RENDER_PROOF_CODE} \"${RENDER_PROOF_BODY}\\n\";" \
+            "        return ${RENDER_PROOF_CODE} \"${word}\\n\";" \
             "    }" \
             ""
 
@@ -970,20 +1023,52 @@ judge_https_routing() {
     done < <(jq -r '.routes[] | "\(.host)|\(.socket)|\(.served.server // (if .served.match == "regex" then "a regular expression" else "" end))"' <<<"${FACTS_HTTP}"; jq -r '.routes[] | "\(.host)|\(.socket)|\(.served.server // (if .served.match == "regex" then "a regular expression" else "" end))"' <<<"${FACTS_HTTPS}")
 
     # The public site, loaded as the state renders it: one server on port 80,
-    # and from tls-ready one more on 443, never a default_server.
-    local expected
+    # and from tls-ready one more on 443, never a default_server. The current
+    # public-active render's 443 server listens for QUIC too, giving the
+    # socket no option of its own.
+    local expected quic='[]'
     case "${state}" in
         http-acme-ready) expected='[["*:80","[::]:80"]]' ;;
         tls-ready|public-active) expected='[["*:80","[::]:80"],["*:443","[::]:443"]]' ;;
         *) expected='[]' ;;
     esac
-    if jq -e --argjson want "${expected}" --argjson names "$(printf '%s\n' "${PUBLIC_HOSTNAMES[@]}" | jq -R . | jq -s -c .)" '
+    if [[ "${state}" == public-active && "$(site_render)" == current ]]; then
+        quic="$(printf '%s\n' "${QUIC_SOCKETS[@]}" | jq -R . | jq -s -c '[.]')"
+    fi
+    if jq -e --argjson want "${expected}" --argjson quic "${quic}" --argjson names "$(printf '%s\n' "${PUBLIC_HOSTNAMES[@]}" | jq -R . | jq -s -c .)" '
         ([.ours[].sockets | sort] | sort) == ($want | map(sort) | sort)
-        and all(.ours[]; .names == $names and .defaults == [])' <<<"${FACTS_HTTP}" >/dev/null; then
+        and ([.ours[].quic | select(length > 0) | sort] | sort) == ($quic | map(sort) | sort)
+        and all(.ours[]; .names == $names and .defaults == [] and .quic_options == [])' <<<"${FACTS_HTTP}" >/dev/null; then
         item PASS "nginx:public-site" "loaded as ${state} renders it, never a default_server"
     else
         item FAIL "nginx:public-site" "the loaded configuration does not hold the public site as ${state} renders it"
     fi
+}
+
+# judge_quic_listener — the current public-active render answers HTTP/3 with a
+# plain QUIC listener, which works as it should only beside the host's one QUIC
+# listener: the one server that gives UDP port 443 reuseport, so that each
+# worker has a socket of its own. Prepare installs it (install-quic-listener)
+# before any site that speaks HTTP/3 is written.
+judge_quic_listener() {
+    local socket files reuseport
+    [[ -n "${FACTS_HTTPS}" ]] || return 0
+
+    section "QUIC LISTENER"
+    for socket in "${QUIC_SOCKETS[@]}"; do
+        # Every file that gives the socket an option, and whether reuseport is among them.
+        files="$(jq -r --arg s "${socket}" '[.quic_options[] | select(.socket == $s) | .file] | unique | join(", ")' <<<"${FACTS_HTTPS}")"
+        reuseport="$(jq -r --arg s "${socket}" --arg own "${QUIC_LISTENER_FILE}" 'any(.quic_options[]; .socket == $s and .file == $own and any(.options[]; . == "reuseport"))' <<<"${FACTS_HTTPS}")"
+        if [[ "${files}" == "${QUIC_LISTENER_FILE}" && "${reuseport}" == true ]]; then
+            item PASS "nginx:quic:${socket}" "reuseport from the host's one QUIC listener, ${QUIC_LISTENER_FILE}, and the socket's options from nowhere else"
+        elif [[ -z "${files}" ]]; then
+            item FAIL "nginx:quic:${socket}" "no server gives UDP ${socket} reuseport — the host's one QUIC listener (${QUIC_LISTENER_FILE}, which Prepare installs) comes before a site that speaks HTTP/3"
+        elif [[ "${files}" == "${QUIC_LISTENER_FILE}" ]]; then
+            item FAIL "nginx:quic:${socket}" "${QUIC_LISTENER_FILE} gives UDP ${socket} no reuseport — it is not the host's one QUIC listener as Prepare installs it"
+        else
+            item FAIL "nginx:quic:${socket}" "the options of UDP ${socket} come from ${files}, not from the host's one QUIC listener ${QUIC_LISTENER_FILE} alone"
+        fi
+    done
 }
 
 # --- The answers of the host's own Nginx ------------------------------------------------------
@@ -1712,6 +1797,7 @@ run_https_verify() {
     fi
     read_https_facts || true
     judge_https_routing "${HOST_STATE}"
+    [[ "${HOST_STATE}" != public-active || "$(site_render)" != current ]] || judge_quic_listener
 
     case "${HOST_STATE}" in
         tls-ready|public-active)
@@ -1789,6 +1875,8 @@ run_https_activate() {
     acquire_host_lock
     begin_https_run
     https_preflight active required
+    # The render GO LIVE writes speaks HTTP/3.
+    judge_quic_listener
     require_state tls-ready public-active
 
     if [[ "${CONFIRM_PUBLIC}" != true ]]; then
@@ -1846,6 +1934,8 @@ run_https_refresh() {
     # same way and is proved by it — but no confirmation: the site is open
     # already, and stays open.
     https_preflight active required
+    # The render it writes speaks HTTP/3.
+    judge_quic_listener
     if [[ "${HOST_STATE}" == tls-ready ]]; then
         item FAIL "state" "tls-ready — the site is closed: it holds no live render to refresh, and GO LIVE writes the current one"
     else

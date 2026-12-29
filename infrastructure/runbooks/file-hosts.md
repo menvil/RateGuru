@@ -54,7 +54,21 @@ as they always did.
   before has none until its cache time is over;
 - anything else — 404. No application, no other file;
 - no password, on staging too: a browser does not ask for one for a file that a
-  page of another host loads. On staging the files say `X-Robots-Tag: noindex`.
+  page of another host loads. On staging the files say `X-Robots-Tag: noindex`;
+- HTTP/3 beside HTTP/2 and HTTP/1.1, where this host answers the name: a plain
+  `listen 443 quic;` (and `[::]:443`) and `http3 on;`, whose socket options
+  are the host's one QUIC listener's (host-nginx.md, "HTTP/3: the host's one
+  QUIC listener"), and `Alt-Svc: h3=":443"; ma=86400` on every answer. The
+  folder a site serves sets headers of its own, so it inherits none from the
+  server and says `Alt-Svc` again. Where a CDN answers the name, the visitor
+  speaks to the CDN, and the CDN to this host over TCP.
+
+A site of the render before HTTP/3 is not the render: `--verify` says so, and
+the next Prepare Host writes the current one, with one `nginx -t` and one
+reload, after the host's QUIC listener is in place. `install-file-host
+--apply` writes a site only where `install-quic-listener --verify` passes —
+run on its own, or by a target-scoped repair, it refuses otherwise, with
+nothing changed: without the listener no server gives the socket `reuseport`.
 
 `/storage/media/…` and `/build/assets/…` on the site itself are served as
 before. The administration always loads its own from there, so an address that

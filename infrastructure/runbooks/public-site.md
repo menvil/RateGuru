@@ -567,14 +567,15 @@ matches wins, a hidden `.avif` still meets the dotfile rule. The staging vhost
 carries the same location. The next was the address of the
 [live updates](live-updates.md): the render before it (`no-live-updates`) hands
 `/live/app/` to the application, which knows no such page, so the pages ask the
-site from time to time instead of being told. The last is the upload limit
+site from time to time instead of being told. The next was the upload limit
 under Cloudflare's proxy: the render before it (`no-proxy-upload-limit`) lets
 the upload endpoint take 128 MB, while the proxy refuses any request over
-100 MB, so the current one takes 96 MB — a 95 MB video, as the application
+100 MB, so the one after it takes 96 MB — a 95 MB video, as the application
 allows (`uploads.videos.max_upload_kilobytes`), and its multipart envelope. The
-staging vhost carries the same limit. Nothing brings the live file there but
-the refresh: `--apply` is for a planned target, and `--activate` refuses a site
-that is already open.
+staging vhost carries the same limit. The last is HTTP/3 (below): the render
+before it (`no-http3`) answers over TCP alone. Nothing brings the live file
+there but the refresh: `--apply` is for a planned target, and `--activate`
+refuses a site that is already open.
 
 The script keeps every earlier `public-active` render a live site may still
 hold, byte for byte, by name (`EARLIER_PUBLIC_ACTIVE_RENDERS`). A file that is
@@ -597,13 +598,15 @@ render already in place it is a no-op.
 A change to `public-active` — GO LIVE's too — is also proved by one answer
 only the current render gives: a plain request to
 `/.well-known/rateguru-render` is `200` with the render's own word
-(`RENDER_PROOF_BODY`, `proxy-upload-limit` today) and a new line. Nginx answers
+(`RENDER_PROOF_BODY`, `http3` today) and a new line. Nginx answers
 it itself, from no file and no application, with `Cache-Control: no-store`;
-under an earlier render the application answers, and it has no such page. A
+under the render before it the word is `proxy-upload-limit`, and under the
+ones before that the application answers, and it has no such page. A
 reload the Nginx master did not take therefore fails, and the earlier render is
-put back. Neither of the last render's changes could prove itself: a body over
-96 MB is refused only once it is sent, and the visitor's address from the
-proxy is the same as before for a request that does not come through it.
+put back. The last renders' changes could not prove themselves: a body over
+96 MB is refused only once it is sent, the visitor's address from the proxy is
+the same as before for a request that does not come through it, and the
+host's curl speaks no HTTP/3.
 
 `--refresh` asks the same before anything changes, because both renders of a
 live site are `public-active` and nothing else tells them apart. A site that
@@ -623,6 +626,62 @@ compression or the build file cache was never written to a live site.
 The proof has to tell the current render from every earlier one. The next
 change to the render gives it a word of its own in `RENDER_PROOF_BODY`, so the
 render it replaces answers the same address otherwise.
+
+### HTTP/3
+
+The current `public-active` render answers over HTTP/3 beside HTTP/2 and
+HTTP/1.1. Its 443 server adds:
+
+```nginx
+    listen 443 quic;
+    listen [::]:443 quic;
+    http3 on;
+    ...
+    add_header Alt-Svc 'h3=":443"; ma=86400' always;
+```
+
+- **The listener gives no socket option.** `reuseport` is the host's one QUIC
+  listener's, `/etc/nginx/conf.d/rateguru-quic.conf`, which **Prepare**
+  installs (`install-quic-listener`, host-nginx.md, "HTTP/3: the host's one
+  QUIC listener"). Nginx takes a socket's options from one server only, and
+  refuses every site over a second. `--activate` and `--refresh` refuse, and
+  **Verify tits.guru HTTPS** fails the live site, on a host where the options
+  of UDP `*:443` or `[::]:443` — `reuseport`, `default_server`, `rcvbuf=` and
+  the rest — come from anywhere but that file, or `reuseport` is not among
+  them (`nginx:quic`). A QUIC listener on an address of its own
+  (`127.0.0.1:443`) is another socket, and is not judged.
+  The analysis of the loaded configuration keeps a QUIC listener apart from
+  TCP's: it routes no TCP name, so the default server and every other HTTPS
+  name are judged on TCP as before.
+- **`Alt-Svc` on every answer.** Nginx gives a level the `add_header`
+  directives of the level above only when it has none of its own. The server
+  says it, and so does each location that sets a header of its own —
+  `/build/assets/`, `^~ /storage/media/` (whose AVIF location, with none,
+  inherits both) and the render's word — so none goes without it. Nothing
+  above the server sets a header to lose.
+- **WebSockets stay on TCP.** Nginx offers a WebSocket over HTTP/1.1 alone —
+  it never announces one over HTTP/2 or HTTP/3 — so a browser opens it there
+  whatever `Alt-Svc` says, and the live updates' address answers as before.
+- **`tls-ready` stays on TCP.** A closed site tells no browser to come back
+  over QUIC; **Close tits.guru public site** takes the site's own QUIC
+  listeners away with the rest, and leaves the host's one to the other sites.
+
+Behind Cloudflare's proxy a visitor speaks HTTP/3 to Cloudflare, and
+Cloudflare HTTP/2 to the host. HTTP/3 on the host counts for what reaches it
+directly: the grey cloud, as the way back from the proxy.
+
+At the release, in this order:
+
+1. **Prepare Staging Host** (from `develop`): staging's vhost and the host's
+   one QUIC listener, taken in one reload, then the file hosts. **Verify
+   Staging Infrastructure** passes `quic-listener`.
+2. Merge into `main`.
+3. **Refresh tits.guru public site** (`REFRESH tits.guru PUBLIC SITE`, from
+   `main`): `no-http3` to the current render, proved by the word `http3`.
+   On a host without the listener it refuses, with nothing changed.
+4. **Verify tits.guru HTTPS** passes, `nginx:quic` among it. From outside, on
+   the grey cloud, `curl -sI https://tits.guru/ | grep -i alt-svc` answers
+   `alt-svc: h3=":443"; ma=86400`.
 
 ## The visitor's address behind a proxy
 
@@ -844,8 +903,12 @@ Next:
     application;
   - the current render answering its own word at
     `/.well-known/rateguru-render` and refusing an upload body over 96 MB from
-    its length alone, and the render before it handing the word's address to
-    the application;
+    its length alone, the render before it answering its own word, and the one
+    before that handing the word's address to the application;
+  - the host's one QUIC listener beside the committed staging vhost, a UDP 443
+    socket for each worker on both addresses, before and after the current
+    render joins them, and `Alt-Svc` on `/`, a build file, an AVIF picture and
+    the render's word;
   - a failed reload or `nginx -t` putting the previous state back;
   - `--rollback` to the exact `http-acme-ready`, keeping the certificate;
   - the same `tls-ready` and back with IPv6 disabled.
@@ -878,6 +941,10 @@ Next:
   - closing it while a target operation holds the host's lock shared, and
     refused while a host-level operation or another change to the site holds
     its lock;
+  - HTTP/3: the current render's plain QUIC listeners, `http3 on` and
+    `Alt-Svc` at every level that sets a header, as staging's; GO LIVE and a
+    refresh refused, and Verify failed, without the host's one QUIC listener
+    or with `reuseport` from another file; closing never waits on it;
   - IPv6 disabled.
 - `tests/Feature/Architecture/PublicHttpsWorkflowTest.php` covers the five
   workflows and their action:
