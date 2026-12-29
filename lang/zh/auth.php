@@ -5,7 +5,7 @@ return [
     'password' => '密码错误。',
     'throttle' => '尝试次数过多，请在 :seconds 秒后重试。',
     'username_unavailable' => '无法生成唯一的用户名，请尝试其他名称。',
-    'session_ended' => '由于此账号的登录信息已更改，您已退出登录。请重新登录。',
+    'session_ended' => '此账号的登录信息已更改，请重新登录。',
 
     'prompts' => [
         'no_account' => '还没有账号？',
@@ -14,7 +14,7 @@ return [
     ],
 
     'fields' => [
-        'name' => '姓名',
+        'name' => '名字',
         'username' => '用户名',
         'email' => '电子邮箱',
         'password' => '密码',
@@ -87,7 +87,7 @@ return [
         'confirmed' => '您的电子邮箱地址已确认。',
         'link_expired' => '此确认链接已过期，请在下方申请新的链接。',
         'throttled' => '您可以在 :minutes 分钟后申请新链接。',
-        'notice_changed_address' => '请确认您的新电子邮箱地址 :email，才能发帖、评论、投票和关注他人。如果没有链接，请申请新的链接。',
+        'notice_changed_address' => '请确认您的新电子邮箱地址 :email，确认后即可发帖、评论、投票和关注他人。如果没有收到邮件，请申请新的链接。',
     ],
 
     'social' => [
@@ -102,7 +102,7 @@ return [
         'email_missing' => '您的 :provider 账号未提供电子邮箱地址，因此无法用于登录。',
         'email_taken' => '此 :provider 账号的电子邮箱地址已属于另一个 :site 账号。请登录该账号，并在那里关联 :provider。',
         'link_expired' => '您的账号关联会话已过期或已更改，请重新开始关联账号。',
-        'already_signed_in' => '您已登录。如需同时使用 :provider 登录，请在“已关联账号”中进行关联。',
+        'already_signed_in' => '您已登录。如果也想用 :provider 登录，请在“已关联账号”中进行关联。',
         'already_linked' => '此 :provider 账号已关联到其他账号。',
         'provider_already_linked' => '您的账号已关联到另一个 :provider 账号。',
         'pending_link' => '此电子邮箱地址已注册账号。请使用之前的方式登录（使用密码或其他社交账号），您的 :provider 账号将自动关联。',

@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Vaša e-mailová adresa je potvrdená.',
         'link_expired' => 'Platnosť tohto potvrdzovacieho odkazu vypršala. Nižšie si vyžiadajte nový.',
         'throttled' => 'Nový odkaz si môžete vyžiadať o :minutes min.',
-        'notice_changed_address' => 'Potvrďte svoju novú e-mailovú adresu :email, aby ste mohli pridávať príspevky, komentovať, hlasovať a sledovať ostatných. Ak odkaz nemáte, vyžiadajte si nový.',
+        'notice_changed_address' => 'Potvrďte svoju novú e-mailovú adresu :email, aby ste mohli pridávať príspevky, komentovať, hlasovať a sledovať ostatných. Ak e-mail neprišiel, vyžiadajte si nový odkaz.',
     ],
 
     'social' => [
@@ -101,7 +101,7 @@ return [
         'expired' => 'Prihlásenie cez :provider trvalo príliš dlho. Začnite znova.',
         'email_missing' => 'Váš účet :provider nesprístupnil e-mailovú adresu, preto ho nemožno použiť na prihlásenie.',
         'email_taken' => 'E-mailová adresa tohto účtu :provider patrí inému účtu na :site. Prihláste sa doň a prepojte :provider tam.',
-        'link_expired' => 'Prepájanie účtu vypršalo alebo sa zmenilo. Začnite znova.',
+        'link_expired' => 'Relácia prepájania účtu vypršala alebo sa zmenila. Začnite prepájať účet znova.',
         'already_signed_in' => 'Už ste prihlásení. Ak sa chcete prihlasovať aj cez :provider, prepojte ho v sekcii Prepojené účty.',
         'already_linked' => 'Tento účet :provider je už prepojený s iným účtom.',
         'provider_already_linked' => 'Váš účet je už prepojený s iným účtom :provider.',

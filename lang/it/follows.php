@@ -2,7 +2,7 @@
 
 return [
     'follow' => 'Segui',
-    'following' => 'Seguiti',
+    'following' => 'Segue già',
     'unfollow' => 'Non seguire più',
     'followers' => 'Follower',
     'following_count' => 'Seguiti',

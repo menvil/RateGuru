@@ -3,7 +3,7 @@
 return [
     'failed' => 'Het e-mailadres of wachtwoord is onjuist.',
     'password' => 'Het wachtwoord is onjuist.',
-    'throttle' => 'Te veel pogingen. Probeer het over :seconds seconden opnieuw.',
+    'throttle' => 'Te veel pogingen. Probeer het over :seconds sec. opnieuw.',
     'username_unavailable' => 'Er kon geen unieke gebruikersnaam worden aangemaakt. Probeer een andere naam.',
     'session_ended' => 'U bent uitgelogd omdat de inloggegevens van dit account zijn gewijzigd. Log opnieuw in.',
 
@@ -76,7 +76,7 @@ return [
         'intro' => 'Bevestig voor uw veiligheid dat u het bent: log opnieuw in met een account dat aan uw profiel is gekoppeld.',
         'continue_with' => 'Doorgaan met :provider',
         'mismatch' => 'Aan uw profiel is een ander :provider-account gekoppeld.',
-        'no_method' => 'Uw account heeft geen wachtwoord en op dit moment geen andere manier om in te loggen die werkt. Stel eerst een wachtwoord in – we sturen u een link per e-mail.',
+        'no_method' => 'Uw account heeft geen wachtwoord en op dit moment geen andere werkende manier om in te loggen. Stel eerst een wachtwoord in – we sturen u een link per e-mail.',
         'confirmed' => 'Bevestigd. U kunt nu verder.',
     ],
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Uw e-mailadres is bevestigd.',
         'link_expired' => 'Deze bevestigingslink is verlopen. Vraag hieronder een nieuwe aan.',
         'throttled' => 'U kunt over :minutes min. een nieuwe link aanvragen.',
-        'notice_changed_address' => 'Bevestig uw nieuwe e-mailadres, :email, om berichten te plaatsen, te reageren, te stemmen en anderen te volgen. Hebt u geen link, vraag dan een nieuwe aan.',
+        'notice_changed_address' => 'Bevestig uw nieuwe e-mailadres, :email, om berichten te plaatsen, te reageren, te stemmen en anderen te volgen. Is de e-mail niet aangekomen? Vraag dan een nieuwe link aan.',
     ],
 
     'social' => [
@@ -102,10 +102,10 @@ return [
         'email_missing' => 'Uw :provider-account heeft geen e-mailadres gedeeld en kan daarom niet worden gebruikt om in te loggen.',
         'email_taken' => 'Het e-mailadres van dit :provider-account hoort bij een ander :site-account. Log in op dat account om :provider daar te koppelen.',
         'link_expired' => 'Uw sessie voor het koppelen van het account is verlopen of gewijzigd. Koppel het account opnieuw.',
-        'already_signed_in' => 'U bent al ingelogd. Wilt u ook met :provider inloggen, koppel het dan onder “Gekoppelde accounts”.',
+        'already_signed_in' => 'U bent al ingelogd. Wilt u ook met :provider inloggen? Koppel :provider dan onder “Gekoppelde accounts”.',
         'already_linked' => 'Dit :provider-account is al aan een ander account gekoppeld.',
         'provider_already_linked' => 'Uw account is al gekoppeld aan een ander :provider-account.',
-        'pending_link' => 'Er bestaat al een account met dit e-mailadres. Log in zoals u dat eerder deed – met uw wachtwoord of met een ander socialmedia-account – en uw :provider-account wordt automatisch gekoppeld.',
+        'pending_link' => 'Er bestaat al een account met dit e-mailadres. Log in zoals u dat eerder deed – met uw wachtwoord of met een ander socialemedia-account – en uw :provider-account wordt automatisch gekoppeld.',
         'password_removed' => 'Uw e-mailadres is bevestigd via :provider. Een wachtwoord dat voor dit e-mailadres was ingesteld, is verwijderd – u kunt in uw profiel een nieuw wachtwoord instellen.',
         'address_unconfirmed' => 'Bevestig eerst uw e-mailadres en koppel daarna :provider.',
     ],

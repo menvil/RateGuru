@@ -16,7 +16,7 @@ return [
     'no_posts' => 'Zatiaľ žiadne zverejnené príspevky',
     'processing_videos' => 'Spracúvané videá',
     'processing_video' => 'Spracúva sa',
-    'no_posts_description' => 'Tento používateľ zatiaľ nezverejnil žiadne príspevky.',
+    'no_posts_description' => 'Tento používateľ zatiaľ nemá žiadne zverejnené príspevky.',
     'no_activity' => 'Zatiaľ žiadna aktivita',
     'activity_private' => 'Aktivita tohto používateľa je súkromná.',
     'rating_activity_visibility' => 'Kto vidí moje hodnotenia',
@@ -35,7 +35,7 @@ return [
         'title' => 'Informácie o profile',
         'description' => 'Upravte údaje vo svojom profile a e-mailovú adresu.',
         'email_unverified' => 'Vaša e-mailová adresa ešte nie je potvrdená.',
-        'email_changed_meanwhile' => 'Vaša e-mailová adresa bola zmenená na inej karte alebo v inej relácii. Pred uložením znova načítajte stránku, aby sa zobrazila.',
+        'email_changed_meanwhile' => 'Vaša e-mailová adresa bola zmenená na inej karte alebo v inej relácii. Pred uložením znova načítajte stránku, aby sa zobrazila nová adresa.',
         'resend_verification' => 'Poslať potvrdzovací e-mail znova.',
         'verification_sent' => 'Na vašu e-mailovú adresu sme poslali nový potvrdzovací odkaz.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Odstránenie účtu',
-        'description' => 'Váš profil bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Ak chcete odstrániť aj príspevky a komentáre, urobte to najprv.',
+        'description' => 'Váš účet bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Ak chcete odstrániť aj príspevky a komentáre, urobte to najprv.',
         'action' => 'Odstrániť účet',
         'confirm_title' => 'Chcete odstrániť svoj účet?',
-        'confirm_with_password' => 'Váš profil bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Na potvrdenie zadajte svoje heslo.',
-        'confirm_with_email' => 'Váš profil bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Účet nemá heslo, preto na potvrdenie napíšte svoju e-mailovú adresu (:email).',
+        'confirm_with_password' => 'Váš účet bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Na potvrdenie zadajte svoje heslo.',
+        'confirm_with_email' => 'Váš účet bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Účet nemá heslo, preto na potvrdenie napíšte svoju e-mailovú adresu (:email).',
         'email_mismatch' => 'Toto nie je e-mailová adresa vášho účtu.',
     ],
 

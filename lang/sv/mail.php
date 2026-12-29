@@ -4,13 +4,13 @@ return [
     'greeting' => 'Hej :name!',
     'salutation' => 'Vänliga hälsningar, :app',
     'fallback_greeting' => 'Hej!',
-    'error_greeting' => 'Hoppsan!',
+    'error_greeting' => 'Något gick fel.',
     'rights_reserved' => 'Alla rättigheter förbehållna.',
     'action_fallback' => 'Om knappen ”:action” inte fungerar kan du kopiera den här länken till din webbläsare:',
 
     'verify' => [
         'subject' => 'Bekräfta din e-postadress',
-        'line' => 'Bekräfta din e-postadress för att slutföra konfigurationen av ditt konto.',
+        'line' => 'Bekräfta din e-postadress för att slutföra registreringen.',
         'action' => 'Bekräfta e-postadress',
         'expires' => 'Ett konto som inte bekräftas inom :days dagar efter registreringen raderas.',
         'ignore' => 'Om du inte har skapat något konto behöver du inte göra något.',
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nytt meddelande via kontaktformuläret: :subject',
+        'subject' => 'Nytt meddelande från webbplatsen: :subject',
         'heading' => 'Nytt meddelande via kontaktformuläret',
         'name' => 'Namn',
         'email' => 'E-post',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Ditt pris från :site är klart',
-        'line' => 'Bra jobbat: du klarade :challenge. Här är ditt pris:',
+        'line' => 'Bra jobbat! Du klarade utmaningen ”:challenge”. Här är ditt pris:',
         'action' => 'Se ditt pris',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider har kopplats till ditt konto',
             'line' => 'Ett :provider-konto har kopplats till ditt :site-konto. Det kan nu användas för att logga in.',
-            'not_you' => 'Om det inte var du, öppna din profil och koppla bort det direkt.',
+            'not_you' => 'Om det inte var du, öppna din profil och koppla bort det kontot direkt.',
         ],
         'disconnected' => [
             'subject' => ':provider har kopplats bort från ditt konto',

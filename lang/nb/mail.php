@@ -4,7 +4,7 @@ return [
     'greeting' => 'Hei, :name!',
     'salutation' => 'Vennlig hilsen :app',
     'fallback_greeting' => 'Hei!',
-    'error_greeting' => 'Oi da!',
+    'error_greeting' => 'Noe gikk galt.',
     'rights_reserved' => 'Alle rettigheter forbeholdt.',
     'action_fallback' => 'Hvis knappen «:action» ikke virker, kan du kopiere denne lenken inn i nettleseren:',
 
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Ny melding via kontaktskjemaet: :subject',
+        'subject' => 'Ny melding fra nettstedet: :subject',
         'heading' => 'Ny melding via kontaktskjemaet',
         'name' => 'Navn',
         'email' => 'E-post',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Premien din fra :site er klar',
-        'line' => 'Godt jobbet: du fullførte :challenge. Her er premien din:',
+        'line' => 'Godt jobbet! Du fullførte utfordringen «:challenge». Her er premien din:',
         'action' => 'Se premien din',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider ble koblet til kontoen din',
             'line' => 'En :provider-konto ble koblet til :site-kontoen din. Den kan nå brukes til å logge inn.',
-            'not_you' => 'Hvis dette ikke var deg, åpner du profilen din og kobler den fra med en gang.',
+            'not_you' => 'Hvis dette ikke var deg, åpner du profilen din og kobler fra denne kontoen med en gang.',
         ],
         'disconnected' => [
             'subject' => ':provider ble koblet fra kontoen din',

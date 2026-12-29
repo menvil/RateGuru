@@ -3,7 +3,7 @@
 return [
     'failed' => 'Rangt netfang eða lykilorð.',
     'password' => 'Rangt lykilorð.',
-    'throttle' => 'Of margar tilraunir. Reyndu aftur eftir :seconds sekúndur.',
+    'throttle' => 'Of margar tilraunir. Reyndu aftur eftir :seconds sek.',
     'username_unavailable' => 'Ekki tókst að búa til einkvæmt notandanafn. Prófaðu annað nafn.',
     'session_ended' => 'Við skráðum þig út vegna þess að innskráningarupplýsingum þessa aðgangs var breytt. Skráðu þig inn aftur.',
 
@@ -32,7 +32,7 @@ return [
         'title' => 'Nýskráning',
         'action' => 'Nýskrá',
         'refused' => 'Ekki tókst að ljúka skráningunni. Reyndu aftur síðar.',
-        'javascript_required' => 'Öryggisathugunin hlóðst ekki. Kveiktu á JavaScript eða endurhlaðaðu síðunni til að ljúka skráningunni.',
+        'javascript_required' => 'Öryggisathugunin hlóðst ekki. Kveiktu á JavaScript eða endurhladdu síðunni til að ljúka skráningunni.',
         'age_terms' => 'Ég er 18 ára eða eldri og samþykki :terms og :privacy.',
         'age_terms_required' => 'Staðfestu að þú sért 18 ára eða eldri og samþykkir notkunarskilmálana og persónuverndarstefnuna.',
         'terms_link' => 'notkunarskilmálana',
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Netfangið þitt hefur verið staðfest.',
         'link_expired' => 'Þessi staðfestingartengill er útrunninn. Biddu um nýjan hér fyrir neðan.',
         'throttled' => 'Þú getur beðið um nýjan tengil eftir :minutes mín.',
-        'notice_changed_address' => 'Staðfestu nýja netfangið þitt, :email, til að geta sett inn færslur, skrifað athugasemdir, kosið og fylgst með öðrum. Ef þú ert ekki með tengil skaltu biðja um nýjan.',
+        'notice_changed_address' => 'Staðfestu nýja netfangið þitt, :email, til að geta sett inn færslur, skrifað athugasemdir, kosið og fylgst með öðrum. Ef pósturinn hefur ekki borist skaltu biðja um nýjan tengil.',
     ],
 
     'social' => [

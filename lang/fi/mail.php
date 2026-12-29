@@ -4,7 +4,7 @@ return [
     'greeting' => 'Hei :name!',
     'salutation' => 'Terveisin :app',
     'fallback_greeting' => 'Hei!',
-    'error_greeting' => 'Hups!',
+    'error_greeting' => 'Jokin meni vikaan.',
     'rights_reserved' => 'Kaikki oikeudet pidätetään.',
     'action_fallback' => 'Jos painike ”:action” ei toimi, kopioi tämä linkki selaimeesi:',
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Uusi yhteydenotto: :subject',
-        'heading' => 'Uusi yhteydenotto',
+        'subject' => 'Uusi viesti sivustolta: :subject',
+        'heading' => 'Uusi viesti yhteydenottolomakkeelta',
         'name' => 'Nimi',
         'email' => 'Sähköposti',
         'message_subject' => 'Aihe',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Voittosi sivustolta :site on valmis',
-        'line' => 'Hienoa: suoritit haasteen :challenge. Tässä on voittosi:',
+        'line' => 'Hienoa! Suoritit haasteen ”:challenge”. Tässä on voittosi:',
         'action' => 'Katso voittosi',
     ],
     'email_changed' => [

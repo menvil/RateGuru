@@ -10,7 +10,7 @@ return [
         'string' => 'Fältet :attribute får inte vara längre än :max tecken.',
     ],
     'min' => [
-        'string' => 'Fältet :attribute måste vara minst :min tecken.',
+        'string' => 'Fältet :attribute måste innehålla minst :min tecken.',
     ],
     'in' => 'Det valda värdet för :attribute är ogiltigt.',
     'unique' => 'Värdet för :attribute används redan.',
@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'om mig',
+        'bio' => '”Om mig”',
         'categoryId' => 'kategori',
         'current_password' => 'nuvarande lösenord',
         'description' => 'beskrivning',
