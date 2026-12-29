@@ -19,9 +19,9 @@ return [
         'about' => 'Czym jest :site i jak działa.',
         'contact' => 'Jak skontaktować się z zespołem :site.',
         'cookies' => 'Pliki cookie i pamięć przeglądarki używane przez :site.',
-        'copyright' => 'Jak zgłosić treści w :site naruszające twoje prawa autorskie.',
+        'copyright' => 'Jak zgłosić treści w :site naruszające Twoje prawa autorskie.',
         'guidelines' => 'Zasady publikowania, głosowania i komentowania w :site.',
-        'privacy' => 'Co :site przechowuje o tobie, dlaczego i jak długo.',
+        'privacy' => 'Co :site przechowuje o Tobie, dlaczego i jak długo.',
         'terms' => 'Warunki korzystania z :site.',
     ],
 ];

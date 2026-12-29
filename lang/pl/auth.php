@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Twój adres e-mail został potwierdzony.',
         'link_expired' => 'Ten link potwierdzający wygasł. Poproś poniżej o nowy.',
         'throttled' => 'O nowy link możesz poprosić za :minutes min.',
-        'notice_changed_address' => 'Potwierdź swój nowy adres e-mail, :email, aby publikować, komentować, głosować i obserwować innych. Jeśli nie masz linku, poproś o nowy.',
+        'notice_changed_address' => 'Potwierdź swój nowy adres e-mail, :email, aby publikować, komentować, głosować i obserwować innych. Jeśli wiadomość nie dotarła, poproś o nowy link.',
     ],
 
     'social' => [

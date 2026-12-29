@@ -17,7 +17,7 @@ return [
     'email' => ':attribute alanı geçerli bir e-posta adresi olmalıdır.',
     'confirmed' => ':attribute alanının onayı eşleşmiyor.',
     'array' => ':attribute alanı bir liste olmalıdır.',
-    'boolean' => ':attribute alanı doğru veya yanlış olmalıdır.',
+    'boolean' => ':attribute alanı “evet” veya “hayır” olmalıdır.',
     'current_password' => 'Şifre yanlış.',
     'dimensions' => ':attribute alanındaki görselin boyutları geçersiz.',
     'enum' => ':attribute alanı için seçilen değer geçersiz.',

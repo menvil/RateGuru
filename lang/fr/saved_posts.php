@@ -3,7 +3,7 @@
 return [
     'save' => 'Enregistrer',
     'saved' => 'Enregistrée',
-    'unsave' => 'Retirer des enregistrements',
+    'unsave' => 'Retirer des publications enregistrées',
     'save_post' => 'Enregistrer la publication',
     'saved_posts' => 'Publications enregistrées',
     'page_title' => 'Publications enregistrées',

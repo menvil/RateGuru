@@ -14,7 +14,7 @@ return [
     'errors' => [
         'invalid_url' => 'Insira um link válido.',
         'unsafe_url' => 'Não é seguro baixar um arquivo deste link.',
-        'domain_blocked' => 'Links deste site não são compatíveis. Baixe o arquivo e envie-o do seu dispositivo.',
+        'domain_blocked' => 'Links deste site não são aceitos. Baixe o arquivo e envie-o do seu dispositivo.',
         'timeout' => 'O site não respondeu a tempo. Tente novamente.',
         'too_large' => 'Esta imagem é grande demais para ser importada.',
         'unsupported' => 'Não é possível baixar o arquivo deste link automaticamente.',

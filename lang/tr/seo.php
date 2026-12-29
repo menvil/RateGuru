@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW gönderiler',
-        'description' => ':site üzerindeki SFW gönderiler: yetişkin içeriği yok.',
+        'description' => ':site üzerindeki SFW gönderiler: çıplaklık içeren fotoğraf ve video yok.',
     ],
     'post' => [
         'description' => ':title — bu gönderiyi :site üzerinde görün ve puanlayın.',

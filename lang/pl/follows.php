@@ -12,6 +12,6 @@ return [
     'cannot_follow' => 'Obecnie nie możesz obserwować autorów.',
     'feature_disabled' => 'Funkcja obserwowania jest wyłączona.',
     'notifications' => [
-        'followed_author_posted' => 'Nowy post od :author: :title',
+        'followed_author_posted' => 'Nowy post od użytkownika :author: :title',
     ],
 ];

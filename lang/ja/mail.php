@@ -4,7 +4,7 @@ return [
     'greeting' => ':name さん、こんにちは！',
     'salutation' => ':app より',
     'fallback_greeting' => 'こんにちは！',
-    'error_greeting' => 'エラーが発生しました！',
+    'error_greeting' => '問題が発生しました。',
     'rights_reserved' => '無断転載を禁じます。',
     'action_fallback' => '「:action」ボタンが使えない場合は、このリンクをコピーしてブラウザで開いてください：',
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => '新しいお問い合わせ：:subject',
-        'heading' => '新しいお問い合わせ',
+        'subject' => 'サイトからの新しいメッセージ：:subject',
+        'heading' => 'お問い合わせフォームからの新しいメッセージ',
         'name' => '名前',
         'email' => 'メールアドレス',
         'message_subject' => '件名',
@@ -35,13 +35,13 @@ return [
 
     'challenge_prize' => [
         'subject' => ':siteの賞品の準備ができました',
-        'line' => 'おめでとうございます。:challengeを達成しました。賞品はこちらです：',
+        'line' => 'おめでとうございます！チャレンジ「:challenge」を達成しました。賞品はこちらです：',
         'action' => '賞品を見る',
     ],
     'email_changed' => [
         'subject' => ':site のメールアドレスが変更されました',
         'line' => ':site アカウントのメールアドレスが :email に変更されました。',
-        'not_you' => 'お心当たりがない場合は、ログインしてすぐに元に戻してください。ログインできない場合は、こちらからご連絡ください: :contact',
+        'not_you' => 'お心当たりがない場合は、ログインしてすぐに元に戻してください。ログインできない場合は、こちらからご連絡ください：:contact',
         'action' => 'プロフィールを開く',
     ],
 
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => 'アカウントに :provider が連携されました',
             'line' => 'お使いの :site アカウントに :provider アカウントが連携されました。今後はこのアカウントでログインできます。',
-            'not_you' => 'お心当たりがない場合は、すぐにプロフィールを開いて連携を解除してください。',
+            'not_you' => 'お心当たりがない場合は、すぐにプロフィールを開いて、このアカウントの連携を解除してください。',
         ],
         'disconnected' => [
             'subject' => 'アカウントから :provider の連携が解除されました',
