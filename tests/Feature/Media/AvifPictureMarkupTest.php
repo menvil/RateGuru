@@ -58,6 +58,8 @@ it('draws the feed\'s picture with its AVIF copies first, keeping the img as it 
     // The source before the img, the order a browser reads them in.
     expect($picture->firstElementChild->nodeName)->toBe('source')
         ->and($source->getAttribute('type'))->toBe('image/avif')
+        // Hidden, or the source is an empty item of the grid or flex box the picture dissolves into.
+        ->and($source->hasAttribute('hidden'))->toBeTrue()
         ->and($source->getAttribute('srcset'))->toContain('.avif 640w')->toContain('.avif 960w')->toContain('.avif 1280w')
         ->and($source->getAttribute('sizes'))->toBe($img->getAttribute('sizes'))
         ->and($img->getAttribute('srcset'))->toContain('.webp 640w')->toContain('.webp 960w')->toContain('.webp 1280w')->not->toContain('.avif')
