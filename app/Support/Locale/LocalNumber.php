@@ -5,20 +5,49 @@ namespace App\Support\Locale;
 use NumberFormatter;
 
 /**
- * A count as the reader's language writes it: 1,234 in English, 1.234 in German, 1 234 in Russian — in the digits the
- * rest of the site is in, which are 0–9 in every language. The page's language unless another is named: a text written
- * for someone else, a push to a device, is in theirs.
+ * A number as the reader's language writes it: 1,234 in English, 1.234 in German, 1 234 in Russian; 12.5 in English,
+ * 12,5 in German — in the digits the rest of the site is in, which are 0–9 in every language. The page's language
+ * unless another is named: a text written for someone else, a push to a device, is in theirs.
  */
 final class LocalNumber
 {
-    /** @var array<string, NumberFormatter> one per language, as a page writes many counts */
+    /** @var array<string, NumberFormatter> one per language and kind of number, as a page writes many */
     private static array $formatters = [];
 
+    /** A count. */
     public static function format(int $number, ?string $locale = null): string
     {
-        $locale ??= app()->getLocale();
-        $formatter = self::$formatters[$locale] ??= new NumberFormatter(LanguageRules::dateLocale($locale).'@numbers=latn', NumberFormatter::DECIMAL);
+        return (string) self::formatter(NumberFormatter::DECIMAL, 0, $locale)->format($number);
+    }
 
-        return (string) $formatter->format($number);
+    /**
+     * A number with a fraction, to at most this many places: a whole one without them, as the site writes a share —
+     * "90", "87.5". For a text that puts the % in itself.
+     */
+    public static function decimal(float $number, int $fractionDigits, ?string $locale = null): string
+    {
+        return (string) self::formatter(NumberFormatter::DECIMAL, $fractionDigits, $locale)->format($number);
+    }
+
+    /**
+     * A share out of 100 with its percent sign where the reader's language puts it — "87.5%", "87,5 %" in German,
+     * "%87,5" in Turkish — to at most this many places, as decimal() writes the number.
+     */
+    public static function percent(float $percent, int $fractionDigits, ?string $locale = null): string
+    {
+        return (string) self::formatter(NumberFormatter::PERCENT, $fractionDigits, $locale)->format($percent / 100);
+    }
+
+    private static function formatter(int $style, int $fractionDigits, ?string $locale): NumberFormatter
+    {
+        $locale ??= app()->getLocale();
+
+        return self::$formatters["{$locale}:{$style}:{$fractionDigits}"] ??= tap(
+            new NumberFormatter(LanguageRules::dateLocale($locale).'@numbers=latn', $style),
+            function (NumberFormatter $formatter) use ($fractionDigits): void {
+                $formatter->setAttribute(NumberFormatter::MIN_FRACTION_DIGITS, 0);
+                $formatter->setAttribute(NumberFormatter::MAX_FRACTION_DIGITS, $fractionDigits);
+            },
+        );
     }
 }

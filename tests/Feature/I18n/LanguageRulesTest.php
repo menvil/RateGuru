@@ -44,6 +44,20 @@ it('groups a large count by the reader\'s language too: Hindi in lakhs', functio
     expect(LocalNumber::format(1234567))->toBe($written);
 })->with([['en', '1,234,567'], ['hi', '12,34,567'], ['de', '1.234.567']]);
 
+it('writes a share as the reader\'s language does, a whole one without its decimals, the percent sign where the language puts it', function (string $locale, string $share, string $whole, string $percent) {
+    app()->setLocale($locale);
+
+    expect(LocalNumber::decimal(87.5, 1))->toBe($share)
+        ->and(LocalNumber::decimal(90.0, 1))->toBe($whole)
+        ->and(LocalNumber::percent(87.5, 1))->toBe($percent);
+})->with([
+    ['en', '87.5', '90', '87.5%'],
+    ['de', '87,5', '90', "87,5\u{a0}%"],
+    ['ru', '87,5', '90', "87,5\u{a0}%"],
+    ['tr', '87,5', '90', '%87,5'],
+    ['cnr', '87,5', '90', '87,5%'],
+]);
+
 it('writes a count in the language named, for a text that goes to someone else', function () {
     app()->setLocale('en');
 

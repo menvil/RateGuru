@@ -41,6 +41,12 @@ final class NotificationMessage
      */
     private const WRITTEN_PARAMETERS = ['title', 'name'];
 
+    /**
+     * The parameters that carry a count — of medals, of days in a row — written as the reader's language writes a
+     * number (numbers()). No other: a level, an id or a year stays as it is, never "2,026".
+     */
+    private const COUNT_PARAMETERS = ['count', 'days'];
+
     public static function for(DatabaseNotification $notification): string
     {
         /** @var array<string, mixed> $data */
@@ -107,8 +113,8 @@ final class NotificationMessage
      * name beside it in the row is the account's own, which a member may never
      * have shown on the site. A streak's reminder names what keeps the streak,
      * by the acts the row has — by the rules of now where it was written before
-     * reminders named them. A number — the one the plural form follows too — is
-     * written as the reader's language writes it (number()).
+     * reminders named them. A count — the one the plural form follows too — is
+     * written as the reader's language writes it (numbers()).
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -151,17 +157,17 @@ final class NotificationMessage
     }
 
     /**
-     * The numbers among a sentence's parameters as the reader's language writes them — "1.234 positive Stimmen" in
-     * German — the text people wrote left as it is, whatever it reads like.
+     * The counts among a sentence's parameters as the reader's language writes them — "1.234 positive Stimmen" in
+     * German; every other parameter as it is.
      *
      * @param  array<string, mixed>  $params
      * @return array<string, mixed>
      */
     private static function numbers(array $params): array
     {
-        foreach ($params as $name => $param) {
-            if (is_int($param) && ! in_array($name, self::WRITTEN_PARAMETERS, true)) {
-                $params[$name] = LocalNumber::format($param);
+        foreach (self::COUNT_PARAMETERS as $name) {
+            if (is_int($params[$name] ?? null)) {
+                $params[$name] = LocalNumber::format($params[$name]);
             }
         }
 

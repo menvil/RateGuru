@@ -108,6 +108,17 @@ it('writes the numbers as the reader\'s language does, each piece\'s and a param
     ['ru', "Kate Moss и ещё 1\u{a0}234 человека прокомментировали ваш пост", "1\u{a0}234 голоса «за» и 5\u{a0}678 новых подписчиков", "Новые медали: 1\u{a0}234"],
 ]);
 
+it('leaves a number that is not a count as it is written', function () {
+    app()->setLocale('en');
+    app('translator')->addLines(['ui.notifications.messages.probe_year' => 'Best of :year: :count votes'], 'en');
+
+    // A level is a name, a year a date: never "2,026".
+    expect(NotificationMessage::for(notificationWith(['message_key' => 'engagement.level_reached', 'message_params' => ['level' => 2026]])))
+        ->toBe('You reached level 2026')
+        ->and(NotificationMessage::for(notificationWith(['message_key' => 'ui.notifications.messages.probe_year', 'message_params' => ['year' => 2026, 'count' => 1234]])))
+        ->toBe('Best of 2026: 1,234 votes');
+});
+
 it('substitutes every parameter a message declares', function () {
     app()->setLocale('ru');
 

@@ -179,8 +179,8 @@ class PostFeed extends Component
         if ($postId !== null && in_array($postId, $this->shown, true)) {
             $count = (int) Post::query()->whereKey($postId)->value('comments_count');
             $shown = LocalNumber::format($count);
-            // The number, and as the card writes it: in the reader's language, as in the sentence read out beside it.
-            $this->dispatch('post-comments-counted', postId: $postId, count: $count, shown: $shown, label: trans_choice('ui.comments.count', $count, ['count' => $shown]));
+            // As the card writes it, in the reader's language, and the sentence read out beside it.
+            $this->dispatch('post-comments-counted', postId: $postId, shown: $shown, label: trans_choice('ui.comments.count', $count, ['count' => $shown]));
         }
     }
 

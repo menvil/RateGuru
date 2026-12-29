@@ -110,8 +110,8 @@
                 </span>
             </div>
             <div class="mb-1.5 flex justify-between">
-                <span class="whitespace-nowrap text-[18px] font-bold text-rg-good">{{ $pctA }}% ({{ \App\Support\Locale\LocalNumber::format($cntA) }})</span>
-                <span class="whitespace-nowrap text-[18px] font-bold text-rg-text2">{{ $pctB }}% ({{ \App\Support\Locale\LocalNumber::format($cntB) }})</span>
+                <span class="whitespace-nowrap text-[18px] font-bold text-rg-good">{{ \App\Support\Locale\LocalNumber::percent($pctA, 0) }} ({{ \App\Support\Locale\LocalNumber::format($cntA) }})</span>
+                <span class="whitespace-nowrap text-[18px] font-bold text-rg-text2">{{ \App\Support\Locale\LocalNumber::percent($pctB, 0) }} ({{ \App\Support\Locale\LocalNumber::format($cntB) }})</span>
             </div>
             <div class="relative h-1.5 overflow-hidden rounded-rgPill bg-rg-card2">
                 <div class="absolute bottom-0 inset-s-0 top-0 rounded-rgPill bg-rg-good" style="width: {{ $pctA }}%"></div>
@@ -139,7 +139,7 @@
                             <span {{ \App\Support\Locale\WrittenText::dir($option->translatedLabel()) }} class="truncate">{{ $option->translatedLabel() }}</span>
                             @if($active)<x-ui.icon name="check" class="size-3.5 shrink-0" />@endif
                         </span>
-                        <span class="shrink-0 text-xs text-rg-muted">{{ $pct }}% &middot; {{ trans_choice('ui.voting.votes_count', $cnt, ['count' => \App\Support\Locale\LocalNumber::format($cnt)]) }}</span>
+                        <span class="shrink-0 text-xs text-rg-muted">{{ \App\Support\Locale\LocalNumber::percent($pct, 0) }} &middot; {{ trans_choice('ui.voting.votes_count', $cnt, ['count' => \App\Support\Locale\LocalNumber::format($cnt)]) }}</span>
                     </div>
                     <div class="h-1.5 w-full overflow-hidden rounded-rgPill bg-rg-card2">
                         <div

@@ -135,6 +135,13 @@ it('writes a board’s numbers as the reader’s language does', function (strin
     'Russian' => ['ru', "1\u{a0}234", "5\u{a0}678"],
 ]);
 
+it('writes an accuracy board’s share with the percent sign where the reader’s language puts it', function (string $locale, string $written) {
+    app()->setLocale($locale);
+    $this->board->forceFill(['measure' => EngagementBoard::ACCURACY])->save();
+
+    expect(SiteBoards::score($this->board, 8750))->toBe($written);
+})->with([['en', '87.5%'], ['de', "87,5\u{a0}%"], ['tr', '%87,5']]);
+
 it('shows a board no more, to a page kept open, once it is archived or Engagement is switched off', function () {
     allowEngagementOnSite();
     $board = Livewire::test(BoardPage::class, ['board' => 'weekly-points'])->assertOk();

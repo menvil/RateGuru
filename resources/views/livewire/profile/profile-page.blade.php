@@ -257,7 +257,7 @@
                                                 <p class="text-xs font-semibold text-rg-text">{{ $label }}</p>
                                                 <p class="text-[11px] text-rg-muted">
                                                     {{ $medal['earned'] ? ($medal['tierName'] ?? __('engagement.medals.earned')) : __('engagement.medals.not_yet') }}
-                                                    · {{ __('engagement.medals.rarity_short', ['share' => $medal['rarity']]) }}
+                                                    · {{ __('engagement.medals.rarity_short', ['share' => LocalNumber::decimal($medal['rarity'], 1)]) }}
                                                 </p>
                                             </a>
                                         @endif

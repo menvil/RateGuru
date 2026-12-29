@@ -10,7 +10,7 @@
             @if ($taste !== null)
                 <div class="mt-3 flex items-center gap-3 rounded-rgCard bg-rg-accentSoft p-3" data-testid="waiting-votes-taste">
                     <span class="{{ $taste->known() ? 'text-rg-accent' : 'text-rg-muted' }} min-w-16 text-center text-2xl font-extrabold tabular-nums">
-                        {{ $taste->known() ? $taste->percent().'%' : '?' }}
+                        {{ $taste->known() ? \App\Support\Locale\LocalNumber::percent($taste->percent(), 0) : '?' }}
                     </span>
                     <span class="min-w-0 text-[13px] leading-snug">
                         <b class="block font-semibold text-rg-text">{{ __('ui.waiting_votes.taste_title') }}</b>

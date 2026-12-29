@@ -127,7 +127,7 @@ document.addEventListener('alpine:init', () => {
             this.card(postId)?.remove();
         },
 
-        // The count as the site wrote it for the reader's language (shown), not the bare number.
+        // The count as the site wrote it for the reader's language.
         count({ postId, shown, label }) {
             const card = this.card(postId);
 

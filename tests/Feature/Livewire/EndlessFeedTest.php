@@ -299,9 +299,9 @@ it('tells the page a post\'s count of comments, for its card alone', function ()
     $feed = Livewire::test(PostFeed::class);
     Post::query()->whereKey($posts[1])->update(['comments_count' => 1234]);
 
-    // The number, and as the card writes it in the reader's language.
+    // As the card writes it, in the reader's language.
     $feed->dispatch('comment-created', postId: $posts[1])
-        ->assertDispatched('post-comments-counted', postId: $posts[1], count: 1234, shown: '1,234', label: '1,234 comments');
+        ->assertDispatched('post-comments-counted', postId: $posts[1], shown: '1,234', label: '1,234 comments');
 
     expect($feed->effects)->not->toHaveKey('html');
 

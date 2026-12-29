@@ -79,8 +79,8 @@
                 @if ($share !== null || $isAnswer)
                     <span class="rg-game__overlay" id="game-option-{{ $position }}-overlay">
                         @if ($share !== null)
-                            <span class="rg-game__overlay-share" aria-hidden="true">{{ rtrim(rtrim(number_format($share, 1), '0'), '.') }}%</span>
-                            <span class="sr-only">{{ __('games.play.upvoted', ['share' => rtrim(rtrim(number_format($share, 1), '0'), '.')]) }}</span>
+                            <span class="rg-game__overlay-share" aria-hidden="true">{{ \App\Support\Locale\LocalNumber::percent($share, 1) }}</span>
+                            <span class="sr-only">{{ __('games.play.upvoted', ['share' => \App\Support\Locale\LocalNumber::decimal($share, 1)]) }}</span>
                         @endif
                         @if ($isAnswer)
                             <span class="rg-game__overlay-label">{{ $reveal['crowd'] ? __('games.play.crowd_pick') : __('games.play.correct_answer') }}</span>

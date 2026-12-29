@@ -13,7 +13,7 @@
         <span class="rg-game__rival-meta">{{ __('games.duel.rival_of', ['place' => LocalNumber::format($rival['place']), 'count' => LocalNumber::format($count)]) }}@if ($rival['boss']) · {{ __('games.duel.boss') }}@endif</span>
     </span>
     @if ($rival['beaten'] !== null)
-        <span class="rg-game__rival-beaten">{{ __('games.duel.beaten', ['you' => $rival['beaten']['you'], 'them' => $rival['beaten']['them']]) }}</span>
+        <span class="rg-game__rival-beaten">{{ __('games.duel.beaten', ['you' => LocalNumber::format($rival['beaten']['you']), 'them' => LocalNumber::format($rival['beaten']['them'])]) }}</span>
     @else
         <span class="rg-game__rival-aim">
             <span class="rg-game__aim-dots" aria-hidden="true">
