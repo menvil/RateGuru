@@ -192,7 +192,7 @@
 
     {{-- The registration funnel: the people who landed where chosen, and what they did between the sign-in dialog and an account. --}}
     @php($registration = $data['registration'])
-    <x-admin.ui.card title="Registration funnel" :description="$registration['note']" data-testid="analytics-registration-funnel">
+    <x-admin.ui.card title="Registration funnel" :description="$registration['note']" class="rg-admin-analytics__registration-card" data-testid="analytics-registration-funnel">
         <x-slot:aside>
             @if ($funnels)
                 <x-admin.ui.button size="sm" icon="filter" wire:click="openAsFunnel('registration')" data-testid="analytics-registration-as-funnel">Open as a funnel</x-admin.ui.button>

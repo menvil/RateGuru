@@ -42,10 +42,12 @@
         <x-admin.ui.card title="Acquisition funnel" :description="$data['funnel']['note']" class="rg-admin-analytics__funnel-card" data-testid="analytics-funnel">
             {{-- Which journey is picked when it is followed: one of the people the filters keep. --}}
             <x-slot:aside>
-                @if ($funnels)
-                    <x-admin.ui.button size="sm" icon="filter" wire:click="openAsFunnel('acquisition')" data-testid="analytics-acquisition-as-funnel">Open as a funnel</x-admin.ui.button>
-                @endif
-                <a href="{{ GrowthAnalyticsPage::getUrl(['tab' => 'journeys']) }}" class="rg-admin-analytics__journey-link" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.openExampleJourney() }" data-testid="analytics-example-journey">See an example journey<x-admin.ui.icon name="arrow-right" :size="13" /></a>
+                <div class="rg-admin-analytics__funnel-ways">
+                    @if ($funnels)
+                        <x-admin.ui.button size="sm" icon="filter" wire:click="openAsFunnel('acquisition')" data-testid="analytics-acquisition-as-funnel">Open as a funnel</x-admin.ui.button>
+                    @endif
+                    <a href="{{ GrowthAnalyticsPage::getUrl(['tab' => 'journeys']) }}" class="rg-admin-analytics__journey-link" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.openExampleJourney() }" data-testid="analytics-example-journey">See an example journey<x-admin.ui.icon name="arrow-right" :size="13" /></a>
+                </div>
             </x-slot:aside>
             <ol class="rg-admin-analytics__funnel">
                 @foreach ($data['funnel']['steps'] as $step)
@@ -150,7 +152,7 @@
     <x-admin.ui.card :title="$data['sourcesTitle']" :description="$data['sourcesNote']" flush @class(['rg-admin-analytics__sources-card', 'rg-admin-analytics__sources-card--lit' => $data['sources']['lit']]) data-testid="analytics-sources">
         <x-slot:aside>
             @if ($goals !== null)
-                <x-admin.ui.filter-dropdown label="Goal" id="rg-admin-analytics-goal" class="rg-admin-analytics__filter" :options="$goals['options']" :value="(string) $goals['goal']?->id" wire:model.live="goal" wire:key="analytics-goal-{{ md5(json_encode([$goals['options'], $goals['goal']?->id])) }}" />
+                <x-admin.ui.filter-dropdown label="Goal" id="rg-admin-analytics-goal" class="rg-admin-traffic__campaign-filter rg-admin-goal-filter" :options="$goals['options']" :value="(string) $goals['goal']?->id" wire:model.live="goal" wire:key="analytics-goal-{{ md5(json_encode([$goals['options'], $goals['goal']?->id])) }}" />
             @endif
             <x-admin.ui.segmented label="Sort" compact :options="GrowthAnalyticsPage::SORTS" :value="$this->sort" wire:model.live="sort" class="rg-admin-analytics__sort" />
         </x-slot:aside>
