@@ -22,6 +22,7 @@ use App\Support\Analytics\Funnels\FunnelCrowd;
 use App\Support\Analytics\JourneyTimeline;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
@@ -404,6 +405,17 @@ it('lists people of the same Refresh as who they are, though somebody refreshes 
         ->and($readings->findPeople($counts, $period, $readings->refreshed($counts, $period)))->toBeNull();
     // The next thing done in the drawer counts both again.
     expect($people->call('tellApartBy', 'device')->viewData('waiting'))->toBe(['people', 'crowd']);
+    readPeople($people);
+
+    // Refreshed, somebody new there, between the requests that read the one and the other.
+    Cache::flush();
+    $people = stepPeople($this->funnel, ['step' => '1'])->call('readNext')->assertViewHas('waiting', ['crowd']);
+    walker('bob', '03 10:00');
+    fillAnalyticsRollup();
+    readMoments();
+    $readings->read($counts, $period, since: CarbonImmutable::now()->addSecond());
+    readPeople($people->call('readNext'))->assertSee('2 people did');
+    expect(listedPeople($people))->toBe([visitorOf('bob'), visitorOf('ann')]);
 });
 
 it('is nobody’s who may not open Analytics', function (UserRole $role) {

@@ -41,7 +41,7 @@ it('draws the first example’s journey at every width, beside or above Attribut
     $page = visitAnalyticsJourneys('/admin/analytics?tab=journeys', $width);
     $member = 'user_'.$this->member['user']->id;
 
-    expect($page->script("[...document.querySelectorAll('.rg-admin-analytics__tabs .rg-admin-tab')].map((tab) => tab.textContent.trim())"))->toBe(['Overview', 'Site engagement', 'Campaigns', 'Tracking links', 'Landings', 'Games', 'Experiments', 'Retention', 'Geography', 'Journeys'])
+    expect($page->script("[...document.querySelectorAll('.rg-admin-analytics__tabs .rg-admin-tab')].map((tab) => tab.textContent.trim())"))->toBe(['Overview', 'Site engagement', 'Campaigns', 'Tracking links', 'Landings', 'Games', 'Experiments', 'Retention', 'Geography', 'Journeys', 'Funnels'])
         ->and($page->script("[...document.querySelectorAll('[data-testid=\"analytics-journey-example\"]')].map((chip) => chip.textContent.trim() + (chip.getAttribute('aria-pressed') === 'true' ? ' *' : ''))"))->toBe([$member.' *', JourneyTimeline::visitorId($this->player['hash'])])
         ->and(journeyLabel($page))->toBe(JourneyTimeline::visitorId($this->member['hash']).' · '.$member)
         ->and($page->script("document.querySelectorAll('[data-testid=\"analytics-journey-step\"]').length"))->toBe(15)
