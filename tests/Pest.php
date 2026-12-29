@@ -59,6 +59,7 @@ use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
+use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\ReportStatus;
 use App\Enums\StudioActionStatus;
@@ -229,6 +230,7 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\TranslationEngine\Exceptions\TranslationProviderException;
 use App\Support\Translations\Generation\ProjectTranslationGenerationPlan;
+use App\Support\Translations\Generation\ProjectTranslationSourceFingerprint;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
@@ -10133,6 +10135,12 @@ function withoutShippedPushTexts(): void
     PushMessage::query()->delete();
 }
 
+/** The one row of a kind's push texts. */
+function pushMessage(PushKind $kind): PushMessage
+{
+    return PushMessage::query()->where('kind', $kind->value)->sole();
+}
+
 /**
  * Web push with keys made and the mode set, as an administrator saves them
  * (docs/architecture/push.md) — On by default.
@@ -10559,6 +10567,17 @@ function outdatedCategory(string $locale, string $translation = 'Willkommen', st
 function translationSourceOf(string $unit, string $locale): ?array
 {
     return ProjectTranslationSource::query()->where('unit_id', $unit)->where('locale', $locale)->first()?->only(['fingerprint', 'reference']);
+}
+
+/** Records that a language's translation of a unit was made from this English. */
+function recordTranslationMadeFrom(string $unit, string $locale, string $english): void
+{
+    ProjectTranslationSource::query()->create([
+        'unit_id' => $unit,
+        'locale' => $locale,
+        'reference' => $english,
+        'fingerprint' => ProjectTranslationSourceFingerprint::for($unit, $english),
+    ]);
 }
 
 /**
