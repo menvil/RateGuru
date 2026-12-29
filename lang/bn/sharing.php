@@ -18,5 +18,5 @@ return [
     'copy_failed' => 'স্বয়ংক্রিয়ভাবে কপি করা যায়নি। লিংকটি সিলেক্ট করে নিজে কপি করুন।',
     'picture_copied' => 'ছবি কপি হয়েছে। :provider খুলে সেখানে পেস্ট করুন।',
     'open_provider' => ':provider খুলুন',
-    'post_fallback_description' => ':siteName-এ এই পোস্টটি দেখুন ও রেট করুন।',
+    'post_fallback_description' => ':siteName সাইটে এই পোস্টটি দেখুন ও রেট করুন।',
 ];

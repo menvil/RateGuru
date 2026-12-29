@@ -57,6 +57,8 @@ final class AnalyticsRollupGate
 
     private ?bool $readsGameDays = null;
 
+    private ?bool $readsMoments = null;
+
     public function reads(): bool
     {
         if ($this->reads !== null) {
@@ -114,6 +116,17 @@ final class AnalyticsRollupGate
                 ->whereKey(AnalyticsRollupState::ID)
                 ->whereNotNull('funnel_cells_filled_at')
                 ->whereColumn('funnel_refreshed_at', '>=', 'refreshed_at')
+                ->exists();
+    }
+
+    /** Whether the moments of each step (analytics_moments) are of every day, and brought up to date by the last run that brought the rows. */
+    public function readsMoments(): bool
+    {
+        return $this->readsMoments ??= $this->reads()
+            && AnalyticsRollupState::query()
+                ->whereKey(AnalyticsRollupState::ID)
+                ->whereNotNull('moments_filled_at')
+                ->whereColumn('moments_refreshed_at', '>=', 'refreshed_at')
                 ->exists();
     }
 

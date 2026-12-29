@@ -4,7 +4,7 @@ return [
     'greeting' => 'Cześć, :name!',
     'salutation' => 'Pozdrawiamy, :app',
     'fallback_greeting' => 'Cześć!',
-    'error_greeting' => 'Ups!',
+    'error_greeting' => 'Coś poszło nie tak.',
     'rights_reserved' => 'Wszelkie prawa zastrzeżone.',
     'action_fallback' => 'Jeśli przycisk „:action” nie działa, skopiuj ten link do przeglądarki:',
 
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => 'Z Twoim kontem połączono :provider',
             'line' => 'Z Twoim kontem :site połączono konto :provider. Można go teraz używać do logowania.',
-            'not_you' => 'Jeśli to nie Ty, otwórz swój profil i natychmiast je odłącz.',
+            'not_you' => 'Jeśli to nie Ty, otwórz swój profil i od razu odłącz to konto.',
         ],
         'disconnected' => [
             'subject' => 'Od Twojego konta odłączono :provider',

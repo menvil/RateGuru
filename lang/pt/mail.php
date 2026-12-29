@@ -4,9 +4,9 @@ return [
     'greeting' => 'Olá, :name!',
     'salutation' => 'Atenciosamente, :app',
     'fallback_greeting' => 'Olá!',
-    'error_greeting' => 'Ops!',
+    'error_greeting' => 'Algo deu errado.',
     'rights_reserved' => 'Todos os direitos reservados.',
-    'action_fallback' => 'Se o botão “:action” não funcionar, copie este link no seu navegador:',
+    'action_fallback' => 'Se o botão “:action” não funcionar, copie este link e cole-o no seu navegador:',
 
     'verify' => [
         'subject' => 'Confirme seu endereço de e-mail',
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nova mensagem de contato: :subject',
-        'heading' => 'Nova mensagem de contato',
+        'subject' => 'Nova mensagem do site: :subject',
+        'heading' => 'Nova mensagem do formulário de contato',
         'name' => 'Nome',
         'email' => 'E-mail',
         'message_subject' => 'Assunto',
@@ -34,14 +34,14 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Seu prêmio de :site está pronto',
-        'line' => 'Muito bem: você concluiu :challenge. Aqui está seu prêmio:',
+        'subject' => 'Seu prêmio do :site está pronto',
+        'line' => 'Muito bem! Você concluiu o desafio “:challenge”. Aqui está seu prêmio:',
         'action' => 'Ver seu prêmio',
     ],
     'email_changed' => [
         'subject' => 'Seu endereço de e-mail no :site foi alterado',
         'line' => 'O endereço de e-mail da sua conta no :site foi alterado para :email.',
-        'not_you' => 'Se não foi você, entre e altere de volta imediatamente. Se não conseguir entrar, escreva para nós: :contact',
+        'not_you' => 'Se não foi você, entre e restaure imediatamente o endereço anterior. Se não conseguir entrar, escreva para nós: :contact',
         'action' => 'Abrir seu perfil',
     ],
 
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => 'O :provider foi conectado à sua conta',
             'line' => 'Uma conta do :provider foi conectada à sua conta do :site. Agora ela pode ser usada para entrar.',
-            'not_you' => 'Se não foi você, abra seu perfil e desconecte-a imediatamente.',
+            'not_you' => 'Se não foi você, abra seu perfil e desconecte essa conta imediatamente.',
         ],
         'disconnected' => [
             'subject' => 'O :provider foi desconectado da sua conta',
