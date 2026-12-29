@@ -255,6 +255,9 @@ final class TrafficSourcesPage extends Page
     /** @var array<int|string, string> each paid source's own account price, as typed on Value by source id; blank counts the site's */
     public array $accountPrices = [];
 
+    /** @var array<int|string, string> the price of every other goal that has one, as typed on Value by the goal's id; blank or taken away, it has none */
+    public array $goalPrices = [];
+
     /** @var list<array{key: string, name: string, percent: int|string, countries: string}> */
     public array $groups = [];
 
@@ -1152,13 +1155,30 @@ final class TrafficSourcesPage extends Page
 
     // Value ----------------------------------------------------------------
 
-    /** Saves the site's prices with each paid source's own account price as typed beside it, as one new set. */
+    /** Another goal to be given a price: a line for it, blank until one is typed. */
+    public function addGoalPrice(mixed $goal): void
+    {
+        $found = is_numeric($goal) ? app(CampaignGoalsQuery::class)->find((int) $goal) : null;
+
+        if ($found !== null && $found->built_in?->price() === null) {
+            $this->goalPrices[$found->id] ??= '';
+        }
+    }
+
+    public function removeGoalPrice(mixed $goal): void
+    {
+        if (is_numeric($goal)) {
+            unset($this->goalPrices[(int) $goal]);
+        }
+    }
+
+    /** Saves the site's prices with each paid source's own account price and each other goal's as typed beside them, as one new set. */
     public function savePrices(): void
     {
         $sourcePrices = array_filter($this->accountPrices, fn (mixed $price, int|string $sourceId): bool => ctype_digit((string) $sourceId), ARRAY_FILTER_USE_BOTH);
 
         try {
-            $saved = app(SaveTrafficPricesAction::class)->prices($this->admin(), $this->prices, $this->pricesFrom, $sourcePrices);
+            $saved = app(SaveTrafficPricesAction::class)->prices($this->admin(), $this->prices, $this->pricesFrom, $sourcePrices, config('analytics.funnels.enabled') ? $this->goalPrices : null);
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
             // Said aloud too: a source's price can be wrong far from the button that saved it.
@@ -1399,6 +1419,7 @@ final class TrafficSourcesPage extends Page
         $money = fn (string $amount): string => number_format((float) $amount, max(2, strlen(rtrim((string) substr((string) strrchr($amount, '.'), 1), '0'))), '.', '');
         $this->prices = ['account_price' => $money((string) $set->account_price), 'post_bonus' => $money((string) $set->post_bonus), 'returned_bonus' => $money((string) $set->returned_bonus), 'login_price' => $money((string) $set->login_price)];
         $this->accountPrices = array_map($money, $set->sourceAccountPrices());
+        $this->goalPrices = array_map($money, $set->goalPrices());
     }
 
     /** Value's country groups as a set has them, the set the next save of either draft is drawn from. */

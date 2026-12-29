@@ -60,15 +60,6 @@ function campaignGoalRows(mixed $page): array
     JS);
 }
 
-/** Chooses a goal in one of the two menus over the table. */
-function chooseGoal(mixed $page, string $menu, string $goal): void
-{
-    $page->click($menu);
-    $item = "[...document.querySelectorAll('{$menu}-menu [role=menuitemradio]')].find((item) => item.checkVisibility() && item.textContent.trim() === ".json_encode($goal).')';
-    waitForScript($page, $item.' !== undefined');
-    $page->script($item.'.click()');
-}
-
 it('counts every campaign’s goal by itself, then the goal chosen and another beside it, each kept in the address', function (int $width) {
     $page = visitAdminEditor('/admin/traffic-sources?tab=campaigns&period=30d', $width);
 
@@ -78,11 +69,11 @@ it('counts every campaign’s goal by itself, then the goal chosen and another b
         ['Account confirmed As every campaign', '8', '$2.40', '0', '0.0%', '—'],
     ]);
 
-    chooseGoal($page, '#rg-admin-traffic-goal', 'Opened a post');
+    chooseFromFilter($page, '#rg-admin-traffic-goal', 'Opened a post');
     waitForScript($page, "document.querySelector('.rg-admin-campaign-goals__table')?.textContent.includes('Reached “Opened a post”')");
     expect(array_map(fn (array $row): array => array_slice($row, 3), campaignGoalRows($page)))->toBe([['6', '60.0%', '$0.500'], ['2', '25.0%', '$1.20']]);
 
-    chooseGoal($page, '#rg-admin-traffic-goal-with', 'Each campaign’s own');
+    chooseFromFilter($page, '#rg-admin-traffic-goal-with', 'Each campaign’s own');
     waitForScript($page, "document.querySelectorAll('.rg-admin-campaign-goals__table [role=columnheader]').length", 10);
     expect(array_map(fn (array $row): array => array_slice($row, 3), campaignGoalRows($page)))->toBe([['6', '60.0%', '$0.500', '0', '0.0%', '—'], ['2', '25.0%', '$1.20', '0', '0.0%', '—']])
         ->and($page->script('new URLSearchParams(location.search).get("goal") + " " + new URLSearchParams(location.search).get("beside")'))->toBe($this->readers->id.' own')

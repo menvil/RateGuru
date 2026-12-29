@@ -47,20 +47,26 @@ trait ChangesFunnels
     }
 
     /**
-     * Refuses what would take a goal away from the campaigns judged by it.
-     * Under the goal's lock: a campaign given it at that moment waits for
-     * this one, and finds it as it leaves it (SaveTrafficCampaignAction).
+     * Refuses what would take a goal away from the campaigns judged by it, or
+     * from the prices. Under the goal's lock: a campaign or a price given it
+     * at that moment waits for this one, and finds it as it leaves it
+     * (SaveTrafficCampaignAction, SaveTrafficPricesAction).
      *
-     * @param  string  $instead  what can be done
+     * @param  string  $instead  what can be done of the campaigns
      *
      * @throws CannotManageTrafficException
      */
     private function refuseWhileInUse(Funnel $funnel, string $instead): void
     {
-        $campaigns = app(GoalUsesQuery::class)->campaigns([$funnel->id])[$funnel->id] ?? [];
+        $uses = app(GoalUsesQuery::class);
+        $campaigns = $uses->campaigns([$funnel->id])[$funnel->id] ?? [];
 
         if ($campaigns !== []) {
             throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of '.GoalUsesQuery::named($campaigns).'. '.$instead);
+        }
+
+        if (isset($uses->prices()[$funnel->id])) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” has a price. Take it off in Traffic sources → Value first.');
         }
     }
 

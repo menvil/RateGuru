@@ -124,6 +124,54 @@
             <p class="rg-admin-games__note">Cost per account is green when it is within the source’s target and red when over; a source without a target is held to what an account brings. Unpaid traffic costs nothing and always counts the site’s prices. Accounts count when the email is confirmed, within the source’s window after the click; posts within 30 days of signing up.</p>
         </section>
 
+        @if ($goals !== null)
+            <section class="rg-admin-games__value-card" data-testid="traffic-value-goals">
+                <header class="rg-admin-traffic__perf-head">
+                    <div class="rg-admin-games__value-card-head">
+                        <h3 class="rg-admin-games__value-card-title">Other goals with a price</h3>
+                        <p class="rg-admin-games__note">Account confirmed, Published a post and Came back have their prices above. Any other goal of Analytics → Funnels can have one too, on top of them: for now it counts only in the worth by goals below.</p>
+                    </div>
+                    <select class="rg-admin-traffic__select rg-admin-traffic__chip-add" aria-label="Give another goal a price" x-on:change="$wire.addGoalPrice($event.target.value); $event.target.value = ''" data-testid="traffic-value-add-goal">
+                        <option value="">+ Goal</option>
+                        @foreach ($goals['offered'] as $offered)
+                            <option value="{{ $offered['id'] }}">{{ $offered['name'] }}</option>
+                        @endforeach
+                    </select>
+                </header>
+                @forelse ($goals['priced'] as $goal)
+                    <div class="rg-admin-goal-price" wire:key="goal-price-{{ $goal['id'] }}" data-testid="traffic-value-goal">
+                        <span>
+                            <a class="rg-admin-goal-price__name" href="{{ $goal['href'] }}">{{ $goal['name'] }}</a>
+                            <span class="rg-admin-games__note">{{ $goal['note'] }}</span>
+                        </span>
+                        <span class="rg-admin-traffic__money-field">
+                            <span aria-hidden="true">+$</span>
+                            <input type="text" inputmode="decimal" class="rg-admin-input" form="traffic-value-prices-form" placeholder="0.05" aria-label="Price of {{ $goal['name'] }}" wire:model="goalPrices.{{ $goal['id'] }}" />
+                        </span>
+                        <x-admin.ui.icon-button icon="trash-2" label="Take the price off {{ $goal['name'] }}" variant="ghost" size="sm" wire:click="removeGoalPrice({{ $goal['id'] }})" />
+                    </div>
+                    @error('goal_prices.'.$goal['id'])<p class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</p>@enderror
+                @empty
+                    @if ($goals['gone'] === [])<p class="rg-admin-games__note">None yet.</p>@endif
+                @endforelse
+                @foreach ($goals['gone'] as $gone)
+                    <div class="rg-admin-goal-price" wire:key="goal-price-{{ $gone }}" data-testid="traffic-value-goal-gone">
+                        <span>
+                            <span class="rg-admin-goal-price__name">A goal no longer there</span>
+                            <span class="rg-admin-games__note rg-admin-games__note--danger">Deleted or made a plain funnel since. Take it off to save the prices.</span>
+                        </span>
+                        <x-admin.ui.icon-button icon="trash-2" label="Take off the goal no longer there" variant="ghost" size="sm" wire:click="removeGoalPrice({{ $gone }})" />
+                    </div>
+                @endforeach
+                <div class="rg-admin-traffic__rule-actions">
+                    <x-admin.ui.button size="sm" variant="primary" type="submit" form="traffic-value-prices-form">Save prices</x-admin.ui.button>
+                    <span class="rg-admin-games__note">Saved with the prices above, as a new set. One left blank or taken off has no price.</span>
+                </div>
+            </section>
+
+            @livewire('admin.step-worth-comparison', ['prices' => $goals['set']], key('step-worth-'.$goals['set']))
+        @endif
+
         <section class="rg-admin-games__value-card" data-testid="traffic-value-who">
             <header class="rg-admin-games__value-card-head">
                 <h3 class="rg-admin-games__value-card-title">Who counts <span class="rg-admin-games__value-tag">New visitors only</span></h3>
