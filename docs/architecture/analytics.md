@@ -868,7 +868,7 @@ A funnel is saved under a name no other has (`funnels`, `SaveFunnelAction`):
 what it counts, as `FunnelDefinition` stores it, and whether it is a goal — a
 goal is a funnel marked as one, its last step what is reached. At most 200.
 
-- **The site's own goals** (`BuiltInGoal`, 17 rows the migration writes) are of
+- **The site's own goals** (`BuiltInGoal`, 18 rows the migrations write) are of
   the whole site, from any arrival, or of a game, from its start. Nobody
   changes, archives or deletes them; one is copied to make another. What one
   counts changes with a migration alone.

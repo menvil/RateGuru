@@ -12,7 +12,8 @@ use LogicException;
 /**
  * What the outcomes of a visit are worth — a confirmed account, its two
  * bonuses, a sign-in to an account the visitor already had — with the country
- * groups, and the account price of each paid source that has one of its own.
+ * groups, the account price of each paid source that has one of its own, and
+ * the price of any other goal that has one (PricedGoalsQuery).
  * Never changed once written: saving prices or groups adds a set, the newest
  * is in force, and every visit keeps the set in force when it came.
  *
@@ -23,6 +24,7 @@ use LogicException;
  * @property string $login_price
  * @property list<array{key: string, name: string, percent: int, countries: list<string>}> $country_groups
  * @property array<int|string, string>|null $source_account_prices
+ * @property array<int|string, string>|null $goal_prices
  * @property string|null $summary
  * @property int|null $created_by_user_id
  * @property CarbonImmutable $created_at
@@ -49,6 +51,7 @@ class TrafficPriceSet extends Model
             'login_price' => 'decimal:4',
             'country_groups' => 'array',
             'source_account_prices' => 'array',
+            'goal_prices' => 'array',
             'created_by_user_id' => 'integer',
             'created_at' => 'immutable_datetime',
         ];
@@ -84,15 +87,35 @@ class TrafficPriceSet extends Model
      */
     public function sourceAccountPrices(): array
     {
-        $prices = [];
+        return self::byId($this->source_account_prices);
+    }
 
-        foreach ($this->source_account_prices ?? [] as $sourceId => $price) {
-            if (is_numeric($sourceId) && is_numeric($price)) {
-                $prices[(int) $sourceId] = (string) $price;
+    /**
+     * The price of each goal that has one beside the three of the set's own
+     * columns (BuiltInGoal::price()), by goal id, with four decimals.
+     *
+     * @return array<int, string>
+     */
+    public function goalPrices(): array
+    {
+        return self::byId($this->goal_prices);
+    }
+
+    /**
+     * @param  array<int|string, mixed>|null  $prices
+     * @return array<int, string>
+     */
+    private static function byId(?array $prices): array
+    {
+        $kept = [];
+
+        foreach ($prices ?? [] as $id => $price) {
+            if (is_numeric($id) && is_numeric($price)) {
+                $kept[(int) $id] = (string) $price;
             }
         }
 
-        return $prices;
+        return $kept;
     }
 
     /**

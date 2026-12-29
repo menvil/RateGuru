@@ -3,11 +3,13 @@
 namespace App\Queries\Traffic;
 
 use App\Models\TrafficCampaign;
+use App\Models\TrafficPriceSet;
 
 /**
  * What a goal of Analytics → Funnels is used by: the campaigns judged by it,
- * those archived too, as they come back with their next click. One in use is
- * archived rather than deleted, and stays a goal.
+ * those archived too, as they come back with their next click, and the prices
+ * in force, when it has one. One in use is archived rather than deleted, and
+ * stays a goal.
  */
 final class GoalUsesQuery
 {
@@ -29,6 +31,26 @@ final class GoalUsesQuery
         }
 
         return $uses;
+    }
+
+    /** @return array<int, string> the price of each goal that has one among the prices in force, but the three with a column of their own */
+    public function prices(): array
+    {
+        return TrafficPriceSet::current()->goalPrices();
+    }
+
+    /**
+     * Why a goal can't be deleted now, and what can be done instead; null of one that can.
+     *
+     * @param  list<string>  $campaigns  those judged by it
+     */
+    public static function keeps(array $campaigns, bool $priced, bool $archived): ?string
+    {
+        return match (true) {
+            $campaigns !== [] => 'The goal of '.self::named($campaigns).'. '.($archived ? 'Give them another first' : 'Archive it instead'),
+            $priced => 'It has a price. Take it off in Traffic sources → Value first',
+            default => null,
+        };
     }
 
     /**

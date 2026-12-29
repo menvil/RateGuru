@@ -7,7 +7,6 @@ use App\Enums\TrafficValueBasis;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameVersion;
-use App\Models\TrafficChanceRun;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficStepChance;
 use App\Support\Traffic\Worth\Slice;
@@ -59,7 +58,7 @@ final class GameWorthQuery
         $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
 
         // At the country groups' shares as the game's visitors spread over them, as the tab's own steps count it.
-        return StepWorth::of($slice, 'opened', $prices, $this->mix($run, (int) $game->id, null, null, null, $set), false, $this->worth->manualValues((int) $game->id)['opened'] ?? null, $this->worth->table($run, $slice))['value'];
+        return StepWorth::of($slice, 'opened', $prices, $this->worth->percent($run, $slice, $set), false, $this->worth->manualValues((int) $game->id)['opened'] ?? null, $this->worth->table($run, $slice))['value'];
     }
 
     /**
@@ -85,7 +84,7 @@ final class GameWorthQuery
         $table = $this->worth->table($run, $slice);
         $set = TrafficPriceSet::current();
         $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
-        $percent = $group === null ? $this->mix($run, (int) $game->id, $sourceId, $sourceId === null ? $channel : null, $device, $set) : (int) (collect($set->country_groups)->firstWhere('key', $group)['percent'] ?? 100);
+        $percent = $this->worth->percent($run, $slice, $set);
         $manual = $this->worth->manualValues((int) $game->id);
         $own = $run === null ? collect() : TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', $slice->key())->get(['step', 'visitors', 'slice_accounts', 'stands_on'])->keyBy('step');
         $opened = (int) ($own['opened']->visitors ?? 0);
@@ -130,23 +129,5 @@ final class GameWorthQuery
                 default => 'site',
             },
         ];
-    }
-
-    /**
-     * Every group's worth share at once, as the slice's visitors are spread
-     * over the groups in the last run; a full share before any run counted
-     * them.
-     */
-    private function mix(?TrafficChanceRun $run, int $gameId, ?int $sourceId, ?string $channel, ?string $device, TrafficPriceSet $set): int
-    {
-        if ($run === null) {
-            return 100;
-        }
-
-        $groups = collect($set->country_groups)->mapWithKeys(fn (array $group): array => [(new Slice($gameId, $sourceId, $channel, $device, (string) $group['key']))->key() => (int) $group['percent']]);
-        $visitors = TrafficStepChance::query()->where('run_id', $run->id)->where('step', 'opened')->whereIn('slice_key', $groups->keys()->all())->pluck('visitors', 'slice_key');
-        $total = (int) $visitors->sum();
-
-        return $total === 0 ? 100 : (int) round($visitors->reduce(fn (int $sum, mixed $count, string $key): int => $sum + (int) $count * (int) $groups[$key], 0) / $total);
     }
 }

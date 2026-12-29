@@ -56,6 +56,23 @@ final class CampaignGoalsQuery
         return $this->found[$id];
     }
 
+    /**
+     * Several of them at once, in the order asked for, those that aren't there left out.
+     *
+     * @param  list<int>  $ids
+     * @return list<Funnel>
+     */
+    public function several(array $ids): array
+    {
+        $new = array_values(array_diff($ids, array_keys($this->found)));
+
+        if ($new !== []) {
+            $this->found = $this->found + Funnel::query()->where('is_goal', true)->whereKey($new)->get()->keyBy('id')->all() + array_fill_keys($new, null);
+        }
+
+        return array_values(array_filter(array_map($this->find(...), $ids)));
+    }
+
     /** The confirmed account: what every campaign without a goal of its own is judged by. */
     public function everyones(): Funnel
     {

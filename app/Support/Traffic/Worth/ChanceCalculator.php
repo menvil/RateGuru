@@ -10,7 +10,9 @@ namespace App\Support\Traffic\Worth;
  * p = (x + 30) / (n + 30 / p0), x the accounts and n the visitors who
  * reached the step, p0 the slice above's chance; the whole site is x / n.
  * How often accounts post and come back is shrunk the same way:
- * r = (x + 30·r0) / (n + 30).
+ * r = (x + 30·r0) / (n + 30). The chances of any other goal are worked out as
+ * those of an account, its visits in the accounts' place
+ * (TrafficGoalSampleQuery).
  */
 final class ChanceCalculator
 {
@@ -24,9 +26,10 @@ final class ChanceCalculator
     /**
      * @param  list<array<string, mixed>>  $cells  sample rows: game_id, source_id, channel, device, country, rounds_answered, visits, accounts, {step}_n and {step}_x for each milestone, post_n, post_x, returned_n, returned_x
      * @param  list<array{key: string, name: string, percent: int, countries: list<string>}>  $groups
+     * @param  list<string>  $milestones  the steps the sample counted, beside opened and the rounds
      * @return list<array{slice: Slice, step: string, visitors: int, accounts: int, chance: float, slice_accounts: int, thin: bool, stands_on: string}>
      */
-    public static function calculate(array $cells, array $groups): array
+    public static function calculate(array $cells, array $groups, array $milestones = self::MILESTONES): array
     {
         /** @var array<string, array{slice: Slice, steps: array<string, array{0: int, 1: int}>, rounds: array<int, array{0: int, 1: int}>}> $slices */
         $slices = [];
@@ -46,7 +49,7 @@ final class ChanceCalculator
                 $slices[$key] ??= ['slice' => $slice, 'steps' => [], 'rounds' => []];
                 self::add($slices[$key]['steps'], 'opened', (int) $cell['visits'], (int) $cell['accounts']);
 
-                foreach (self::MILESTONES as $step) {
+                foreach ($milestones as $step) {
                     self::add($slices[$key]['steps'], $step, (int) ($cell[$step.'_n'] ?? 0), (int) ($cell[$step.'_x'] ?? 0));
                 }
 
