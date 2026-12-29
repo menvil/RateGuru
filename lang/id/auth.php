@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Alamat email Anda sudah dikonfirmasi.',
         'link_expired' => 'Tautan konfirmasi ini sudah kedaluwarsa. Minta tautan baru di bawah.',
         'throttled' => 'Anda bisa meminta tautan baru dalam :minutes menit.',
-        'notice_changed_address' => 'Konfirmasi alamat email baru Anda, :email, untuk memposting, berkomentar, memberi suara, dan mengikuti orang lain. Jika Anda tidak punya tautannya, minta tautan baru.',
+        'notice_changed_address' => 'Konfirmasi alamat email baru Anda, :email, untuk memposting, berkomentar, memberi suara, dan mengikuti orang lain. Jika emailnya belum sampai, minta tautan baru.',
     ],
 
     'social' => [
@@ -101,7 +101,7 @@ return [
         'expired' => 'Proses masuk dengan :provider terlalu lama. Mulai lagi dari awal.',
         'email_missing' => 'Akun :provider Anda tidak membagikan alamat email, jadi tidak bisa dipakai untuk masuk.',
         'email_taken' => 'Alamat email akun :provider ini milik akun :site lain. Masuk ke akun tersebut untuk menghubungkan :provider di sana.',
-        'link_expired' => 'Sesi penghubungan akun Anda kedaluwarsa atau berubah. Mulai lagi menghubungkan akun.',
+        'link_expired' => 'Sesi untuk menghubungkan akun sudah kedaluwarsa atau berubah. Hubungkan akun lagi dari awal.',
         'already_signed_in' => 'Anda sudah masuk. Agar juga bisa masuk dengan :provider, hubungkan di bagian “Akun terhubung”.',
         'already_linked' => 'Akun :provider ini sudah terhubung ke akun lain.',
         'provider_already_linked' => 'Akun Anda sudah terhubung ke akun :provider lain.',

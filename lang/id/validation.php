@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'accepted' => 'Kolom :attribute harus disetujui.',
+    'accepted' => 'Kolom :attribute harus dicentang.',
     'required' => 'Kolom :attribute wajib diisi.',
     'string' => 'Kolom :attribute harus berupa teks.',
     'max' => [

@@ -21,7 +21,7 @@ return [
         'provider_blocked' => 'Penyedia ini memblokir permintaan.',
         'feature_disabled' => 'Impor dari tautan sedang dinonaktifkan.',
         'fetch_failed' => 'Tidak dapat mengambil file dari tautan ini. Coba lagi.',
-        'site_refusing' => 'Situs ini sedang tidak mengizinkan file diambil secara otomatis. Unduh sendiri filenya, lalu unggah dari perangkat Anda.',
+        'site_refusing' => 'Situs tersebut tidak mengizinkan file ini diambil secara otomatis. Unduh sendiri filenya, lalu unggah dari perangkat Anda.',
     ],
 
     'manual_upload_hint' => 'Unduh gambarnya, lalu unggah secara manual.',

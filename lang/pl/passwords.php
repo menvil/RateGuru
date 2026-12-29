@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'reset' => 'Twoje hasło zostało zresetowane.',
+    'reset' => 'Twoje hasło zostało zmienione.',
     'sent' => 'Wysłaliśmy Ci e-mailem link do resetowania hasła.',
     'throttled' => 'Odczekaj chwilę, zanim spróbujesz ponownie.',
     'token' => 'Ten link do resetowania hasła jest już nieważny.',

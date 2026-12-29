@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'accepted' => ':attributeを承認してください。',
+    'accepted' => ':attributeにチェックを入れてください。',
     'required' => ':attributeは必須です。',
     'string' => ':attributeは文字列で指定してください。',
     'max' => [
@@ -16,8 +16,8 @@ return [
     'unique' => 'この:attributeはすでに使用されています。',
     'email' => ':attributeには有効なメールアドレスを指定してください。',
     'confirmed' => ':attributeと確認用の入力が一致しません。',
-    'array' => ':attributeは配列で指定してください。',
-    'boolean' => ':attributeには true または false を指定してください。',
+    'array' => ':attributeはリスト形式で指定してください。',
+    'boolean' => ':attributeには「はい」か「いいえ」を指定してください。',
     'current_password' => 'パスワードが正しくありません。',
     'dimensions' => ':attributeの画像サイズが無効です。',
     'enum' => '選択された:attributeは無効です。',

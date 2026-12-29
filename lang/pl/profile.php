@@ -16,7 +16,7 @@ return [
     'no_posts' => 'Brak opublikowanych postów',
     'processing_videos' => 'Filmy w trakcie przetwarzania',
     'processing_video' => 'Przetwarzanie',
-    'no_posts_description' => 'Ten użytkownik nie opublikował jeszcze żadnych postów.',
+    'no_posts_description' => 'Ten użytkownik nie ma jeszcze opublikowanych postów.',
     'no_activity' => 'Brak aktywności',
     'activity_private' => 'Aktywność tego użytkownika jest prywatna.',
     'rating_activity_visibility' => 'Kto widzi moje oceny',
@@ -35,7 +35,7 @@ return [
         'title' => 'Informacje o profilu',
         'description' => 'Zaktualizuj informacje profilowe i adres e-mail swojego konta.',
         'email_unverified' => 'Twój adres e-mail nie został jeszcze potwierdzony.',
-        'email_changed_meanwhile' => 'Twój adres e-mail został zmieniony w innej karcie lub sesji. Przed zapisaniem odśwież stronę, aby go zobaczyć.',
+        'email_changed_meanwhile' => 'Twój adres e-mail został zmieniony w innej karcie lub sesji. Przed zapisaniem odśwież stronę, aby zobaczyć nowy adres.',
         'resend_verification' => 'Wyślij ponownie e-mail z linkiem potwierdzającym.',
         'verification_sent' => 'Nowy link potwierdzający został wysłany na Twój adres e-mail.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Usuń konto',
-        'description' => 'Twój profil zostanie trwale usunięty. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Jeśli chcesz usunąć także posty i komentarze, zrób to najpierw.',
+        'description' => 'Twoje konto zostanie trwale usunięte. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Jeśli chcesz usunąć także posty i komentarze, zrób to najpierw.',
         'action' => 'Usuń konto',
         'confirm_title' => 'Usunąć konto?',
-        'confirm_with_password' => 'Twój profil zostanie trwale usunięty. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Wpisz swoje hasło, aby potwierdzić.',
-        'confirm_with_email' => 'Twój profil zostanie trwale usunięty. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Twoje konto nie ma hasła, więc wpisz swój adres e-mail (:email), aby potwierdzić.',
+        'confirm_with_password' => 'Twoje konto zostanie trwale usunięte. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Wpisz swoje hasło, aby potwierdzić.',
+        'confirm_with_email' => 'Twoje konto zostanie trwale usunięte. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Twoje konto nie ma hasła, więc wpisz swój adres e-mail (:email), aby potwierdzić.',
         'email_mismatch' => 'To nie jest adres e-mail Twojego konta.',
     ],
 

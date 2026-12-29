@@ -10,7 +10,7 @@ return [
     'prompts' => [
         'no_account' => 'Vous n’avez pas de compte ?',
         'have_account' => 'Vous avez déjà un compte ?',
-        'remembered_password' => 'Vous vous souvenez de votre mot de passe ?',
+        'remembered_password' => 'Vous vous souvenez de votre mot de passe ?',
     ],
 
     'fields' => [
@@ -73,7 +73,7 @@ return [
     ],
 
     'confirm_identity' => [
-        'intro' => 'Pour votre sécurité, confirmez qu’il s’agit bien de vous : reconnectez-vous avec un compte associé à votre profil.',
+        'intro' => 'Pour votre sécurité, confirmez qu’il s’agit bien de vous : reconnectez-vous avec un compte associé à votre profil.',
         'continue_with' => 'Continuer avec :provider',
         'mismatch' => 'Ce compte :provider n’est pas celui qui est associé à votre profil.',
         'no_method' => 'Votre compte n’a pas de mot de passe, ni d’autre moyen de connexion utilisable pour le moment. Définissez d’abord un mot de passe : nous vous enverrons un lien par e-mail.',
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Votre adresse e-mail est confirmée.',
         'link_expired' => 'Ce lien de confirmation a expiré. Demandez-en un nouveau ci-dessous.',
         'throttled' => 'Vous pourrez demander un nouveau lien dans :minutes min.',
-        'notice_changed_address' => 'Confirmez votre nouvelle adresse e-mail, :email, pour publier, commenter, voter et suivre d’autres membres. Si vous n’avez pas de lien, demandez-en un nouveau.',
+        'notice_changed_address' => 'Confirmez votre nouvelle adresse e-mail, :email, pour publier, commenter, voter et suivre d’autres membres. Si l’e-mail n’est pas arrivé, demandez un nouveau lien.',
     ],
 
     'social' => [
@@ -101,8 +101,8 @@ return [
         'expired' => 'La connexion avec :provider a pris trop de temps. Recommencez.',
         'email_missing' => 'Votre compte :provider n’a pas partagé d’adresse e-mail ; il ne peut donc pas être utilisé pour vous connecter.',
         'email_taken' => 'L’adresse e-mail de ce compte :provider appartient à un autre compte :site. Connectez-vous à ce dernier pour y associer :provider.',
-        'link_expired' => 'Votre session d’association de compte a expiré ou a changé. Veuillez recommencer l’association du compte.',
-        'already_signed_in' => 'Vous êtes déjà connecté. Pour vous connecter également avec :provider, associez-le dans « Comptes associés ».',
+        'link_expired' => 'La session d’association du compte a expiré ou a changé. Recommencez l’association.',
+        'already_signed_in' => 'Votre session est déjà ouverte. Pour vous connecter également avec :provider, associez-le dans « Comptes associés ».',
         'already_linked' => 'Ce compte :provider est déjà associé à un autre compte.',
         'provider_already_linked' => 'Votre compte est déjà associé à un autre compte :provider.',
         'pending_link' => 'Un compte existe déjà pour cette adresse e-mail. Connectez-vous comme d’habitude — avec votre mot de passe ou un autre compte de réseau social — et votre compte :provider sera associé automatiquement.',
