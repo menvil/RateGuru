@@ -24304,4 +24304,579 @@
             grid-column: 2 / -1;
         }
     }
+
+    /*
+     * Analytics → Funnels, the list: the card's own toolbar, a table whose
+     * rows are as tall as their steps, the site's goals on a quieter ground,
+     * and the rows that head a group across the whole table.
+     */
+    .rg-admin-funnels {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-4);
+        min-width: 0;
+    }
+
+    .rg-admin-funnels__toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-3) var(--rg-admin-space-5);
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-4) 14px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnels__about {
+        flex: 1 1 420px;
+        min-width: 0;
+        max-width: 860px;
+    }
+
+    .rg-admin-funnels__about p {
+        margin: 4px 0 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-funnels__tools {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-funnels__table {
+        --rg-admin-table-columns: minmax(190px, 1.1fr) minmax(256px, 2.4fr) 82px 76px minmax(120px, 1fr) 80px 92px 88px 52px;
+        --rg-admin-table-min-width: 1040px;
+    }
+
+    .rg-admin-funnels__row--built-in {
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-funnels__name {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+    }
+
+    .rg-admin-funnels__title {
+        max-width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--rg-admin-text-strong);
+        font: inherit;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-funnels__title--link {
+        cursor: pointer;
+    }
+
+    .rg-admin-funnels__title--link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .rg-admin-funnels__title--link:focus-visible,
+    .rg-admin-funnels__fold:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+        border-radius: 4px;
+    }
+
+    .rg-admin-funnels__meta,
+    .rg-admin-funnels__fold-note,
+    .rg-admin-funnels__share {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnels__goal {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        margin-right: 4px;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnels__steps {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .rg-admin-funnels__step {
+        display: inline-block;
+        max-width: 100%;
+        padding: 3px 7px;
+        overflow: hidden;
+        border-radius: 6px;
+        background: var(--rg-admin-surface-pill);
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        color: var(--rg-admin-text-strong);
+        white-space: nowrap;
+        text-overflow: ellipsis;
+    }
+
+    .rg-admin-funnels__row--built-in .rg-admin-funnels__step {
+        background: var(--rg-admin-surface-card);
+        box-shadow: inset 0 0 0 1px var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnels__step-of {
+        margin-left: 4px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnels__to {
+        flex-shrink: 0;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnels__broken {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-status-danger-fg);
+    }
+
+    .rg-admin-funnels__text {
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--rg-admin-text-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-funnels__figure {
+        display: block;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-funnels__share {
+        display: block;
+        white-space: nowrap;
+    }
+
+    .rg-admin-funnels__change {
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-funnels__change--up {
+        color: var(--rg-admin-status-success-fg);
+    }
+
+    .rg-admin-funnels__change--down {
+        color: var(--rg-admin-status-danger-fg);
+    }
+
+    .rg-admin-funnels__skeleton {
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    .rg-admin-funnels__group,
+    .rg-admin-funnels__empty {
+        padding: 10px var(--rg-admin-space-4);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnels__table > :last-child {
+        border-bottom: 0;
+    }
+
+    /* Read across the part of the table on screen, however wide the table is. */
+    .rg-admin-funnels__group > [role="cell"],
+    .rg-admin-funnels__empty > [role="cell"] {
+        position: sticky;
+        left: var(--rg-admin-space-4);
+        width: fit-content;
+        max-width: calc(100vw - 80px);
+    }
+
+    .rg-admin-funnels__empty > [role="cell"] {
+        margin-inline: auto;
+    }
+
+    .rg-admin-funnels__group--sub {
+        padding-left: 38px;
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-funnels__fold {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-2);
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--rg-admin-text-strong);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .rg-admin-funnels__fold:disabled {
+        cursor: default;
+    }
+
+    .rg-admin-funnels__fold .rg-admin-icon {
+        flex-shrink: 0;
+        margin-top: 3px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnels__fold-title,
+    .rg-admin-funnels__fold-note {
+        display: block;
+    }
+
+    .rg-admin-funnels__fold-title {
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-funnels__foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-5);
+        font-size: var(--rg-admin-text-caption);
+        line-height: 18px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnels__foot p {
+        flex: 1 1 420px;
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-funnels__read {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        white-space: nowrap;
+    }
+
+    /*
+     * A funnel's drawer: the steps as cards, what each is narrowed to beside
+     * its kind, who enters as fields in two columns, and what it counts kept
+     * at the bottom as the rest scrolls.
+     */
+    .rg-admin-funnel-editor {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        min-width: 0;
+        padding: 18px var(--rg-admin-space-5) 22px;
+    }
+
+    .rg-admin-funnel-editor__section {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+        padding-top: 18px;
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnel-editor__section .rg-admin-hint,
+    .rg-admin-funnel-editor__section .rg-admin-error {
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-funnel-editor__section h3 {
+        margin: 0;
+    }
+
+    .rg-admin-funnel-editor__head {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-funnel-editor__steps {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-funnel-editor__step {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) auto;
+        align-items: start;
+        gap: 10px;
+        padding: 10px 8px 10px 12px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-item);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-funnel-editor__step--invalid {
+        border-color: var(--rg-admin-status-danger-dot);
+    }
+
+    .rg-admin-funnel-editor__number {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        margin-top: 8px;
+        border-radius: 999px;
+        background: var(--rg-admin-surface-pill);
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnel-editor__fields {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .rg-admin-funnel-editor__picks {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+        gap: 8px;
+        align-items: start;
+    }
+
+    .rg-admin-funnel-editor__number-field {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-height: var(--rg-admin-input-md);
+        font-size: 13px;
+        color: var(--rg-admin-text-secondary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-funnel-editor__number-field .rg-admin-stepper {
+        width: 124px;
+    }
+
+    .rg-admin-funnel-editor__moves {
+        display: flex;
+        gap: 2px;
+        margin-top: 4px;
+    }
+
+    .rg-admin-funnel-editor__add {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+    }
+
+    .rg-admin-funnel-editor__pair,
+    .rg-admin-funnel-editor__who {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+        gap: 14px var(--rg-admin-space-4);
+        align-items: start;
+    }
+
+    .rg-admin-funnel-editor__pair .rg-admin-segmented {
+        align-self: flex-start;
+        max-width: 100%;
+    }
+
+    .rg-admin-funnel-editor__post {
+        position: relative;
+        min-width: 0;
+    }
+
+    .rg-admin-funnel-editor__picked {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        height: var(--rg-admin-input-md);
+        padding: 0 8px 0 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-body);
+    }
+
+    .rg-admin-funnel-editor__picked-name {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-funnel-editor__unpick {
+        display: grid;
+        place-items: center;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--rg-admin-text-tertiary);
+        cursor: pointer;
+    }
+
+    .rg-admin-funnel-editor__unpick:hover {
+        background: var(--rg-admin-surface-hover);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-funnel-editor__unpick:focus-visible,
+    .rg-admin-funnel-editor__found button:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .rg-admin-funnel-editor__found {
+        display: flex;
+        flex-direction: column;
+        margin: 6px 0 0;
+        padding: 4px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        list-style: none;
+    }
+
+    .rg-admin-funnel-editor__found button {
+        width: 100%;
+        padding: 6px 8px;
+        overflow: hidden;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--rg-admin-text-strong);
+        font: inherit;
+        font-size: 13px;
+        line-height: 18px;
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .rg-admin-funnel-editor__found button:hover {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-funnel-editor__found .rg-admin-hint {
+        padding: 6px 8px;
+    }
+
+    .rg-admin-funnel-editor__preview {
+        position: sticky;
+        bottom: 0;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px 10px;
+        padding: 10px var(--rg-admin-space-5);
+        border-top: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+        font-size: 13px;
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-funnel-editor__preview > .rg-admin-icon {
+        flex-shrink: 0;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel-editor__preview > span:first-of-type {
+        flex: 1 1 260px;
+    }
+
+    .rg-admin-funnel-editor__preview-steps {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnel-editor__preview-steps .rg-admin-icon {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel-editor__unsaved {
+        display: inline-flex;
+        flex: 1;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        color: var(--rg-admin-status-due-fg);
+    }
+
+    .rg-admin-funnel-editor__dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: currentColor;
+    }
+
+    .rg-admin-funnel-editor__ask {
+        flex: 1 1 220px;
+        margin: 0;
+        font-size: 13px;
+        line-height: 18px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnel-editor__ask b {
+        display: block;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    @media (max-width: 640px) {
+        .rg-admin-funnel-editor {
+            padding-inline: var(--rg-admin-space-4);
+        }
+
+        .rg-admin-funnel-editor__step {
+            grid-template-columns: minmax(0, 1fr);
+            padding: 10px;
+        }
+
+        .rg-admin-funnel-editor__number {
+            display: none;
+        }
+
+        .rg-admin-funnel-editor__moves {
+            justify-content: flex-end;
+            margin-top: 0;
+        }
+
+        .rg-admin-funnel-editor__preview {
+            padding-inline: var(--rg-admin-space-4);
+        }
+    }
 }

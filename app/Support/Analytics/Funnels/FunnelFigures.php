@@ -25,6 +25,36 @@ final readonly class FunnelFigures
         public array $seconds = [],
     ) {}
 
+    /** @param  array{people: non-empty-list<int>, settled: non-empty-list<int>, open: int, seconds: list<int|null>}  $kept */
+    public static function fromArray(array $kept): self
+    {
+        return new self($kept['people'], $kept['settled'], $kept['open'], $kept['seconds']);
+    }
+
+    /** @return array{people: non-empty-list<int>, settled: non-empty-list<int>, open: int, seconds: list<int|null>} plain numbers alone, as any store keeps them */
+    public function toArray(): array
+    {
+        return ['people' => $this->people, 'settled' => $this->settled, 'open' => $this->open, 'seconds' => $this->seconds];
+    }
+
+    /** How many got to the last step so far, those who may still get there not among them. */
+    public function converted(): int
+    {
+        return $this->people[count($this->people) - 1];
+    }
+
+    /** The share of those who entered whose time is over that got to the last step; null below the fewest a share is shown of. */
+    public function conversion(int $fewest = 1): ?float
+    {
+        return $this->reached(count($this->people) - 1, $fewest);
+    }
+
+    /** Whether people entered, and every one of them still has time: a share would say nothing yet. */
+    public function isTooEarly(): bool
+    {
+        return $this->people[0] > 0 && $this->settled[0] === 0;
+    }
+
     /** @param  int  $steps  how many the funnel has */
     public static function none(int $steps): self
     {

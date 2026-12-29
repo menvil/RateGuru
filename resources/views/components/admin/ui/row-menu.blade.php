@@ -1,6 +1,9 @@
 @props([
     'id',
     'label' => 'More actions',
+    // A menu of a toolbar rather than a row: its button says this, after the icon given.
+    'text' => null,
+    'icon' => null,
 ])
 
 {{--
@@ -11,13 +14,16 @@
 
     The default slot holds the items, x-admin.ui.menu-item, with a
     `.rg-admin-menu__separator` (role="separator") before destructive ones.
-    An unavailable item stays in the menu with its reason as the hint.
+    An unavailable item stays in the menu with its reason as the hint. With
+    `text` the trigger is a button that says it, for a toolbar's menu.
 
     A menu button: Enter, Space or Down opens it on the first item, Up on the
     last; Up, Down, Home and End move; Escape closes it back to the trigger.
     Choosing an item, Tab, a click outside, a scroll that moves its button or
     resizing the window closes it. The menu is fixed to the window rather than
-    the row, so a table card that scrolls sideways never clips it.
+    the row, so a table card that scrolls sideways never clips it, and never
+    past the window's left edge. A page drawn anew while it is open leaves it
+    open: its items are, not the menu.
 --}}
 <div
     {{ $attributes->class(['rg-admin-row-menu']) }}
@@ -57,7 +63,7 @@
 
             menu.style.top = below ? `${Math.round(box.bottom + 6)}px` : 'auto'
             menu.style.bottom = below ? 'auto' : `${Math.round(window.innerHeight - box.top + 6)}px`
-            menu.style.right = `${Math.max(8, Math.round(window.innerWidth - box.right))}px`
+            menu.style.right = `${Math.max(8, Math.min(Math.round(window.innerWidth - box.right), window.innerWidth - 8 - menu.offsetWidth))}px`
             this.anchor = this.position()
         },
         close(returnFocus) {
@@ -96,9 +102,11 @@
     <button
         type="button"
         id="{{ $id }}"
-        class="rg-admin-icon-button rg-admin-icon-button--ghost rg-admin-icon-button--sm"
-        aria-label="{{ $label }}"
-        title="{{ $label }}"
+        class="{{ $text === null ? 'rg-admin-icon-button rg-admin-icon-button--ghost rg-admin-icon-button--sm' : 'rg-admin-button rg-admin-button--secondary rg-admin-button--md' }}"
+        @if ($text === null)
+            aria-label="{{ $label }}"
+            title="{{ $label }}"
+        @endif
         aria-haspopup="menu"
         aria-expanded="false"
         aria-controls="{{ $id }}-menu"
@@ -108,7 +116,15 @@
         x-on:keydown.arrow-down.prevent="show()"
         x-on:keydown.arrow-up.prevent="show(true)"
     >
-        <x-admin.ui.icon name="ellipsis" :size="16" />
+        @if ($text === null)
+            <x-admin.ui.icon name="ellipsis" :size="16" />
+        @else
+            @if ($icon !== null)
+                <x-admin.ui.icon :name="$icon" :size="16" />
+            @endif
+            {{ $text }}
+            <x-admin.ui.icon name="chevron-down" :size="16" />
+        @endif
     </button>
 
     <div
@@ -117,6 +133,7 @@
         aria-labelledby="{{ $id }}"
         class="rg-admin-menu rg-admin-row-menu__menu"
         x-ref="menu"
+        wire:ignore.self
         hidden
         x-on:click="chose($event)"
         x-on:keydown.arrow-down.prevent="step(1)"

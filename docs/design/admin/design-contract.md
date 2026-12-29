@@ -349,7 +349,9 @@ These are the current migration state, not changes to the target design:
   hint. Destructive items are red-950 after a separator. Menus flip up near the bottom and close on outside
   click, scroll and Escape. In production it is `x-admin.ui.row-menu` with `x-admin.ui.menu-item`: a menu button
   named for its row (“More actions for Dogs”) over a 264 menu fixed to the window, so a card that scrolls
-  sideways never clips it. Enter, Space or Down open it on the first item, Up on the last; Up, Down, Home and End
+  sideways never clips it. A toolbar's menu says its name on the button instead of the ellipsis (`text`, with an
+  `icon` before it), and never reaches past the window's left edge. A page drawn anew under an open menu leaves it
+  open. Enter, Space or Down open it on the first item, Up on the last; Up, Down, Home and End
   move; Escape closes it back to the button; a choice, Tab, a click outside, a scroll that moves its button or a
   resize close it. An item is a link or a button; an unavailable one keeps its place in the menu and in the
   keyboard order, marked `aria-disabled` as a menu's items are, so its reason is heard, and does nothing.
@@ -518,7 +520,9 @@ In production the confirmation dialog, the drawer and the toast stack are Blade 
   rendered; the screen decides when to draw them, usually from Livewire state, and they know nothing about what
   they confirm or list. Escape, the scrim, the close button and a Cancel that calls `dismiss()` hide them at once
   and dispatch a `dismiss` event for the screen to forget them (`x-on:dismiss="$wire.closeConfirmation()"`); an
-  action that replaces one overlay with another calls `hide()`. Both are `role="dialog"` with `aria-modal`, named by
+  action that replaces one overlay with another calls `hide()`. A drawer with `asks` only dispatches it, so its
+  screen can ask first when something typed would be lost — in the footer, where Cancel and Save were — and closes
+  the drawer itself. Both are `role="dialog"` with `aria-modal`, named by
   their title (the dialog also described by its body). While one is open, Alpine's focus trap (`x-trap`, already
   in the Livewire runtime) moves focus inside, keeps it there and returns it to the trigger on close; the rest of
   the page is hidden from assistive technology and does not scroll. When the trigger has left the page by then —

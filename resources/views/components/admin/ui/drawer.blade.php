@@ -3,6 +3,7 @@
     'subtitle' => null,
     'wide' => false,
     'editor' => false,
+    'asks' => false,
     'id' => 'rg-admin-drawer',
 ])
 
@@ -13,7 +14,8 @@
     confirmation dialog it is open for as long as it is rendered; Escape, the
     scrim and the close button hide it at once and dispatch `dismiss` for the
     screen to forget it, e.g. x-on:dismiss="$wire.closeDrawer()"
-    (x-admin.ui.overlay).
+    (x-admin.ui.overlay). With `asks` they only dispatch it: the screen closes
+    the panel itself, or asks first when something in it would be lost.
 
     While it is open, keyboard focus moves into it, cannot leave it and goes
     back to whatever opened it afterwards; the page behind is hidden from
@@ -24,7 +26,7 @@
     (an icon or a flag) and `footer` for a note and actions, destructive ones
     on the left.
 --}}
-<x-admin.ui.overlay {{ $attributes->class(['rg-admin-drawer-layer']) }}>
+<x-admin.ui.overlay :asks="$asks" {{ $attributes->class(['rg-admin-drawer-layer']) }}>
     <div class="rg-admin-drawer-scrim" x-on:mousedown="dismiss()" aria-hidden="true"></div>
 
     <div

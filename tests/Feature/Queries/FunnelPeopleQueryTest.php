@@ -33,7 +33,7 @@ use Carbon\CarbonImmutable;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-30 12:00:00'));
-    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+    readMoments();
 });
 
 /** Landed, opened a post, voted: the funnel every list here is of. */

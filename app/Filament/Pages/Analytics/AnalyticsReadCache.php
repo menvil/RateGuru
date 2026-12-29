@@ -133,6 +133,17 @@ final class AnalyticsReadCache
     }
 
     /**
+     * What was read before and is kept still, without reading it now.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array{data: array<array-key, mixed>, readAt: CarbonImmutable}|null
+     */
+    public function find(string $name, array $state): ?array
+    {
+        return $this->kept(self::key($name, $state));
+    }
+
+    /**
      * How many figures this instance read, and how many it found kept.
      *
      * @return array{read: int, kept: int}

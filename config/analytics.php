@@ -53,6 +53,11 @@ return [
     // How many sources the Overview table lists before the rest fold into one row.
     'sources_top' => 10,
 
+    // The Funnels tab: the funnels administrators build, and the goals among them. Off, the tab isn't there; what is saved stays saved.
+    'funnels' => [
+        'enabled' => false,
+    ],
+
     // Analytics' own rows of the visits (analytics_visits, analytics:refresh-visits).
     // read: whether the tabs read them once they are filled; false reads the visits themselves.
     // cells: whether a read that fits them takes each day's people from the cells (analytics_cells) — PostgreSQL with the roaringbitmap extension only; false reads the rows.

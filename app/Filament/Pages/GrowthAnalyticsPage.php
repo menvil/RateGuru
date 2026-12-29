@@ -9,9 +9,11 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Filament\Pages\Analytics\AnalyticsTab;
 use App\Filament\Pages\Analytics\AnalyticsView;
+use App\Filament\Pages\Analytics\BuildsFunnels;
 use App\Filament\Pages\Analytics\CampaignsTab;
 use App\Filament\Pages\Analytics\EngagementTab;
 use App\Filament\Pages\Analytics\ExperimentsTab;
+use App\Filament\Pages\Analytics\FunnelsTab;
 use App\Filament\Pages\Analytics\GamesTab;
 use App\Filament\Pages\Analytics\GeographyTab;
 use App\Filament\Pages\Analytics\JourneysTab;
@@ -61,8 +63,10 @@ use UnitEnum;
  * come first. Journeys looks up one visitor's or member's every step by an
  * opaque ID, whatever the period and filters; each lookup is written down
  * (LogJourneyLookupAction) — once an ID is typed, picked or opened from an
- * address, never on the way to one. The strip lists only the tabs built so
- * far.
+ * address, never on the way to one. Funnels lists the funnels and goals
+ * administrators build, each of who enters it alone, in the period — while
+ * it is switched on (analytics.funnels.enabled). The strip lists only the
+ * tabs built so far.
  *
  * Everything on screen is in the address — the tab, the period, the device,
  * the source and campaign, a tab's own sorting, the two sources Site
@@ -71,7 +75,8 @@ use UnitEnum;
  * search of Tracking links and the link whose drawer or details are open,
  * the comparison Experiments shows, the game Games shows and its filters,
  * the cut of the cohorts Retention shows, the country Geography opens, the
- * journey Journeys looks up — and anything it can't read is the default;
+ * journey Journeys looks up, whether Funnels lists goals alone and the funnel
+ * whose editor is open — and anything it can't read is the default;
  * only the rows of the Campaigns tree opened or closed by hand stay with the
  * page alone. The period the page opens on, and every one its picker sets,
  * is kept as the administrator's last choice (ReportPeriodMemory), and an
@@ -94,13 +99,14 @@ use UnitEnum;
  */
 final class GrowthAnalyticsPage extends Page
 {
+    use BuildsFunnels;
     use ReadsGameAnalytics;
 
-    /** @var array<string, string> the tabs built so far, in the reference's order: the strip lists these and no other */
-    public const array TABS = ['overview' => 'Overview', 'engagement' => 'Site engagement', 'campaigns' => 'Campaigns', 'links' => 'Tracking links', 'landings' => 'Landings', 'games' => 'Games', 'experiments' => 'Experiments', 'retention' => 'Retention', 'geo' => 'Geography', 'journeys' => 'Journeys'];
+    /** @var array<string, string> the tabs built so far, in the reference's order: the strip lists these and no other, less one switched off (tabs()) */
+    public const array TABS = ['overview' => 'Overview', 'engagement' => 'Site engagement', 'campaigns' => 'Campaigns', 'links' => 'Tracking links', 'landings' => 'Landings', 'games' => 'Games', 'experiments' => 'Experiments', 'retention' => 'Retention', 'geo' => 'Geography', 'journeys' => 'Journeys', 'funnels' => 'Funnels'];
 
     /** @var array<string, class-string<AnalyticsTab>> what each tab of the strip reads */
-    public const array TAB_DATA = ['overview' => OverviewTab::class, 'engagement' => EngagementTab::class, 'campaigns' => CampaignsTab::class, 'links' => TrackingLinksTab::class, 'landings' => LandingsTab::class, 'games' => GamesTab::class, 'experiments' => ExperimentsTab::class, 'retention' => RetentionTab::class, 'geo' => GeographyTab::class, 'journeys' => JourneysTab::class];
+    public const array TAB_DATA = ['overview' => OverviewTab::class, 'engagement' => EngagementTab::class, 'campaigns' => CampaignsTab::class, 'links' => TrackingLinksTab::class, 'landings' => LandingsTab::class, 'games' => GamesTab::class, 'experiments' => ExperimentsTab::class, 'retention' => RetentionTab::class, 'geo' => GeographyTab::class, 'journeys' => JourneysTab::class, 'funnels' => FunnelsTab::class];
 
     /**
      * @var list<string> the tabs not counted from the visits Analytics
@@ -108,11 +114,12 @@ final class GrowthAnalyticsPage extends Page
      *                   version, Games what playing recorded, saying itself
      *                   what Traffic sources didn't record, Retention the
      *                   accounts and the days they came back, Journeys one
-     *                   visitor's or member's every step whatever the period
+     *                   visitor's or member's every step whatever the period,
+     *                   Funnels what each funnel has filters of its own for
      *                   — so what the page says about recorded visits, and
      *                   the states it draws for none, don't apply to them
      */
-    public const array OWN_STATES = ['games', 'experiments', 'retention', 'journeys'];
+    public const array OWN_STATES = ['games', 'experiments', 'retention', 'journeys', 'funnels'];
 
     /**
      * @var list<string> the tabs drawn before any visit was recorded, or in
@@ -131,14 +138,15 @@ final class GrowthAnalyticsPage extends Page
     public const array OWN_SITE_STATE = ['engagement'];
 
     /** @var list<string> the tabs the source and campaign filters don't apply to: each says so while one is chosen */
-    public const array WITHOUT_SOURCE = ['games', 'retention'];
+    public const array WITHOUT_SOURCE = ['games', 'retention', 'funnels'];
 
     /**
      * @var list<string> the tabs whose figures are kept for a few minutes
      *                   once read: each took over two seconds to read on 4.5
      *                   million visits over 90 days, the load Analytics was
-     *                   built to — Journeys, one visitor's steps, alone stays
-     *                   quick
+     *                   built to. Journeys, one visitor's steps, stays quick,
+     *                   and Funnels keeps each funnel's figures by itself
+     *                   (FunnelReadings)
      */
     public const array READ_CACHED = ['overview', 'engagement', 'campaigns', 'links', 'landings', 'games', 'experiments', 'retention', 'geo'];
 
@@ -281,6 +289,12 @@ final class GrowthAnalyticsPage extends Page
     public static function canAccess(): bool
     {
         return Gate::allows('manage-traffic-sources');
+    }
+
+    /** @return array<string, string> the tabs of the strip: Funnels only while it is switched on */
+    public static function tabs(): array
+    {
+        return config('analytics.funnels.enabled') ? self::TABS : array_diff_key(self::TABS, ['funnels' => true]);
     }
 
     /**
@@ -660,7 +674,7 @@ final class GrowthAnalyticsPage extends Page
             'since' => $recordedSince?->format('d M Y'),
             'range' => $period->range(),
             'tab' => (string) $this->tab,
-            'tabs' => array_map(fn (string $id, string $label): array => ['id' => $id, 'label' => $label, 'attributes' => ['wire:click' => "\$set('tab', '{$id}')"]], array_keys(self::TABS), self::TABS),
+            'tabs' => array_map(fn (string $id, string $label): array => ['id' => $id, 'label' => $label, 'attributes' => ['wire:click' => "\$set('tab', '{$id}')"]], array_keys(self::tabs()), self::tabs()),
             'deviceOptions' => [['value' => '', 'label' => 'All devices', 'trigger' => 'All'], ...array_map(fn (TrafficDevice $device): array => ['value' => $device->value, 'label' => $device->label()], TrafficDevice::cases())],
             'periodPicker' => $this->periodPicker($period),
             'data' => $read['data'],
@@ -831,7 +845,7 @@ final class GrowthAnalyticsPage extends Page
     /** Puts back in the address what it says as read: anything the page can't read is the default. */
     private function normalize(): void
     {
-        $this->tab = is_string($this->tab) && array_key_exists($this->tab, self::TABS) ? $this->tab : 'overview';
+        $this->tab = is_string($this->tab) && array_key_exists($this->tab, self::tabs()) ? $this->tab : 'overview';
 
         $period = self::readPeriod($this->period, $this->from, $this->to);
         $this->period = $period->isCustom() ? AnalyticsPeriod::DEFAULT : $period->preset;
@@ -869,6 +883,8 @@ final class GrowthAnalyticsPage extends Page
 
         // What is looked up is the Journeys tab's alone, as typed — an ID or not — but in lower case.
         $this->who = $this->tab === 'journeys' && is_string($this->who) ? mb_substr(mb_strtolower(trim((string) preg_replace('/[\x00-\x1F\x7F]/u', '', $this->who))), 0, 80) : '';
+
+        $this->settleFunnels();
 
         // The sorting and the open country are the Geography tab's alone.
         $this->gsort = $this->tab === 'geo' && is_string($this->gsort) && array_key_exists($this->gsort, GeographyTab::SORTS) ? $this->gsort : 'visitors';

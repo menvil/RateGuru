@@ -43,6 +43,9 @@ use App\Enums\AccountSignupPlace;
 use App\Enums\AnalyticsStep;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
+use App\Enums\FunnelOrder;
+use App\Enums\FunnelStepType;
+use App\Enums\FunnelWindow;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
@@ -96,6 +99,7 @@ use App\Models\EngagementChallenge;
 use App\Models\EngagementFact;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementXpRule;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -178,6 +182,9 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\AnalyticsVisitRow;
 use App\Support\Analytics\CampaignKey;
+use App\Support\Analytics\Funnels\FunnelAudience;
+use App\Support\Analytics\Funnels\FunnelDefinition;
+use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
@@ -18027,6 +18034,22 @@ function analyticsClick(string $browser, TrafficCampaign $campaign, array $attri
     ]);
 }
 
+/**
+ * A funnel on the list, as it was saved.
+ *
+ * @param  list<FunnelStep|FunnelStepType>  $steps
+ */
+function keptFunnel(string $name, array $steps = [FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::SignedUp], array $attributes = []): Funnel
+{
+    return Funnel::query()->forceCreate(['name' => $name, 'definition' => funnelOf($steps)->toArray(), 'is_goal' => false, 'lock_version' => 1, ...$attributes]);
+}
+
+/** The moments as read up to now, so funnels can be counted. */
+function readMoments(): void
+{
+    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+}
+
 /** The days given written, their visits first, every day a test puts anything on when none is. */
 function writeMoments(string ...$days): int
 {
@@ -18034,6 +18057,25 @@ function writeMoments(string ...$days): int
     $moments = app(RefreshAnalyticsMomentsAction::class);
 
     return array_sum(array_map($moments->ofVisits(...), $days)) + array_sum(array_map($moments->ofPlaysGoneOnWith(...), $days)) + array_sum(array_map($moments->ofMembers(...), $days));
+}
+
+/** A moment of a person's, at a time, or at “day hour:minute” of November 2026 (UTC). */
+function moment(int $person, AnalyticsStep $step, CarbonImmutable|string $at, array $attributes = []): AnalyticsMoment
+{
+    $moment = $at instanceof CarbonImmutable ? $at : CarbonImmutable::parse('2026-11-'.$at, 'UTC');
+
+    return AnalyticsMoment::query()->create(['person_key' => $person, 'step' => $step, 'subject' => 0, 'detail' => '', 'happened_at' => $moment->getTimestamp(), 'day' => $moment->toDateString(), 'visit_id' => null, 'session_id' => null, ...$attributes]);
+}
+
+/**
+ * A funnel of these steps, the ones given by their type narrowed by nothing.
+ *
+ * @param  list<FunnelStep|FunnelStepType>  $steps
+ * @param  array<string, mixed>  $audience
+ */
+function funnelOf(array $steps, FunnelWindow $window = FunnelWindow::Week, FunnelOrder $order = FunnelOrder::InOrder, array $audience = []): FunnelDefinition
+{
+    return new FunnelDefinition(array_map(fn ($step) => $step instanceof FunnelStep ? $step : FunnelStep::of($step), $steps), $order, $window, FunnelAudience::fromArray($audience));
 }
 
 /** The one moment written of a step, on the post given when one is. */

@@ -592,7 +592,8 @@ Everything else that keeps a tab quick is deliberate and kept together:
   with it;
 - every tab reads a bounded number of queries however many sources, campaigns,
   links, segments, posts or visitors there are, each checked by a test;
-- the tabs slow to read on a busy site — every tab but Journeys
+- the tabs slow to read on a busy site — every tab but Journeys, and Funnels,
+  which keeps each funnel's figures by itself
   (`GrowthAnalyticsPage::READ_CACHED`) — and the Source and Campaign options are
   kept for everyone who may open the page for `analytics.read_cache_minutes`
   (10) minutes once read (`AnalyticsReadCache`), keyed by the tab and what in
@@ -862,6 +863,35 @@ goal is a funnel marked as one, its last step what is reached. At most 200.
   (`lock_version`), on the administrator's locked row, and each is a line of
   the funnel's history (`funnel_events`).
 
+**The Funnels tab** is there while `analytics.funnels.enabled` is on. It reads
+nothing itself (`FunnelsTab`): the list and the editor are Livewire components
+of their own, so nothing typed or counted there reads the page again. The page
+keeps in its address which list is shown and whose editor is open
+(`BuildsFunnels`).
+
+- **The list** (`FunnelList`) is drawn at once and its figures come after it:
+  what is kept already with it, the rest a few at a time, each request asking
+  for the next — the period's own first, then those they are compared with. One
+  that can't be counted leaves the others theirs. A click on the list itself
+  waits for the funnel being counted then; the page and the editor don't.
+  Another period, or goals alone, draws another list in its place (its key
+  names them), so a count asked for before never puts the old one back.
+- **The figures** (`FunnelReadings`) are kept as a slow tab's are, below, but
+  one funnel at a time, by what it counts and the days counted: the editor's
+  preview and the list, or two funnels that count the same, read them once, and
+  the same days are never taken for the ones another period compares them with.
+  Nothing is kept while the moments can't be read.
+- **The words** a funnel is said in (`FunnelWords`) take the names of today
+  (`FunnelNamesQuery`), read once for the whole list; whatever is no longer
+  there is called by its number.
+- **The editor** (`FunnelEditor`) holds each step as a form does — every field
+  as text (`FunnelStepDraft`) — by a key that stays with it as steps are moved.
+  What is wrong with a step is `FunnelDefinition`'s own refusal, said beside
+  it; a definition without one is counted under the form (`FunnelPreview`), a
+  component of its own for each, so counting never holds up the building. What
+  a funnel names already is offered whatever became of it (`FunnelChoices`).
+  Closing it with something changed asks first.
+
 #### The figures kept, and read ahead
 
 What a tab slow to read shows, and what the filters offer, is kept once for
@@ -940,6 +970,7 @@ campaign. Some parts of the page read fewer of the filters, and each says so:
 | Games, Retention | the period and the device; "The source and campaign filters don’t apply on this tab." while one is chosen |
 | Experiments, Landings' comparison | none: a comparison reads the visitors each version was assigned |
 | Journeys | none: a journey is one visitor's or member's, whatever the period |
+| Funnels | the period: each funnel says itself who enters it |
 
 Overview's sources table, still counting every source, lights the one the page
 is narrowed to: the source chosen, or the paid source of a paid campaign chosen

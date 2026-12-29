@@ -118,6 +118,19 @@ final readonly class FunnelStep
         return is_int($value) ? $value : null;
     }
 
+    public function wordOf(string $name): ?string
+    {
+        $value = $this->refinement[$name] ?? null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    /** Whether it is narrowed by a yes: to an answer to the rating question, or to a duel won. */
+    public function is(string $name): bool
+    {
+        return ($this->refinement[$name] ?? false) === true;
+    }
+
     /** On how many different posts it has to be done before it counts. */
     public function times(): int
     {
