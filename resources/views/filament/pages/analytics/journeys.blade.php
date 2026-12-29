@@ -15,6 +15,14 @@
     $journey = $data['journey'] ?? null;
 @endphp
 
+@if ($data['funnel'] !== null)
+    {{-- What was looked at in the funnel is in the page's address still: back on the same people. --}}
+    <div class="rg-admin-analytics__journey-funnel" tabindex="-1" x-init="$el.focus()" data-testid="analytics-journey-funnel">
+        <x-admin.ui.button size="sm" icon="arrow-left" wire:click="backToFunnel" data-testid="analytics-journey-back">Back to the funnel</x-admin.ui.button>
+        <p>{{ $data['funnel']['status'] }}</p>
+    </div>
+@endif
+
 <div class="rg-admin-analytics__journey-bar" data-testid="analytics-journey-bar">
     <x-admin.ui.search-field
         placeholder="Look up a visitor_… or user_… ID"

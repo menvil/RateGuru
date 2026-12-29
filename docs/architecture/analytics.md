@@ -812,11 +812,14 @@ about the same; two to three times that on a machine busy with other work.
 
 **The people of a step** (`FunnelPeopleQuery`) are the same rows the figures
 are summed from (`FunnelQuery::people()`), so as many are listed as are
-counted. They are those who stopped after the step — did it, and not the next
-one in the time the funnel gave, now over — or everyone who got to it
-(`FunnelCrowd`). Whoever stopped once and has gone further since, by an attempt
-that still has time, is not among those who stopped, nor yet among the share
-that went on: the two add up to a little less than those whose time is over.
+counted. They are those who stopped after the step — did it, not the next one,
+and have no attempt that still has time — or everyone who got to it
+(`FunnelCrowd`). So who got to a step are those who got to the next, those who
+stopped and those who may still go on, as the funnel's own screen has them.
+The share who didn't go on is the screen's too: of those whose time was over
+once. Where a visit begins an attempt, some of them have come back since and may
+still go on: they are of that share and not listed, and the drawer says how
+many.
 
 - **Who they are** (`split()`): by source, device, country and kind of page
   landed on, how many got to each step and how many went no further, in one
@@ -842,6 +845,23 @@ Of a million people, who they are takes as long as the figures, and so does the
 list; a page of it, the first or the last, a few hundredths of a second, and one
 person as long as a page.
 
+They are shown in a drawer over the funnel's screen (`FunnelPeople`), a
+component of its own: drawn at once, then who they are, then the list, each
+kept as the figures are, so another tab, page or value counts only what it has
+not counted yet. What is looked at in it — the step, who, what they are told
+apart by, what the list is narrowed to and its page — is `FunnelPeopleChoice`,
+in the page's address as `people`: the drawer tells the page after each change,
+without asking it for anything. Once the screen's figures are asked for afresh,
+nothing of the drawer's kept from before then counts (`FunnelReadings`). An ID
+is looked for among everyone of the step, whatever the list is narrowed to; what
+that shows, like the list, is what the visit was, and only a journey opened is
+written to the log. A journey opened from there is looked up on the
+Journeys tab, written to the log as asked for from a funnel, with the funnel
+and the choice left in the address. The tab then says what became of whose
+journey it is — looked for among the people again (`find()`), since an address
+can name anybody — and leads back to the same page of them. Looking up somebody
+else drops the funnel.
+
 #### Saved funnels and goals
 
 A funnel is saved under a name no other has (`funnels`, `SaveFunnelAction`):
@@ -863,7 +883,8 @@ goal is a funnel marked as one, its last step what is reached. At most 200.
   (`lock_version`), on the administrator's locked row, and each is a line of
   the funnel's history (`funnel_events`).
 
-**The Funnels tab** is there while `analytics.funnels.enabled` is on. It reads
+**The Funnels tab** is there while `analytics.funnels.enabled` is on, as it is
+unless it is switched off; what is saved stays saved. It reads
 nothing itself (`FunnelsTab`): the list and the editor are Livewire components
 of their own, so nothing typed or counted there reads the page again. The page
 keeps in its address which list is shown, which funnel is open and what is
@@ -966,10 +987,12 @@ address would. Opening the page, or choosing a period, notes the view
 view). Figures still kept a minute past the next run are not read again, so
 what an administrator just read is left alone and everything read ahead is read
 again before it lapses: the figures of a view read ahead are at most five
-minutes old. A run reads nothing once no administrator opened the page for
-`analytics.read_ahead.idle_hours` (24), nor while the tabs read the visits
-themselves (`AnalyticsRollupGate::reads()` false): every read would then be the
-slowest there is. It starts no read after `--seconds` (240), so a run ends
+minutes old. After the tabs come the funnels whose screens were opened last
+(`AnalyticsReadCache::openedFunnel()`, at most `analytics.read_ahead.funnels`,
+3): each one's figures alone, over the same views. A run reads nothing once no
+administrator opened the page for `analytics.read_ahead.idle_hours` (24), nor
+while the tabs read the visits themselves (`AnalyticsRollupGate::reads()`
+false): every read would then be the slowest there is. It starts no read after `--seconds` (240), so a run ends
 before the next is due, and logs each run (`analytics.figures.read_ahead`: the
 views, the figures read and found kept, the failures, the milliseconds).
 Measured on 5.2 million visits over 181 days, a run reading the default 30 days
@@ -1223,8 +1246,8 @@ step is never drawn later than it. A sign-up Google or Facebook confirmed within
 with its confirmation.
 
 Every lookup is written down (`LogJourneyLookupAction`, `analytics.journey.lookup`:
-who looked, the ID, and whether it was typed, picked or opened from an
-address) — once an ID is complete, never what was typed on the way to one.
+who looked, the ID, and whether it was typed, picked, opened from the people of
+a funnel's step or from an address) — once an ID is complete, never what was typed on the way to one.
 
 ## Access
 
@@ -1253,6 +1276,8 @@ action. A moderator sees neither.
 | The sums of each day's games' visits (`analytics_game_days`) | as the cells |
 | A tab's figures and the filter options, for everyone who may open the page (cache) | 10 minutes (`analytics.read_cache_minutes`), or until Refresh, a segment saved, deleted or restored, or a tracking link saved |
 | The view each administrator last opened or chose — the period and the site's address (cache) | 24 hours from their latest (`analytics.read_ahead.idle_hours`) |
+| Which funnels' screens were opened, and when each last was (cache) | 24 hours from the latest (`analytics.read_ahead.idle_hours`), no more than 5 of them |
+| Who stopped or got to the end of a funnel, by an attempt's number and time alone (cache) | 10 minutes (`analytics.read_cache_minutes`) |
 | The accounts of each day by the post their session opened first (`analytics_first_post_cells`) | as the cells |
 | The people of each day's registration steps (`analytics_funnel_cells`) | as the cells; who viewed a post as long as the posts each visit opened, 90 days (`traffic.retention_days.visit_details`), the day then written again without them |
 | The people who landed on each post (`analytics_landing_post_cells`) | as the cells, but a post only while the visits keep the post their session landed on, 90 days (`traffic.retention_days.visit_details`): `traffic:purge-expired` then lets it go and marks the day, written again without it |

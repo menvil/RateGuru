@@ -59,7 +59,7 @@ final class FunnelPeopleQuery implements RawSqlPersistenceBoundary
         }
 
         $steps = range(1, count($funnel->steps));
-        $counts = array_map(fn (int $step): string => "SUM(CASE WHEN a.depth >= {$step} THEN 1 ELSE 0 END) AS people_{$step}, SUM(CASE WHEN a.settled >= {$step} THEN 1 ELSE 0 END) AS settled_{$step}, SUM(CASE WHEN a.depth = {$step} AND a.settled = {$step} THEN 1 ELSE 0 END) AS stopped_{$step}", $steps);
+        $counts = array_map(fn (int $step): string => "SUM(CASE WHEN a.depth >= {$step} THEN 1 ELSE 0 END) AS people_{$step}, SUM(CASE WHEN a.settled >= {$step} THEN 1 ELSE 0 END) AS settled_{$step}, SUM(CASE WHEN a.depth = {$step} AND a.still_open = 0 THEN 1 ELSE 0 END) AS stopped_{$step}", $steps);
         $columns = array_map(fn (string $column): string => 'a.'.$column, self::BY);
         $rows = AnalyticsMoment::query()
             ->fromSub($this->funnels->people($funnel, $period, self::BY), 'a')
@@ -135,9 +135,9 @@ final class FunnelPeopleQuery implements RawSqlPersistenceBoundary
      */
     private function of(Builder $people, FunnelCrowd $crowd): Builder
     {
-        // Whoever has gone on since, by an attempt that still has time, stopped nowhere.
+        // Whoever is on the way again, by an attempt that still has time, stopped nowhere: the figures count them among who may still go on.
         $crowd->stopped
-            ? $people->where('c.depth', $crowd->step)->where('c.settled', $crowd->step)
+            ? $people->where('c.depth', $crowd->step)->where('c.still_open', 0)
             : $people->where('c.depth', '>=', $crowd->step);
 
         foreach (['source_key' => $crowd->source, 'device' => $crowd->device, 'country' => $crowd->country] as $column => $value) {

@@ -4,26 +4,31 @@ namespace App\Filament\Pages\Analytics;
 
 use App\Enums\AnalyticsDimension;
 use App\Queries\Analytics\AnalyticsRollupGate;
+use App\Queries\Analytics\FunnelPeopleQuery;
 use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Analytics\FunnelSpendQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelAudience;
+use App\Support\Analytics\Funnels\FunnelCrowd;
+use App\Support\Analytics\Funnels\FunnelCrowdList;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
+use App\Support\Analytics\Funnels\FunnelSplit;
 use Carbon\CarbonImmutable;
 use Closure;
 use RuntimeException;
 
 /**
  * The figures of a funnel in a period, in the one before it and split by who
- * entered, and what those people cost, each kept for a few minutes once read
- * (AnalyticsReadCache): by what the funnel counts and the days, not by the
+ * entered, what those people cost, and who the people of each step are, each
+ * kept for a few minutes once read (AnalyticsReadCache): by what the funnel counts and the days, not by the
  * funnel, so an editor's preview and the list, or two funnels that count the
  * same, read them once. Counting takes seconds on a busy site: whoever shows
  * many asks what is kept first (find()) and reads the rest one at a time
  * (read()).
  *
  * @phpstan-import-type Kept from FunnelFigures
+ * @phpstan-import-type Counts from FunnelSplit
  *
  * @phpstan-type Split array{rows: list<array{value: string|null, figures: Kept}>, rest: Kept|null, others: int, more: bool}
  */
@@ -41,7 +46,14 @@ final readonly class FunnelReadings
 
     private const string SPEND = 'funnel-spend';
 
-    public function __construct(private FunnelQuery $funnels, private FunnelSpendQuery $spend, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache, private int $most = self::MOST_VALUES) {}
+    private const string PEOPLE = 'funnel-people';
+
+    private const string CROWD = 'funnel-crowd';
+
+    /** When the figures were last asked for afresh: who the people are is counted anew after it as well. */
+    private const string REFRESHED = 'funnel-refreshed';
+
+    public function __construct(private FunnelQuery $funnels, private FunnelSpendQuery $spend, private FunnelPeopleQuery $people, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache, private int $most = self::MOST_VALUES) {}
 
     /**
      * The figures as they are kept.
@@ -67,12 +79,13 @@ final readonly class FunnelReadings
     public function read(FunnelDefinition $funnel, AnalyticsPeriod $period, bool $before = false, ?CarbonImmutable $since = null): ?array
     {
         $of = $before ? $period->previous() : $period;
-        $read = $of === null ? null : $this->remember(
-            self::FIGURES,
-            self::state($funnel, $of),
-            $since,
-            fn (): array => ($this->funnels->figures($funnel, $of) ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was counted.'))->toArray(),
-        );
+        $read = $of === null ? null : $this->remember(self::FIGURES, self::state($funnel, $of), $since, function () use ($funnel, $of, $since): array {
+            if ($since !== null) {
+                $this->cache->remember(self::REFRESHED, self::state($funnel, $of), true, fn (): array => []);
+            }
+
+            return ($this->funnels->figures($funnel, $of) ?? throw self::stopped())->toArray();
+        });
 
         return $read === null ? null : self::reading($read);
     }
@@ -115,6 +128,49 @@ final readonly class FunnelReadings
         return $read === null ? null : self::spendReading($read);
     }
 
+    /** @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, as it is kept (people()) */
+    public function findPeople(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
+    {
+        $kept = $this->kept(self::PEOPLE, self::state($funnel, $period), $this->refreshed($funnel, $period));
+
+        return $kept === null ? null : self::peopleReading($kept);
+    }
+
+    /** @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, of every step at once */
+    public function people(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
+    {
+        $read = $this->remember(self::PEOPLE, self::state($funnel, $period), $this->refreshed($funnel, $period), fn (): array => ($this->people->split($funnel, $period) ?? throw self::stopped())->toArray());
+
+        return $read === null ? null : self::peopleReading($read);
+    }
+
+    /** @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}|null the list of some of them, as it is kept (crowd()) */
+    public function findCrowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd): ?array
+    {
+        $kept = $this->kept(self::CROWD, [...self::state($funnel, $period), 'crowd' => (array) $crowd], $this->refreshed($funnel, $period));
+
+        return $kept === null ? null : self::crowdReading($kept);
+    }
+
+    /** @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}|null the list of some of them, whole: any page of it is opened without counting again */
+    public function crowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd): ?array
+    {
+        $read = $this->remember(self::CROWD, [...self::state($funnel, $period), 'crowd' => (array) $crowd], $this->refreshed($funnel, $period), fn (): array => ($this->people->crowd($funnel, $period, $crowd) ?? throw self::stopped())->toArray());
+
+        return $read === null ? null : self::crowdReading($read);
+    }
+
+    /** The moment the figures the screen shows were last asked for afresh, while they are kept: whoever is listed beside them is of then or later. */
+    private function refreshed(FunnelDefinition $funnel, AnalyticsPeriod $period): ?CarbonImmutable
+    {
+        return $this->cache->find(self::REFRESHED, self::state($funnel, $period))['readAt'] ?? null;
+    }
+
+    private static function stopped(): RuntimeException
+    {
+        return new RuntimeException('The steps of the visits stopped being read while a funnel was counted.');
+    }
+
     /** @return Split */
     private function countSplit(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $by): array
     {
@@ -138,7 +194,7 @@ final readonly class FunnelReadings
 
         // More values than are read: the others are all who entered but those shown — counted now, as the figures kept may be from before some of these came.
         if ($more) {
-            $all = $this->funnels->figures($funnel, $period) ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was split.');
+            $all = $this->funnels->figures($funnel, $period) ?? throw self::stopped();
             $rest = $all->less(self::together(array_column(array_slice($rows, 0, self::VALUES), 'figures'), $funnel));
         }
 
@@ -215,6 +271,30 @@ final readonly class FunnelReadings
         $text = fn (string $name): ?string => is_string($kept['data'][$name] ?? null) ? $kept['data'][$name] : null;
 
         return ['spend' => $text('spend'), 'estimated' => $text('estimated'), 'readAt' => $kept['readAt']];
+    }
+
+    /**
+     * @param  array{data: array<array-key, mixed>, readAt: CarbonImmutable}  $kept
+     * @return array{people: FunnelSplit, readAt: CarbonImmutable}
+     */
+    private static function peopleReading(array $kept): array
+    {
+        /** @var array{all: Counts, by: array<string, array<string, Counts>>} $people */
+        $people = $kept['data'];
+
+        return ['people' => FunnelSplit::fromArray($people), 'readAt' => $kept['readAt']];
+    }
+
+    /**
+     * @param  array{data: array<array-key, mixed>, readAt: CarbonImmutable}  $kept
+     * @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}
+     */
+    private static function crowdReading(array $kept): array
+    {
+        /** @var array{people: string, more: bool} $crowd */
+        $crowd = $kept['data'];
+
+        return ['crowd' => FunnelCrowdList::fromArray($crowd), 'readAt' => $kept['readAt']];
     }
 
     /**

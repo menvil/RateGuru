@@ -63,6 +63,7 @@ final readonly class FunnelReport
                 'number' => $step + 1,
                 'last' => $step === $last,
                 'people' => number_format($people),
+                'someone' => $people > 0,
                 'width' => $width,
                 'waiting' => self::waiting($waiting),
                 'waitingWidth' => min(100 - $width, self::width($waiting, $now->people[0])),

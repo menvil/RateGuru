@@ -1,12 +1,15 @@
 <?php
 
 use App\Console\Commands\AnalyticsWarmFiguresCommand;
+use App\Enums\FunnelStepType;
 use App\Enums\GameStatus;
 use App\Enums\UserRole;
 use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Filament\Pages\Analytics\AnalyticsTab;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
+use App\Livewire\Admin\FunnelScreen;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\TrafficSetting;
 use App\Models\User;
@@ -15,6 +18,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
@@ -129,6 +133,46 @@ it('reads ahead the period each administrator last chose, a range too, which the
         ->and($readAt(['period' => '7d']))->toBe('12:07')
         ->and($readAt(['from' => '2026-11-01', 'to' => '2026-11-16']))->toBe('12:01')
         ->and($this->reads)->toBe(0);
+});
+
+it('reads ahead the funnels opened last, so the next to open one waits for nothing', function () {
+    readMoments();
+    $first = keptFunnel('First');
+    $second = keptFunnel('Second', [FunnelStepType::Landed, FunnelStepType::SignedUp]);
+    $unread = keptFunnel('Never opened', [FunnelStepType::Landed, FunnelStepType::Voted]);
+    // What the filters offer is kept already, read as the page opened.
+    $tabs = count(GrowthAnalyticsPage::READ_CACHED);
+    $open = fn (Funnel $funnel): mixed => Livewire::withQueryParams(['tab' => 'funnels', 'funnel' => (string) $funnel->id])->test(GrowthAnalyticsPage::class)->call('load');
+    $waiting = fn (Funnel $funnel): int => Livewire::test(FunnelScreen::class, ['funnelId' => $funnel->id])->viewData('waiting');
+    $open($first);
+    $open($second);
+
+    $this->artisan('analytics:warm-figures')->expectsOutputToContain('Read '.($tabs + 2).' figures ahead for 1 views')->assertSuccessful();
+    expect([$waiting($first), $waiting($second), $waiting($unread)])->toBe([0, 0, 1]);
+
+    // Those opened last alone; one no longer there, or that can't be counted, is passed over.
+    config(['analytics.read_ahead.funnels' => 1]);
+    Cache::flush();
+    $open($second);
+    $open($first);
+    $this->artisan('analytics:warm-figures')->expectsOutputToContain('Read '.($tabs + 1).' figures ahead')->assertSuccessful();
+    expect([$waiting($first), $waiting($second)])->toBe([0, 1]);
+
+    config(['analytics.read_ahead.funnels' => 5]);
+    Cache::flush();
+    array_map($open, [$first, $second, $unread]);
+    $first->delete();
+    $second->forceFill(['definition' => ['steps' => [['type' => 'teleported'], ['type' => 'landed']]]])->save();
+    $this->artisan('analytics:warm-figures')->expectsOutputToContain('Read '.($tabs + 1).' figures ahead')->assertSuccessful();
+
+    // Off with the tab, and once nobody opened one for a day.
+    Cache::flush();
+    $open($unread);
+    config(['analytics.funnels.enabled' => false]);
+    $this->artisan('analytics:warm-figures')->expectsOutputToContain('Read '.$tabs.' figures ahead')->assertSuccessful();
+    config(['analytics.funnels.enabled' => true]);
+    $this->travel(25)->hours();
+    expect(app(AnalyticsReadCache::class)->recentFunnels())->toBe([]);
 });
 
 it('reads the figures again only once they would lapse before the next run', function () {

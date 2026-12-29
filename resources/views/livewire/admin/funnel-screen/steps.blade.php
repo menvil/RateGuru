@@ -72,6 +72,11 @@
                     @if ($step['lost'] !== null)
                         <span class="rg-admin-funnel__lost" data-testid="funnel-lost"><x-admin.ui.icon name="circle-alert" :size="14" />Most people are lost here: {{ $step['lost'] }}</span>
                     @endif
+                    @if ($step['someone'])
+                        @php($who = $step['last'] ? ($funnel['goal'] ? 'Who reached the goal' : 'Who got to the end') : 'Who stopped here')
+                        {{-- Over the screen, which stays as it is: the page opens the people by its address. --}}
+                        <x-admin.ui.button variant="ghost" size="sm" icon="users" class="rg-admin-funnel__who" aria-label="{{ $who }}: {{ $step['line'] }}" id="rg-admin-funnel-people-of-{{ $step['number'] }}" x-on:click="$dispatch('look-at-funnel', { people: { step: '{{ $step['number'] }}' } })" data-testid="funnel-who">{{ $who }}</x-admin.ui.button>
+                    @endif
                 </div>
             </li>
         @endforeach

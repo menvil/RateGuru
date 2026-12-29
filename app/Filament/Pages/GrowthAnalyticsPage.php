@@ -362,6 +362,7 @@ final class GrowthAnalyticsPage extends Page
 
         // Typed: a lookup once what is typed is an ID, never on the way to one.
         if ($property === 'who') {
+            $this->leaveFunnel();
             $this->logJourneyLookup('search');
         }
     }
@@ -385,6 +386,8 @@ final class GrowthAnalyticsPage extends Page
     public function pickJourney(mixed $who): void
     {
         $this->tab = 'journeys';
+        // One of several browsers an ID opened from a funnel names is who was opened there; anybody else is nothing to it.
+        $this->funnel = $this->who !== '' && is_string($who) && str_starts_with($who, (string) $this->who) ? $this->funnel : '';
         $this->who = $who;
         $this->normalize();
         $this->logJourneyLookup('pick');

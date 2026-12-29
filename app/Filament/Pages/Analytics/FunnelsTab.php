@@ -5,12 +5,14 @@ namespace App\Filament\Pages\Analytics;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\Funnel;
 use App\Support\Analytics\AnalyticsFilter;
+use App\Support\Analytics\Funnels\FunnelPeopleChoice;
 
 /**
  * Analytics → Funnels: the funnels administrators built and the goals among
  * them, the site's own goals after them, each with how many entered and got
  * to its end in the page's period (FunnelList); the screen of one, step by
- * step (FunnelScreen); and the editor of one over them (FunnelEditor). Each
+ * step (FunnelScreen), and the people of a step over it (FunnelPeople); and
+ * the editor of one over them (FunnelEditor). Each
  * has filters of its own — who enters — so the page's device, source and
  * campaign don't apply. All are components of their own, so this only says
  * which funnel is open, and which is being built.
@@ -38,6 +40,8 @@ final class FunnelsTab implements AnalyticsTab
             'over' => $with !== '' && $page->over === '1',
             'before' => $funnel !== '' && $page->before === '1',
             'building' => self::canBuild((string) $page->build) ? (string) $page->build : '',
+            'people' => $funnel === '' ? [] : FunnelPeopleChoice::read($page->people)?->toArray() ?? [],
+            'cameBackFrom' => $page->cameBackFrom,
         ];
     }
 

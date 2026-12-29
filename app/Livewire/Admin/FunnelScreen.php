@@ -6,6 +6,7 @@ use App\Enums\AnalyticsDimension;
 use App\Enums\FunnelOrder;
 use App\Enums\FunnelStepType;
 use App\Exceptions\Analytics\InvalidFunnelException;
+use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Filament\Pages\Analytics\FunnelReadings;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\Funnel;
@@ -113,6 +114,12 @@ final class FunnelScreen extends Component
     public function boot(): void
     {
         abort_unless(GrowthAnalyticsPage::canAccess(), 403);
+    }
+
+    /** Opened, its figures are read ahead for whoever opens it next. */
+    public function mount(): void
+    {
+        app(AnalyticsReadCache::class)->openedFunnel($this->funnelId);
     }
 
     /** The next of what is shown and not read yet, on its own: none that takes long keeps back what is counted already. */

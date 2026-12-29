@@ -186,6 +186,7 @@ use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelStep;
+use App\Support\Analytics\JourneyTimeline;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
@@ -18152,6 +18153,31 @@ function momentsWritten(?int $person = null): array
 function browserKey(string $browser): int
 {
     return AnalyticsVisitRow::key(hash('sha256', $browser));
+}
+
+/** The ID a browser is shown by. */
+function visitorOf(string $browser): string
+{
+    return JourneyTimeline::visitorId(hash('sha256', $browser));
+}
+
+/**
+ * A browser that landed at “day hour:minute” of November 2026 and did, so many
+ * minutes apart, as many of the steps as told: on a visit as given, whose
+ * other steps than the first are of post 7, and as the person given.
+ *
+ * @param  list<AnalyticsStep>  $did
+ */
+function cameAndDid(string $browser, string $at, array $did, int $apart = 1, array $visit = [], ?int $person = null): TrafficVisit
+{
+    $landed = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
+    $entry = analyticsVisit($browser, ['network_day' => $landed->toDateString(), 'arrived_at' => $landed, ...$visit]);
+
+    foreach ($did as $turn => $step) {
+        moment($person ?? browserKey($browser), $step, $landed->addMinutes($apart * $turn), ['visit_id' => $entry->id, 'session_id' => $entry->id, 'subject' => $turn === 0 ? 0 : 7]);
+    }
+
+    return $entry;
 }
 
 /** A member who signed up in the browser at the moment given, confirmed at once. */

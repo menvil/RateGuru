@@ -8,6 +8,8 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Livewire\Admin\FunnelList;
 use App\Livewire\Admin\FunnelScreen;
 use App\Models\User;
+use App\Support\Analytics\Funnels\FunnelPeopleChoice;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
 
@@ -16,10 +18,10 @@ use Livewire\Attributes\Url;
  * screens and its editor ask the page for: whether goals alone are listed;
  * the funnel whose screen is open and what is looked at in it — what who
  * entered is split by, the period before, the funnel it is compared with, of
- * whose traffic and how both are drawn —; and the funnel whose editor is
- * open. The list (FunnelList), the screen (FunnelScreen) and the editor
- * (FunnelEditor) are components of their own, so nothing typed or counted
- * there reads the page again.
+ * whose traffic and how both are drawn, and the people of one of its steps
+ * (FunnelPeople) —; and the funnel whose editor is open. Each is a component
+ * of its own, so nothing typed or counted there reads the page again. A
+ * journey opened from the people keeps all of it, for the way back.
  */
 trait BuildsFunnels
 {
@@ -55,24 +57,69 @@ trait BuildsFunnels
     #[Url(except: '')]
     public mixed $before = '';
 
+    /**
+     * Funnels: the people of a step looked at over the screen of the one
+     * open, as FunnelPeopleChoice reads it; none while it is empty. Journeys
+     * keeps it, and all of the above, while it shows one of them.
+     *
+     * @var array<string, string>|mixed
+     */
+    #[Url(except: [])]
+    public mixed $people = [];
+
+    /** The person whose journey was last come back from to the people it was opened from. */
+    #[Locked]
+    public string $cameBackFrom = '';
+
     /** Its screen, or — none given — the list again. */
     #[On('open-funnel')]
     public function openFunnel(mixed $id = ''): void
     {
-        [$this->funnel, $this->split, $this->with, $this->traffic, $this->over, $this->before] = [$id, '', '', '', '', ''];
+        [$this->funnel, $this->split, $this->with, $this->traffic, $this->over, $this->before, $this->people] = [$id, '', '', '', '', '', []];
         $this->normalize();
     }
 
     /** What is looked at on its screen, each as it is given; what isn't stays as it was. */
     #[On('look-at-funnel')]
-    public function lookAtFunnel(mixed $split = null, mixed $with = null, mixed $traffic = null, mixed $over = null, mixed $before = null): void
+    public function lookAtFunnel(mixed $split = null, mixed $with = null, mixed $traffic = null, mixed $over = null, mixed $before = null, mixed $people = null): void
     {
         $this->split = $split ?? $this->split;
         $this->with = $with ?? $this->with;
         $this->traffic = $traffic ?? $this->traffic;
         $this->over = $over ?? $this->over;
         $this->before = $before ?? $this->before;
+        $this->people = $people ?? $this->people;
+        $this->cameBackFrom = '';
         $this->normalize();
+    }
+
+    /** One of the people of a step, or whoever was looked for among them: their journey, looked up, with the way back to the same people. */
+    #[On('open-funnel-journey')]
+    public function openFunnelJourney(mixed $who = '', mixed $people = null): void
+    {
+        if ($this->tab !== 'funnels' || $this->funnel === '') {
+            return;
+        }
+
+        [$this->tab, $this->who, $this->people] = ['journeys', $who, $people ?? $this->people];
+        $this->normalize();
+        $this->logJourneyLookup('funnel');
+    }
+
+    /** Back from a journey to the people it was opened from, on the same page of them. */
+    public function backToFunnel(): void
+    {
+        if ($this->tab === 'journeys' && $this->funnel !== '') {
+            [$this->cameBackFrom, $this->tab] = [(string) $this->who, 'funnels'];
+            $this->normalize();
+        }
+    }
+
+    /** Somebody else is looked up: what funnel the one before was opened from is nothing to them. */
+    private function leaveFunnel(): void
+    {
+        $this->funnel = '';
+        $this->settleFunnels();
     }
 
     #[On('list-funnels')]
@@ -135,18 +182,21 @@ trait BuildsFunnels
     /** All of it is the Funnels tab's alone, and nothing it can't read stays in the address. */
     private function settleFunnels(): void
     {
-        $open = $this->tab === 'funnels';
+        $people = FunnelPeopleChoice::read($this->people);
+        // A journey opened from the people of a step keeps the way back to them.
+        $open = $this->tab === 'funnels' || ($this->tab === 'journeys' && $this->who !== '' && $people !== null && isset(self::tabs()['funnels']));
         $build = is_int($this->build) || is_string($this->build) ? (string) $this->build : '';
         $known = preg_match('/^(new|(copy-)?[1-9]\d{0,17})$/D', $build) === 1
             || (str_starts_with($build, 'from-') && FunnelTemplate::tryFrom(substr($build, 5)) !== null);
 
-        $this->only = $open && $this->only === 'goals' ? 'goals' : '';
+        $this->only = $this->tab === 'funnels' && $this->only === 'goals' ? 'goals' : '';
         $this->funnel = $open && self::isId($this->funnel) ? (string) $this->funnel : '';
         $this->split = $this->funnel !== '' && is_string($this->split) && isset(FunnelScreen::SPLITS[$this->split]) ? $this->split : '';
         $this->with = $this->funnel !== '' && self::isId($this->with) && (string) $this->with !== $this->funnel ? (string) $this->with : '';
         $this->traffic = $this->with !== '' && is_string($this->traffic) && isset(FunnelScreen::TRAFFIC[$this->traffic]) ? $this->traffic : '';
         $this->over = $this->with !== '' && in_array($this->over, [true, 1, '1'], true) ? '1' : '';
         $this->before = $this->funnel !== '' && in_array($this->before, [true, 1, '1'], true) ? '1' : '';
-        $this->build = $open && $known ? $build : '';
+        $this->people = $this->funnel === '' ? [] : $people?->toArray() ?? [];
+        $this->build = $this->tab === 'funnels' && $known ? $build : '';
     }
 }
