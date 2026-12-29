@@ -3,17 +3,21 @@
     'subtitle' => null,
     'wide' => false,
     'editor' => false,
+    'list' => false,
+    'asks' => false,
     'id' => 'rg-admin-drawer',
 ])
 
 {{--
     OVL-02. A panel on the right, full height, over the drawer scrim: 448 wide,
     480 with `wide` for long lists, 680 with `editor` for a whole record's
-    editor in sections, never wider than the screen. Like the
+    editor in sections, 1120 with `list` for a list of several columns, never
+    wider than the screen. Like the
     confirmation dialog it is open for as long as it is rendered; Escape, the
     scrim and the close button hide it at once and dispatch `dismiss` for the
     screen to forget it, e.g. x-on:dismiss="$wire.closeDrawer()"
-    (x-admin.ui.overlay).
+    (x-admin.ui.overlay). With `asks` they only dispatch it: the screen closes
+    the panel itself, or asks first when something in it would be lost.
 
     While it is open, keyboard focus moves into it, cannot leave it and goes
     back to whatever opened it afterwards; the page behind is hidden from
@@ -24,12 +28,12 @@
     (an icon or a flag) and `footer` for a note and actions, destructive ones
     on the left.
 --}}
-<x-admin.ui.overlay {{ $attributes->class(['rg-admin-drawer-layer']) }}>
+<x-admin.ui.overlay :asks="$asks" {{ $attributes->class(['rg-admin-drawer-layer']) }}>
     <div class="rg-admin-drawer-scrim" x-on:mousedown="dismiss()" aria-hidden="true"></div>
 
     <div
         id="{{ $id }}"
-        @class(['rg-admin-drawer', 'rg-admin-drawer--wide' => $wide, 'rg-admin-drawer--editor' => $editor])
+        @class(['rg-admin-drawer', 'rg-admin-drawer--wide' => $wide, 'rg-admin-drawer--editor' => $editor, 'rg-admin-drawer--list' => $list])
         role="dialog"
         aria-modal="true"
         aria-labelledby="{{ $id }}-title"

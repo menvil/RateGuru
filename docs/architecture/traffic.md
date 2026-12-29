@@ -1838,6 +1838,42 @@ the card's total is the summary's sum, its paid part How accounts come's. A
 game's Analytics tab counts its anonymous sign-ups the same way from the game's
 visits.
 
+### Campaigns by goal
+
+At the foot of Campaigns, while `analytics.funnels.enabled` is on: how many of
+the people each campaign brought reached a goal, a funnel marked as one
+(docs/architecture/analytics.md, "Saved funnels and goals"). The tab's other
+tables read visits and stay as they are; this one is a Livewire component of its
+own (`CampaignGoals`), so nothing on the page waits for it.
+
+- **Whose goal.** `traffic_campaigns.goal_id`, or none for the confirmed
+  account (`BuiltInGoal::Account`). `SaveTrafficCampaignAction` takes one that is
+  offered, or the one the campaign has already, under a shared lock of its row
+  held until the campaign is saved; the change is a line of the campaign's
+  history. Deleting a funnel or making it no goal locks the same row and refuses
+  while a campaign has it (`GoalUsesQuery`); archiving doesn't, and an archived
+  goal goes on counting for the campaigns that have it.
+- **Which rows.** The campaigns the table above lists (`CampaignsInStageQuery`),
+  and of every stage together the banners and links, by source; those with
+  neither a visit nor a price in the period are only counted in the note.
+- **What is counted.** `FunnelQuery::byPaidCampaign()`: the goal of paid traffic
+  alone, everyone under the source and the campaign of the visit they entered
+  on, in one statement for all campaigns. The page's filters are added to who
+  enters the goal (`FunnelAudience::within()`), a game's as a landing on it; a
+  goal of people the filters leave out is not counted, and the table says so, of
+  the campaigns' own goals as well. Somebody who came by several clicks is in the
+  row of the one that got them furthest; while that one still has time, the
+  share counts what those before it came to, as it does in the funnel itself.
+- **What one cost.** All the campaign cost under the same filters by how many
+  reached the goal; a banner's with the days of its price nobody came on.
+- **When.** The visits and spend are read first, as they are now, so they are
+  those of the tables above. Then comes each goal the table needs, one a request,
+  kept for 10 minutes for whoever asks next (`CampaignGoalReadings`) by what it
+  counts and not by its name. A goal only some campaigns have is held in the
+  page for those alone, or 300 campaigns with goals of their own would outgrow a
+  Livewire request. No goal is counted over more than `analytics.max_range_days`,
+  nor while the moments can't be read.
+
 ## Reach
 
 `TrafficReachQuery` sets the impressions a network billed beside the visits

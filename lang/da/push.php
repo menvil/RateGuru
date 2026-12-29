@@ -36,7 +36,7 @@ return [
         'close' => 'Luk',
         'ios_share' => 'I Safari skal du trykke på Del (i iOS 26 ligger det under ⋯) og derefter vælge Føj til hjemmeskærm.',
         'ios_open' => 'Åbn webstedet fra hjemmeskærmen, og slå notifikationer til dér.',
-        'done' => 'Færdig. Højst én notifikation om dagen. Du kan altid ændre det under Notifikationer.',
+        'done' => 'Færdig. Højst én notifikation om dagen. Du kan altid ændre det under „Notifikationer“.',
     ],
     'install' => [
         'title' => 'Installer appen',

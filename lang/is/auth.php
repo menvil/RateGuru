@@ -18,7 +18,7 @@ return [
         'username' => 'Notandanafn',
         'email' => 'Netfang',
         'password' => 'Lykilorð',
-        'password_confirmation' => 'Staðfestu lykilorð',
+        'password_confirmation' => 'Staðfesta lykilorð',
     ],
 
     'login' => [

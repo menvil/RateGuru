@@ -9,7 +9,8 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Funnel;
 use App\Models\FunnelEvent;
 use App\Models\User;
-use Normalizer;
+use App\Queries\Traffic\GoalUsesQuery;
+use App\Support\Analytics\Funnels\FunnelName;
 
 /**
  * How every change of a funnel takes its locks — the administrator's `users`
@@ -46,6 +47,24 @@ trait ChangesFunnels
     }
 
     /**
+     * Refuses what would take a goal away from the campaigns judged by it.
+     * Under the goal's lock: a campaign given it at that moment waits for
+     * this one, and finds it as it leaves it (SaveTrafficCampaignAction).
+     *
+     * @param  string  $instead  what can be done
+     *
+     * @throws CannotManageTrafficException
+     */
+    private function refuseWhileInUse(Funnel $funnel, string $instead): void
+    {
+        $campaigns = app(GoalUsesQuery::class)->campaigns([$funnel->id])[$funnel->id] ?? [];
+
+        if ($campaigns !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of '.GoalUsesQuery::named($campaigns).'. '.$instead);
+        }
+    }
+
+    /**
      * One at a time for whatever takes a name or adds to how many funnels
      * there are: two administrators at once would each find the name free.
      * A row of the site's own, which is always there and never changes.
@@ -55,23 +74,10 @@ trait ChangesFunnels
         Funnel::query()->where('built_in', BuiltInGoal::Account->value)->lockForUpdate()->value('id');
     }
 
-    /** Whether a funnel, but the one given, has the name, in whatever case: two alike couldn't be told apart where one is picked. Read under lockNames(). */
+    /** Whether a funnel, but the one given, has the name (FunnelName). Read under lockNames(). */
     private function isNamed(string $name, ?int $except = null): bool
     {
-        // Few enough to compare here, as no engine folds every script's case alike.
-        $fold = fn (string $text): string => mb_convert_case($text, MB_CASE_FOLD, 'UTF-8');
-
-        return Funnel::query()->whereKeyNot($except)->pluck('name')->contains(fn (string $taken): bool => $fold($taken) === $fold($name));
-    }
-
-    /** A name as it is kept: whatever looks the same is the same — one space between words, no character nobody sees, each letter written one way. */
-    private static function tidyName(string $name): string
-    {
-        // Spaces are made one before what nobody sees goes, as a tab and a line break are both, and again after it, as it may have stood between two.
-        $tidy = trim((string) preg_replace(['/[\s\p{Z}]+/u', '/[\x00-\x1F\x7F\x{200B}\x{2060}\x{FEFF}]/u', '/ {2,}/'], [' ', '', ' '], $name));
-
-        // False of what is no text at all, which is no name.
-        return (string) Normalizer::normalize($tidy);
+        return FunnelName::isTaken($name, Funnel::query()->whereKeyNot($except)->pluck('name'));
     }
 
     /** @param  array<string, mixed>  $changes */

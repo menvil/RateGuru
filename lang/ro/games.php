@@ -45,7 +45,7 @@ return [
         'onward_feed_button' => 'Evaluați în continuare pe :site',
         'opens_by_itself' => 'Se deschide automat peste 3 secunde',
         'opens_new_tab' => 'Se deschide într-o filă nouă',
-        'log_in' => 'Autentificare',
+        'log_in' => 'Autentificați-vă',
         'continue_with_email' => 'Continuați cu adresa de e-mail',
         'signup_almost' => 'Aproape gata',
         'signup_change' => 'Schimbați',

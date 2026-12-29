@@ -95,7 +95,7 @@ return [
         'close' => 'Uždaryti',
         'medal_title' => 'Naujas medalis!',
         'medals_title' => 'Nauji medaliai!',
-        'see_medals' => 'Mano medaliai',
+        'see_medals' => 'Peržiūrėti mano medalius',
     ],
     'settings' => [
         'show_level' => 'Rodyti mano lygį',

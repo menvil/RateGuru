@@ -133,6 +133,14 @@ A new Duel step starts in those words: in English from
 translations were made from (`RecordProjectTranslationSourceAction::madeWith`),
 so changing the English shows them outdated in Translation Center.
 
+A release that rewords those lines leaves every text still in the old words
+reading as the administrator's: said as written, in the old wording and in the
+plural form for three. So a migration of that release brings the new words to
+each step, and to the Duel step of each published version, wherever a text
+still holds the old ones — a version froze such a text to be said in the
+site's line — and leaves the administrator's own, as the pushes' shipped texts
+are brought (docs/architecture/push.md, "Texts").
+
 A preview plays the Duel too (`PreviewsDuel`): its fights live in the page's
 locked state, judged against the frozen sets by the same rules
 (`DuelLadderState`) and drawn from an unsaved attempt (`PreviewAttempt`),

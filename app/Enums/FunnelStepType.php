@@ -4,8 +4,9 @@ namespace App\Enums;
 
 /**
  * What a step of a funnel can be (Growth → Analytics → Funnels): the names an
- * administrator picks from, each read from one or several of the moments the
- * site keeps (AnalyticsStep), with what it can be narrowed to (FunnelStep).
+ * administrator picks from, under the heading of their kind, each read from
+ * one or several of the moments the site keeps (AnalyticsStep), with what it
+ * can be narrowed to (FunnelStep).
  */
 enum FunnelStepType: string
 {
@@ -94,5 +95,73 @@ enum FunnelStepType: string
     public function isPosts(): bool
     {
         return in_array($this, [self::PostOpened, self::Voted, self::Commented, self::PostShared], true);
+    }
+
+    public function label(): string
+    {
+        return match ($this) {
+            self::Landed => 'Landed',
+            self::CameBack => 'Came back',
+            self::PostOpened => 'Opened a post',
+            self::Voted => 'Voted',
+            self::Commented => 'Commented',
+            self::PostShared => 'Shared a post',
+            self::PostPublished => 'Published a post',
+            self::AuthOpened => 'Opened sign-in or sign-up',
+            self::RegisterForm => 'Saw the registration form',
+            self::SignupSubmitted => 'Sent the email form',
+            self::SocialStarted => 'Started with Google or Facebook',
+            self::LoggedIn => 'Signed in to an existing account',
+            self::SignedUp => 'Signed up',
+            self::Confirmed => 'Confirmed the account',
+            self::Activated => 'Activated',
+            self::FirstPost => 'Published a first post',
+            self::MedalEarned => 'Earned a medal',
+            self::StreakKept => 'Kept a streak',
+            self::GameSeen => 'Saw a game',
+            self::GameStarted => 'Started a game',
+            self::GameFinished => 'Finished a game',
+            self::ResultSeen => 'Saw the result',
+            self::GameGoal => 'Reached the game’s goal',
+            self::GameEmail => 'Left an email',
+            self::AfterResult => 'After the result',
+            self::RoundReached => 'Answered a round',
+            self::DuelReached => 'Finished a duel',
+            self::FlowStep => 'Saw a step of the flow',
+        };
+    }
+
+    /** The heading it is picked under. */
+    public function group(): string
+    {
+        return match ($this) {
+            self::Landed, self::CameBack => 'Site: arrival',
+            self::PostOpened, self::Voted, self::Commented, self::PostShared, self::PostPublished => 'Site: content',
+            self::AuthOpened, self::RegisterForm, self::SignupSubmitted, self::SocialStarted, self::LoggedIn => 'Site: sign-in and sign-up',
+            self::SignedUp, self::Confirmed, self::Activated, self::FirstPost => 'Account',
+            self::MedalEarned, self::StreakKept => 'Medals and streaks',
+            self::RoundReached, self::DuelReached, self::FlowStep => 'A game’s own steps',
+            default => 'Any game',
+        };
+    }
+
+    /** What an administrator picking it needs to know about when it counts; none where its name says it. */
+    public function hint(): ?string
+    {
+        return match ($this) {
+            self::Landed => 'Someone opened a page of the site. Which page is chosen under Who enters.',
+            self::CameBack => 'A visit on a later calendar day (UTC) than the step before it.',
+            self::Voted => 'An answer to a post’s rating question is a vote too, and so is a guest’s vote that waits for an account.',
+            self::SignedUp, self::Confirmed, self::FirstPost => 'After signing up, a member’s steps count from any of their devices.',
+            self::Activated => 'Did something on the site on one of the '.(int) config('analytics.activation_days').' days after the day of signing up.',
+            self::MedalEarned => 'Members only. Of a medal with levels, the level picked or a higher one.',
+            self::StreakKept => 'Members only: active on so many days in a row.',
+            self::GameGoal => 'The goal the game’s flow is set to count.',
+            self::AfterResult => 'Any time after the result. Leaving in the middle of the game is not it.',
+            self::RoundReached => 'The round is counted once it is answered.',
+            self::DuelReached => 'A duel of the ladder a game offers after its result, won or lost.',
+            self::FlowStep => 'One screen of the game’s flow, so two of one type can be told apart.',
+            default => null,
+        };
     }
 }

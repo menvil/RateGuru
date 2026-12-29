@@ -9,7 +9,7 @@ return [
         'unavailable' => 'Pemberitahuan belum tersedia.',
         'unsupported' => 'Pelayar ini tidak boleh menerima pemberitahuan.',
         'ios_home_screen' => 'Pada iPhone dan iPad, pemberitahuan datang daripada laman yang ditambahkan ke Skrin Utama: tambahkan laman ini, buka dari situ dan hidupkan pemberitahuan.',
-        'blocked' => 'Pemberitahuan disekat dalam pelayar ini. Untuk membenarkannya, buka tetapan laman di sebelah alamat dan tetapkan Pemberitahuan kepada Benarkan.',
+        'blocked' => 'Pemberitahuan disekat dalam pelayar ini. Untuk membenarkannya, buka tetapan laman di sebelah alamat dan tetapkan “Pemberitahuan” kepada “Benarkan”.',
         'off' => 'Pemberitahuan dimatikan pada peranti ini.',
         'turn_on' => 'Hidupkan pemberitahuan',
         'on' => 'Aktif dalam pelayar ini.',

@@ -42,7 +42,7 @@ return [
         'onward_post_button' => 'Noter',
         'onward_feed_title' => 'Continuez à noter',
         'onward_feed_text' => 'Votez pour quelques publications de plus tant que vous êtes là.',
-        'onward_feed_button' => 'Notez-en plus sur :site',
+        'onward_feed_button' => 'En noter plus sur :site',
         'opens_by_itself' => 'Ouverture automatique dans 3 secondes',
         'opens_new_tab' => 'S’ouvre dans un nouvel onglet',
         'log_in' => 'Se connecter',

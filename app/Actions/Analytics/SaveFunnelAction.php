@@ -9,6 +9,7 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Funnel;
 use App\Models\User;
 use App\Support\Analytics\Funnels\FunnelDefinition;
+use App\Support\Analytics\Funnels\FunnelName;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -37,7 +38,7 @@ final class SaveFunnelAction
      */
     public function handle(User $admin, ?int $funnelId, array $input, ?int $lockVersion = null): Funnel
     {
-        $name = is_string($input['name'] ?? null) ? self::tidyName($input['name']) : null;
+        $name = is_string($input['name'] ?? null) ? FunnelName::tidy($input['name']) : null;
 
         Validator::make(['name' => $name], ['name' => ['required', 'string', 'max:120']], ['name.required' => 'Name the funnel.'])->validate();
 
@@ -71,6 +72,10 @@ final class SaveFunnelAction
 
             if ($funnel->isArchived()) {
                 throw CannotManageTrafficException::because('This funnel is archived. Restore it to change it.');
+            }
+
+            if ($funnel->is_goal && ! $saved['is_goal']) {
+                $this->refuseWhileInUse($funnel, 'Give them another goal before it stops being one.');
             }
 
             $changes = $this->changes($funnel, $saved);

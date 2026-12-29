@@ -31,6 +31,8 @@ it('never names the engine on a tab of Traffic sources', function (string $tab) 
 })->with(array_keys(TrafficSourcesPage::TABS));
 
 it('never names the engine on a tab of Analytics', function (string $tab) {
+    config(['analytics.funnels.enabled' => true]);
+
     Livewire::withQueryParams(['tab' => $tab, 'period' => '30d'])->test(GrowthAnalyticsPage::class)
         ->assertOk()
         ->assertDontSee('RateGuru');

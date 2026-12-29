@@ -11,6 +11,9 @@ use App\Enums\FunnelWindow;
 use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsVisit;
 use App\Support\Analytics\AnalyticsPeriod;
+use App\Support\Analytics\AnalyticsSource;
+use App\Support\Analytics\CampaignKey;
+use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelStep;
@@ -54,6 +57,9 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     /** In seconds. */
     private const int DAY = 86400;
 
+    /** @var array<string, string|null> the first day each moment was recorded on, as far as it was asked for */
+    private array $firstDays = [];
+
     public function __construct(private readonly AnalyticsRollupGate $gate) {}
 
     /** Null until the moments can be read. */
@@ -93,11 +99,43 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      */
     public function by(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $dimension, int $limit): array
     {
+        return $this->gate->readsMoments() ? $this->grouped($funnel, $period, $dimension->columns(), $limit) : [];
+    }
+
+    /**
+     * The same, by the paid source and the campaign the visit came by, the
+     * campaign null of a banner or a link, which have none: the figures of
+     * every one somebody entered by. Null until the moments can be read.
+     *
+     * @return list<array{source: int, campaign: int|null, figures: FunnelFigures}>|null
+     */
+    public function byPaidCampaign(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
+    {
         if (! $this->gate->readsMoments()) {
-            return [];
+            return null;
         }
 
-        $columns = $dimension->columns();
+        $paid = [];
+        // The clicks of ad networks alone stay so; a funnel of unpaid traffic is asked about paid all the same.
+        $funnel = $funnel->among(new FunnelAudience(traffic: FunnelAudience::PAID)) ?? $funnel->withTraffic(FunnelAudience::PAID);
+
+        foreach ($this->grouped($funnel, $period, ['source_key', 'campaign_key'], PHP_INT_MAX) as ['values' => $values, 'figures' => $figures]) {
+            $source = AnalyticsSource::paidSourceId((string) $values['source_key']);
+
+            if ($source !== null) {
+                $paid[] = ['source' => $source, 'campaign' => $values['campaign_key'] === null ? null : CampaignKey::paidCampaignId((string) $values['campaign_key']), 'figures' => $figures];
+            }
+        }
+
+        return $paid;
+    }
+
+    /**
+     * @param  non-empty-list<string>  $columns  of the visit the first step was counted with
+     * @return list<array{values: array<string, int|string|null>, figures: FunnelFigures}> of each of their values
+     */
+    private function grouped(FunnelDefinition $funnel, AnalyticsPeriod $period, array $columns, int $limit): array
+    {
         $rows = AnalyticsMoment::query()
             ->fromSub($this->people($funnel, $period, $columns), 'a')
             ->groupBy(array_map(fn (string $column): string => 'a.'.$column, $columns))
@@ -114,6 +152,33 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             'values' => array_intersect_key((array) $row, array_flip($columns)),
             'figures' => self::read((array) $row, count($funnel->steps)),
         ])->all());
+    }
+
+    /**
+     * The first day anything that can be each step was recorded on, whoever
+     * did it and in whatever post or game: before it nobody can have got
+     * there. Null of a step nothing was recorded of yet.
+     *
+     * @return non-empty-list<string|null> by step
+     */
+    public function recordedSince(FunnelDefinition $funnel): array
+    {
+        $first = [];
+
+        foreach (array_unique(array_merge(...array_map(fn (FunnelStep $step): array => $step->moments(), $funnel->steps))) as $moment) {
+            if (! array_key_exists($moment, $this->firstDays)) {
+                $day = AnalyticsMoment::query()->where('step', $moment)->orderBy('day')->toBase()->value('day');
+                $this->firstDays[$moment] = $day === null ? null : substr((string) $day, 0, 10);
+            }
+
+            $first[$moment] = $this->firstDays[$moment];
+        }
+
+        return array_map(function (FunnelStep $step) use ($first): ?string {
+            $days = array_filter(array_map(fn (string $moment): ?string => $first[$moment], $step->moments()));
+
+            return $days === [] ? null : min($days);
+        }, $funnel->steps);
     }
 
     /**
@@ -159,13 +224,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         return AnalyticsMoment::query()->fromSub($counted, 'c')->where('c.best', 1);
     }
 
-    /** The people of each step, those of them whose time is over, and who may still get to the last: sums over people() read as "a". */
+    /** The people of each step, those of them whose time is over, and who may still get to it: sums over people() read as "a". */
     private static function counts(FunnelDefinition $funnel): string
     {
         $steps = count($funnel->steps);
-        $counts = array_map(fn (int $step): string => "SUM(CASE WHEN a.depth >= {$step} THEN 1 ELSE 0 END) AS people_{$step}, SUM(CASE WHEN a.settled >= {$step} THEN 1 ELSE 0 END) AS settled_{$step}", range(1, $steps));
+        $counts = array_map(fn (int $step): string => "SUM(CASE WHEN a.depth >= {$step} THEN 1 ELSE 0 END) AS people_{$step}, SUM(CASE WHEN a.settled >= {$step} THEN 1 ELSE 0 END) AS settled_{$step}, SUM(CASE WHEN a.depth < {$step} AND a.still_open = 1 THEN 1 ELSE 0 END) AS waiting_{$step}", range(1, $steps));
 
-        return implode(', ', $counts).", SUM(CASE WHEN a.depth < {$steps} AND a.still_open = 1 THEN 1 ELSE 0 END) AS still_open";
+        return implode(', ', $counts);
     }
 
     /** @param  array<array-key, mixed>  $row */
@@ -175,7 +240,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $of = fn (string $figure): array => array_map(fn (int $step): int => (int) ($row["{$figure}_{$step}"] ?? 0), $places);
         $seconds = array_map(fn (int $step): ?int => isset($row["seconds_{$step}"]) ? (int) round((float) $row["seconds_{$step}"]) : null, $places);
 
-        return new FunnelFigures($of('people'), $of('settled'), (int) ($row['still_open'] ?? 0), $seconds);
+        return new FunnelFigures($of('people'), $of('settled'), $of('waiting')[$steps - 1], $seconds, $of('waiting'));
     }
 
     /**

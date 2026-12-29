@@ -95,7 +95,7 @@ return [
         'close' => 'დახურვა',
         'medal_title' => 'ახალი მედალი!',
         'medals_title' => 'ახალი მედლები!',
-        'see_medals' => 'ჩემი მედლები',
+        'see_medals' => 'ჩემი მედლების ნახვა',
     ],
     'settings' => [
         'show_level' => 'ჩემი დონის ჩვენება',

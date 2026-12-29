@@ -26,6 +26,7 @@ use App\Enums\TrafficSpendOrigin;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Http\Middleware\CaptureTrafficArrival;
+use App\Livewire\Admin\CampaignGoals;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\TrafficApiConnection;
@@ -45,6 +46,8 @@ use App\Models\TrafficSpendDay;
 use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Queries\Traffic\CampaignGoalsQuery;
+use App\Queries\Traffic\CampaignsInStageQuery;
 use App\Queries\Traffic\TrafficBlocksQuery;
 use App\Queries\Traffic\TrafficLogsQuery;
 use App\Queries\Traffic\TrafficReachQuery;
@@ -136,9 +139,6 @@ final class TrafficSourcesView
     /** How long before its last day a network's key is said to end. */
     private const int KEY_NOTICE_DAYS = 30;
 
-    /** How many campaigns of a stage Campaigns lists, the newest first. */
-    private const int CAMPAIGN_CAP = 300;
-
     /** The visit columns a network's impressions are never split by: filtered by one, a report has no impressions to set beside its visits. */
     private const array UNSPLIT = ['device', 'city', 'game_id', 'version_id'];
 
@@ -163,6 +163,8 @@ final class TrafficSourcesView
         private readonly TrafficSpendQuery $spend,
         private readonly TrafficLogsQuery $logs,
         private readonly TrafficBlocksQuery $blocks,
+        private readonly CampaignsInStageQuery $campaigns,
+        private readonly CampaignGoalsQuery $goals,
         private readonly TrafficPresetCatalog $presets,
         private readonly ConnectorRegistry $connectors,
         private readonly BlockTrafficRefsAction $blocking,
@@ -1410,27 +1412,10 @@ final class TrafficSourcesView
         $figures = $this->reports->byCampaign($filter);
         $games = Game::query()->orderBy('title')->get(['id', 'slug', 'title']);
         $ofSource = fn () => TrafficCampaign::query()->when(is_numeric($page->source), fn ($query) => $query->where('source_id', (int) $page->source));
-        $stageOf = fn (TrafficCampaign $campaign): string => match (true) {
-            $campaign->status === TrafficCampaignStatus::Archived => 'archived',
-            $campaign->status === TrafficCampaignStatus::New => 'new',
-            default => $campaign->stage->value ?? 'test',
-        };
         // Every campaign of the source in its stage, however many; then the newest of the stage chosen, so many at most.
-        $byStage = $ofSource()->get(['status', 'stage'])->countBy($stageOf);
+        $byStage = $ofSource()->get(['status', 'stage'])->countBy(CampaignsInStageQuery::stageOf(...));
         $counts = ['all' => $byStage->except('archived')->sum()] + collect(['test', 'optimise', 'scale', 'paused', 'new', 'archived'])->mapWithKeys(fn (string $stage): array => [$stage => (int) $byStage->get($stage, 0)])->all();
-        $shown = $ofSource()
-            ->tap(fn ($query) => match ($page->stage) {
-                'all' => $query->where('status', '!=', TrafficCampaignStatus::Archived),
-                'archived' => $query->where('status', TrafficCampaignStatus::Archived),
-                'new' => $query->where('status', TrafficCampaignStatus::New),
-                // A running campaign given no stage yet is testing.
-                default => $query->whereNotIn('status', [TrafficCampaignStatus::New, TrafficCampaignStatus::Archived])
-                    ->where(fn ($stage) => $stage->where('stage', $page->stage)->when($page->stage === 'test', fn ($test) => $test->orWhereNull('stage'))),
-            })
-            ->orderByDesc('first_click_at')
-            ->orderByDesc('id')
-            ->limit(self::CAMPAIGN_CAP)
-            ->get();
+        $shown = $this->campaigns->newest(is_numeric($page->source) ? (int) $page->source : null, $page->stage);
         $since = TrafficCampaignStagePeriod::query()->whereIn('campaign_id', $shown->pluck('id'))->whereNull('ended_at')->pluck('started_at', 'campaign_id');
         [$marked, $blocked] = $this->blockCounts();
         $toBlock = $this->toBlockByCampaign($filter);
@@ -1481,10 +1466,10 @@ final class TrafficSourcesView
                     ...self::targeting($campaign, $this->connectors->reportedBy($connections->get($source->id)), $countries),
                     'id' => $campaign->id,
                     // Its name in the network once the API read it, whatever its stage.
-                    'name' => $campaign->name ?? ($campaign->status === TrafficCampaignStatus::New ? 'New campaign ' : 'Campaign ').$campaign->external_id,
+                    'name' => $campaign->listedAs(),
                     'new' => $campaign->status === TrafficCampaignStatus::New,
                     'sub' => implode(' · ', array_filter([$source->name, $campaign->external_id, $games->firstWhere('id', $campaign->game_id)?->title])),
-                    'stage' => $stageOf($campaign),
+                    'stage' => CampaignsInStageQuery::stageOf($campaign),
                     'since' => $campaign->status === TrafficCampaignStatus::New ? $campaign->first_click_at : ($since[$campaign->id] ?? $campaign->first_click_at),
                     'price' => $this->priceLine($campaign),
                     'budget' => implode(' · ', array_filter([
@@ -1510,8 +1495,32 @@ final class TrafficSourcesView
             'archivedHidden' => $page->stage === 'archived' ? 0 : $counts['archived'],
             // The older campaigns of the stage chosen past the newest shown.
             'campaignsMore' => max(0, $counts[$page->stage] - $shown->count()),
-            'campaignCap' => self::CAMPAIGN_CAP,
+            'campaignCap' => CampaignsInStageQuery::MOST,
             'placements' => $this->placementRows($placements, $filter),
+            'goals' => config('analytics.funnels.enabled') ? $this->goalChoice($page, $filter) : null,
+        ];
+    }
+
+    /**
+     * Which goals Campaigns by goal is of, what they are chosen from, and
+     * what its table is given — another table for each of it (CampaignGoals).
+     *
+     * @return array{options: list<array{value: string, label: string}>, besides: list<array{value: string, label: string}>, given: array<string, mixed>, key: string}
+     */
+    private function goalChoice(TrafficSourcesPage $page, TrafficReportFilter $filter): array
+    {
+        [$goal, $with] = [(string) $page->goal, (string) $page->goalBeside];
+        $options = [
+            ['value' => CampaignGoals::OWN, 'label' => 'Each campaign’s own'],
+            ...array_map(fn (array $offered): array => ['value' => (string) $offered['id'], 'label' => $offered['name']], $this->goals->choices(array_values(array_map(intval(...), array_filter([$goal, $with], is_numeric(...)))))),
+        ];
+        $given = ['period' => (string) $page->period, 'from' => (string) $page->from, 'to' => (string) $page->to, 'where' => $filter->where, 'stage' => (string) $page->stage, 'goal' => $goal, 'with' => $with];
+
+        return [
+            'options' => $options,
+            'besides' => [['value' => '', 'label' => 'None'], ...array_values(array_filter($options, fn (array $option): bool => $option['value'] !== $goal))],
+            'given' => $given,
+            'key' => 'campaign-goals-'.md5((string) json_encode($given)),
         ];
     }
 
@@ -2371,6 +2380,7 @@ final class TrafficSourcesView
             'stages' => $ready ? $this->reports->stages($campaign->id) : null,
             'history' => TrafficCampaignEvent::query()->where('campaign_id', $campaign->id)->orderByDesc('occurred_at')->orderByDesc('id')->limit(30)->get(),
             'games' => Game::query()->orderBy('title')->pluck('title', 'id')->all(),
+            'goals' => config('analytics.funnels.enabled') ? $this->goals->choices($campaign->goal_id === null ? [] : [$campaign->goal_id]) : null,
             'countries' => Countries::all(),
         ];
     }

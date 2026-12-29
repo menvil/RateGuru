@@ -8,7 +8,6 @@ use App\Actions\Analytics\UnarchiveFunnelAction;
 use App\Enums\BuiltInGoal;
 use App\Enums\GameEventType;
 use App\Exceptions\Traffic\CannotManageTrafficException;
-use App\Models\AnalyticsRollupState;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\Funnel;
@@ -54,7 +53,7 @@ function funnelHistory(Funnel $funnel): array
 }
 
 it('comes with the site’s own goals, each of which can be counted', function () {
-    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+    readMoments();
     $period = AnalyticsPeriod::read(null, now()->subDays(10)->toDateString(), now()->toDateString(), CarbonImmutable::now(), 400, 93);
     $goals = Funnel::query()->orderBy('id')->get();
 
@@ -78,7 +77,7 @@ function goalsReached(): array
 {
     writeMoments();
     fillAnalyticsRollup();
-    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+    readMoments();
     app()->forgetScopedInstances();
     $period = AnalyticsPeriod::read(null, '2026-11-10', '2026-11-18', CarbonImmutable::now(), 400, 93);
 
