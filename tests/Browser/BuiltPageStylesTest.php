@@ -10,6 +10,9 @@
 
 const PAGE_STYLES_LIMIT = 200 * 1024;
 
+// Compiled aside, not beside the checkout's compiled views.
+beforeEach(fn () => inlineStylesCompiledIn());
+
 it('keeps the styles every page writes in small', function () {
     $slug = liveGame(publishableGameDraft(1))->game->slug;
 

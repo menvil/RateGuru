@@ -2,9 +2,12 @@
 
 namespace App\Support\Assets;
 
+use App\Support\Observability\DomainLogger;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Vite;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
-use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * A stylesheet Vite built, written into the page itself — a <style> in its
@@ -13,10 +16,10 @@ use Illuminate\Support\Str;
  * (docs/architecture/performance.md, "Styles in the page"). Through Vite's dev
  * server it stays a link, which the server swaps as its source changes.
  *
- * A built file is read once a release. The first page that needs it writes it
- * as PHP into the release's bootstrap/cache, where OPcache keeps it in memory
- * for every worker; it is named after the file, whose name changes with its
- * content, and after the release's public/.
+ * A built file is read once. The first page that needs it writes it as PHP
+ * beside Blade's compiled views, where OPcache keeps it in memory for every
+ * worker. It is named after the built file, whose name changes with its
+ * content, so every release that has the same file reads the same one.
  *
  * The addresses a stylesheet gives from the root — its fonts',
  * url(/build/assets/…) — went to the stylesheet's own host while it was
@@ -26,14 +29,18 @@ use Illuminate\Support\Str;
  */
 final class InlineStyles
 {
-    /** An address of a built file given from the root, cut before its leading slash: the part before it is kept. */
-    private const string BUILT_FILE_ADDRESS = '~((?:url\(\s*|@import\s+)["\']?)/(?=build/)~i';
+    /**
+     * An address of a built file given from the root, in url(/build/…) or quoted ("/build/…", as image-set() gives
+     * one, and an import), cut before its leading slash: the url( or the quote before it is kept.
+     */
+    private const string BUILT_FILE_ADDRESS = '~(url\(\s*|["\'])/(?=build/)~i';
 
-    /** @var array<string, list<string>> each built file this process has read, by its compiled file */
-    private array $read = [];
+    /** How often a stylesheet that cannot be compiled is logged, in seconds. */
+    private const int UNCOMPILED_LOGGED_EVERY = 3600;
 
+    /** @param  string  $compiledDirectory  where the stylesheets are compiled: Blade's compiled views (view.compiled) */
     public function __construct(
-        private readonly string $cacheDirectory,
+        private readonly string $compiledDirectory,
     ) {}
 
     /** @param  string  $entry  Vite's entry, as `resources/css/app.css` */
@@ -53,31 +60,23 @@ final class InlineStyles
             return new HtmlString('');
         }
 
-        $segments = $this->segments($vite, $entry, $this->compiledFile($address));
-
-        return new HtmlString('<style>'.implode(app(BuiltFiles::class)->url(''), $segments).'</style>');
-    }
-
-    /**
-     * Where the built file at $address is kept compiled: named after the file, whose name changes with its content,
-     * and after public/, which is the release's own.
-     */
-    private function compiledFile(string $address): string
-    {
         $name = (string) preg_replace('/[^A-Za-z0-9._-]/', '', basename((string) parse_url($address, PHP_URL_PATH)));
 
-        return $this->cacheDirectory.'/styles-'.$name.'-'.substr(sha1(public_path()), 0, 12).'.php';
+        return new HtmlString('<style data-site-styles>'.implode(app(BuiltFiles::class)->url(''), $this->segments($vite, $entry, $name)).'</style>');
     }
 
-    /** @return list<string> the built stylesheet of $entry, cut where a host goes before an address of a built file */
-    private function segments(Vite $vite, string $entry, string $compiled): array
+    /** @return list<string> the built stylesheet of $entry, $name, cut where a host goes before an address of a built file */
+    private function segments(Vite $vite, string $entry, string $name): array
     {
-        if (isset($this->read[$compiled])) {
-            return $this->read[$compiled];
-        }
+        // Named after how it is cut, too: a release that cuts it otherwise never reads another's.
+        $compiled = "{$this->compiledDirectory}/styles-{$name}-".hash('crc32b', self::BUILT_FILE_ADDRESS).'.php';
 
-        if (is_file($compiled) && is_array($segments = require $compiled)) {
-            return $this->read[$compiled] = $segments;
+        try {
+            if (is_file($compiled) && is_array($segments = require $compiled)) {
+                return $segments;
+            }
+        } catch (Throwable) {
+            // A compiled file that cannot be read is written again below.
         }
 
         // Nothing in a stylesheet can end the element it is written in.
@@ -89,24 +88,46 @@ final class InlineStyles
             $segments[] = $parts[$i].($parts[$i + 1] ?? '');
         }
 
-        $this->compile($compiled, $segments);
+        $this->compile($compiled, $name, $segments);
 
-        return $this->read[$compiled] = $segments;
+        return $segments;
     }
 
     /**
      * Writes $segments where the next request finds them, whole or not at all. Where that cannot be written, each
-     * request reads the built file again: slower, never wrong.
+     * request reads the built file again: slower, never wrong. That is logged once an hour, and the log itself can
+     * never stop the page.
      *
      * @param  list<string>  $segments
      */
-    private function compile(string $compiled, array $segments): void
+    private function compile(string $compiled, string $name, array $segments): void
     {
-        $partial = $compiled.'.'.Str::random(12);
-        $source = '<?php return '.var_export($segments, true).';'.PHP_EOL;
+        // Asked first: replace() would otherwise leave an empty file in the system's temporary directory each time.
+        if (! is_dir($this->compiledDirectory) || ! is_writable($this->compiledDirectory)) {
+            $this->uncompiled($name, 'the directory cannot be written');
 
-        if (@file_put_contents($partial, $source) !== strlen($source) || ! @rename($partial, $compiled)) {
-            @unlink($partial);
+            return;
+        }
+
+        try {
+            app(Filesystem::class)->replace($compiled, '<?php return '.var_export($segments, true).';'.PHP_EOL);
+        } catch (Throwable $exception) {
+            $this->uncompiled($name, $exception::class.': '.$exception->getMessage());
+        }
+    }
+
+    private function uncompiled(string $name, string $why): void
+    {
+        try {
+            if (Cache::add("inline-styles:uncompiled:{$name}", true, self::UNCOMPILED_LOGGED_EVERY)) {
+                app(DomainLogger::class)->warning('assets.inline_styles.compile_failed', [
+                    'stylesheet' => $name,
+                    'directory' => $this->compiledDirectory,
+                    'reason' => $why,
+                ]);
+            }
+        } catch (Throwable) {
+            // The page goes on with the stylesheet it has read.
         }
     }
 }

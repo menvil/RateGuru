@@ -124,8 +124,8 @@ class AppServiceProvider extends ServiceProvider
         // The push services a subscription may point at, read from config/push.php wherever one is checked.
         $this->app->bind(PushServiceHosts::class, fn (): PushServiceHosts => PushServiceHosts::fromConfig());
 
-        // One for the process, which keeps each stylesheet it has read; compiled into the release's own bootstrap/cache.
-        $this->app->singleton(InlineStyles::class, fn (): InlineStyles => new InlineStyles($this->app->bootstrapPath('cache')));
+        // Compiled beside Blade's views, which the site's own account writes and view:clear empties.
+        $this->app->singleton(InlineStyles::class, fn (): InlineStyles => new InlineStyles((string) config('view.compiled')));
 
         // The package's own binding, with a list that cannot stop sign-ups.
         // Its cache stays off (config/disposable-email.php).

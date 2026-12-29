@@ -10687,14 +10687,14 @@ function throughViteDevServer(Closure $test): mixed
 /**
  * A release's build in a public/ of the test's own, with Vite put back to read it: $files by path under public/
  * ('build/assets/app-1.css' => 'body{}'), and a manifest naming each entry's file under build/
- * ('resources/css/app.css' => 'assets/app-1.css'). The stylesheets a page writes in (App\Support\Assets\InlineStyles)
- * are compiled into a scratch directory, not the checkout's bootstrap/cache.
+ * ('resources/css/app.css' => 'assets/app-1.css'). The stylesheets a page writes in are compiled into $compiled
+ * (inlineStylesCompiledIn()), a scratch directory unless named.
  *
  * @param  array<string, string>  $entries
  * @param  array<string, string>  $files
  * @return array{public: string, compiled: string} the public directory, and where the stylesheets are compiled
  */
-function useBuiltFiles(array $entries, array $files): array
+function useBuiltFiles(array $entries, array $files, ?string $compiled = null): array
 {
     $public = makeScratchDir('built-files', ['', '/build/assets']);
 
@@ -10710,17 +10710,29 @@ function useBuiltFiles(array $entries, array $files): array
 
     file_put_contents($public.'/build/manifest.json', json_encode($manifest));
 
-    $compiled = makeScratchDir('inline-styles');
     app()->usePublicPath($public);
-    app()->instance(InlineStyles::class, new InlineStyles($compiled));
     test()->withVite();
 
-    return ['public' => $public, 'compiled' => $compiled];
+    return ['public' => $public, 'compiled' => inlineStylesCompiledIn($compiled)];
 }
 
 /**
- * The stylesheets the head of a page's $html writes in, in order, without
- * Livewire's own rules; and the ones it links, by address.
+ * The stylesheets a page writes in (App\Support\Assets\InlineStyles) compiled into $directory, a scratch directory
+ * unless named, rather than beside the checkout's compiled views.
+ *
+ * @return string the directory
+ */
+function inlineStylesCompiledIn(?string $directory = null): string
+{
+    $directory ??= makeScratchDir('inline-styles');
+    app()->instance(InlineStyles::class, new InlineStyles($directory));
+
+    return $directory;
+}
+
+/**
+ * The site's stylesheets the head of a page's $html writes in, in order; and
+ * the ones it links, by address.
  *
  * @return array{styles: list<string>, sheets: list<string>}
  */
@@ -10729,11 +10741,8 @@ function pageStylesIn(string $html): array
     $head = HTMLDocument::createFromString($html)->head;
 
     return [
-        'styles' => array_values(array_filter(
-            array_map(fn (Element $style): string => $style->textContent, iterator_to_array($head?->querySelectorAll('style') ?? [])),
-            fn (string $css): bool => ! str_contains($css, '[wire\:'),
-        )),
-        'sheets' => array_map(fn (Element $link): string => (string) $link->getAttribute('href'), iterator_to_array($head?->querySelectorAll('link[rel="stylesheet"]') ?? [])),
+        'styles' => array_map(fn (Element $style): string => $style->textContent, iterator_to_array($head?->querySelectorAll('style[data-site-styles]') ?? [], false)),
+        'sheets' => array_map(fn (Element $link): string => (string) $link->getAttribute('href'), iterator_to_array($head?->querySelectorAll('link[rel="stylesheet"]') ?? [], false)),
     ];
 }
 

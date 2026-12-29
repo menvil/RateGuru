@@ -57,7 +57,7 @@ it('loads scripts and styles from the site itself until an administrator names a
     $this->get(route('feed'))->assertOk()
         ->assertSee('src="'.asset('build/assets/app-1.js').'"', escape: false)
         // The styles are in the page, and name their fonts on the site.
-        ->assertSee('<style>@font-face{src:url('.asset('build/assets/inter-1.woff2').')}body{}</style>', escape: false)
+        ->assertSee('<style data-site-styles>@font-face{src:url('.asset('build/assets/inter-1.woff2').')}body{}</style>', escape: false)
         ->assertDontSee('crossorigin="anonymous"', escape: false);
 });
 
@@ -68,7 +68,7 @@ it('loads them from the static address, over one connection, and the administrat
         ->assertSee('<link rel="preconnect" href="https://static.example.test" crossorigin>', escape: false)
         ->assertSee('src="https://static.example.test/build/assets/app-1.js"', escape: false)
         // The styles are in the page, and name their fonts at the static address, as they did while linked from there.
-        ->assertSee('<style>@font-face{src:url(https://static.example.test/build/assets/inter-1.woff2)}body{}</style>', escape: false)
+        ->assertSee('<style data-site-styles>@font-face{src:url(https://static.example.test/build/assets/inter-1.woff2)}body{}</style>', escape: false)
         ->assertDontSee(asset('build/assets'), escape: false)
         // Only what Vite built is there.
         ->assertSee(asset('favicon.svg'), escape: false);
