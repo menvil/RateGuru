@@ -32,7 +32,7 @@ return [
         'title' => 'Registracija',
         'action' => 'Registriraj se',
         'refused' => 'Registraciju nije bilo moguće dovršiti. Pokušajte ponovno kasnije.',
-        'javascript_required' => 'Sigurnosna provjera nije se učitala. Uključite JavaScript ili ponovno učitajte stranicu da dovršite registraciju.',
+        'javascript_required' => 'Sigurnosna provjera se nije učitala. Uključite JavaScript ili ponovno učitajte stranicu kako biste dovršili registraciju.',
         'age_terms' => 'Imam 18 ili više godina i prihvaćam :terms i :privacy.',
         'age_terms_required' => 'Potvrdite da imate 18 ili više godina i da prihvaćate Uvjete korištenja i Pravila o privatnosti.',
         'terms_link' => 'Uvjete korištenja',
@@ -49,7 +49,7 @@ return [
 
         'signs_in_with' => 'S ovom se e-poštom prijavljujete putem usluge :provider.',
 
-        'failed' => 'Nismo mogli provjeriti ovu e-poštu. Pokušajte ponovno.',
+        'failed' => 'Nismo mogli provjeriti ovu adresu e-pošte. Pokušajte ponovno.',
 
         'too_many' => 'Previše pokušaja. Pričekajte minutu i pokušajte ponovno.',
 
@@ -81,13 +81,13 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Hvala na registraciji! Otvorite poveznicu koju smo poslali na vašu adresu e-pošte da je potvrdite. Ako e-poruka nije stigla, možemo poslati novu.',
+        'intro' => 'Hvala na registraciji! Da biste potvrdili adresu e-pošte, otvorite poveznicu iz e-poruke koju smo vam poslali. Ako e-poruka nije stigla, možemo poslati novu.',
         'link_sent' => 'Nova poveznica za potvrdu poslana je na vašu trenutačnu adresu e-pošte.',
         'resend' => 'Ponovno pošalji e-poruku',
         'confirmed' => 'Vaša adresa e-pošte je potvrđena.',
         'link_expired' => 'Ova poveznica za potvrdu je istekla. Zatražite novu u nastavku.',
         'throttled' => 'Novu poveznicu možete zatražiti za :minutes min.',
-        'notice_changed_address' => 'Potvrdite svoju novu adresu e-pošte, :email, da biste mogli objavljivati, komentirati, glasati i pratiti druge. Ako nemate poveznicu, zatražite novu.',
+        'notice_changed_address' => 'Potvrdite svoju novu adresu e-pošte, :email, da biste mogli objavljivati, komentirati, glasovati i pratiti druge. Ako e-poruka nije stigla, zatražite novu poveznicu.',
     ],
 
     'social' => [
@@ -105,7 +105,7 @@ return [
         'already_signed_in' => 'Već ste prijavljeni. Ako se želite prijavljivati i putem usluge :provider, povežite je u odjeljku „Povezani računi“.',
         'already_linked' => 'Ovaj račun na usluzi :provider već je povezan s drugim računom.',
         'provider_already_linked' => 'Vaš je račun već povezan s drugim računom na usluzi :provider.',
-        'pending_link' => 'Za ovu adresu e-pošte već postoji račun. Prijavite se kao i prije — lozinkom ili drugim društvenim računom — i vaš račun na usluzi :provider bit će automatski povezan.',
+        'pending_link' => 'Za ovu adresu e-pošte već postoji račun. Prijavite se kao i prije — lozinkom ili putem druge društvene mreže — i vaš račun na usluzi :provider bit će automatski povezan.',
         'password_removed' => 'Vaša je adresa e-pošte potvrđena putem usluge :provider. Lozinka koja je bila postavljena za ovu adresu uklonjena je — novu možete postaviti u svom profilu.',
         'address_unconfirmed' => 'Najprije potvrdite svoju adresu e-pošte, a zatim povežite :provider.',
     ],

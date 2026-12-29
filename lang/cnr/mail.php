@@ -4,7 +4,7 @@ return [
     'greeting' => 'Zdravo, :name!',
     'salutation' => 'Pozdrav, :app',
     'fallback_greeting' => 'Zdravo!',
-    'error_greeting' => 'Ups!',
+    'error_greeting' => 'Nešto je pošlo po zlu.',
     'rights_reserved' => 'Sva prava zadržana.',
     'action_fallback' => 'Ako dugme „:action“ ne radi, kopirajte ovaj link i nalijepite ga u adresnu traku pregledača:',
 
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nova poruka preko kontakt forme: :subject',
+        'subject' => 'Nova poruka sa sajta: :subject',
         'heading' => 'Nova poruka preko kontakt forme',
         'name' => 'Ime',
         'email' => 'E-mail',
@@ -35,13 +35,13 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Vaš poklon sa :site je spreman',
-        'line' => 'Bravo: ispunili ste :challenge. Evo vašeg poklona:',
+        'line' => 'Odlično! Ispunili ste izazov „:challenge“. Evo vašeg poklona:',
         'action' => 'Pogledaj poklon',
     ],
     'email_changed' => [
         'subject' => 'Vaša e-mail adresa na :site je promijenjena',
         'line' => 'E-mail adresa vašeg naloga na :site promijenjena je u :email.',
-        'not_you' => 'Ako to nijeste bili vi, prijavite se i odmah je vratite. Ako ne možete da se prijavite, pišite nam: :contact',
+        'not_you' => 'Ako to nijeste bili vi, prijavite se i odmah vratite prethodnu adresu. Ako ne možete da se prijavite, pišite nam: :contact',
         'action' => 'Otvori profil',
     ],
 
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider je povezan s vašim nalogom',
             'line' => ':provider nalog je povezan s vašim :site nalogom. Od sada se može koristiti za prijavu.',
-            'not_you' => 'Ako to nijeste bili vi, otvorite svoj profil i odmah ga isključite.',
+            'not_you' => 'Ako to nijeste bili vi, otvorite svoj profil i odmah isključite taj nalog.',
         ],
         'disconnected' => [
             'subject' => ':provider više nije povezan s vašim nalogom',

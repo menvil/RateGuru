@@ -36,7 +36,7 @@ return [
         'close' => 'Loka',
         'ios_share' => 'Í Safari pikkarðu á Deila (í iOS 26 er það undir ⋯) og velur svo Bæta við á heimaskjá.',
         'ios_open' => 'Opnaðu síðuna af heimaskjánum og kveiktu þar á tilkynningum.',
-        'done' => 'Búið. Að hámarki ein tilkynning á dag; þú getur breytt þessu hvenær sem er undir Tilkynningum.',
+        'done' => 'Búið. Að hámarki ein tilkynning á dag; þú getur breytt þessu hvenær sem er undir „Tilkynningar“.',
     ],
     'install' => [
         'title' => 'Setja upp appið',

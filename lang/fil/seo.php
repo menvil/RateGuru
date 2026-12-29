@@ -21,7 +21,7 @@ return [
         'cookies' => 'Ang cookies at browser storage na ginagamit ng :site.',
         'copyright' => 'Paano mag-report ng content sa :site na lumalabag sa iyong copyright.',
         'guidelines' => 'Ang mga patakaran sa pag-post, pagboto at pagkomento sa :site.',
-        'privacy' => 'Ano ang itinatago ng :site tungkol sa iyo, bakit, at gaano katagal.',
+        'privacy' => 'Ano ang iniimbak ng :site tungkol sa iyo, bakit, at gaano katagal.',
         'terms' => 'Ang mga tuntunin sa paggamit ng :site.',
     ],
 ];

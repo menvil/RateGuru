@@ -19,7 +19,7 @@ return [
         'shares_detail' => ':picked% saidil :site hääletas teie valiku poolt, teise poolt :other%.',
         'continue' => 'Jätka',
         'next_pair' => 'Järgmine paar',
-        'see_result' => 'Vaata minu tulemust',
+        'see_result' => 'Vaata oma tulemust',
         'your_result' => 'Teie tulemus',
         'score' => 'Punkte: :score/:max',
         'matched_crowd' => 'Rahvaga ühel meelel: :matches/:total',

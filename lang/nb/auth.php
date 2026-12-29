@@ -102,7 +102,7 @@ return [
         'email_missing' => ':provider-kontoen din delte ingen e-postadresse, så den kan ikke brukes til å logge inn.',
         'email_taken' => 'E-postadressen til denne :provider-kontoen tilhører en annen :site-konto. Logg inn på den kontoen for å koble til :provider der.',
         'link_expired' => 'Økten for kobling av kontoen utløp eller ble endret. Start koblingen av kontoen på nytt.',
-        'already_signed_in' => 'Du er allerede logget inn. For også å kunne logge inn med :provider, koble den til under Tilkoblede kontoer.',
+        'already_signed_in' => 'Du er allerede logget inn. For også å kunne logge inn med :provider, koble den til under «Tilkoblede kontoer».',
         'already_linked' => 'Denne :provider-kontoen er allerede koblet til en annen konto.',
         'provider_already_linked' => 'Kontoen din er allerede koblet til en annen :provider-konto.',
         'pending_link' => 'Det finnes allerede en konto med denne e-postadressen. Logg inn slik du gjorde før – med passordet ditt eller med en annen sosial konto – så kobles :provider-kontoen din til automatisk.',

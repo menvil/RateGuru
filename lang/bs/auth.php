@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Vaša e-mail adresa je potvrđena.',
         'link_expired' => 'Ovaj link za potvrdu je istekao. Zatražite novi ispod.',
         'throttled' => 'Novi link možete zatražiti za :minutes min.',
-        'notice_changed_address' => 'Potvrdite svoju novu e-mail adresu, :email, da biste mogli objavljivati, komentarisati, glasati i pratiti druge. Ako nemate link, zatražite novi.',
+        'notice_changed_address' => 'Potvrdite svoju novu e-mail adresu, :email, da biste mogli objavljivati, komentarisati, glasati i pratiti druge. Ako e-mail nije stigao, zatražite novi link.',
     ],
 
     'social' => [
@@ -105,7 +105,7 @@ return [
         'already_signed_in' => 'Već ste prijavljeni. Ako se želite prijavljivati i putem :provider računa, povežite ga u odjeljku „Povezani računi“.',
         'already_linked' => 'Ovaj :provider račun je već povezan s drugim računom.',
         'provider_already_linked' => 'Vaš račun je već povezan s drugim :provider računom.',
-        'pending_link' => 'Za ovu e-mail adresu već postoji račun. Prijavite se kao i ranije — lozinkom ili drugim društvenim računom — i vaš :provider račun bit će automatski povezan.',
+        'pending_link' => 'Za ovu e-mail adresu već postoji račun. Prijavite se kao i ranije — lozinkom ili putem druge društvene mreže — i vaš :provider račun bit će automatski povezan.',
         'password_removed' => 'Vaš e-mail je potvrđen putem :provider računa. Lozinka koja je bila postavljena za ovu e-mail adresu je uklonjena — novu možete postaviti u svom profilu.',
         'address_unconfirmed' => 'Prvo potvrdite svoju e-mail adresu, a zatim povežite :provider.',
     ],

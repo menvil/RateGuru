@@ -4,7 +4,7 @@ return [
     'greeting' => 'Kumusta, :name!',
     'salutation' => 'Lubos na gumagalang, :app',
     'fallback_greeting' => 'Kumusta!',
-    'error_greeting' => 'Naku!',
+    'error_greeting' => 'Nagkaproblema.',
     'rights_reserved' => 'Nakalaan ang lahat ng karapatan.',
     'action_fallback' => 'Kung hindi gumagana ang button na “:action”, kopyahin ang link na ito at i-paste sa address bar ng iyong browser:',
 
@@ -12,7 +12,7 @@ return [
         'subject' => 'Kumpirmahin ang iyong email address',
         'line' => 'Kumpirmahin ang iyong email address para matapos ang pag-set up ng iyong account.',
         'action' => 'Kumpirmahin ang email address',
-        'expires' => 'Binubura ang account na hindi nakumpirma sa loob ng :days araw mula nang mag-sign up.',
+        'expires' => 'Made-delete ang account na hindi nakumpirma sa loob ng :days araw mula nang mag-sign up.',
         'ignore' => 'Kung hindi ka gumawa ng account, wala ka nang kailangang gawin.',
     ],
 
@@ -26,7 +26,7 @@ return [
 
     'contact' => [
         'subject' => 'Bagong mensahe mula sa site: :subject',
-        'heading' => 'Bagong mensahe mula sa site',
+        'heading' => 'Bagong mensahe mula sa contact form',
         'name' => 'Pangalan',
         'email' => 'Email',
         'message_subject' => 'Paksa',
@@ -35,12 +35,12 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Handa na ang premyo mo mula sa :site',
-        'line' => 'Magaling: natapos mo ang :challenge. Narito ang premyo mo:',
+        'line' => 'Magaling! Natapos mo ang hamong “:challenge”. Narito ang premyo mo:',
         'action' => 'Tingnan ang premyo mo',
     ],
     'email_changed' => [
         'subject' => 'Binago ang iyong email address sa :site',
-        'line' => 'Binago ang email address ng iyong :site account at ginawang :email.',
+        'line' => 'Binago ang email address ng iyong :site account. Bagong address: :email.',
         'not_you' => 'Kung hindi ikaw ito, mag-log in at ibalik ito agad. Kung hindi ka makapag-log in, sumulat sa amin: :contact',
         'action' => 'Buksan ang iyong profile',
     ],
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => 'Naikonekta ang :provider sa iyong account',
             'line' => 'Isang :provider account ang naikonekta sa iyong :site account. Magagamit na ito ngayon para mag-log in.',
-            'not_you' => 'Kung hindi ikaw ito, buksan ang iyong profile at idiskonekta ito kaagad.',
+            'not_you' => 'Kung hindi ikaw ito, buksan ang iyong profile at idiskonekta agad ang account na iyon.',
         ],
         'disconnected' => [
             'subject' => 'Nadiskonekta ang :provider sa iyong account',

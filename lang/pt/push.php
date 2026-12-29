@@ -29,7 +29,7 @@ return [
         'feed' => ['title' => 'Quer que avisemos quando houver novidades?', 'body' => 'Novos duelos, revanches e seus votos que ainda não foram contados. No máximo uma notificação por dia, nunca com imagens.'],
         'any' => ['title' => 'Ativar notificações?', 'body' => 'Novos duelos, revanches e seus votos que ainda não foram contados. No máximo uma notificação por dia.'],
         'ios' => ['title' => 'Receba novos duelos no iPhone', 'body' => 'No iPhone e no iPad, as notificações vêm do site adicionado à Tela de Início. Adicionar o site leva dez segundos.'],
-        'notify' => 'Me avise',
+        'notify' => 'Avisar-me',
         'not_now' => 'Agora não',
         'how' => 'Ver como',
         'got_it' => 'Entendi',

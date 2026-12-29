@@ -20,7 +20,7 @@ return [
         'contact' => 'Kako kontaktirati tim :site.',
         'cookies' => 'Kolačići i pohrana preglednika koje :site koristi.',
         'copyright' => 'Kako prijaviti sadržaj na :site koji krši vaša autorska prava.',
-        'guidelines' => 'Pravila za objavljivanje, glasanje i komentiranje na :site.',
+        'guidelines' => 'Pravila za objavljivanje, glasovanje i komentiranje na :site.',
         'privacy' => 'Što :site čuva o vama, zašto i koliko dugo.',
         'terms' => 'Uvjeti korištenja :site.',
     ],

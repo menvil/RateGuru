@@ -23,14 +23,14 @@ return [
 
     'login' => [
         'title' => 'Autentificare',
-        'action' => 'Autentificare',
+        'action' => 'Autentificați-vă',
         'remember' => 'Țineți-mă minte',
         'forgot_password' => 'Ați uitat parola?',
     ],
 
     'register' => [
         'title' => 'Înregistrare',
-        'action' => 'Înregistrare',
+        'action' => 'Înregistrați-vă',
         'refused' => 'Nu am putut finaliza înregistrarea. Încercați din nou mai târziu.',
         'javascript_required' => 'Verificarea de securitate nu s-a încărcat. Activați JavaScript sau reîncărcați pagina pentru a finaliza înregistrarea.',
         'age_terms' => 'Am 18 ani sau mai mult și accept :terms și :privacy.',

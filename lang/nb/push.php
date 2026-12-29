@@ -36,7 +36,7 @@ return [
         'close' => 'Lukk',
         'ios_share' => 'I Safari trykker du på Del (i iOS 26 finner du det under ⋯) og velger Legg til på Hjem-skjerm.',
         'ios_open' => 'Åpne nettstedet fra Hjem-skjermen og slå på varsler der.',
-        'done' => 'Ferdig. Maks ett varsel om dagen; du kan endre dette når som helst under Varsler.',
+        'done' => 'Ferdig. Maks ett varsel om dagen; du kan endre dette når som helst under «Varsler».',
     ],
     'install' => [
         'title' => 'Installer appen',
