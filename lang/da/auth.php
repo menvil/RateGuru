@@ -102,7 +102,7 @@ return [
         'email_missing' => 'Din :provider-konto delte ikke en e-mailadresse, så den kan ikke bruges til at logge ind.',
         'email_taken' => 'E-mailadressen for denne :provider-konto tilhører en anden :site-konto. Log ind på den konto for at forbinde :provider der.',
         'link_expired' => 'Sessionen til at forbinde din konto er udløbet eller er blevet ændret. Start forfra med at forbinde kontoen.',
-        'already_signed_in' => 'Du er allerede logget ind. Hvis du også vil logge ind med :provider, så forbind din :provider-konto under Forbundne konti.',
+        'already_signed_in' => 'Du er allerede logget ind. Hvis du også vil logge ind med :provider, så forbind din :provider-konto under „Forbundne konti“.',
         'already_linked' => 'Denne :provider-konto er allerede forbundet med en anden konto.',
         'provider_already_linked' => 'Din konto er allerede forbundet med en anden :provider-konto.',
         'pending_link' => 'Der findes allerede en konto med denne e-mailadresse. Log ind, som du plejer – med din adgangskode eller via et andet socialt medie – så bliver din :provider-konto forbundet automatisk.',

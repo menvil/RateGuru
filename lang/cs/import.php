@@ -2,7 +2,7 @@
 
 return [
     'from_url' => 'Nahrát z odkazu',
-    'paste_url' => 'Vložte odkaz…',
+    'paste_url' => 'Vložit odkaz…',
     'import' => 'Importovat',
     'preview' => 'Náhled',
     'use_this' => 'Použít',

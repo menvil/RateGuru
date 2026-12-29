@@ -40,7 +40,7 @@ return [
         'onward_post_title' => 'もう一つ：この投稿を評価しましょう',
         'onward_post_text' => 'みんなの投票を見て、あなたも投票しましょう。',
         'onward_post_button' => '評価する',
-        'onward_feed_title' => '評価を続ける',
+        'onward_feed_title' => '評価を続けましょう',
         'onward_feed_text' => 'せっかくなので、ほかの投稿にもいくつか投票しましょう。',
         'onward_feed_button' => ':site でもっと評価する',
         'opens_by_itself' => '3秒後に自動で開きます',

@@ -8,7 +8,7 @@ return [
         'categories_heading' => 'زمرے',
         'search_placeholder' => 'ٹیگز، صارفین، پوسٹس تلاش کریں…',
         'search_label' => 'ٹیگز، صارفین، پوسٹس تلاش کریں',
-        'search_button' => 'تلاش',
+        'search_button' => 'تلاش کریں',
         'clear_search' => 'تلاش صاف کریں',
         'tag_filter' => 'اس ٹیگ والی پوسٹس',
         // :tag arrives as "#name". The left-to-right mark before it keeps a
@@ -51,7 +51,7 @@ return [
         'copyright' => 'کاپی رائٹ',
         'contact' => 'رابطہ',
         'profile' => 'پروفائل',
-        'log_out' => 'لاگ آؤٹ',
+        'log_out' => 'لاگ آؤٹ کریں',
     ],
     'page_titles' => [
         'about' => 'ہمارے بارے میں',

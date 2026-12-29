@@ -36,7 +36,7 @@ return [
         'close' => 'Stäng',
         'ios_share' => 'I Safari trycker du på Dela (i iOS 26 finns det under ⋯) och väljer sedan Lägg till på hemskärmen.',
         'ios_open' => 'Öppna webbplatsen från hemskärmen och slå på notiser där.',
-        'done' => 'Klart. Högst en notis om dagen. Du kan ändra det när som helst under Notiser.',
+        'done' => 'Klart. Högst en notis om dagen. Du kan ändra det när som helst under ”Notiser”.',
     ],
     'install' => [
         'title' => 'Installera appen',

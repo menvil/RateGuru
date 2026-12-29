@@ -2,11 +2,11 @@
 
 return [
     'play' => [
-        'skip_to_feed' => 'Ga meteen naar de feed',
+        'skip_to_feed' => 'Meteen naar de feed',
         'by_site' => 'Een spel van :site',
         'pairs_meta' => 'Fotoparen: :count · ongeveer een minuut',
         'pair_of' => 'Paar :current van :total',
-        'pick_option' => 'Kies optie :letter',
+        'pick_option' => 'Optie :letter kiezen',
         'you_picked' => 'Uw keuze',
         'crowd_pick' => 'Keuze van de meerderheid',
         'correct_answer' => 'Juist antwoord',
