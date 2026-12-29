@@ -221,7 +221,7 @@ it('shows its figures, compared with nothing, where it can’t be told since whe
     Exceptions::fake();
     $failing = true;
     DB::listen(function (QueryExecuted $query) use (&$failing): void {
-        throw_if($failing && str_contains($query->sql, 'analytics_moments') && str_contains($query->sql, 'order by "day"'), new RuntimeException('Too slow'));
+        throw_if($failing && str_contains($query->sql, 'analytics_moments') && preg_match('/order by .day\W/', $query->sql) === 1, new RuntimeException('Too slow'));
     });
 
     $screen = funnelScreen($funnel, ['before' => true])->assertSee('The previous 7 days couldn’t be counted')->assertDontSee('was 5')->assertViewHas('notes', []);
