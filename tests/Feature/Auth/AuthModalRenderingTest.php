@@ -4,6 +4,7 @@ use App\Http\Requests\Auth\EmailSignInRequest;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
+use Illuminate\Support\Js;
 use Laravel\Socialite\Facades\Socialite;
 
 /*
@@ -325,48 +326,36 @@ it('emails the link from the standalone pages too, and leads back to them with a
 
     expect($login->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($login->evaluate('string(//form[@id=//button[@data-testid="page-email-first-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
+        // That button has the address only from the script, and shows with it: without one, the page that asks for it.
+        ->and($login->query('//button[@data-testid="page-email-first-forgot-password"][@x-cloak]')->length)->toBe(1)
+        ->and($login->evaluate('string(//noscript/a[@data-testid="page-email-first-forgot-password-page"]/@href)'))->toBe(route('password.request'))
         ->and($register->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($login->query('//*[@data-testid="auth-switch-to-register"]')->length)->toBe(0)
         ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)
         ->and($forgot->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'));
 });
 
-it('leads from the email step of a standalone page to the page that asks for the address while none is typed', function (string $path) {
-    $xpath = new DOMXPath(pageDocument($this->get($path)->assertOk()->getContent()));
-    $step = '//form[@data-email-first-panel="email"]';
-    $attribute = fn (string $testId, string $name): string => $xpath->evaluate('string('.$step.'//*[@data-testid="'.$testId.'"]/@*[name()="'.$name.'"])');
+it('has one "Forgot your password?" on the email step, which reads the field as it is pressed', function (string $surface, string $path) {
+    $html = $this->get($path)->assertOk()->getContent();
+    $root = $surface === 'modal' ? authModalElement($html) : pageDocument($html)->documentElement;
+    $xpath = new DOMXPath($root->ownerDocument);
+    $step = './/*[@data-testid="'.$surface.'-email-first"]';
+    $controls = $xpath->query($step.'//form[@data-email-first-panel="email"]//*[self::button or self::a][normalize-space()="'.trans('auth.login.forgot_password').'"][not(ancestor::noscript)]', $root);
 
-    // The button that emails the link has the address only from the script, and shows once there is one.
-    expect($xpath->query($step.'//button[@type="submit"][@data-testid="page-email-first-forgot-password"][@x-cloak]')->length)->toBe(1)
-        ->and($attribute('page-email-first-forgot-password', 'x-show'))->toBe("email !== ''")
-        // Until then a link to the page that asks for it: it goes there. It stands without a script as well.
-        ->and($attribute('page-email-first-forgot-password-page', 'href'))->toBe(route('password.request'))
-        ->and($attribute('page-email-first-forgot-password-page', 'x-show'))->toBe("email === ''")
-        ->and($xpath->query($step.'//a[@data-testid="page-email-first-forgot-password-page"][@x-cloak]')->length)->toBe(0)
-        ->and($xpath->query($step.'//noscript')->length)->toBe(0)
-        // The two look the same, and say the same.
-        ->and($attribute('page-email-first-forgot-password-page', 'class'))->toBe($attribute('page-email-first-forgot-password', 'class'))
-        ->and(trim($xpath->evaluate('string('.$step.'//a[@data-testid="page-email-first-forgot-password-page"])')))->toBe(trans('auth.login.forgot_password'));
-})->with(['/login', '/register']);
-
-it('switches the dialog to its own reset-link screen from the email step while no address is typed there', function () {
-    $modal = authModalElement($this->get('/')->assertOk()->getContent());
-    $xpath = new DOMXPath($modal->ownerDocument);
-    $step = './/form[@data-email-first-panel="email"]';
-    $attribute = fn (string $testId, string $name): string => $xpath->evaluate('string('.$step.'//*[@data-testid="'.$testId.'"]/@*[name()="'.$name.'"])', $modal);
-
-    // The button that emails the link shows once there is an address to send it to.
-    expect($attribute('modal-email-first-forgot-password', 'x-show'))->toBe("email !== ''")
-        // Until then the one that goes to the screen that asks for it, in place: a switch, not a link away.
-        ->and($xpath->query($step.'//button[@type="button"][not(@form)][@data-testid="modal-email-first-forgot-password-switch"][@x-cloak]', $modal)->length)->toBe(1)
-        ->and($attribute('modal-email-first-forgot-password-switch', 'x-show'))->toBe("email === ''")
-        ->and($attribute('modal-email-first-forgot-password-switch', 'x-on:click'))->toBe("error = ''; \$dispatch('open-auth-modal', { mode: 'forgot-password' })")
-        // The two look the same, and say the same.
-        ->and($attribute('modal-email-first-forgot-password-switch', 'class'))->toBe($attribute('modal-email-first-forgot-password', 'class'))
-        ->and(trim($xpath->evaluate('string('.$step.'//*[@data-testid="modal-email-first-forgot-password-switch"])', $modal)))->toBe(trans('auth.login.forgot_password'))
-        // The screen it switches to is in the dialog, with its form.
-        ->and($xpath->query('.//*[@data-auth-panel="forgot-password"]//form[@data-testid="auth-modal-forgot-password-form"]', $modal)->length)->toBe(1);
-});
+    // One control whatever the field holds: the button that emails the link, shown once the script runs.
+    expect(array_map(fn (DOMElement $control): string => $control->getAttribute('data-testid'), iterator_to_array($controls)))
+        ->toBe([$surface.'-email-first-forgot-password'])
+        ->and($xpath->query($step.'//button[@type="submit"][@form="'.$surface.'-password-link"][@x-cloak][not(@x-show)][@data-testid="'.$surface.'-email-first-forgot-password"]', $root)->length)->toBe(1)
+        // What it does is decided by the field as it is pressed (forgotPassword): with no address, the form that asks for one.
+        ->and($xpath->evaluate('string('.$step.'//*[@data-testid="'.$surface.'-email-first-forgot-password"]/@*[name()="x-on:click"])', $root))->toBe('forgotPassword($event)')
+        ->and($xpath->evaluate('string('.$step.'/@x-data)', $root))->toContain('passwordRequestUrl: '.Js::from(route('password.request')))
+        // Without a script, on a page, the link to that form; the dialog has none, and switches to its own.
+        ->and($xpath->evaluate('string('.$step.'//noscript/a[@data-testid="page-email-first-forgot-password-page"]/@href)', $root))->toBe($surface === 'page' ? route('password.request') : '');
+})->with([
+    'the dialog' => ['modal', '/'],
+    'the login page' => ['page', '/login'],
+    'the register page' => ['page', '/register'],
+]);
 
 it('brings a reset link refused from the email step back on that step, under the field, and not on the password step', function (string $path) {
     $this->from($path)

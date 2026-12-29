@@ -399,25 +399,17 @@ it('emails the reset link from the email step as well, before Continue, once the
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });
 
-it('switches to the reset-link screen from the email step while no address is typed there, and asks for it there', function () {
+it('opens the empty reset-link form from the email step while its field has no address, even after a link went from there', function () {
     Notification::fake();
     $user = User::factory()->create(['email' => 'forgetful@rateguru.test']);
+    $forgot = SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]';
+    $back = FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]';
 
     $page = visit(route('feed', ['sort' => 'top']))->click('[data-testid="header-login-link"]');
     $page->script('window.__rgSameDocument = "yes"');
 
-    // An address typed: the button that emails the link to it. None: the one that goes to the form that asks for it.
-    $page->assertVisible(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
-        ->assertMissing(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]')
-        ->type('[data-testid="modal-email-first-email"]', 'someone@rateguru.test')
-        ->assertVisible(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]')
-        ->assertMissing(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
-        ->type('[data-testid="modal-email-first-email"]', '')
-        ->assertVisible(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
-        ->assertMissing(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]');
-
-    // The dialog's own screen for it, in place: the page under the dialog stays, and nothing is asked for yet.
-    $page->click(SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password-switch"]')
+    // No address: the dialog's own form that asks for one, in place, and nothing is asked for yet.
+    $page->click($forgot)
         ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
         ->assertVisible('[data-testid="auth-modal-title-forgot-password"]')
         ->assertMissing('[data-testid="modal-email-step"]')
@@ -429,15 +421,41 @@ it('switches to the reset-link screen from the email step while no address is ty
     waitForScript($page, 'document.activeElement.id', 'modal-forgot-password-email');
     Notification::assertNothingSent();
 
-    // The address typed there gets the link.
-    $page->type('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
+    // An address typed on the email step: the link goes to it at once.
+    $page->click($back)->type('[data-testid="modal-email-first-email"]', 'forgetful@rateguru.test');
 
-    pressAndStayOnThePage($page, '[data-testid="auth-modal-forgot-password-submit"]', RESET_LINK_SENT)
+    pressAndStayOnThePage($page, $forgot, RESET_LINK_SENT)
         ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+
+    // The field emptied since: the form, empty, for another address — not where that link went.
+    $page->click($back)
+        ->type('[data-testid="modal-email-first-email"]', '')
+        ->click($forgot)
+        ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
+        ->assertMissing('[data-testid="auth-modal-reset-link-sent"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', '');
+
+    waitForScript($page, 'document.activeElement.id', 'modal-forgot-password-email');
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });
 
-it('leads from the email step of the login page to the page that asks for the address while none is typed, and emails the link to one typed', function () {
+it('emails the link from the email step to an address the browser filled in without telling the page', function () {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    // As a browser's autofill may: the value is there, and no input event said so.
+    $page->script('document.querySelector(\'[data-testid="modal-email-first-email"]\').value = "forgetful@rateguru.test"');
+
+    pressAndStayOnThePage($page, SIGN_IN_PANEL.' [data-testid="modal-email-first-forgot-password"]', RESET_LINK_SENT)
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test')
+        ->assertMissing('[data-testid="auth-modal-forgot-password-form"]');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+});
+
+it('leads from the email step of the login page to the page that asks for the address while its field has none, and emails the link to one there', function () {
     Notification::fake();
     $user = User::factory()->create(['email' => 'forgetful@rateguru.test']);
 
@@ -447,21 +465,12 @@ it('leads from the email step of the login page to the page that asks for the ad
     $page = visit(route('login'));
     waitForScript($page, $drawn);
 
-    // An address typed: the button that emails the link to it. None: the link to the page that asks for it.
-    $page->assertVisible('[data-testid="page-email-first-forgot-password-page"]')
-        ->type('[data-testid="page-email-first-email"]', 'forgetful@rateguru.test')
-        ->assertVisible('[data-testid="page-email-first-forgot-password"]')
-        ->assertMissing('[data-testid="page-email-first-forgot-password-page"]')
-        ->type('[data-testid="page-email-first-email"]', '')
-        ->assertVisible('[data-testid="page-email-first-forgot-password-page"]')
-        ->assertMissing('[data-testid="page-email-first-forgot-password"]');
-
-    $page->click('[data-testid="page-email-first-forgot-password-page"]');
+    $page->click('[data-testid="page-email-first-forgot-password"]');
     waitForScript($page, 'window.location.pathname', '/forgot-password');
     $page->assertVisible('[data-testid="forgot-password-form"]');
     Notification::assertNothingSent();
 
-    // Typed, the link goes to it at once, as it did.
+    // An address there: the link goes to it at once, as it did.
     $page = visit(route('login'));
     waitForScript($page, $drawn);
     $page->type('[data-testid="page-email-first-email"]', 'forgetful@rateguru.test');

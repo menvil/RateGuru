@@ -31,7 +31,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             }
         },
 
-        // Opens the dialog, or switches the state of the one already open — to what was just `sent`, where a link was.
+        // Opens the dialog, or switches the state of the one already open — to what was just `sent`, where a link was, or,
+        // `blank`, to the reset-link form with no address in it.
         show(detail) {
             // Opened anew, in whichever state, the sign-in screen starts from the email again, whatever step it was
             // left on: a person who closed it on a password and pressed Sign up wants the start, not that password.
@@ -59,7 +60,11 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
                 this.draw(detail.sent);
             }
 
-            this.carryAddress();
+            if (detail?.blank) {
+                this.blankForm();
+            } else {
+                this.carryAddress();
+            }
 
             this.nameForStep(this.step());
             this.syncReturnPath();
@@ -112,6 +117,28 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             }
 
             this.carried = typed;
+        },
+
+        // Asked for from the sign-in screen's email step while it had no address (email-first.js): the reset-link form,
+        // empty, to type one into — and not the screen that says where a link sent before went, nor an address typed
+        // into the form before.
+        blankForm() {
+            const field = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
+
+            if (this.mode !== 'forgot-password' || ! field) {
+                return;
+            }
+
+            field.value = '';
+
+            // The screen that says where a link went holds the form, and shows it (reset-link-sent.blade.php).
+            const screen = window.Alpine.$data(field);
+
+            if ('changing' in screen) {
+                screen.changing = true;
+            }
+
+            this.carried = '';
         },
 
         // The sign-in screen moved on from the email: the dialog is named for what it now asks — the password of an
