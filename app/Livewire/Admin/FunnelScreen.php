@@ -13,6 +13,7 @@ use App\Models\Funnel;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Queries\Analytics\FunnelQuery;
+use App\Queries\Traffic\GoalUsesQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
@@ -205,6 +206,7 @@ final class FunnelScreen extends Component
                 'builtIn' => $funnel->built_in !== null,
                 'reached' => $funnel->built_in?->reached(),
                 'archived' => $funnel->isArchived(),
+                'campaigns' => ($campaigns = app(GoalUsesQuery::class)->campaigns([$funnel->id])[$funnel->id] ?? []) === [] ? null : GoalUsesQuery::named($campaigns),
                 'inOrder' => $counts->order === FunnelOrder::InOrder,
                 'window' => $counts->window->label(),
                 'who' => $words->narrowed($counts->audience) ?: ['Everyone'],

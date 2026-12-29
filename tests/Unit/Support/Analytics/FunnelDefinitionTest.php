@@ -105,3 +105,33 @@ it('takes shares of those whose time is over, and names the step most are lost b
         ->and($figures->kept(3, 30))->toBeNull()->and($figures->reached(3, 30))->toBe(0.1)->and($figures->worst(50))->toBe(1)
         ->and(FunnelFigures::none(3)->people)->toBe([0, 0, 0])->and(FunnelFigures::none(3)->worst())->toBeNull();
 });
+
+it('leaves of two audiences those who are of both, or says nobody can be', function (array $one, array $other, ?array $both) {
+    $funnel = fn (array $audience): FunnelDefinition => FunnelDefinition::fromArray(savedFunnel([['type' => 'landed'], ['type' => 'voted']], ['audience' => $audience]));
+
+    expect($funnel($one)->among(FunnelAudience::fromArray($other))?->toArray()['audience'])->toBe($both)
+        ->and($funnel($other)->among(FunnelAudience::fromArray($one))?->toArray()['audience'])->toBe($both);
+})->with([
+    'everyone' => [[], ['traffic' => 'paid'], ['traffic' => 'paid']],
+    'one inside the other' => [['traffic' => 'paid', 'device' => 'mobile'], ['traffic' => 'paid', 'source' => 'paid:3', 'new_only' => true], ['traffic' => 'paid', 'source' => 'paid:3', 'device' => 'mobile', 'new_only' => true]],
+    'a game of all of them' => [['landing' => 'game'], ['landing' => 'game', 'landing_id' => 7], ['landing' => 'game', 'landing_id' => 7]],
+    'two countries' => [['country' => 'DE'], ['country' => 'US'], null],
+    'two landings' => [['landing' => 'feed'], ['landing' => 'game', 'landing_id' => 7], null],
+    'paid and unpaid' => [['traffic' => 'unpaid'], ['traffic' => 'paid'], null],
+    'paid from a source nothing is paid of' => [['source' => 'google:organic'], ['traffic' => 'paid'], null],
+    'paid of a campaign named by its tag, as a banner’s link is' => [['campaign' => 'tag:spring'], ['traffic' => 'paid'], ['traffic' => 'paid', 'campaign' => 'tag:spring']],
+    'unpaid of a paid campaign' => [['traffic' => 'unpaid'], ['campaign' => 'paid:31'], null],
+]);
+
+it('takes the clicks of one type of paid source for paid traffic, and lets no saved funnel be of them', function () {
+    $of = fn (?string $traffic): FunnelAudience => new FunnelAudience(traffic: $traffic);
+
+    expect($of('paid')->within($of('network'))?->traffic)->toBe('network')
+        ->and($of('placement')->within($of('paid'))?->traffic)->toBe('placement')
+        ->and($of(null)->within($of('network'))?->traffic)->toBe('network')
+        ->and($of('network')->within($of('placement')))->toBeNull()
+        ->and($of('unpaid')->within($of('network')))->toBeNull()
+        ->and($of('network')->within(new FunnelAudience(source: 'reddit:organic')))->toBeNull()
+        ->and($of('network')->isPaid())->toBeTrue()
+        ->and(fn () => FunnelAudience::fromArray(['traffic' => 'network']))->toThrow(InvalidFunnelException::class);
+});

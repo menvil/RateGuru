@@ -74,6 +74,10 @@ final class SaveFunnelAction
                 throw CannotManageTrafficException::because('This funnel is archived. Restore it to change it.');
             }
 
+            if ($funnel->is_goal && ! $saved['is_goal']) {
+                $this->refuseWhileInUse($funnel, 'Give them another goal before it stops being one.');
+            }
+
             $changes = $this->changes($funnel, $saved);
 
             return $changes === [] ? $funnel : $this->change($funnel, $locked, $saved, FunnelEventKind::Changed, implode('. ', $changes));

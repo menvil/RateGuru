@@ -409,4 +409,6 @@ minutes for every administrator, and those of the funnels opened last are read
 again before you ask. **Refresh** counts them now.
 
 **Archive** takes a funnel off wherever funnels are picked and keeps its
-figures; **Delete** can be undone from the message that follows.
+figures; **Delete** can be undone from the message that follows. A goal a
+campaign is judged by (Traffic sources → Campaigns) is archived, not deleted;
+the list and its own screen say which campaigns those are.

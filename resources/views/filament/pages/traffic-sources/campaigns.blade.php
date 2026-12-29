@@ -203,3 +203,19 @@
         @endforeach
     </section>
 @endif
+
+@if ($goals !== null)
+    <section class="rg-admin-traffic__panel" data-testid="traffic-campaign-goals">
+        <header class="rg-admin-traffic__perf-head">
+            <div>
+                <h2 class="rg-admin-traffic__panel-title">Campaigns by goal</h2>
+                <p class="rg-admin-traffic__note">How many of the people each campaign brought reached a goal, and what one cost. Judge every campaign by one goal, by two side by side, or each by its own: a campaign is given one in its panel, and without one the confirmed account counts.</p>
+            </div>
+            <div class="rg-admin-campaign-goals__choice">
+                <x-admin.ui.filter-dropdown label="Goal" id="rg-admin-traffic-goal" class="rg-admin-traffic__campaign-filter rg-admin-goal-filter" :options="$goals['options']" :value="$goals['given']['goal']" wire:model.live="goal" wire:key="goal-of-{{ md5(json_encode($goals['options'])) }}" />
+                <x-admin.ui.filter-dropdown label="Beside it" id="rg-admin-traffic-goal-with" class="rg-admin-traffic__campaign-filter rg-admin-goal-filter" :options="$goals['besides']" :value="$goals['given']['with']" wire:model.live="goalBeside" wire:key="goal-beside-{{ md5(json_encode($goals['besides'])) }}" />
+            </div>
+        </header>
+        @livewire('admin.campaign-goals', $goals['given'], key($goals['key']))
+    </section>
+@endif
