@@ -20457,7 +20457,7 @@
 
     /* With a goal chosen: its column before Human-like. */
     .rg-admin-analytics__sources--goal {
-        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(88px, 1fr)) minmax(124px, 1.2fr) minmax(92px, 1fr) minmax(150px, 1fr);
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(84px, 0.9fr)) minmax(140px, 1.3fr) minmax(92px, 1fr) minmax(150px, 1fr);
     }
 
     /* A goal's name is as long as its administrator made it; the whole of it is in the heading's title. */
@@ -20465,7 +20465,7 @@
         display: -webkit-box;
         overflow: hidden;
         -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
+        -webkit-line-clamp: 3;
         overflow-wrap: anywhere;
         white-space: normal;
     }

@@ -179,7 +179,7 @@ trait BuildsFunnels
         );
 
         $this->openFunnel();
-        [$this->tab, $this->only, $this->build, $this->builtFor] = ['funnels', '', 'as-'.$start->value, $who->toArray()];
+        [$this->tab, $this->only, $this->build, $this->builtFor] = ['funnels', '', 'as-'.$start->value, self::inAddress($who)];
         $this->normalize();
     }
 
@@ -246,6 +246,12 @@ trait BuildsFunnels
         $this->before = $this->funnel !== '' && in_array($this->before, [true, 1, '1'], true) ? '1' : '';
         $this->people = $this->funnel === '' ? [] : $people?->toArray() ?? [];
         $this->build = $this->tab === 'funnels' && $known ? $build : '';
-        $this->builtFor = str_starts_with($this->build, 'as-') && is_array($this->builtFor) ? rescue(fn (): array => FunnelAudience::fromArray($this->builtFor)->toArray(), [], report: false) : [];
+        $this->builtFor = str_starts_with($this->build, 'as-') && is_array($this->builtFor) ? rescue(fn (): array => self::inAddress(FunnelAudience::fromArray($this->builtFor)), [], report: false) : [];
+    }
+
+    /** @return array<string, int|string> an audience as an address can say it: a switch that is on is 1 */
+    private static function inAddress(FunnelAudience $who): array
+    {
+        return array_map(fn (int|string|bool $value): int|string => is_bool($value) ? '1' : $value, $who->toArray());
     }
 }

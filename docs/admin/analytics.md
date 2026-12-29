@@ -112,8 +112,8 @@ enters is part of each funnel.
 - **Acquisition funnel**: landing visitors, game starters, completers, reached
   the goal, saw the sign-up form, signed up, accounts confirmed, activated. Each
   step counts people, not attempts. **See an example journey** opens one of the
-  funnel's people on the Journeys tab, **Open as a funnel** the same steps in
-  the builder (Funnels, below).
+  funnel's people on the Journeys tab, **Open as a funnel** its steps in the
+  builder, but the game's goal and the sign-up form (Funnels, below).
 - **Visitors per hour, day or week**: one day by the hour, up to 31 days by the
   day, longer periods by blocks of 7 days, on a scale of round values. The line
   above the bars names the busiest one with its count; point at a bar, tap it
@@ -189,8 +189,9 @@ Everyone who came to any page of the site, games or not:
   empty; the source, campaign and device filters narrow the people who landed.
   **Offer new guests sign-up when they vote** in Project settings lets you
   try which state of the dialog a guest's vote should open; the split by what
-  opened the dialog shows what came of it. **Open as a funnel** takes its steps
-  and the landing chosen to the builder (Funnels, below).
+  opened the dialog shows what came of it. **Open as a funnel** takes the steps
+  everyone takes, however they sign up, and the landing chosen to the builder
+  (Funnels, below).
 
 A browser's post history is kept 90 days. A period reaching further back shows
 "—" for the post figures rather than part of them.
@@ -382,10 +383,11 @@ many times, or on which later day. Then:
 What it counts for the last 7 days is under the form as you build it.
 
 A card or a campaign of another tab starts one too, with **Open as a funnel** or
-the funnel icon, of the source, campaign and device chosen there. The figures
-differ a little from the card's: a funnel takes its steps one after another
-within a week, a campaign's within a day, while the card counts whoever did each
-of them at any time of the period. Change what you like, then **Save**; until then
+the funnel icon, of the source, campaign and device chosen there. A funnel has six
+steps at most, so not every step of a card is in it; the line under the name says
+which are left out. Its figures differ from the card's too: a funnel takes its
+steps one after another within a week, a campaign's within a day, while the card
+counts whoever did each of them at any time of the period. Change what you like, then **Save**; until then
 nothing is kept.
 
 **One funnel**, opened by its name:

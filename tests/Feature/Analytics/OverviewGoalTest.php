@@ -4,6 +4,7 @@ use App\Enums\AnalyticsStep;
 use App\Enums\FunnelStepType;
 use App\Enums\TrafficDevice;
 use App\Enums\UserRole;
+use App\Filament\Pages\Analytics\FunnelReadings;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Livewire\Admin\SourceGoals;
 use App\Models\AnalyticsRollupState;
@@ -68,9 +69,9 @@ it('counts how many of each source’s people reached the goal chosen, the other
 
     $page = overviewWith(['goal' => (string) $this->readers->id]);
 
-    expect($page->viewData('goals')['given']['sources'])->toBe(['reddit:organic', 'google:organic'])
+    expect($page->viewData('goals')['given']['sources'])->toBe(['google:organic', 'reddit:organic'])
         // One person is too few for a share.
-        ->and(goalColumn($page))->toBe(['rest' => '1 —', 'all' => '4 66.7%', 'of reddit:organic' => '1 33.3%', 'of google:organic' => '2 100.0%']);
+        ->and(goalColumn($page))->toBe(['rest' => '1 —', 'all' => '4 66.7%', 'of google:organic' => '2 100.0%', 'of reddit:organic' => '1 33.3%']);
     $page->assertSeeHtmlInOrder(['columnheader">Activated<', 'Reached “Opened a post”', 'columnheader">Human-like<']);
 });
 
@@ -82,6 +83,37 @@ it('counts the visits before sources were recorded under their own row', functio
     readMoments();
 
     expect(goalColumn(overviewWith(['goal' => (string) $this->readers->id])))->toMatchArray(['of ' => '1 —', 'rest' => '0 —', 'of reddit:organic' => '0 0.0%']);
+});
+
+it('counts a source listed for being chosen though it is too small to be among those read', function () {
+    app()->when(FunnelReadings::class)->needs('$most')->give(2);
+    config(['analytics.sources_top' => 2]);
+
+    foreach (['ann' => 'reddit:organic', 'bob' => 'reddit:organic', 'cat' => 'google:organic', 'dan' => 'google:organic'] as $browser => $source) {
+        cameBySource($browser, $source);
+    }
+
+    cameBySource('eve', 'bing:organic', opened: true);
+    fillAnalyticsRollup();
+    readMoments();
+    $page = overviewWith(['goal' => (string) $this->readers->id, 'source' => 'bing:organic']);
+
+    expect($page->viewData('goals')['given']['sources'])->toContain('bing:organic')
+        ->and(goalColumn($page))->toMatchArray(['of bing:organic' => '1 —', 'rest' => '0 0.0%', 'all' => '1 20.0%']);
+});
+
+it('counts again of other days alone: not of another order, but once midnight moved a period on', function () {
+    cameBySource('ann', 'reddit:organic', opened: true);
+    cameBySource('bob', 'reddit:organic');
+    cameBySource('cat', 'google:organic', opened: true);
+    fillAnalyticsRollup();
+    readMoments();
+    $page = overviewWith(['goal' => (string) $this->readers->id]);
+    $key = $page->viewData('goals')['key'];
+
+    expect($page->set('sort', array_key_last(GrowthAnalyticsPage::SORTS))->viewData('goals')['key'])->toBe($key);
+    $this->travel(1)->day();
+    expect($page->call('$refresh')->viewData('goals')['key'])->not->toBe($key);
 });
 
 it('leaves the table as it was until a goal is chosen, and keeps the one chosen in the address', function () {
@@ -111,7 +143,7 @@ it('takes no address for a goal that isn’t one', function (mixed $goal) {
     fillAnalyticsRollup();
     readMoments();
 
-    overviewWith(['goal' => $goal])->assertDontSeeLivewire(SourceGoals::class);
+    overviewWith(['goal' => $goal])->assertDontSeeLivewire(SourceGoals::class)->assertSet('goal', '');
 })->with(['words' => 'abc', 'none there' => '999999', 'a list' => [['1']], 'a plain funnel' => fn (): string => (string) keptFunnel('Plain')->id]);
 
 it('offers no goal while funnels are switched off', function () {

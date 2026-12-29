@@ -78,8 +78,9 @@ use UnitEnum;
  * search of Tracking links and the link whose drawer or details are open,
  * the comparison Experiments shows, the game Games shows and its filters,
  * the cut of the cohorts Retention shows, the country Geography opens, the
- * journey Journeys looks up, whether Funnels lists goals alone and the funnel
- * whose editor is open — and anything it can't read is the default;
+ * journey Journeys looks up, the goal of Overview's sources, whether Funnels
+ * lists goals alone and the funnel whose editor is open, with whom a new one
+ * is of — and anything it can't read is the default;
  * only the rows of the Campaigns tree opened or closed by hand stay with the
  * page alone. The period the page opens on, and every one its picker sets,
  * is kept as the administrator's last choice (ReportPeriodMemory), and an
@@ -712,18 +713,24 @@ final class GrowthAnalyticsPage extends Page
 
         $goals = app(CampaignGoalsQuery::class);
         $goal = $this->goal === '' ? null : $goals->find((int) $this->goal);
+        // One deleted since, or no goal any more: none is chosen, in the address too.
+        $this->goal = (string) $goal?->id;
+        $sources = array_values(array_unique(array_map(fn (array $row): string => (string) $row['key'], array_filter($rows, fn (array $row): bool => $row['key'] !== null || $row['group'] === 'Unattributed'))));
+        // In one order however the table is sorted: the same figures, not counted again.
+        sort($sources);
         $given = [
             'goal' => $goal->id ?? 0,
             'period' => $period->isCustom() ? '' : $period->preset, 'from' => $period->isCustom() ? $period->fromDay : '', 'to' => $period->isCustom() ? $period->toDay : '',
             'device' => (string) $this->device,
-            'sources' => array_values(array_unique(array_map(fn (array $row): string => (string) $row['key'], array_filter($rows, fn (array $row): bool => $row['key'] !== null || $row['group'] === 'Unattributed')))),
+            'sources' => $sources,
         ];
 
         return [
             'options' => [['value' => '', 'label' => 'None'], ...array_map(fn (array $choice): array => ['value' => (string) $choice['id'], 'label' => $choice['name']], $goals->choices($goal === null ? [] : [$goal->id]))],
             'goal' => $goal,
             'given' => $given,
-            'key' => 'source-goals-'.md5((string) json_encode($given)),
+            // The days themselves too: at midnight the same period is of others.
+            'key' => 'source-goals-'.md5((string) json_encode([$given, $period->fromDay, $period->toDay])),
         ];
     }
 
