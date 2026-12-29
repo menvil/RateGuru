@@ -161,7 +161,7 @@ final class VisitSteps
      * once a UTC day after the one it was made on: at the beginning of a stay,
      * or — of the time before those were kept, and of a play gone on with in a
      * tab left open — at whatever else the click recorded; after a silence as
-     * long as ends a session, counted from when its page first ran. What was
+     * long as ends a session, and never before its page first ran. What was
      * done on another visit, and a goal, which an account reaches wherever it
      * is confirmed, say nothing of this browser. What it did besides breaks
      * the silence, and is no return to this click.
@@ -183,7 +183,7 @@ final class VisitSteps
         $arrived = gmdate('Y-m-d', $last);
         $until = self::seconds($visit['holds_until']);
         // Everything that shows the visitor was there: from when to when, and whether a return can be by it.
-        $signs = [[$at = self::seconds($visit['opened_at']), $at, false]];
+        $signs = [[$opened = self::seconds($visit['opened_at']), $opened, false]];
 
         foreach ($steps as $n => ['step' => $step, 'at' => $at]) {
             if (! isset($elsewhere[$n]) && $step !== AnalyticsStep::GameGoalReached) {
@@ -205,7 +205,7 @@ final class VisitSteps
         foreach ($signs as [$at, $still, $shows]) {
             $day = gmdate('Y-m-d', $at);
 
-            if ($shows && $at <= $until && $at - $last > $silence && $day > $arrived) {
+            if ($shows && $at >= $opened && $at <= $until && $at - $last > $silence && $day > $arrived) {
                 $came[$day] ??= [...self::step(AnalyticsStep::CameBack, gmdate('Y-m-d H:i:s', $at)), 'own' => false, 'until' => $at];
             }
 

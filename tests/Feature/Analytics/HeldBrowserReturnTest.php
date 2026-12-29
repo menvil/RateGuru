@@ -20,6 +20,7 @@ use App\Support\Geo\GeoLocation;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\VisitorSignals;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -152,6 +153,26 @@ it('keeps two pages that ran at once as one stay, whichever is recorded first', 
     expect(staysKept())->toBe(['16 09:00-09:20', '16 09:00-09:20'])->and(returnsWritten())->toBe(['16 09:00']);
 });
 
+it('keeps what was done last when a page recorded meanwhile had run sooner', function () {
+    $click = heldClick();
+    $meanwhile = false;
+    // The other page's stay is there between looking for one to go on with and beginning one.
+    DB::listen(function (QueryExecuted $query) use (&$meanwhile, $click): void {
+        if (! $meanwhile && str_starts_with($query->sql, 'update') && str_contains($query->sql, 'traffic_visit_stays')) {
+            $meanwhile = true;
+            TrafficVisitStay::query()->create(['visit_id' => $click->id, 'began_at' => '2026-11-15 23:58:58', 'last_at' => '2026-11-15 23:58:58']);
+        }
+    });
+    feedRuns('ann', '15 23:58:59');
+    // Within a silence of the later of the two alone.
+    feedRuns('ann', '16 00:28:59');
+    writeMoments();
+
+    expect($meanwhile)->toBeTrue()
+        ->and(TrafficVisitStay::query()->max('last_at'))->toStartWith('2026-11-16 00:28:59')
+        ->and(returnsWritten())->toBe([]);
+});
+
 it('keeps the click’s session going while its visitor is there, for what a member does too', function () {
     $click = heldClick();
     $member = memberOf('ann', '2026-11-15 10:10:00', ['credited_visit_id' => $click->id]);
@@ -212,6 +233,16 @@ it('has no return of a click whose page never ran, nor before it first did', fun
 
     expect(returnsWritten())->toBe($returns);
 })->with(['never' => [null, []], 'the morning after' => ['2026-11-16 09:00:00', ['17 09:00']]]);
+
+it('has no return at a page of the site that ran before the click’s own first did', function () {
+    $click = heldClick(['opened_at' => null]);
+    feedRuns('ann', '16 09:00:00');
+    feedRuns('ann', '18 09:00:00');
+    $click->refresh()->forceFill(['opened_at' => '2026-11-17 09:00:00'])->save();
+    writeMoments();
+
+    expect(staysKept())->toBe(['16 09:00-09:00', '18 09:00-09:00'])->and(returnsWritten())->toBe(['18 09:00']);
+});
 
 it('reads a return of before the stays were kept from the first thing done on the day', function () {
     $click = heldClick();

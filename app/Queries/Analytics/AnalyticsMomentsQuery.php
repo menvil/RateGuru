@@ -208,7 +208,8 @@ final class AnalyticsMomentsQuery
      * When anything was done in any play of each of the browsers and of the
      * accounts given — a play of somebody signed in names no browser — from a
      * day before the first moment to the last: whatever visit the play began
-     * on, the session it is done in goes on.
+     * on, the session it is done in goes on. A goal is among it: a session is
+     * the person's, and an account confirmed is something they did then.
      *
      * @param  list<string>  $hashes
      * @param  list<int>  $users

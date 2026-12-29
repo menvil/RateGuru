@@ -49,15 +49,15 @@ final class RecordHeldBrowserStayAction
 
     private function record(TrafficVisit $click, CarbonImmutable $now): void
     {
-        $going = fn (): Builder => TrafficVisitStay::query()->where('visit_id', $click->id)
-            ->where('last_at', '>=', $now->subMinutes((int) config('analytics.session_minutes')));
+        $stays = fn (): Builder => TrafficVisitStay::query()->where('visit_id', $click->id);
+        $going = $now->subMinutes((int) config('analytics.session_minutes'));
 
-        if ($going()->where('last_at', '<', $now)->update(['last_at' => $now]) > 0) {
+        if ($stays()->where('last_at', '>=', $going)->where('last_at', '<', $now)->update(['last_at' => $now]) > 0) {
             return;
         }
 
-        // Of the same second, or of one that ran later and was recorded first.
-        if ($going()->where('began_at', '<=', $now)->exists()) {
+        // Of the same second, or of one that ran later and was recorded first; one begun meanwhile that ends sooner doesn't say it.
+        if ($stays()->where('began_at', '<=', $now)->where('last_at', '>=', $now)->exists()) {
             return;
         }
 
