@@ -189,8 +189,8 @@ trait BuildsFunnels
         $known = preg_match('/^(new|(copy-)?[1-9]\d{0,17})$/D', $build) === 1
             || (str_starts_with($build, 'from-') && FunnelTemplate::tryFrom(substr($build, 5)) !== null);
 
-        $this->only = $this->tab === 'funnels' && $this->only === 'goals' ? 'goals' : '';
         $this->funnel = $open && self::isId($this->funnel) ? (string) $this->funnel : '';
+        $this->only = ($this->tab === 'funnels' || $this->funnel !== '') && $this->only === 'goals' ? 'goals' : '';
         $this->split = $this->funnel !== '' && is_string($this->split) && isset(FunnelScreen::SPLITS[$this->split]) ? $this->split : '';
         $this->with = $this->funnel !== '' && self::isId($this->with) && (string) $this->with !== $this->funnel ? (string) $this->with : '';
         $this->traffic = $this->with !== '' && is_string($this->traffic) && isset(FunnelScreen::TRAFFIC[$this->traffic]) ? $this->traffic : '';

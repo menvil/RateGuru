@@ -34,6 +34,7 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\FunnelLanding;
+use App\Support\Analytics\JourneyTimeline;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
@@ -386,8 +387,10 @@ final class GrowthAnalyticsPage extends Page
     public function pickJourney(mixed $who): void
     {
         $this->tab = 'journeys';
-        // One of several browsers an ID opened from a funnel names is who was opened there; anybody else is nothing to it.
-        $this->funnel = $this->who !== '' && is_string($who) && str_starts_with($who, (string) $this->who) ? $this->funnel : '';
+        [$was, $is] = [JourneyTimeline::read($this->who), JourneyTimeline::read($who)];
+        // One of several browsers the ID opened from a funnel can be is who was opened there; anybody else is nothing to it.
+        $told = $was !== null && $is !== null && $was['kind'] === 'visitor' && $is['kind'] === 'visitor' && str_starts_with((string) $is['value'], (string) $was['value']);
+        $this->funnel = $told ? $this->funnel : '';
         $this->who = $who;
         $this->normalize();
         $this->logJourneyLookup('pick');

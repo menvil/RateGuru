@@ -16,6 +16,7 @@ use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelSplit;
 use Carbon\CarbonImmutable;
 use Closure;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -50,7 +51,7 @@ final readonly class FunnelReadings
 
     private const string CROWD = 'funnel-crowd';
 
-    /** When the figures were last asked for afresh: who the people are is counted anew after it as well. */
+    /** The last time the figures were asked for afresh, by a name of its own: who the people are is kept by it, so it is counted anew as well. */
     private const string REFRESHED = 'funnel-refreshed';
 
     public function __construct(private FunnelQuery $funnels, private FunnelSpendQuery $spend, private FunnelPeopleQuery $people, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache, private int $most = self::MOST_VALUES) {}
@@ -81,7 +82,7 @@ final readonly class FunnelReadings
         $of = $before ? $period->previous() : $period;
         $read = $of === null ? null : $this->remember(self::FIGURES, self::state($funnel, $of), $since, function () use ($funnel, $of, $since): array {
             if ($since !== null) {
-                $this->cache->remember(self::REFRESHED, self::state($funnel, $of), true, fn (): array => []);
+                $this->cache->remember(self::REFRESHED, self::state($funnel, $of), true, fn (): array => ['name' => (string) Str::ulid()]);
             }
 
             return ($this->funnels->figures($funnel, $of) ?? throw self::stopped())->toArray();
@@ -131,7 +132,7 @@ final readonly class FunnelReadings
     /** @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, as it is kept (people()) */
     public function findPeople(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
     {
-        $kept = $this->kept(self::PEOPLE, self::state($funnel, $period), $this->refreshed($funnel, $period));
+        $kept = $this->kept(self::PEOPLE, $this->peopleState($funnel, $period), null);
 
         return $kept === null ? null : self::peopleReading($kept);
     }
@@ -139,7 +140,7 @@ final readonly class FunnelReadings
     /** @return array{people: FunnelSplit, readAt: CarbonImmutable}|null who the people of each step are, of every step at once */
     public function people(FunnelDefinition $funnel, AnalyticsPeriod $period): ?array
     {
-        $read = $this->remember(self::PEOPLE, self::state($funnel, $period), $this->refreshed($funnel, $period), fn (): array => ($this->people->split($funnel, $period) ?? throw self::stopped())->toArray());
+        $read = $this->remember(self::PEOPLE, $this->peopleState($funnel, $period), null, fn (): array => ($this->people->split($funnel, $period) ?? throw self::stopped())->toArray());
 
         return $read === null ? null : self::peopleReading($read);
     }
@@ -147,7 +148,7 @@ final readonly class FunnelReadings
     /** @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}|null the list of some of them, as it is kept (crowd()) */
     public function findCrowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd): ?array
     {
-        $kept = $this->kept(self::CROWD, [...self::state($funnel, $period), 'crowd' => (array) $crowd], $this->refreshed($funnel, $period));
+        $kept = $this->kept(self::CROWD, [...$this->peopleState($funnel, $period), 'crowd' => (array) $crowd], null);
 
         return $kept === null ? null : self::crowdReading($kept);
     }
@@ -155,15 +156,23 @@ final readonly class FunnelReadings
     /** @return array{crowd: FunnelCrowdList, readAt: CarbonImmutable}|null the list of some of them, whole: any page of it is opened without counting again */
     public function crowd(FunnelDefinition $funnel, AnalyticsPeriod $period, FunnelCrowd $crowd): ?array
     {
-        $read = $this->remember(self::CROWD, [...self::state($funnel, $period), 'crowd' => (array) $crowd], $this->refreshed($funnel, $period), fn (): array => ($this->people->crowd($funnel, $period, $crowd) ?? throw self::stopped())->toArray());
+        $read = $this->remember(self::CROWD, [...$this->peopleState($funnel, $period), 'crowd' => (array) $crowd], null, fn (): array => ($this->people->crowd($funnel, $period, $crowd) ?? throw self::stopped())->toArray());
 
         return $read === null ? null : self::crowdReading($read);
     }
 
-    /** The moment the figures the screen shows were last asked for afresh, while they are kept: whoever is listed beside them is of then or later. */
-    private function refreshed(FunnelDefinition $funnel, AnalyticsPeriod $period): ?CarbonImmutable
+    /**
+     * What who the people are depends on: what the figures do, and the last
+     * time those were asked for afresh — nobody counted before then is
+     * listed beside them.
+     *
+     * @return array<string, mixed>
+     */
+    private function peopleState(FunnelDefinition $funnel, AnalyticsPeriod $period): array
     {
-        return $this->cache->find(self::REFRESHED, self::state($funnel, $period))['readAt'] ?? null;
+        $state = self::state($funnel, $period);
+
+        return [...$state, 'since' => $this->cache->find(self::REFRESHED, $state)['data']['name'] ?? ''];
     }
 
     private static function stopped(): RuntimeException

@@ -206,12 +206,15 @@ it('says so when neither could be counted, and lists nobody', function () {
 
 it('counts them again once the screen was refreshed, and only then', function () {
     walker('ann', '02 10:00');
-    readPeople(stepPeople($this->funnel, ['step' => '1']))->assertSee('1 person did');
+    fillAnalyticsRollup();
+    readMoments();
     $screen = Livewire::test(FunnelScreen::class, ['funnelId' => $this->funnel->id, 'period' => '', 'from' => '2026-11-01', 'to' => '2026-11-30'])->call('readNext');
-    walker('bob', '03 10:00');
     $this->travel(2)->minutes();
+    readPeople(stepPeople($this->funnel, ['step' => '1']))->assertSee('1 person did');
+    walker('bob', '03 10:00');
     expect(stepPeople($this->funnel, ['step' => '1'])->assertSee('1 person did')->viewData('waiting'))->toBe([]);
 
+    // At the very moment they were counted, too.
     $screen->call('refreshFigures')->call('readNext');
     $people = stepPeople($this->funnel, ['step' => '1']);
     expect($people->viewData('waiting'))->toBe(['people', 'crowd'])
@@ -293,7 +296,7 @@ it('opens a journey from the people, written down as asked for there, and leads 
     fillAnalyticsRollup();
     readMoments();
     Log::spy();
-    $page = Livewire::withQueryParams(['tab' => 'funnels', 'funnel' => (string) $this->funnel->id, 'before' => '1', 'people' => ['step' => '1']])->test(GrowthAnalyticsPage::class)->call('load')
+    $page = Livewire::withQueryParams(['tab' => 'funnels', 'only' => 'goals', 'funnel' => (string) $this->funnel->id, 'before' => '1', 'people' => ['step' => '1']])->test(GrowthAnalyticsPage::class)->call('load')
         ->dispatch('open-funnel-journey', who: visitorOf('ann'), people: ['step' => '1', 'device' => 'mobile', 'page' => '1'])
         ->assertSet('tab', 'journeys')->assertSet('who', visitorOf('ann'))->assertSet('funnel', (string) $this->funnel->id)->assertSet('people', ['step' => '1', 'device' => 'mobile'])
         ->assertSee('Stopped after “Landed” in “Ad to sign-up”: didn’t go on to “Opened a post” within 1 day.')->assertSee('Back to the funnel')
@@ -301,8 +304,8 @@ it('opens a journey from the people, written down as asked for there, and leads 
 
     Log::shouldHaveReceived('info')->withArgs(fn (string $event, array $context): bool => $event === 'analytics.journey.lookup' && $context['via'] === 'funnel' && $context['admin_id'] === $this->admin->id)->once();
 
-    // Back on the same people, the focus on whose journey it was; closed, it is on them no longer.
-    $page->call('backToFunnel')->assertSet('tab', 'funnels')->assertSet('who', '')->assertSet('before', '1')->assertSet('people', ['step' => '1', 'device' => 'mobile'])->assertSet('cameBackFrom', visitorOf('ann'))
+    // Back on the same people of a goal, the list behind it still of goals alone; the focus on whose journey it was; closed, it is on them no longer.
+    $page->call('backToFunnel')->assertSet('tab', 'funnels')->assertSet('who', '')->assertSet('only', 'goals')->assertSet('before', '1')->assertSet('people', ['step' => '1', 'device' => 'mobile'])->assertSet('cameBackFrom', visitorOf('ann'))
         ->assertSeeLivewire(FunnelPeople::class)
         ->dispatch('look-at-funnel', people: '')->assertSet('cameBackFrom', '');
 });
@@ -326,9 +329,9 @@ it('says of a journey what is true of it in the funnel, whatever the address say
     walker('one of two', '23 10:00', 1);
     fillAnalyticsRollup();
     readMoments();
-    $short = substr(visitorOf('one of two'), 0, -2);
     $long = JourneyTimeline::visitorId(hash('sha256', 'one of two'), JourneyTimeline::LONG_DIGITS);
-    $journey($short, ['step' => '1'])->call('pickJourney', $long)->assertSet('funnel', (string) $this->funnel->id)->assertSee('Stopped after “Landed”');
+    $journey(visitorOf('one of two'), ['step' => '1'])->call('pickJourney', $long)->assertSet('funnel', (string) $this->funnel->id)->assertSee('Stopped after “Landed”');
+    $journey('user_1', ['step' => '1'])->assertSet('funnel', (string) $this->funnel->id)->call('pickJourney', 'user_12')->assertSet('funnel', '');
     $journey('visitor_00000000', ['step' => '1'])->assertSee('Opened from “Ad to sign-up”.')->assertSee('Back to the funnel')->assertDontSee('Not among the people');
 
     // Not told apart from who isn't among them while nobody can be looked for.
