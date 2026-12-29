@@ -10,6 +10,7 @@ use App\Livewire\Admin\SourceGoals;
 use App\Models\AnalyticsRollupState;
 use App\Models\User;
 use App\Support\Analytics\AnalyticsSource;
+use App\Support\Analytics\Funnels\FunnelFigures;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -100,6 +101,27 @@ it('counts a source listed for being chosen though it is too small to be among t
 
     expect($page->viewData('goals')['given']['sources'])->toContain('bing:organic')
         ->and(goalColumn($page))->toMatchArray(['of bing:organic' => '1 —', 'rest' => '0 0.0%', 'all' => '1 20.0%']);
+});
+
+it('counts each person where they were counted, of a source too small to be among those read, and of the visits before sources were recorded', function () {
+    app()->when(FunnelReadings::class)->needs('$most')->give(1);
+
+    foreach (['ann', 'bob', 'cat'] as $browser) {
+        cameBySource($browser, 'reddit:organic', opened: true);
+    }
+
+    cameBySource('eve', 'bing:organic', opened: true);
+    // Came by the small one too, once they had got there by the other.
+    cameAndDid('ann', '06 10:00', [AnalyticsStep::Arrived], visit: ['source_key' => 'bing:organic', 'known' => true]);
+    cameAndDid('old', '05 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened], visit: ['source_key' => null]);
+    fillAnalyticsRollup();
+    readMoments();
+    $given = [...overviewWith(['goal' => (string) $this->readers->id])->viewData('goals')['given'], 'sources' => ['bing:organic', '', 'nobody:organic']];
+    $read = Livewire::test(SourceGoals::class, $given)->call('readFigures')->get('read');
+    $entered = fn (array $kept): array => [FunnelFigures::fromArray($kept)->people[0], FunnelFigures::fromArray($kept)->converted()];
+
+    expect(array_map($entered, $read['sources']))->toEqual(['of bing:organic' => [1, 1], 'of ' => [1, 1], 'of nobody:organic' => [0, 0]])
+        ->and($entered($read['rest']))->toBe([3, 3])->and($entered($read['all']))->toBe([5, 5]);
 });
 
 it('counts again of other days alone: not of another order, but once midnight moved a period on', function () {
@@ -238,7 +260,10 @@ it('counts nothing while the steps of the visits are brought up to date, and say
     Exceptions::assertReported(RuntimeException::class);
 });
 
-it('answers only who may open Analytics', function () {
+it('answers only who may open Analytics, and nobody while funnels are switched off', function () {
+    config(['analytics.funnels.enabled' => false]);
+    Livewire::test(SourceGoals::class, ['goal' => $this->readers->id])->assertForbidden();
+    config(['analytics.funnels.enabled' => true]);
     $this->actingAs(User::factory()->create(['role' => UserRole::Moderator]));
 
     Livewire::test(SourceGoals::class, ['goal' => $this->readers->id])->assertForbidden();

@@ -111,7 +111,7 @@ final class CampaignGoals extends Component
 
     public function boot(): void
     {
-        abort_unless(TrafficSourcesPage::canAccess(), 403);
+        abort_unless(TrafficSourcesPage::canAccess() && config('analytics.funnels.enabled'), 403);
     }
 
     /** The next of what is shown and not read yet. */
@@ -169,7 +169,8 @@ final class CampaignGoals extends Component
             'none' => $this->rows() === [] || ($clicks !== null && $shown === []),
             'failed' => ($this->read['clicks'] ?? null) === false,
             'tooLong' => $tooLong ? (int) config('analytics.max_range_days') : null,
-            'counts' => app(AnalyticsRollupGate::class)->readsMoments(),
+            // Those counted before the moments stopped being read stay, with their time.
+            'counts' => app(AnalyticsRollupGate::class)->readsMoments() || array_diff_key(array_filter($this->wanted()), $this->read) === [],
             'waiting' => count($this->unread($period)),
             'readAt' => $this->readAt(),
         ]);

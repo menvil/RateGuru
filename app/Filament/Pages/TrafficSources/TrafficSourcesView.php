@@ -253,7 +253,7 @@ final class TrafficSourcesView
         $summary = $this->reports->summary($filter, $cutoff);
         $sum = fn (iterable $rows): ReportFigures => collect($rows)->reduce(fn (ReportFigures $total, array $row): ReportFigures => $total->plus($row['figures']), new ReportFigures);
         // Spend no visit took counts in the totals, but only where nothing narrows the visits to a game, a device, a country, a campaign or unpaid traffic.
-        $unallocated = ! $this->narrowsVisits($filter) && ! (array_key_exists('source_id', $filter->where) && $filter->where['source_id'] === null) && ($filter->where['channel'] ?? 'network') === 'network'
+        $unallocated = ! $filter->narrowsVisits() && ! (array_key_exists('source_id', $filter->where) && $filter->where['source_id'] === null) && ($filter->where['channel'] ?? 'network') === 'network'
             ? $this->spend->unallocated($filter->fromDay, $filter->toDay, isset($filter->where['source_id']) ? (int) $filter->where['source_id'] : null)
             : [];
         $extra = array_reduce($unallocated, fn (string $total, array $row): string => TrafficMoney::stored(TrafficMoney::of($total)->plus(TrafficMoney::of($row['amount']))), '0');
@@ -1411,6 +1411,7 @@ final class TrafficSourcesView
     private function campaigns(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
     {
         $figures = $this->reports->byCampaign($filter);
+        $waiting = $this->spend->waiting($filter);
         $games = Game::query()->orderBy('title')->get(['id', 'slug', 'title']);
         $ofSource = fn () => TrafficCampaign::query()->when(is_numeric($page->source), fn ($query) => $query->where('source_id', (int) $page->source));
         // Every campaign of the source in its stage, however many; then the newest of the stage chosen, so many at most.
@@ -1487,7 +1488,7 @@ final class TrafficSourcesView
                     'blocked' => (int) ($blocked[$source->id] ?? 0),
                     'marked' => (int) ($marked[$source->id] ?? 0),
                     'whitelist' => $campaign->whitelist_name,
-                    'figures' => $figures[$campaign->id] ?? new ReportFigures,
+                    'figures' => ($figures[$campaign->id] ?? new ReportFigures)->withSpend($waiting['campaigns'][$campaign->id] ?? '0'),
                     'target' => $campaign->target_cpa ?? $source->target_cpa,
                     'targetFrom' => $campaign->target_cpa !== null ? 'campaign' : 'source',
                     'toBlock' => $toBlock[$campaign->id] ?? 0,
@@ -1497,7 +1498,7 @@ final class TrafficSourcesView
             // The older campaigns of the stage chosen past the newest shown.
             'campaignsMore' => max(0, $counts[$page->stage] - $shown->count()),
             'campaignCap' => CampaignsInStageQuery::MOST,
-            'placements' => $this->placementRows($placements, $filter),
+            'placements' => $this->placementRows($placements, $filter, $waiting['sources']),
             'goals' => config('analytics.funnels.enabled') ? $this->goalChoice($page, $filter) : null,
         ];
     }
@@ -1675,20 +1676,20 @@ final class TrafficSourcesView
      * Banners and links bought at a fixed price: what they brought in the
      * period against what they cost.
      *
+     * @param  array<int, string>  $waiting  what no visit took of the price of each
      * @return list<array<string, mixed>>
      */
-    private function placementRows($placements, TrafficReportFilter $filter): array
+    private function placementRows($placements, TrafficReportFilter $filter, array $waiting): array
     {
         if ($placements->isEmpty()) {
             return [];
         }
 
         $bySource = collect($this->reports->level($filter, TrafficDimension::Source))->keyBy(fn (array $group): string => (string) ($group['keys']['source_id'] ?? ''));
-        $unallocated = collect($this->spend->unallocated($filter->fromDay, $filter->toDay))->groupBy('source_id');
 
-        return $placements->map(function (TrafficSource $source) use ($bySource, $unallocated): array {
+        return $placements->map(function (TrafficSource $source) use ($bySource, $waiting): array {
             $figures = $bySource->get((string) $source->id)['figures'] ?? new ReportFigures;
-            $paid = TrafficMoney::of($figures->spend)->plus(TrafficMoney::of($unallocated->get($source->id)?->sum(fn (array $row): float => (float) $row['amount']) ?? 0));
+            $paid = TrafficMoney::of($figures->spend)->plus(TrafficMoney::of($waiting[$source->id] ?? null));
             $value = $figures->value();
 
             return [
@@ -1866,7 +1867,7 @@ final class TrafficSourcesView
     {
         $paid = $sources->whereIn('type', [TrafficSourceType::Network, TrafficSourceType::Placement])->values()->loadCount('campaigns');
         // On a game, device, country or campaign the visits are that part of the source, and the network's bill and the spend no visit took are the whole of it.
-        $narrowed = $this->narrowsVisits($filter);
+        $narrowed = $filter->narrowsVisits();
         $unallocated = $narrowed ? collect() : collect($this->spend->unallocated($filter->fromDay, $filter->toDay));
         $bySource = collect($this->reports->level($filter, TrafficDimension::Source))->keyBy(fn (array $group): string => (string) ($group['keys']['source_id'] ?? ''));
         // What the network itself says, one origin a source's day as the day is counted: its file where one was taken, else its API.
@@ -1946,12 +1947,6 @@ final class TrafficSourcesView
             // The days a correction is offered for, the last fourteen in the network's own time zone.
             'correctDay' => ['min' => CarbonImmutable::parse($today)->subDays(13)->toDateString(), 'max' => $today, 'timezone' => $chosen->reporting_timezone ?? 'UTC'],
         ];
-    }
-
-    /** Whether a filter keeps only a game's, a device's, a country's or a campaign's visits of a source. */
-    private function narrowsVisits(TrafficReportFilter $filter): bool
-    {
-        return array_intersect_key($filter->where, array_flip(['game_id', 'device', 'country', 'campaign_id'])) !== [];
     }
 
     /** @return array{icon: string, text: string} how a source's spend is worked out, as Spend says it */

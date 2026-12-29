@@ -262,12 +262,11 @@ final readonly class FunnelReadings
             }
         }
 
-        // One listed for being chosen, too small to be among those read: by itself.
-        foreach (count($values) < $this->most ? [] : $sources as $source) {
-            if ($source !== '' && ! isset($read['of '.$source])) {
-                $of = $funnel->among(new FunnelAudience(source: $source));
-                $named['of '.$source] = $of === null ? $named['of '.$source] : $this->funnels->figures($of, $period) ?? throw self::stopped();
-            }
+        // Those listed that are too small to be among the ones read: by themselves, everyone still where they were counted.
+        $small = count($values) < $this->most ? [] : array_values(array_filter($sources, fn (string $source): bool => ! isset($read['of '.$source])));
+
+        foreach ($small === [] ? [] : $this->funnels->bySources($funnel, $period, array_map(fn (string $source): ?string => $source === '' ? null : $source, $small)) as ['values' => $value, 'figures' => $figures]) {
+            $named['of '.$value['source_key']] = $figures;
         }
 
         return [
