@@ -18,7 +18,8 @@ use Livewire\Livewire;
 
 function tombstonedAuthorWithPost(): array
 {
-    $author = User::factory()->create(['name' => 'Original Author', 'display_name' => 'OrigDisplay']);
+    // Names no word of a page can hold: a random username such as "cking" is part of "tracking".
+    $author = User::factory()->create(['name' => 'Original Author', 'display_name' => 'OrigDisplay', 'username' => 'orig_handle']);
     $post = Post::factory()->published()->for($author)->create();
     $comment = Comment::factory()->for($author)->create(['post_id' => $post->id, 'status' => CommentStatus::Visible]);
 

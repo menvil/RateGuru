@@ -183,7 +183,8 @@ final class TrafficPurgeExpiredCommand extends Command
      * those of the visits whose posts they are, as Analytics keeps what each
      * visit did with posts, and of the visits credited with an account in the
      * sessions of those that opened them, each keeping the post its session
-     * opened first.
+     * opened first. And those a vote waiting for an account was cast on: with
+     * the guest's gone, the member's own is the one that says it.
      *
      * @param  Builder<TrafficVisitPost>  $batch
      * @return list<string>
@@ -197,7 +198,10 @@ final class TrafficPurgeExpiredCommand extends Command
             ->distinct()
             ->pluck('network_day');
 
-        return $visits->merge($credited)->map(fn (mixed $day): string => substr((string) $day, 0, 10))->values()->all();
+        $cast = (clone $batch)->where(fn (Builder $votes): Builder => $votes->whereNotNull('waiting_vote_at')->orWhereNotNull('waiting_rating_at'))->toBase()
+            ->get(['waiting_vote_at', 'waiting_rating_at'])->flatMap(fn (object $votes): array => array_filter([$votes->waiting_vote_at, $votes->waiting_rating_at]));
+
+        return $visits->merge($credited)->merge($cast)->map(fn (mixed $day): string => substr((string) $day, 0, 10))->unique()->values()->all();
     }
 
     /**

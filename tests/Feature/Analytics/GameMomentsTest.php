@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Analytics\NumberMembersAction;
+use App\Actions\Analytics\RecordHeldBrowserStayAction;
 use App\Actions\Analytics\RefreshAnalyticsMomentsAction;
 use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
@@ -100,6 +101,39 @@ it('keeps the moment of everything done in a play, with the game, its version an
         ->and(AnalyticsMoment::query()->where('subject', $game)->distinct()->pluck('version_id')->all())->toBe([$attempt->version_id])
         ->and(AnalyticsMoment::query()->distinct()->pluck('session_id')->all())->toBe([$visit->entry_visit_id ?? $visit->id])
         ->and(writeMoments())->toBe(0);
+});
+
+it('tells leaving a play that has no result yet from what was done after one', function (GameEventType $result) {
+    $visit = analyticsVisit('ann', ['last_seen_at' => '2026-11-15 10:40:00']);
+    $left = playOn($visit, ['2026-11-15 10:01:00' => [GameEventType::Started, []], '2026-11-15 10:07:00' => [GameEventType::Exit, ['step_type' => 'feed']]]);
+    // Another play, finished before the first was left.
+    playOn($visit, ['2026-11-15 10:03:00' => [GameEventType::Started, []], '2026-11-15 10:05:00' => [$result, ['round_index' => 1, 'step_type' => 'result']], '2026-11-15 10:06:00' => [GameEventType::Exit, ['step_type' => 'feed']]], ['game_id' => $left->game_id]);
+    writeMoments();
+    $of = fn (AnalyticsStep $step): array => AnalyticsMoment::query()->where('step', $step)->get()->map(fn (AnalyticsMoment $moment): array => [gmdate('H:i', $moment->happened_at), $moment->subject, $moment->detail])->all();
+
+    expect($of(AnalyticsStep::GameQuit))->toBe([['10:07', $left->game_id, 'feed']])
+        ->and($of(AnalyticsStep::GameLeft))->toBe([['10:06', $left->game_id, 'feed']]);
+})->with(['finished' => GameEventType::Completed, 'its result seen' => GameEventType::ResultViewed, 'a duel finished' => GameEventType::DuelFinished, 'its ladder finished' => GameEventType::LadderCompleted]);
+
+it('takes what a member does in a paid click’s play from another browser of theirs for no return to the click', function () {
+    $click = analyticsClick('ann', TrafficCampaign::factory()->create(), ['holds_until' => '2026-11-22 10:00:00']);
+    $ann = memberOf('ann', '2026-11-15 10:10:00');
+    linkBrowser($ann, 'phone', '2026-11-16 09:00:00');
+    $phone = analyticsVisit('phone', ['arrived_at' => '2026-11-17 09:00:00', 'network_day' => '2026-11-17', 'last_seen_at' => '2026-11-17 09:20:00']);
+    $play = playOn($click, ['2026-11-15 10:01:00' => [GameEventType::Started, []], '2026-11-17 09:05:00' => [GameEventType::DuelFinished, ['round_index' => 1, 'provider' => 'won', 'user_id' => $ann->id]]]);
+    writeMoments();
+
+    expect(momentOf(AnalyticsStep::DuelFinished, $play->game_id)->session_id)->toBe($phone->id)
+        ->and(AnalyticsMoment::query()->where('step', AnalyticsStep::CameBack)->exists())->toBeFalse();
+});
+
+it('counts leaving a play gone on with on a later visit with that visit', function () {
+    $play = playOn(analyticsVisit('ann', ['network_day' => '2026-11-14']), ['2026-11-14 10:01:00' => [GameEventType::Started, []]]);
+    $later = analyticsVisit('ann', ['arrived_at' => '2026-11-17 09:00:00', 'network_day' => '2026-11-17', 'last_seen_at' => '2026-11-17 09:20:00']);
+    (new GameEvent)->forceFill(['game_id' => $play->game_id, 'version_id' => $play->version_id, 'attempt_id' => $play->id, 'audience' => $play->audience, 'type' => GameEventType::Exit, 'step_type' => 'feed', 'occurred_at' => '2026-11-17 09:10:00'])->save();
+    writeMoments();
+
+    expect(momentOf(AnalyticsStep::GameQuit, $play->game_id))->session_id->toBe($later->id)->day->toBe('2026-11-17');
 });
 
 it('sees a game as its page opens, and one a paid click or a shared result came before, as it is played', function () {
@@ -245,6 +279,80 @@ it('leaves a visit to whoever it was of when its play is gone on with after anot
 
     expect(AnalyticsMoment::query()->where('visit_id', $annsVisit->id)->where('person_key', $bobs)->exists())->toBeFalse()
         ->and(writeMoments())->toBe(0);
+});
+
+it('knows by other plays that the session a play is gone on with in still goes on', function (bool $paid, bool $signedIn) {
+    // A play of somebody signed in names no browser.
+    $by = $signedIn ? memberOf('ann', '2026-11-04 09:00:00')->id : null;
+    // Two plays of days ago, both gone on with after the browser came back; on a paid click, after a play of its own too.
+    [$first, $second] = array_map(fn (string $day): GameAttempt => playOn(analyticsVisit('ann', ['network_day' => $day]), [$day.' 10:01:00' => [GameEventType::Started, ['user_id' => $by]]], $signedIn ? ['visitor_hash' => null, 'user_id' => $by] : []), ['2026-11-05', '2026-11-06']);
+    $at = ['network_day' => '2026-11-17', 'arrived_at' => '2026-11-17 09:00:00'];
+    $back = $paid ? analyticsClick('ann', TrafficCampaign::factory()->create(), [...$at, 'holds_until' => '2026-11-24 09:00:00']) : analyticsVisit('ann', $at);
+
+    if ($paid) {
+        playOn($back, ['2026-11-17 09:20:00' => [GameEventType::Started, ['user_id' => $by]]], $signedIn ? ['visitor_hash' => null, 'user_id' => $by] : []);
+    }
+
+    foreach ([[$first, $paid ? '09:45' : '09:25'], [$second, $paid ? '10:10' : '09:50']] as [$play, $then]) {
+        (new GameEvent)->forceFill(['game_id' => $play->game_id, 'version_id' => $play->version_id, 'attempt_id' => $play->id, 'audience' => $play->audience, 'user_id' => $by, 'type' => GameEventType::DuelFinished, 'round_index' => 3, 'provider' => 'won', 'occurred_at' => "2026-11-17 {$then}:00"])->save();
+    }
+
+    writeMoments('2026-11-17', '2026-11-05', '2026-11-06');
+
+    expect(AnalyticsMoment::query()->where('step', AnalyticsStep::DuelFinished)->pluck('session_id')->all())->toBe([$back->id, $back->id]);
+})->with(['a visit the site recorded' => false, 'a paid click' => true])->with(['a guest' => false, 'somebody signed in' => true]);
+
+it('takes what is done in a paid click’s play on another visit for no return to the click, nor a goal reached', function () {
+    $first = analyticsClick('ann', TrafficCampaign::factory()->create(), ['holds_until' => '2026-11-22 10:00:00']);
+    $second = analyticsClick('ann', TrafficCampaign::factory()->create(), ['arrived_at' => '2026-11-17 09:00:00', 'network_day' => '2026-11-17', 'holds_until' => '2026-11-24 09:00:00']);
+    playOn($first, [
+        '2026-11-15 10:01:00' => [GameEventType::Started, []],
+        '2026-11-16 12:00:00' => [GameEventType::GoalReached, ['step_type' => 'confirmed']],
+        '2026-11-17 09:05:00' => [GameEventType::DuelFinished, ['round_index' => 1, 'provider' => 'won']],
+        '2026-11-19 08:00:00' => [GameEventType::DuelFinished, ['round_index' => 2, 'provider' => 'won']],
+    ]);
+    writeMoments();
+
+    expect(momentOf(AnalyticsStep::CameBack))->visit_id->toBe($first->id)->day->toBe('2026-11-19')
+        ->and(AnalyticsMoment::query()->where('step', AnalyticsStep::DuelFinished)->orderBy('happened_at')->pluck('session_id')->all())->toBe([$second->id, null]);
+});
+
+it('takes the session still going on for the one another play was done in, not one begun later and over', function () {
+    $ann = memberOf('phone', '2026-11-04 09:00:00');
+    linkBrowser($ann, 'laptop', '2026-11-04 10:00:00');
+    $plays = array_map(fn (string $day): GameAttempt => playOn(analyticsVisit('phone', ['network_day' => $day]), [$day.' 10:01:00' => [GameEventType::Started, ['user_id' => $ann->id]]]), ['2026-11-05', '2026-11-06']);
+    $long = analyticsVisit('laptop', ['network_day' => '2026-11-17', 'arrived_at' => '2026-11-17 09:00:00', 'last_seen_at' => '2026-11-17 10:00:00']);
+    analyticsVisit('phone', ['network_day' => '2026-11-17', 'arrived_at' => '2026-11-17 09:05:00', 'last_seen_at' => '2026-11-17 09:10:00']);
+
+    foreach (['10:10', '10:35'] as $n => $then) {
+        (new GameEvent)->forceFill(['game_id' => $plays[$n]->game_id, 'version_id' => $plays[$n]->version_id, 'attempt_id' => $plays[$n]->id, 'audience' => $plays[$n]->audience, 'user_id' => $ann->id, 'type' => GameEventType::DuelFinished, 'round_index' => 3, 'provider' => 'won', 'occurred_at' => "2026-11-17 {$then}:00"])->save();
+    }
+
+    writeMoments('2026-11-17', '2026-11-05', '2026-11-06');
+
+    expect(AnalyticsMoment::query()->where('step', AnalyticsStep::DuelFinished)->pluck('session_id')->all())->toBe([$long->id, $long->id]);
+});
+
+it('knows by all a paid click recorded that its session goes on in a play begun before it', function () {
+    $play = playOn(analyticsVisit('ann', ['network_day' => '2026-11-14']), ['2026-11-14 10:01:00' => [GameEventType::Started, []]]);
+    $click = analyticsClick('ann', TrafficCampaign::factory()->create(), ['arrived_at' => '2026-11-17 09:00:00', 'network_day' => '2026-11-17', 'holds_until' => '2026-11-24 09:00:00']);
+    // The post belongs to its session by its play alone.
+    playOn($click, ['2026-11-17 09:20:00' => [GameEventType::Started, []]]);
+    analyticsVisitPost($click, 7, ['first_at' => '2026-11-17 09:45:00']);
+    (new GameEvent)->forceFill(['game_id' => $play->game_id, 'version_id' => $play->version_id, 'attempt_id' => $play->id, 'audience' => $play->audience, 'type' => GameEventType::DuelFinished, 'round_index' => 3, 'provider' => 'won', 'occurred_at' => '2026-11-17 10:10:00'])->save();
+    writeMoments('2026-11-17', '2026-11-14');
+
+    expect(momentOf(AnalyticsStep::DuelFinished, $play->game_id)->session_id)->toBe($click->id);
+});
+
+it('knows by the pages of a paid click that its session goes on in a play begun before it', function () {
+    $play = playOn(analyticsVisit('ann', ['network_day' => '2026-11-14']), ['2026-11-14 10:01:00' => [GameEventType::Started, []]]);
+    $click = analyticsClick('ann', TrafficCampaign::factory()->create(), ['arrived_at' => '2026-11-17 09:00:00', 'network_day' => '2026-11-17', 'holds_until' => '2026-11-24 09:00:00']);
+    app(RecordHeldBrowserStayAction::class)->handle($click, CarbonImmutable::parse('2026-11-17 09:25:00'));
+    (new GameEvent)->forceFill(['game_id' => $play->game_id, 'version_id' => $play->version_id, 'attempt_id' => $play->id, 'audience' => $play->audience, 'type' => GameEventType::DuelFinished, 'round_index' => 3, 'provider' => 'won', 'occurred_at' => '2026-11-17 09:50:00'])->save();
+    writeMoments('2026-11-17', '2026-11-14');
+
+    expect(momentOf(AnalyticsStep::DuelFinished, $play->game_id)->session_id)->toBe($click->id);
 });
 
 it('puts a play gone on with after a paid click in the click’s session while that goes on', function () {

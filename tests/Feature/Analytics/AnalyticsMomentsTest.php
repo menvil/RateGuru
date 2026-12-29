@@ -8,6 +8,7 @@ use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Traffic\LinkAccountBrowserAction;
 use App\Actions\Users\PurgeUnconfirmedAccountAction;
+use App\Actions\Votes\CountWaitingVotesAction;
 use App\Enums\AnalyticsStep;
 use App\Enums\UserRole;
 use App\Models\AccountAttribution;
@@ -26,6 +27,7 @@ use App\Models\User;
 use App\Support\Analytics\AnalyticsVisitRow;
 use App\Support\Analytics\VisitSteps;
 use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Votes\WaitingVoter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Support\Facades\DB;
@@ -498,6 +500,103 @@ it('keeps when a guest’s vote and rating answer were first cast on a post, wha
     writeMoments();
 
     expect(momentsWritten())->toBe(['18 11:55 arrived', '18 11:58 guest_voted 7', '18 11:59 guest_rated 7']);
+});
+
+it('writes a guest’s vote that counted once they signed up the same day as one vote', function (bool $changed) {
+    turnGuestVotesOn();
+    recordTraffic(site: true);
+    [$voted, $other] = Post::factory()->published()->count(2)->create(['published_at' => '2026-11-01'])->all();
+    analyticsVisit('ann', ['network_day' => '2026-11-18', 'arrived_at' => '2026-11-18 11:30:00', 'last_seen_at' => '2026-11-18 11:58:00']);
+    $this->travelTo(CarbonImmutable::parse('2026-11-18 11:40:00'));
+    $vote = makeWaitingVote(WaitingVoter::ownerOfBrowser(hash('sha256', 'ann')), $voted);
+    // The visit hears of it a moment later.
+    app(RecordUserActivityAction::class)->waitingVoteQuietly($voted->id, hash('sha256', 'ann'), CarbonImmutable::parse('2026-11-18 11:40:01'), rating: false);
+
+    if ($changed) {
+        $this->travelTo(CarbonImmutable::parse('2026-11-18 11:45:00'));
+        $vote->touch();
+    }
+
+    $this->travelTo(CarbonImmutable::parse('2026-11-18 11:50:00'));
+    $ann = memberOf('ann', '2026-11-18 11:50:00');
+    expect(app(CountWaitingVotesAction::class)->handle($ann, hash('sha256', 'ann'))->counted)->toBe(1);
+    // A vote of theirs since, on another post, is one of its own.
+    PostVote::factory()->create(['user_id' => $ann->id, 'post_id' => $other->id, 'created_at' => '2026-11-18 11:55:00']);
+    $this->travelTo(CarbonImmutable::parse('2026-11-18 12:00:00'));
+    writeMoments();
+
+    expect(PostVote::query()->where('post_id', $voted->id)->sole()->created_at->format('H:i'))->toBe($changed ? '11:45' : '11:40')
+        ->and(array_values(array_filter(momentsWritten(browserKey('ann')), fn (string $moment): bool => str_contains($moment, 'voted'))))->toBe(['18 11:40 guest_voted '.$voted->id, '18 11:55 post_voted '.$other->id])
+        ->and(writeMoments())->toBe(0);
+})->with(['cast once' => false, 'changed before' => true]);
+
+it('keeps what a member votes and answers after they signed in, on what they had as a guest too', function (bool $new) {
+    $visit = analyticsVisit('ann', ['network_day' => '2026-11-18', 'arrived_at' => '2026-11-18 09:00:00', 'last_seen_at' => '2026-11-18 20:30:00', 'login_at' => $new ? null : '2026-11-18 10:30:00']);
+    $ann = memberOf('ann', $new ? '2026-11-18 10:30:00' : '2026-11-17 09:00:00');
+    $post = Post::factory()->published()->create(['published_at' => '2026-11-01']);
+    analyticsVisitPost($visit, $post->id, ['waiting_vote_at' => '2026-11-18 10:00:00', 'waiting_rating_at' => '2026-11-18 10:01:00']);
+    activeOn($ann, '2026-11-18', ['voted']);
+    // The answers of two questions as a guest, counted as they signed in; one to a third since, and the vote taken back and cast again.
+    foreach (['10:01', '10:02', '20:00'] as $at) {
+        RatingVote::factory()->create(['user_id' => $ann->id, 'post_id' => $post->id, 'created_at' => "2026-11-18 {$at}:00"]);
+    }
+
+    PostVote::factory()->create(['user_id' => $ann->id, 'post_id' => $post->id, 'created_at' => '2026-11-18 20:05:00']);
+    writeMoments();
+
+    expect(array_values(array_filter(momentsWritten(browserKey('ann')), fn (string $moment): bool => preg_match('/voted|rated/', $moment) === 1)))
+        ->toBe(["18 10:00 guest_voted {$post->id}", "18 10:01 guest_rated {$post->id}", "18 20:00 post_rated {$post->id}", "18 20:05 post_voted {$post->id}"]);
+})->with(['signed up that day' => true, 'signed in' => false]);
+
+it('takes a guest’s vote changed before the account was confirmed for the same one, by the earliest of theirs', function () {
+    $visit = analyticsVisit('ann', ['network_day' => '2026-11-18', 'arrived_at' => '2026-11-18 09:00:00', 'last_seen_at' => '2026-11-18 11:00:00']);
+    $again = analyticsVisit('ann', ['network_day' => '2026-11-18', 'arrived_at' => '2026-11-18 14:00:00', 'last_seen_at' => '2026-11-18 14:10:00']);
+    $ann = memberOf('ann', '2026-11-18 10:05:00', ['confirmed_at' => '2026-11-18 10:20:00']);
+    $post = Post::factory()->published()->create(['published_at' => '2026-11-01']);
+    analyticsVisitPost($visit, $post->id, ['waiting_vote_at' => '2026-11-18 10:00:00']);
+    // Of a guest's again, signed out: later than the vote that counted.
+    analyticsVisitPost($again, $post->id, ['first_at' => '2026-11-18 14:01:00', 'waiting_vote_at' => '2026-11-18 14:02:00']);
+    // Switched at 10:10, as an unconfirmed account's still waits, and counted at 10:20 by when it was changed last.
+    PostVote::factory()->create(['user_id' => $ann->id, 'post_id' => $post->id, 'created_at' => '2026-11-18 10:10:00']);
+    activeOn($ann, '2026-11-18', ['voted']);
+    writeMoments();
+
+    expect(array_values(array_filter(momentsWritten(browserKey('ann')), fn (string $moment): bool => str_contains($moment, 'voted'))))->toBe(["18 10:00 guest_voted {$post->id}", "18 14:02 guest_voted {$post->id}"]);
+});
+
+it('takes the member’s own vote for the one they had as a guest once the visit’s posts are past their days', function () {
+    $visit = analyticsVisit('ann', ['network_day' => '2026-11-15', 'last_seen_at' => '2026-11-18 11:00:00']);
+    $ann = memberOf('ann', '2026-11-18 10:30:00');
+    $post = Post::factory()->published()->create(['published_at' => '2026-11-01']);
+    // Of a paid click’s, days after it came.
+    analyticsVisitPost($visit, $post->id, ['first_at' => '2026-11-15 10:05:00', 'waiting_vote_at' => '2026-11-18 10:00:00']);
+    PostVote::factory()->create(['user_id' => $ann->id, 'post_id' => $post->id, 'created_at' => '2026-11-18 10:00:00']);
+    activeOn($ann, '2026-11-18', ['voted']);
+    writeMoments();
+    $votes = fn (): array => array_values(array_filter(momentsWritten(browserKey('ann')), fn (string $moment): bool => str_contains($moment, 'voted')));
+    expect($votes())->toBe(["18 10:00 guest_voted {$post->id}"]);
+
+    $this->travelTo('2027-02-25 12:00:00');
+    AnalyticsDirtyDay::query()->delete();
+    $this->artisan('traffic:purge-expired')->assertSuccessful();
+    // Beside the days the visits' own retention runs through.
+    $days = AnalyticsDirtyDay::query()->where('day', '>=', '2026-11-01')->orderBy('day')->pluck('day')->all();
+    expect($days)->toBe(['2026-11-15', '2026-11-18']);
+    array_map(app(RefreshAnalyticsMomentsAction::class)->handle(...), $days);
+
+    expect($votes())->toBe(["18 10:00 post_voted {$post->id}"]);
+});
+
+it('keeps a member’s vote apart from one cast as a guest later the same day', function () {
+    $visit = analyticsVisit('ann', ['network_day' => '2026-11-18', 'arrived_at' => '2026-11-18 09:00:00', 'last_seen_at' => '2026-11-18 11:00:00']);
+    $ann = memberOf('ann', '2026-11-17 09:00:00');
+    $post = Post::factory()->published()->create(['published_at' => '2026-11-01']);
+    PostVote::factory()->create(['user_id' => $ann->id, 'post_id' => $post->id, 'created_at' => '2026-11-18 09:10:00']);
+    activeOn($ann, '2026-11-18', ['voted']);
+    analyticsVisitPost($visit, $post->id, ['views' => 0, 'first_at' => '2026-11-18 11:00:00', 'waiting_vote_at' => '2026-11-18 11:00:00']);
+    writeMoments();
+
+    expect(array_values(array_filter(momentsWritten(), fn (string $moment): bool => str_contains($moment, 'voted'))))->toBe(['18 09:10 post_voted '.$post->id, '18 11:00 guest_voted '.$post->id]);
 });
 
 it('writes nothing of an account that never confirmed, purged while its day is read', function () {
