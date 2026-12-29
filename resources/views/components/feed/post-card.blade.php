@@ -58,7 +58,7 @@
             <x-posts.author-byline :post="$post" in-card />
         </div>
 
-        <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
+        <h2 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
             @if($post->exists)
                 {{-- The one control that opens the post: its own address, for search engines and a new tab — which a
                      modified click opens alone — while a plain click, or Enter on it, opens its panel as a click
@@ -78,7 +78,7 @@
             @else
                 {{ $post->title }}
             @endif
-        </h3>
+        </h2>
 
         @if($post->truncated_description)
             <p {{ \App\Support\Locale\WrittenText::dir($post->truncated_description) }} class="mt-2 break-words text-[13px] leading-snug text-rg-muted">{{ $post->truncated_description }}</p>
