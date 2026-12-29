@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\AnalyticsStep;
+use App\Enums\FunnelStart;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Filament\Pages\GrowthAnalyticsPage;
@@ -10,6 +11,9 @@ use App\Models\Post;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficSource;
 use App\Models\User;
+use App\Queries\Analytics\FunnelQuery;
+use App\Support\Analytics\AnalyticsPeriod;
+use App\Support\Analytics\Funnels\FunnelAudience;
 use Carbon\CarbonImmutable;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -17,7 +21,7 @@ use Livewire\Livewire;
 /*
  * A card or a row of another tab of Analytics opened as a funnel: Overview's
  * Acquisition funnel, Site engagement's Registration funnel by its landing,
- * and a campaign's row — the editor of a new funnel with the same steps in
+ * and a campaign's row — the editor of a new funnel with their steps in
  * order, of the people the tab is narrowed to, nothing saved until Save.
  */
 beforeEach(function () {
@@ -67,7 +71,7 @@ it('opens the Registration funnel as one, of who landed where it is narrowed to'
         ->assertSeeHtml('data-testid="analytics-registration-as-funnel"')->call('openAsFunnel', 'registration');
 
     $editor = editorOf($page)->assertSet('name', 'Registration');
-    expect(draftedSteps($editor))->toBe(['landed', 'auth_opened', 'register_form', 'signed_up', 'confirmed', 'activated'])
+    expect(draftedSteps($editor))->toBe(['landed', 'auth_opened', 'signed_up', 'confirmed', 'activated'])
         ->and($editor->get('audience'))->toMatchArray(array_map(fn (string $value): string => str_replace('{post}', (string) $post, $value), $who))
         ->and((bool) $editor->get('audience.new_only'))->toBeTrue();
 })->with([
@@ -118,6 +122,33 @@ it('keeps in the address whom the funnel is of, lets go of what it can’t read,
     $open(['for' => 'mobile'])->assertSet('builtFor', []);
     $open(['build' => 'new', 'for' => ['device' => 'mobile']])->assertSet('builtFor', []);
     $open(['build' => 'as-orders'])->assertSet('build', '');
+});
+
+it('opens the same funnel again from the address it leaves, whomever it is of', function () {
+    $address = Livewire::withQueryParams(['tab' => 'engagement', 'period' => '30d', 'source' => 'reddit:organic', 'landing' => 'feed'])->test(GrowthAnalyticsPage::class)->call('load')
+        ->call('openAsFunnel', 'registration')->get('builtFor');
+
+    expect($address)->toBe(['source' => 'reddit:organic', 'landing' => 'feed', 'new_only' => '1']);
+    // As a browser sends it back: every value a text.
+    $page = Livewire::withQueryParams(['tab' => 'funnels', 'build' => 'as-registration', 'for' => array_map(strval(...), $address)])->test(GrowthAnalyticsPage::class)->call('load')->assertSet('builtFor', $address);
+    expect(editorOf($page)->get('audience'))->toMatchArray(['source' => 'reddit:organic', 'landing' => 'feed'])
+        ->and((bool) editorOf($page)->get('audience.new_only'))->toBeTrue();
+});
+
+it('counts whoever signed up with Google from the sign-in form, as the card does', function () {
+    cameAndDid('gil', '21 10:00', [AnalyticsStep::Arrived, AnalyticsStep::AuthOpened, AnalyticsStep::SocialStarted, AnalyticsStep::SignedUp, AnalyticsStep::Confirmed]);
+    $steps = FunnelStart::Registration->definition(new FunnelAudience);
+
+    expect(app(FunnelQuery::class)->figures($steps, AnalyticsPeriod::read('30d', null, null, CarbonImmutable::now(), 90, 90))?->people)->toBe([2, 1, 1, 1, 0]);
+});
+
+it('cuts a campaign’s name that leaves no room for the rest, so the funnel can be saved', function () {
+    $this->campaign->update(['name' => str_repeat('long name ', 15).'end']);
+    $page = Livewire::withQueryParams(['tab' => 'campaigns', 'period' => '30d'])->test(GrowthAnalyticsPage::class)->call('load')->call('openAsFunnel', 'campaign', 'paid:'.$this->campaign->id);
+
+    $editor = editorOf($page);
+    expect($editor->get('name'))->toEndWith('… → sign-up');
+    $editor->call('save')->assertHasNoErrors();
 });
 
 it('names another of the same kind apart', function () {

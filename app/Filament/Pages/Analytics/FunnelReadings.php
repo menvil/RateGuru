@@ -252,12 +252,21 @@ final readonly class FunnelReadings
         // More sources than are read: all who entered are counted by themselves.
         $all = count($values) < $this->most ? self::together(array_column($values, 'figures'), $funnel) : $this->funnels->figures($funnel, $period) ?? throw self::stopped();
         $named = array_fill_keys(array_map(fn (string $source): string => 'of '.$source, $sources), FunnelFigures::none(count($funnel->steps)));
+        $read = [];
 
         foreach ($values as ['values' => $value, 'figures' => $figures]) {
             $source = 'of '.$value['source_key'];
 
             if (isset($named[$source])) {
-                $named[$source] = $figures;
+                [$named[$source], $read[$source]] = [$figures, true];
+            }
+        }
+
+        // One listed for being chosen, too small to be among those read: by itself.
+        foreach (count($values) < $this->most ? [] : $sources as $source) {
+            if ($source !== '' && ! isset($read['of '.$source])) {
+                $of = $funnel->among(new FunnelAudience(source: $source));
+                $named['of '.$source] = $of === null ? $named['of '.$source] : $this->funnels->figures($of, $period) ?? throw self::stopped();
             }
         }
 
