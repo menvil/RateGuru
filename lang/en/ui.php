@@ -379,7 +379,7 @@ return [
         'error_video_too_long' => 'This video is longer than :seconds seconds.',
         'error_video_too_large' => 'This video is larger than :megabytes MB.',
         'error_invalid_video' => 'This video could not be processed. Please try a different file.',
-        'error_videos_processing' => 'Only :count of your videos can be processed at a time. Please try again once it is ready.|Up to :count of your videos can be processed at a time. Please try again once one of them is ready.',
+        'error_videos_processing' => '{0} Videos can’t be processed right now. Please try again later.|{1} Only one of your videos can be processed at a time. Please try again once your videos are ready.|[2,*] Up to :count of your videos can be processed at a time. Please try again once your videos are ready.',
         'uploading_progress' => 'Uploading… :percent%',
         'selected_image_alt' => 'Selected image preview',
         'url_image_alt' => 'Image preview',

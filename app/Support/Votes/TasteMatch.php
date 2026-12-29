@@ -12,9 +12,13 @@ namespace App\Support\Votes;
  */
 final readonly class TasteMatch
 {
-    /** Below this many votes there is no match to tell yet. */
+    /** Below this many votes compared there is no match to tell yet. */
     public const FROM_VOTES = 3;
 
+    /**
+     * @param  int  $agreed  the votes compared that went with the most popular choice
+     * @param  int  $votes  the votes compared: those where somebody else has voted too
+     */
     public function __construct(
         public int $agreed,
         public int $votes,
@@ -60,7 +64,7 @@ final readonly class TasteMatch
         return $this->votes === 0 ? 0 : (int) round($this->agreed * 100 / $this->votes);
     }
 
-    /** How many more votes before the match is told. */
+    /** How many more votes compared before the match is told: one where nobody else has voted brings it no nearer. */
     public function votesToGo(): int
     {
         return max(0, self::FROM_VOTES - $this->votes);

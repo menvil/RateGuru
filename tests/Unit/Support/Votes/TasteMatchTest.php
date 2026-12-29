@@ -35,5 +35,20 @@ it('tells no match from three votes on posts nobody else voted on', function () 
     $match = TasteMatch::of(array_fill(0, 3, ['chosen' => 'up', 'counts' => ['up' => 0, 'down' => 0]]));
 
     expect($match->known())->toBeFalse()
-        ->and($match->percent())->toBe(0);
+        ->and($match->percent())->toBe(0)
+        ->and($match->votesToGo())->toBe(TasteMatch::FROM_VOTES);
+});
+
+it('counts only the votes compared toward telling the match, however many others there are', function () {
+    $alone = ['chosen' => 'up', 'counts' => ['up' => 0, 'down' => 0]];
+    $compared = ['chosen' => 'up', 'counts' => ['up' => 3, 'down' => 1]];
+
+    $twoOfThem = TasteMatch::of([$compared, $alone, $alone, $alone, $alone, $compared]);
+    $third = TasteMatch::of([$compared, $alone, $alone, $alone, $alone, $compared, $compared]);
+
+    expect($twoOfThem->votesToGo())->toBe(1)
+        ->and($twoOfThem->known())->toBeFalse()
+        ->and($third->votesToGo())->toBe(0)
+        ->and($third->known())->toBeTrue()
+        ->and($third->percent())->toBe(100);
 });

@@ -7,8 +7,8 @@ use App\Models\PushMessage;
 /*
  * The come-back push stops promising new duels and posts nothing checks are there, and the top push a day's top five
  * the page it opens does not show. The new words reach a row still holding the old ones as shipped, in English and in
- * each language reworded; what the project wrote stays, and every translation made from the old English is left
- * out of date for the translators to see.
+ * every language; what the project wrote stays, and a translation of the old English the new words did not reach is
+ * left out of date for the translators to see.
  */
 
 function comeBackAndTopPostsMigration(): object
@@ -25,40 +25,43 @@ function pushHolding(PushKind $kind, array $texts): PushMessage
     return $message->fresh();
 }
 
-it('brings the new words to the pushes still as shipped, in English, Russian and Ukrainian', function () {
+it('brings the new words to the pushes still as shipped, in English and in each language', function () {
     $comeBack = pushHolding(PushKind::ComeBack, [
         'title' => 'New posts are waiting for you',
         'title_translations' => ['ru' => 'Вас ждут новые посты', 'uk' => 'На вас чекають нові дописи', 'de' => 'Neue Beiträge warten auf Sie'],
         'body' => 'Fresh duels and posts since your last visit. Come and vote.',
-        'body_translations' => ['ru' => 'С вашего прошлого визита появились новые дуэли и посты. Заходите голосовать.'],
+        'body_translations' => ['ru' => 'С вашего прошлого визита появились новые дуэли и посты. Заходите голосовать.', 'es' => 'Desde su última visita hay nuevos duelos y publicaciones. Venga a votar.'],
     ]);
     $top = pushHolding(PushKind::TopOfDay, [
         'title' => 'Top 5 of the day',
-        'title_translations' => ['ru' => 'Топ-5 за день', 'uk' => 'Топ-5 за день'],
+        'title_translations' => ['ru' => 'Топ-5 за день', 'uk' => 'Топ-5 за день', 'de' => 'Top 5 des Tages'],
         'body' => 'The posts people voted on most today.',
-        'body_translations' => ['uk' => 'Дописи, за які сьогодні голосували найчастіше.'],
+        'body_translations' => ['uk' => 'Дописи, за які сьогодні голосували найчастіше.', 'es' => 'Las publicaciones que más votos recibieron hoy.'],
     ]);
 
     comeBackAndTopPostsMigration()->up();
 
     expect($comeBack->fresh())
         ->title->toBe('Come back and vote')
-        // German is left for its translators: it still says what the old English did.
-        ->title_translations->toBe(['ru' => 'Заходите голосовать', 'uk' => 'Заходьте голосувати', 'de' => 'Neue Beiträge warten auf Sie'])
+        ->title_translations->toBe(['ru' => 'Заходите голосовать', 'uk' => 'Заходьте голосувати', 'de' => 'Schauen Sie wieder vorbei und stimmen Sie ab'])
         ->body->toBe('Browse the feed and vote for the posts you like.')
-        ->body_translations->toBe(['ru' => 'Посмотрите ленту и проголосуйте за понравившиеся посты.'])
+        ->body_translations->toBe(['ru' => 'Посмотрите ленту и проголосуйте за понравившиеся посты.', 'es' => 'Eche un vistazo a las publicaciones y vote por las que le gusten.'])
         ->lock_version->toBe($comeBack->lock_version + 1)
         ->and($top->fresh())
         ->title->toBe('Top posts')
-        ->title_translations->toBe(['ru' => 'Лучшие посты', 'uk' => 'Найкращі дописи'])
+        ->title_translations->toBe(['ru' => 'Лучшие посты', 'uk' => 'Найкращі дописи', 'de' => 'Top-Beiträge'])
         ->body->toBe('See the top-rated posts on the site.')
-        ->body_translations->toBe(['uk' => 'Перегляньте дописи з найвищим рейтингом.']);
+        ->body_translations->toBe(['uk' => 'Перегляньте дописи з найвищим рейтингом.', 'es' => 'Vea las publicaciones mejor valoradas del sitio.']);
 });
 
-it('ships the words it brings', function () {
+it('brings every language the old words were shipped in, and ships the words it brings', function () {
+    $push = (new ReflectionClass(comeBackAndTopPostsMigration()))->getConstant('PUSH');
+
     foreach (['come_back', 'top_of_day'] as $kind) {
-        foreach ((new ReflectionClass(comeBackAndTopPostsMigration()))->getConstant('PUSH')[$kind] as $field => $languages) {
-            foreach ($languages as $locale => $pair) {
+        foreach (['title', 'body'] as $field) {
+            expect(array_keys($push[$kind][$field]))->toEqualCanonicalizing(array_keys(config('locales.supported')));
+
+            foreach ($push[$kind][$field] as $locale => $pair) {
                 expect(config("push_messages.{$kind}.{$field}.{$locale}"))->toBe(array_values($pair)[0]);
             }
         }
@@ -82,20 +85,34 @@ it('leaves the texts the project wrote, and adds no language', function () {
         ->lock_version->toBe($lockVersion);
 });
 
-it('leaves every translation of the old English out of date but the ones it rewords', function () {
+it('records a reworded language as lent should the row not have it so, and keeps every language it lent', function () {
+    $message = pushHolding(PushKind::TopOfDay, [
+        'title' => 'Top 5 of the day',
+        'title_translations' => ['de' => 'Top 5 des Tages', 'fr' => 'Notre propre titre'],
+        'lent_locales' => ['title:fr', 'body:it'],
+    ]);
+
+    comeBackAndTopPostsMigration()->up();
+
+    expect($message->fresh()->lent_locales)->toBe(['title:fr', 'body:it', 'title:de']);
+});
+
+it('leaves out of date every translation of the old English it did not reword, and no other', function () {
     $message = pushHolding(PushKind::ComeBack, [
         'title' => 'New posts are waiting for you',
-        'title_translations' => ['ru' => 'Вас ждут новые посты', 'de' => 'Neue Beiträge warten auf Sie', 'fr' => 'Notre propre titre'],
+        'title_translations' => ['ru' => 'Вас ждут новые посты', 'de' => 'Neue Beiträge warten auf Sie', 'it' => 'Un titolo tutto nostro', 'fr' => 'Notre propre titre'],
     ]);
     $unit = "push_messages:{$message->id}:title";
+    // Russian and German as shipped, Italian a project's own translation of the same English, French of another.
     recordTranslationMadeFrom($unit, 'ru', 'New posts are waiting for you');
     recordTranslationMadeFrom($unit, 'de', 'New posts are waiting for you');
+    recordTranslationMadeFrom($unit, 'it', 'New posts are waiting for you');
     recordTranslationMadeFrom($unit, 'fr', 'Our own title before');
 
     comeBackAndTopPostsMigration()->up();
 
     expect(ProjectTranslationSource::query()->where('unit_id', $unit)->orderBy('locale')->pluck('reference', 'locale')->all())
-        ->toBe(['de' => 'New posts are waiting for you', 'fr' => 'Our own title before']);
+        ->toBe(['fr' => 'Our own title before', 'it' => 'New posts are waiting for you']);
 });
 
 it('changes nothing in the pushes as they are shipped now, however often it runs', function () {

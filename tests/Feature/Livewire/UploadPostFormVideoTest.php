@@ -164,13 +164,13 @@ it('tells the author to wait while earlier videos are still processing', functio
         ->set('title', 'One more clip')
         ->set('video', fakeVideoUpload())
         ->call('submit')
-        ->assertSet('submitError', 'Up to 2 of your videos can be processed at a time. Please try again once one of them is ready.');
+        ->assertSet('submitError', 'Up to 2 of your videos can be processed at a time. Please try again once your videos are ready.');
 });
 
-it('speaks of a single video while only one may be processed at a time', function () {
-    config(['uploads.videos.max_processing_per_author' => 1]);
+it('says the limit in words that hold however many videos are processing, and whatever the limit is', function (int $limit, int $processing, string $said) {
+    config(['uploads.videos.max_processing_per_author' => $limit]);
     $author = User::factory()->create();
-    MediaAsset::factory()->create(['owner_user_id' => $author->id, 'media_type' => MediaType::Video, 'status' => MediaStatus::Processing]);
+    MediaAsset::factory()->count($processing)->create(['owner_user_id' => $author->id, 'media_type' => MediaType::Video, 'status' => MediaStatus::Processing]);
     bindRecordingMediaToolRunner([acceptableFfprobeResult()]);
 
     Livewire::actingAs($author)
@@ -178,8 +178,12 @@ it('speaks of a single video while only one may be processed at a time', functio
         ->set('title', 'One more clip')
         ->set('video', fakeVideoUpload())
         ->call('submit')
-        ->assertSet('submitError', 'Only 1 of your videos can be processed at a time. Please try again once it is ready.');
-});
+        ->assertSet('submitError', $said);
+})->with([
+    // More processing than the limit allows, as after the limit was lowered.
+    'one at a time, three processing' => [1, 3, 'Only one of your videos can be processed at a time. Please try again once your videos are ready.'],
+    'none at a time' => [0, 0, 'Videos can’t be processed right now. Please try again later.'],
+]);
 
 it('renders a dropzone that takes pictures and videos, sends each to its own field and checks a clip\'s length first', function () {
     $html = Livewire::actingAs(User::factory()->create())

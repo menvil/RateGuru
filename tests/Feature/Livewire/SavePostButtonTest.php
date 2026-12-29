@@ -29,8 +29,10 @@ it('toggles a saved post for authenticated users', function () {
         ->assertSet('saved', true)
         ->assertSee('aria-pressed="true"', false)
         ->assertSee('fill-current', false)
-        // The same toggle, pressed: named as before, its title saying what another press does.
-        ->assertSeeHtmlInOrder(['aria-pressed="true"', 'aria-label="Save"', 'title="Remove from saved"', 'Saved']);
+        // Pressed, it is named by the words it shows, and its title says what another press does.
+        ->assertSeeHtmlInOrder(['aria-pressed="true"', 'title="Remove from saved"', 'Saved'])
+        ->assertDontSeeHtml('aria-label="Save"')
+        ->assertDontSeeHtml('aria-label="Saved"');
 
     $this->assertDatabaseHas('post_saves', [
         'user_id' => $user->id,
