@@ -3,7 +3,6 @@
 namespace App\Support\Assets;
 
 use App\Support\Observability\DomainLogger;
-use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
@@ -102,17 +101,34 @@ final class InlineStyles
      */
     private function compile(string $compiled, string $name, array $segments): void
     {
-        // Asked first: replace() would otherwise leave an empty file in the system's temporary directory each time.
+        // Asked first: tempnam() would otherwise make an empty file in the system's temporary directory each time.
         if (! is_dir($this->compiledDirectory) || ! is_writable($this->compiledDirectory)) {
             $this->uncompiled($name, 'the directory cannot be written');
 
             return;
         }
 
+        $source = '<?php return '.var_export($segments, true).';'.PHP_EOL;
+        $partial = @tempnam($this->compiledDirectory, 'styles-');
+
+        // Written beside the place it goes and moved there whole; a write that fails part way — a full disk — leaves
+        // nothing behind, or each request would add another half-written file.
         try {
-            app(Filesystem::class)->replace($compiled, '<?php return '.var_export($segments, true).';'.PHP_EOL);
-        } catch (Throwable $exception) {
-            $this->uncompiled($name, $exception::class.': '.$exception->getMessage());
+            if ($partial === false || @file_put_contents($partial, $source) !== strlen($source)) {
+                $this->uncompiled($name, 'the compiled stylesheet could not be written');
+
+                return;
+            }
+
+            @chmod($partial, 0777 - umask());
+
+            if (! @rename($partial, $compiled)) {
+                $this->uncompiled($name, 'the compiled stylesheet could not be moved into place');
+            }
+        } finally {
+            if ($partial !== false && is_file($partial)) {
+                @unlink($partial);
+            }
         }
     }
 

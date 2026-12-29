@@ -101,6 +101,19 @@ it('reads the built file on every page where it cannot be compiled, and says so 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $event): bool => $event === 'assets.inline_styles.compile_failed')->once();
 });
 
+it('leaves no half-written file behind where the compiled one cannot be put in place', function () {
+    $this->get('/')->assertOk();
+    $compiled = glob($this->build['compiled'].'/styles-app-1.css-*.php')[0];
+    unlink($compiled);
+    // A directory where the file goes: written beside it, the stylesheet cannot be moved there.
+    mkdir($compiled);
+    Log::spy();
+
+    expect(pageStylesIn($this->get('/')->assertOk()->getContent())['styles'])->toBe([$this->site])
+        ->and(array_values(array_diff(scandir($this->build['compiled']), ['.', '..'])))->toBe([basename($compiled)]);
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $event): bool => $event === 'assets.inline_styles.compile_failed')->once();
+});
+
 it('draws the page though the log it would write fails as well', function () {
     inlineStylesCompiledIn($this->build['compiled'].'/missing');
     Log::spy();
