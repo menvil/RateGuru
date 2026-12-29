@@ -6,6 +6,7 @@ use App\Notifications\StreakAtRiskNotification;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Locale\IsolatedTranslation;
 use App\Support\Locale\LanguageRules;
+use App\Support\Locale\LocalNumber;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\HtmlString;
 
@@ -40,6 +41,12 @@ final class NotificationMessage
      */
     private const WRITTEN_PARAMETERS = ['title', 'name'];
 
+    /**
+     * The parameters that carry a count — of medals, of days in a row — written as the reader's language writes a
+     * number (numbers()). No other: a level, an id or a year stays as it is, never "2,026".
+     */
+    private const COUNT_PARAMETERS = ['count', 'days'];
+
     public static function for(DatabaseNotification $notification): string
     {
         /** @var array<string, mixed> $data */
@@ -50,7 +57,7 @@ final class NotificationMessage
         if (is_string($key) && $key !== '') {
             $count = self::count($data);
 
-            return $count === null ? __($key, self::params($data)) : trans_choice($key, $count, self::params($data));
+            return $count === null ? __($key, self::params($data)) : trans_choice($key, $count, self::params($data, $count));
         }
 
         $legacy = $data['message'] ?? null;
@@ -78,12 +85,12 @@ final class NotificationMessage
             return new HtmlString(e(self::for($notification)));
         }
 
-        $params = self::params($data);
+        $count = self::count($data);
+        $params = self::params($data, $count);
         $written = array_intersect_key($params, array_flip(self::WRITTEN_PARAMETERS));
 
         $written = array_map(strval(...), $written);
         $others = array_diff_key($params, $written);
-        $count = self::count($data);
 
         return $count === null
             ? IsolatedTranslation::line($key, $written, $others)
@@ -106,14 +113,19 @@ final class NotificationMessage
      * name beside it in the row is the account's own, which a member may never
      * have shown on the site. A streak's reminder names what keeps the streak,
      * by the acts the row has — by the rules of now where it was written before
-     * reminders named them.
+     * reminders named them. A count — the one the plural form follows too — is
+     * written as the reader's language writes it (numbers()).
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private static function params(array $data): array
+    private static function params(array $data, ?int $count = null): array
     {
         $params = is_array($data['message_params'] ?? null) ? $data['message_params'] : [];
+
+        if ($count !== null) {
+            $params['count'] ??= $count;
+        }
 
         if (array_key_exists('username', $params)) {
             $params['name'] ??= (string) $params['username'];
@@ -124,7 +136,7 @@ final class NotificationMessage
             $params['acts'] = LanguageRules::listed(array_map(fn (string $act): string => __('engagement.journey.streak_do.'.$act), $acts));
         }
 
-        return array_map(self::piece(...), $params);
+        return array_map(self::piece(...), self::numbers($params));
     }
 
     /**
@@ -137,8 +149,28 @@ final class NotificationMessage
             return $param;
         }
 
-        $params = array_map(self::piece(...), $param['params'] ?? []);
+        $params = array_map(self::piece(...), self::numbers($param['params'] ?? []));
 
-        return isset($param['count']) ? trans_choice($param['key'], (int) $param['count'], $params) : __($param['key'], $params);
+        return isset($param['count'])
+            ? trans_choice($param['key'], (int) $param['count'], $params + ['count' => LocalNumber::format((int) $param['count'])])
+            : __($param['key'], $params);
+    }
+
+    /**
+     * The counts among a sentence's parameters as the reader's language writes them — "1.234 positive Stimmen" in
+     * German; every other parameter as it is.
+     *
+     * @param  array<string, mixed>  $params
+     * @return array<string, mixed>
+     */
+    private static function numbers(array $params): array
+    {
+        foreach (self::COUNT_PARAMETERS as $name) {
+            if (is_int($params[$name] ?? null)) {
+                $params[$name] = LocalNumber::format($params[$name]);
+            }
+        }
+
+        return $params;
     }
 }

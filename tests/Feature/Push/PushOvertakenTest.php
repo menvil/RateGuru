@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Push\PlanDailyPushesAction;
 use App\Actions\Push\SendQueuedPushesAction;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
@@ -205,6 +206,15 @@ it('tells the member their place as it stands when the push goes', function () {
     expect(PushDelivery::query()->sole())
         ->status->toBe(PushDeliveryStatus::Sent)
         ->body->toBe('You’re #3 now. Ready to take your place back?');
+});
+
+it('writes the member\'s place as the device\'s language writes a number, whatever language the planning runs in', function () {
+    app()->setLocale('en');
+    $pass = ['by_name' => 'Bob', 'by_username' => 'bob', 'name' => 'Weekly points', 'name_translations' => [], 'place' => 1234];
+
+    expect(PlanDailyPushesAction::overtakenFill($pass, 'de')['{place}'])->toBe('1.234')
+        ->and(PlanDailyPushesAction::overtakenFill($pass, 'ru')['{place}'])->toBe("1\u{a0}234")
+        ->and(PlanDailyPushesAction::overtakenFill($pass, 'en')['{place}'])->toBe('1,234');
 });
 
 it('cancels a pass whose board moved on to a new period before it went', function () {

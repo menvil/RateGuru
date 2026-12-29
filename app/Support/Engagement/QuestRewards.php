@@ -3,6 +3,7 @@
 namespace App\Support\Engagement;
 
 use App\Models\EngagementMedal;
+use App\Support\Locale\LocalNumber;
 use App\Support\Translations\TranslatableField;
 use InvalidArgumentException;
 
@@ -85,8 +86,8 @@ final class QuestRewards
         $medalNames ??= self::medalNamesFor([$rewards]);
 
         return collect($rewards)->map(fn (mixed $reward): string => ! is_array($reward) ? '' : match ($reward['type'] ?? null) {
-            self::XP => __('engagement.journey.quest_reward_xp', ['xp' => number_format((int) ($reward['xp'] ?? 0))]),
-            self::FREEZES => __('engagement.journey.quest_reward_freezes', ['count' => (int) ($reward['count'] ?? 0)]),
+            self::XP => __('engagement.journey.quest_reward_xp', ['xp' => LocalNumber::format((int) ($reward['xp'] ?? 0))]),
+            self::FREEZES => __('engagement.journey.quest_reward_freezes', ['count' => LocalNumber::format((int) ($reward['count'] ?? 0))]),
             self::MEDAL => isset($medalNames[(string) ($reward['medal'] ?? '')]) ? __('engagement.journey.quest_reward_medal', ['name' => $medalNames[(string) $reward['medal']]]) : '',
             default => '',
         })->filter()->implode(' · ');

@@ -2,6 +2,8 @@
 
 namespace App\Support\Votes;
 
+use App\Support\Locale\LocalNumber;
+
 /**
  * What CountWaitingVotesAction did with the votes that waited: how many
  * counted, and how many it let go — the member had one there already, or the
@@ -27,13 +29,13 @@ final readonly class WaitingVotesCounted
         }
 
         if ($this->skipped === 0) {
-            return trans_choice('ui.waiting_votes.counted', $this->counted, ['count' => $this->counted]);
+            return trans_choice('ui.waiting_votes.counted', $this->counted, ['count' => LocalNumber::format($this->counted)]);
         }
 
         if ($this->counted === 0) {
             return __('ui.waiting_votes.none_counted');
         }
 
-        return __('ui.waiting_votes.some_counted', ['counted' => $this->counted, 'total' => $this->counted + $this->skipped]);
+        return __('ui.waiting_votes.some_counted', ['counted' => LocalNumber::format($this->counted), 'total' => LocalNumber::format($this->counted + $this->skipped)]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Auth;
 
+use App\Support\Locale\LocalNumber;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,8 +80,8 @@ final class AuthenticateUserAction
 
         throw ValidationException::withMessages([
             'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
+                'seconds' => LocalNumber::format($seconds),
+                'minutes' => LocalNumber::format((int) ceil($seconds / 60)),
             ]),
         ]);
     }

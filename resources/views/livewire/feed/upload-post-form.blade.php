@@ -130,7 +130,7 @@
                     || (file.type === '' && /\.(mp4|m4v|mov|webm|gif)$/i.test(file.name));
                 const field = isVideo ? 'video' : 'image';
                 if (isVideo && file.size > this.maxVideoBytes) {
-                    this.mediaError = @js(__('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024)]));
+                    this.mediaError = @js(__('ui.upload.error_video_too_large', ['megabytes' => \App\Support\Locale\LocalNumber::format(intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024))]));
                     this.$refs.image.value = '';
                     this.fileName = null;
                     return;
@@ -166,7 +166,7 @@
                     probe.onloadedmetadata = () => {
                         if (!current()) return;
                         if (Number.isFinite(probe.duration) && probe.duration > this.maxVideoSeconds + 0.5) {
-                            this.mediaError = @js(__('ui.upload.error_video_too_long', ['seconds' => (int) config('uploads.videos.max_duration_seconds')]));
+                            this.mediaError = @js(__('ui.upload.error_video_too_long', ['seconds' => \App\Support\Locale\LocalNumber::format((int) config('uploads.videos.max_duration_seconds'))]));
                             this.clearMedia();
                             this.$refs.image.value = '';
                             return;
@@ -323,7 +323,7 @@
                         <div>
                             <p class="text-sm font-semibold text-rg-text">{{ __('ui.upload.image_drop_text') }}</p>
                             <p class="mt-1 text-xs text-rg-muted" data-testid="upload-image-hint">{{ __('ui.upload.image_drop_hint', \App\Support\Media\UploadRefusals::imageLimits()) }}</p>
-                            <p class="mt-1 text-xs text-rg-muted" data-testid="upload-video-hint">{{ __('ui.upload.media_drop_hint_video', ['seconds' => (int) config('uploads.videos.max_duration_seconds'), 'megabytes' => intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024)]) }}</p>
+                            <p class="mt-1 text-xs text-rg-muted" data-testid="upload-video-hint">{{ __('ui.upload.media_drop_hint_video', ['seconds' => \App\Support\Locale\LocalNumber::format((int) config('uploads.videos.max_duration_seconds')), 'megabytes' => \App\Support\Locale\LocalNumber::format(intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024))]) }}</p>
                         </div>
                         <span class="mt-1 inline-flex h-9 items-center rounded-rgControl border border-rg-border2 bg-rg-card px-4 text-[13px] font-semibold text-rg-text">
                             {{ __('ui.upload.image_browse') }}

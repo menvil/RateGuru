@@ -24,7 +24,7 @@
     >
         <x-ui.icon name="arrow-up" class="size-4" />
     </button>
-    <span class="{{ $scoreClass }} text-[13px] font-bold">{{ $score }}</span>
+    <span class="{{ $scoreClass }} text-[13px] font-bold">{{ \App\Support\Locale\LocalNumber::format((int) $score) }}</span>
     <button
         type="button"
         aria-label="{{ __('ui.a11y.vote_down') }}"

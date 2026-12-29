@@ -87,6 +87,18 @@ it('keeps My Guru Journey away while Engagement is off, and shows the member lev
     $this->actingAs($this->member)->get('/')->assertSee(route('account.journey'));
 });
 
+it('writes the XP to the next level as the member\'s language does', function (string $locale, string $toNext) {
+    offerEveryInstalledLocale();
+    allowEngagementOnSite();
+    engagementFact($this->member, EngagementSignal::DayActive, EngagementSubject::theDay());
+    $this->member->forceFill(['locale' => $locale])->save();
+
+    $this->actingAs($this->member)->get(route('account.journey'))->assertOk()->assertSee($toNext);
+})->with([
+    ['de', 'Noch 1.490 XP bis Level 5'],
+    ['ru', "1\u{a0}490 XP до уровня 5"],
+]);
+
 it('tells a member of a new level once, while Engagement is on, never of the levels a first count gives', function () {
     allowEngagementOnSite();
     $newcomer = User::factory()->create();

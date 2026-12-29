@@ -8,6 +8,7 @@
     $railUpRing = $waiting && $upActive ? $railWaitingRing : '';
     $railDownRing = $waiting && $downActive ? $railWaitingRing : '';
     $railCard = $wiring === 'card';
+    $railScore = \App\Support\Locale\LocalNumber::format((int) $score);
 @endphp
 <div class="flex w-8 flex-col items-center gap-1 pt-1" data-testid="post-voting-rail">
     <button
@@ -33,10 +34,10 @@
     <span
         class="{{ $upActive ? 'text-rg-good' : ($downActive ? 'text-rg-accent2' : 'text-rg-text2') }} text-[13px] font-bold"
         title="{{ __('ui.voting.score') }}"
-        aria-label="{{ __('ui.a11y.score', ['score' => $score]) }}"
+        aria-label="{{ __('ui.a11y.score', ['score' => $railScore]) }}"
         data-testid="post-upvote-count-{{ $postId }}"
     >
-        {{ $score }}
+        {{ $railScore }}
     </span>
     @include('livewire.posts.partials.waiting-vote-mark')
 
