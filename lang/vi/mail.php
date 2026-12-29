@@ -42,7 +42,7 @@ return [
         'subject' => 'Địa chỉ email của bạn trên :site đã được thay đổi',
         'line' => 'Địa chỉ email của tài khoản :site của bạn đã được đổi thành :email.',
         'not_you' => 'Nếu bạn không thực hiện thay đổi này, hãy đăng nhập và đổi lại địa chỉ cũ ngay. Nếu không đăng nhập được, hãy liên hệ với chúng tôi: :contact',
-        'action' => 'Mở hồ sơ của bạn',
+        'action' => 'Mở hồ sơ',
     ],
 
     'social' => [

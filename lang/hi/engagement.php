@@ -95,7 +95,7 @@ return [
         'close' => 'बंद करें',
         'medal_title' => 'नया पदक!',
         'medals_title' => 'नए पदक!',
-        'see_medals' => 'मेरे पदक देखें',
+        'see_medals' => 'अपने पदक देखें',
     ],
     'settings' => [
         'show_level' => 'मेरा स्तर दिखाएँ',

@@ -102,7 +102,7 @@ return [
         'email_missing' => 'Akaun :provider anda tidak berkongsi alamat e-mel, jadi ia tidak boleh digunakan untuk log masuk.',
         'email_taken' => 'Alamat e-mel akaun :provider ini milik akaun :site yang lain. Log masuk ke akaun tersebut untuk menyambungkan :provider di sana.',
         'link_expired' => 'Sesi penyambungan akaun anda telah tamat tempoh atau berubah. Sila mulakan semula penyambungan akaun.',
-        'already_signed_in' => 'Anda sudah log masuk. Untuk turut log masuk dengan :provider, sambungkannya di bahagian Akaun yang disambungkan.',
+        'already_signed_in' => 'Anda sudah log masuk. Untuk turut log masuk dengan :provider, sambungkannya di bahagian “Akaun yang disambungkan”.',
         'already_linked' => 'Akaun :provider ini sudah disambungkan ke akaun lain.',
         'provider_already_linked' => 'Akaun anda sudah disambungkan ke akaun :provider yang lain.',
         'pending_link' => 'Alamat e-mel ini sudah mempunyai akaun. Log masuk seperti sebelum ini — dengan kata laluan anda atau akaun sosial lain — dan akaun :provider anda akan disambungkan secara automatik.',

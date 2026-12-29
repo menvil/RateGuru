@@ -47,7 +47,7 @@ return [
 
         'change' => 'Promijeni',
 
-        'signs_in_with' => 'S ovim e-mailom prijavljujete se preko :provider naloga.',
+        'signs_in_with' => 'S ovim e-mailom se prijavljujete preko :provider naloga.',
 
         'failed' => 'Nijesmo mogli da provjerimo ovaj e-mail. Pokušajte ponovo.',
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Vaša e-mail adresa je potvrđena.',
         'link_expired' => 'Ovaj link za potvrdu je istekao. Zatražite novi ispod.',
         'throttled' => 'Novi link možete da zatražite za :minutes min.',
-        'notice_changed_address' => 'Potvrdite svoju novu e-mail adresu, :email, da biste mogli da objavljujete, komentarišete, glasate i pratite druge. Ako nemate link, zatražite novi.',
+        'notice_changed_address' => 'Potvrdite svoju novu e-mail adresu, :email, da biste mogli da objavljujete, komentarišete, glasate i pratite druge. Ako e-mail nije stigao, zatražite novi link.',
     ],
 
     'social' => [
@@ -105,7 +105,7 @@ return [
         'already_signed_in' => 'Već ste prijavljeni. Ako želite da se prijavljujete i preko :provider naloga, povežite ga u odjeljku „Povezani nalozi“.',
         'already_linked' => 'Ovaj :provider nalog je već povezan s drugim nalogom.',
         'provider_already_linked' => 'Vaš nalog je već povezan s drugim :provider nalogom.',
-        'pending_link' => 'Za ovu e-mail adresu već postoji nalog. Prijavite se kao i ranije — lozinkom ili drugim društvenim nalogom — i vaš :provider nalog biće automatski povezan.',
+        'pending_link' => 'Za ovu e-mail adresu već postoji nalog. Prijavite se kao i ranije — lozinkom ili preko druge društvene mreže — i vaš :provider nalog biće automatski povezan.',
         'password_removed' => 'Vaš e-mail je potvrđen preko :provider naloga. Lozinka koja je bila postavljena za ovu e-mail adresu je uklonjena — novu možete da postavite u svom profilu.',
         'address_unconfirmed' => 'Prvo potvrdite svoju e-mail adresu, a zatim povežite :provider.',
     ],

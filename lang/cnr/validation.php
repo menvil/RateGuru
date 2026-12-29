@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'accepted' => 'Polje :attribute mora biti prihvaćeno.',
+    'accepted' => 'Označite polje :attribute.',
     'required' => 'Polje :attribute je obavezno.',
     'string' => 'Polje :attribute mora biti tekst.',
     'max' => [
@@ -16,8 +16,8 @@ return [
     'unique' => 'Vrijednost polja :attribute je već zauzeta.',
     'email' => 'Polje :attribute mora biti ispravna e-mail adresa.',
     'confirmed' => 'Potvrda polja :attribute se ne poklapa.',
-    'array' => 'Polje :attribute mora biti niz.',
-    'boolean' => 'Polje :attribute mora biti tačno ili netačno.',
+    'array' => 'Polje :attribute mora biti lista.',
+    'boolean' => 'Polje :attribute mora biti „da“ ili „ne“.',
     'current_password' => 'Lozinka nije tačna.',
     'dimensions' => 'Slika u polju :attribute ima nevažeće dimenzije.',
     'enum' => 'Izabrana vrijednost polja :attribute nije važeća.',
@@ -28,7 +28,7 @@ return [
     'mimes' => 'Polje :attribute mora biti fajl tipa: :values.',
     'not_regex' => 'Format polja :attribute nije ispravan.',
     'regex' => 'Format polja :attribute nije ispravan.',
-    'uploaded' => 'Otpremanje polja :attribute nije uspjelo.',
+    'uploaded' => 'Otpremanje fajla u polju :attribute nije uspjelo.',
     'url' => 'Polje :attribute mora biti ispravan link.',
 
     // The field names public forms submit, so a message reads as a sentence

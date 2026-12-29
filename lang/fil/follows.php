@@ -10,7 +10,7 @@ return [
     'cannot_follow_self' => 'Hindi mo masusundan ang iyong sarili.',
     'cannot_follow_author' => 'Hindi masusundan ang may-akdang ito.',
     'cannot_follow' => 'Hindi mo masusundan ang mga may-akda sa ngayon.',
-    'feature_disabled' => 'Naka-disable ang feature na pagsunod.',
+    'feature_disabled' => 'Naka-off ang feature na Sundan.',
     'notifications' => [
         'followed_author_posted' => 'Nag-publish si :author ng bagong post: :title',
     ],

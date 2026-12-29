@@ -42,7 +42,7 @@ return [
         'onward_post_button' => 'Ohodnotit',
         'onward_feed_title' => 'Hodnoťte dál',
         'onward_feed_text' => 'Když už jste tady, hlasujte o několika dalších příspěvcích.',
-        'onward_feed_button' => 'Hodnoťte dál na :site',
+        'onward_feed_button' => 'Hodnotit dál na :site',
         'opens_by_itself' => 'Otevře se automaticky za 3 sekundy',
         'opens_new_tab' => 'Otevře se na nové kartě',
         'log_in' => 'Přihlásit se',

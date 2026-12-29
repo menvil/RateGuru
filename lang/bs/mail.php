@@ -4,7 +4,7 @@ return [
     'greeting' => 'Zdravo, :name!',
     'salutation' => 'Srdačan pozdrav, :app',
     'fallback_greeting' => 'Zdravo!',
-    'error_greeting' => 'Ups!',
+    'error_greeting' => 'Nešto je pošlo po zlu.',
     'rights_reserved' => 'Sva prava zadržana.',
     'action_fallback' => 'Ako dugme „:action“ ne radi, kopirajte ovaj link i zalijepite ga u adresnu traku preglednika:',
 
@@ -25,17 +25,17 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nova poruka s kontakt-forme: :subject',
+        'subject' => 'Nova poruka sa stranice: :subject',
         'heading' => 'Nova poruka s kontakt-forme',
         'name' => 'Ime',
         'email' => 'E-mail',
-        'message_subject' => 'Naslov',
+        'message_subject' => 'Tema',
         'body' => 'Poruka',
     ],
 
     'challenge_prize' => [
         'subject' => 'Vaš poklon sa :site je spreman',
-        'line' => 'Bravo: ispunili ste :challenge. Evo vašeg poklona:',
+        'line' => 'Odlično! Ispunili ste izazov „:challenge“. Evo vašeg poklona:',
         'action' => 'Pogledaj poklon',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider je povezan s vašim računom',
             'line' => ':provider račun je povezan s vašim :site računom. Od sada se njime možete prijaviti.',
-            'not_you' => 'Ako to niste bili vi, otvorite svoj profil i odmah ga odspojite.',
+            'not_you' => 'Ako to niste bili vi, otvorite svoj profil i odmah odspojite taj račun.',
         ],
         'disconnected' => [
             'subject' => ':provider je odspojen od vašeg računa',
