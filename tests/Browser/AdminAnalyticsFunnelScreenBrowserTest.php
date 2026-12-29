@@ -153,25 +153,26 @@ it('keeps every funnel to compare with within reach in a low window', function (
             const menu = document.activeElement.closest('.rg-admin-row-menu__menu')
             const frame = menu.getBoundingClientRect()
             const items = [...menu.querySelectorAll('[role=menuitem]')]
+            const places = [...items.keys()]
             // Every item the keys get to is seen whole inside the menu.
             const press = (key) => {
                 document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }))
                 const box = document.activeElement.getBoundingClientRect()
 
-                return box.height > 0 && box.top >= frame.top && box.bottom <= frame.bottom ? items.indexOf(document.activeElement) - items.length : 'out of sight'
+                return box.height > 0 && box.top >= frame.top && box.bottom <= frame.bottom ? items.indexOf(document.activeElement) : 'out of sight'
             }
 
             return {
                 inTheWindow: frame.top >= 0 && frame.bottom <= window.innerHeight,
                 scrolls: menu.scrollHeight > menu.clientHeight,
-                end: press('End'),
-                up: items.slice(1).map(() => press('ArrowUp')).includes('out of sight'),
-                down: items.slice(1).map(() => press('ArrowDown')).includes('out of sight'),
-                home: press('Home') + items.length,
+                end: press('End') === places.at(-1),
+                up: places.slice(0, -1).reverse().every((place) => press('ArrowUp') === place),
+                down: places.slice(1).every((place) => press('ArrowDown') === place),
+                home: press('Home') === 0,
                 fromTheTop: menu.scrollTop,
             }
         })()
-    JS))->toBe(['inTheWindow' => true, 'scrolls' => true, 'end' => -1, 'up' => false, 'down' => false, 'home' => 0, 'fromTheTop' => 0]);
+    JS))->toBe(['inTheWindow' => true, 'scrolls' => true, 'end' => true, 'up' => true, 'down' => true, 'home' => true, 'fromTheTop' => 0]);
 });
 
 it('shows what is asked for next, though the count of what was before is still on its way, and keeps the focus on what asked', function () {
