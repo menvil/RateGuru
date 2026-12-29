@@ -211,7 +211,7 @@ final class FunnelScreen extends Component
                 'reached' => $funnel->built_in?->reached(),
                 'archived' => $funnel->isArchived(),
                 'campaigns' => $campaigns === [] ? null : GoalUsesQuery::named($campaigns),
-                'price' => ($price = app(PricedGoalsQuery::class)->prices()[$funnel->id] ?? null) === null ? null : TrafficMoney::brief($price),
+                'price' => ($price = app(PricedGoalsQuery::class)->prices()[$funnel->id] ?? null) === null ? null : TrafficMoney::exact($price),
                 'keptFor' => GoalUsesQuery::keeps($campaigns, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
                 'inOrder' => $counts->order === FunnelOrder::InOrder,
                 'window' => $counts->window->label(),

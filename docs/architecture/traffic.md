@@ -294,7 +294,7 @@ settling and every report count by the worth above. It is there only while
 
 - **Prices** (`PricedGoalsQuery`). Three goals take the prices a set always has
   (`BuiltInGoal::price()`): Account confirmed the account's, a source's own
-  included, Published a post and Came back next day the two bonuses. Any other
+  included, Published a post and Came back within a week the two bonuses. Any other
   goal can have one in `traffic_price_sets.goal_prices` (goal id → price), kept
   and carried over as a source's own price is. A sign-in stays outside: it is
   no goal. A goal with a price can't be deleted or made a plain funnel until
@@ -305,22 +305,29 @@ settling and every report count by the worth above. It is there only while
   (`TrafficGoalSampleQuery`, `ChanceCalculator`). What a visit brought is read
   from the moments: every attempt at the goal that got to its end
   (`FunnelQuery::finished()`) counts for one visit, the last of the sample an
-  attempt ending then began on, so nothing brought is counted twice. A visit is
-  asked only for a goal it had the whole time for, and only from the day every
-  step of the goal was recorded; of a goal with a step nobody took yet there is
-  no chance.
+  attempt ending then began on, and one that began before the attempt ending
+  last before it was over doesn't count, so nothing brought is counted twice. A
+  visit is asked only for a goal it had the whole time for, and only from the
+  day every way to do each step of the goal was recorded and is still kept — a
+  guest's vote goes after 90 days, a member's stays
+  (`FunnelQuery::recordedWholeSince()`); of a goal with a step nobody took yet
+  there is no chance.
 - **When.** Nightly with the rest, and within five minutes of a change of the
   goals with a price or of what one of them counts
   (`traffic:work-out-worth --when-changed`); a new price alone moves no chance.
   While the moments aren't up to date the goals wait and the last chances stay.
-  The run notes which version of each goal it was asked for
-  (`traffic_chance_runs.goals`), and only the last three runs keep theirs.
+  Each goal is written with the version of it that was counted
+  (`traffic_chance_runs.goals`); one that fails leaves the others theirs, is
+  tried three times and then left until the next night (`goals_failed`). A new
+  run is read once each of its goals was asked for, and only the last three
+  runs keep theirs.
 
-The two differ, with the same prices, for three reasons: an account counts for
+The two differ, with the same prices, for four reasons: an account counts for
 the visit whose source's window it came in above, and here for the last visit
 within the goal's week; the bonuses are one rate for every account above, and
-here each a chance of its own from the very step; and a goal beside the three
-has no part in the worth above at all.
+here each a chance of its own from the very step; a goal is counted from those
+of the visits above that had its whole time, so from fewer and older ones; and a
+goal beside the three has no part in the worth above at all.
 
 ## Conversions
 

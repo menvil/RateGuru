@@ -178,7 +178,7 @@ it('unfolds the site’s goals and copies one, archives a funnel, and brings bac
     $page = visitFunnels();
 
     $page->click('@funnels-built-in');
-    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 18);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 19);
     waitForFunnelFigures($page);
 
     $menu = fn (string $name, string $item) => chooseFromMenu($page, 'button[aria-label="More actions for '.$name.'"]', $item);
@@ -190,16 +190,16 @@ it('unfolds the site’s goals and copies one, archives a funnel, and brings bac
     $page->click('@funnel-back');
     waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 2);
     $page->click('@funnels-built-in');
-    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 19);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 20);
 
     $menu('To an account', 'Archive');
     waitForScript($page, "document.querySelector('[data-testid=\"funnels-archived\"]')?.textContent.includes('Archived · 1')");
 
     $menu('Signed up 2', 'Delete');
     waitForScript($page, "[...document.querySelectorAll('.rg-admin-toast button')].some((button) => button.textContent.trim() === 'Undo')");
-    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 17);
-    $page->script("[...document.querySelectorAll('.rg-admin-toast button')].find((button) => button.textContent.trim() === 'Undo').click()");
     waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 18);
+    $page->script("[...document.querySelectorAll('.rg-admin-toast button')].find((button) => button.textContent.trim() === 'Undo').click()");
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 19);
     $page->assertNoJavaScriptErrors();
 });
 

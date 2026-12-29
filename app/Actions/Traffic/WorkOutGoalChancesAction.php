@@ -3,6 +3,7 @@
 namespace App\Actions\Traffic;
 
 use App\Exceptions\Analytics\InvalidFunnelException;
+use App\Models\Funnel;
 use App\Models\TrafficChanceRun;
 use App\Models\TrafficGoalChance;
 use App\Models\TrafficPriceSet;
@@ -11,37 +12,40 @@ use App\Queries\Traffic\PricedGoalsQuery;
 use App\Queries\Traffic\TrafficGoalSampleQuery;
 use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\PricedGoal;
+use App\Support\Traffic\Worth\Slice;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
+use Throwable;
 
 /**
  * Works out the chance of each goal with a price from every step, for the
  * slices the chances of an account are worked out for, and keeps them with
- * the run those are of: what the worth by goals is made of (GoalWorth). A
- * goal is counted at a time — each reads months of moments — and all of them
- * written together. Which goals were asked, and the version each was at, is
- * noted before they are counted, so a goal that can't be isn't tried again
- * until the next night or a change of the goals (wanted()).
+ * the run those are of: what the worth by goals is made of (GoalWorth).
+ *
+ * A goal is counted at a time, each reading months of moments, and written
+ * at once with the version of it that was counted — so a goal reads as
+ * counted only once it is, and one changed meanwhile is counted again. One
+ * that fails leaves the others theirs and is tried twice more, then left
+ * until the next night or until it changes. A new run is read by nobody
+ * before each of its goals was asked for once (GoalWorthQuery::lastRun()).
  */
 final class WorkOutGoalChancesAction
 {
     /** How many of the last runs keep theirs: nothing reads those of any but the last. */
     private const int RUNS_KEPT = 3;
 
+    /** How many times a goal that fails is counted for one run. */
+    public const int TRIES = 3;
+
     public function __construct(private readonly PricedGoalsQuery $goals, private readonly TrafficGoalSampleQuery $sample, private readonly AnalyticsRollupGate $gate) {}
 
-    /** @return array<int, int> the goals with a price now, each with the version it is at */
-    public function wanted(): array
+    /** Whether the run lacks the chances of a goal with a price as it is now, or has those of one without a price any more. */
+    public function isBehind(TrafficChanceRun $run): bool
     {
-        $wanted = [];
+        $priced = $this->goals->in(TrafficPriceSet::current());
 
-        foreach ($this->goals->in(TrafficPriceSet::current()) as $priced) {
-            $wanted[$priced->goal->id] = $priced->goal->lock_version;
-        }
-
-        ksort($wanted);
-
-        return $wanted;
+        return $this->missing($run, $priced) !== [] || self::unpriced($run, $priced) !== [];
     }
 
     /** How many goals were counted; null when the moments can't be read now, and nothing changed. */
@@ -53,47 +57,101 @@ final class WorkOutGoalChancesAction
 
         $priced = $this->goals->in(TrafficPriceSet::current());
         $groups = TrafficPriceSet::query()->findOrFail($run->price_set_id)->country_groups;
-        $run->forceFill(['goals' => $this->wanted()])->save();
-        $rows = [];
+        $this->forget($run, self::unpriced($run, $priced));
+        $counted = 0;
 
-        foreach ($priced as $goal) {
-            foreach (ChanceCalculator::calculate($this->cells($goal, $now), $groups, TrafficGoalSampleQuery::MILESTONES) as $row) {
-                $rows[] = [
+        foreach ($this->missing($run, $priced) as $goal) {
+            try {
+                $this->write($run, $goal->goal, ChanceCalculator::calculate($this->cells($goal, $now), $groups, TrafficGoalSampleQuery::MILESTONES));
+                $counted++;
+            } catch (Throwable $failed) {
+                report($failed);
+                $this->fail($run, $goal->goal);
+            }
+        }
+
+        // Of a run none of whose goals could be counted nothing is to be read: the one before it still says more.
+        if ($counted > 0 || ($run->goals_counted_at === null && $priced === [])) {
+            $run->forceFill(['goals_counted_at' => now()])->save();
+            $this->keepLatest();
+        }
+
+        return $counted;
+    }
+
+    /**
+     * @param  list<PricedGoal>  $priced
+     * @return list<PricedGoal> those the run has no chances of as they are now, but for one tried often enough
+     */
+    private function missing(TrafficChanceRun $run, array $priced): array
+    {
+        return array_values(array_filter($priced, function (PricedGoal $goal) use ($run): bool {
+            [$version, $times] = $run->goals_failed[$goal->goal->id] ?? [null, 0];
+
+            return ($run->goals[$goal->goal->id] ?? null) !== $goal->goal->lock_version
+                && ! ($version === $goal->goal->lock_version && $times >= self::TRIES);
+        }));
+    }
+
+    /**
+     * @param  list<PricedGoal>  $priced
+     * @return list<int> the goals the run has chances of that have no price now
+     */
+    private static function unpriced(TrafficChanceRun $run, array $priced): array
+    {
+        return array_values(array_diff(array_map(intval(...), array_keys($run->goals ?? [])), array_map(fn (PricedGoal $goal): int => $goal->goal->id, $priced)));
+    }
+
+    /** @param  list<array{slice: Slice, step: string, visitors: int, accounts: int, chance: float, thin: bool, ...}>  $chances */
+    private function write(TrafficChanceRun $run, Funnel $goal, array $chances): void
+    {
+        DB::transaction(function () use ($run, $goal, $chances): void {
+            TrafficGoalChance::query()->where('run_id', $run->id)->where('goal_id', $goal->id)->delete();
+
+            foreach (array_chunk($chances, 500) as $chunk) {
+                TrafficGoalChance::query()->insert(array_map(fn (array $row): array => [
                     'run_id' => $run->id,
-                    'goal_id' => $goal->goal->id,
+                    'goal_id' => $goal->id,
                     'slice_key' => $row['slice']->key(),
                     'step' => $row['step'],
                     'visitors' => $row['visitors'],
                     'reached' => $row['accounts'],
                     'chance' => number_format($row['chance'], 8, '.', ''),
                     'thin' => $row['thin'],
-                ];
-            }
-        }
-
-        DB::transaction(function () use ($run, $rows): void {
-            TrafficGoalChance::query()->where('run_id', $run->id)->delete();
-
-            foreach (array_chunk($rows, 500) as $chunk) {
-                TrafficGoalChance::query()->insert($chunk);
+                ], $chunk));
             }
 
-            $run->forceFill(['goals_counted_at' => now()])->save();
+            $run->forceFill(['goals' => [$goal->id => $goal->lock_version] + ($run->goals ?? []), 'goals_failed' => array_diff_key($run->goals_failed ?? [], [$goal->id => true]) ?: null])->save();
         });
+    }
 
-        $this->keepLatest();
+    private function fail(TrafficChanceRun $run, Funnel $goal): void
+    {
+        [$version, $times] = $run->goals_failed[$goal->id] ?? [null, 0];
+        $run->forceFill(['goals_failed' => [$goal->id => [$goal->lock_version, $version === $goal->lock_version ? $times + 1 : 1]] + ($run->goals_failed ?? [])])->save();
+    }
 
-        return count($priced);
+    /** @param  list<int>  $goals */
+    private function forget(TrafficChanceRun $run, array $goals): void
+    {
+        if ($goals !== []) {
+            DB::transaction(function () use ($run, $goals): void {
+                TrafficGoalChance::query()->where('run_id', $run->id)->whereIn('goal_id', $goals)->delete();
+                $run->forceFill(['goals' => array_diff_key($run->goals ?? [], array_flip($goals))])->save();
+            });
+        }
     }
 
     /** @return list<array<string, mixed>> none of a goal that can no longer be counted */
     private function cells(PricedGoal $priced, CarbonImmutable $now): array
     {
         try {
-            return $this->sample->rows($priced->goal->counts(), $now) ?? [];
+            $goal = $priced->goal->counts();
         } catch (InvalidFunnelException) {
             return [];
         }
+
+        return $this->sample->rows($goal, $now) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.');
     }
 
     private function keepLatest(): void

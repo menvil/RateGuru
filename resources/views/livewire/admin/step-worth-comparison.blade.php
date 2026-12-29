@@ -40,6 +40,7 @@
                         <div @class(['rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-step-worth__cell', 'rg-admin-campaign-goals__first' => $loop->first]) role="columnheader">
                             <a class="rg-admin-campaign-goals__clip" href="{{ $goal['href'] }}" title="{{ $goal['name'] }}">{{ $goal['name'] }}</a>
                             <span class="rg-admin-campaign-goals__meta">{{ $goal['price'] }}</span>
+                            @if ($goal['visits'] !== null)<span class="rg-admin-campaign-goals__meta">{{ $goal['visits'] }} visits</span>@endif
                         </div>
                     @endforeach
                 </div>
@@ -71,13 +72,14 @@
             </div>
         </div>
         <p class="rg-admin-games__note" data-testid="step-worth-read">
-            Counted {{ $read['at'] }} UTC from {{ $read['visits'] }} visits of this slice, the same ones both ways{{ $percent === 100 ? '' : ', at '.$percent.'% of the prices for its countries' }}.{{ $left === 0 ? '' : ' '.$left.' more '.($left === 1 ? 'step has' : 'steps have').' no worth either way yet.' }}
+            Counted {{ $read['at'] }} UTC. Today’s is from {{ $read['visits'] }} visits of this slice; each goal, from those of them that had its whole time, as its column says{{ $percent === 100 ? '' : ', at '.$percent.'% of the prices for its countries' }}.{{ $left === 0 ? '' : ' '.$left.' more '.($left === 1 ? 'step has' : 'steps have').' no worth either way yet.' }}
         </p>
         <details class="rg-admin-step-worth__why">
             <summary>Why the two differ</summary>
             <ul class="rg-admin-traffic__how-list">
                 <li><x-admin.ui.icon name="user-plus" :size="12" /><strong>Account confirmed.</strong> Today’s counts an account for the visit whose source’s window it was signed up in; the goal, for the last visit within a week before it was confirmed.</li>
                 <li><x-admin.ui.icon name="newspaper" :size="12" /><strong>Published a post and Came back.</strong> Today’s takes one rate for every account, whatever its visitor did on the way; the goal counts how often those who got to that very step went on to it.</li>
+                <li><x-admin.ui.icon name="calendar" :size="12" /><strong>The visits themselves.</strong> A goal that gives 30 days is counted from visits at least 30 days old, and none is counted from days when part of it wasn’t recorded or isn’t kept any more, such as a guest’s vote after 90 days. So a goal can be from fewer visits than today’s, and older ones.</li>
                 <li><x-admin.ui.icon name="target" :size="12" /><strong>Any other goal.</strong> Today’s doesn’t count it at all, so its whole price is the difference.</li>
             </ul>
         </details>

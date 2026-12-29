@@ -74,7 +74,7 @@ it('shows what each step is worth both ways, narrowed to a game and a device', f
     $page->screenshot(fullPage: true, filename: "step-worth-{$width}");
 
     chooseFromFilter($page, '#rg-admin-step-worth-device', 'Desktop');
-    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('from 0 visits')", true, 10.0);
+    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('from 0 visits of this slice')", true, 10.0);
     chooseFromFilter($page, '#rg-admin-step-worth-of', 'Trust your eyes');
     waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('lean on the level above')", true, 10.0);
 })->with([1440, 390]);

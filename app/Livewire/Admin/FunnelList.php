@@ -314,7 +314,7 @@ final class FunnelList extends Component
             'archived' => $funnel->isArchived(),
             'meta' => ($funnel->built_in !== null ? 'Counts when '.$funnel->built_in->reached() : 'Saved '.$funnel->updated_at->format('d M Y'))
                 .($campaigns === [] ? '' : ' · Goal of '.count($campaigns).' '.Str::plural('campaign', count($campaigns)))
-                .($price === null ? '' : ' · Worth '.TrafficMoney::brief($price)),
+                .($price === null ? '' : ' · Worth '.TrafficMoney::exact($price)),
             'keptFor' => GoalUsesQuery::keeps($campaigns, $priced, $funnel->isArchived()),
         ];
 

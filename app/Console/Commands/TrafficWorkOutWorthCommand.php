@@ -34,7 +34,7 @@ final class TrafficWorkOutWorthCommand extends Command
             $last = $chances->handle($whenChanged ? 'groups' : 'nightly', $now);
             $changed = $revalue->handle($now);
             $this->info("Worked out from {$last->visits_scanned} visits; {$changed} open visits revalued.");
-        } elseif ($last === null || ($last->goals ?? []) == $goals->wanted()) {
+        } elseif ($last === null || ! $goals->isBehind($last)) {
             return self::SUCCESS;
         }
 

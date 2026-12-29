@@ -1716,7 +1716,7 @@ final class TrafficSourcesView
      */
     private function goalPrices(TrafficSourcesPage $page): array
     {
-        $goals = array_values(array_filter(array_map(fn (int|string $id): ?Funnel => is_numeric($id) ? $this->goals->find((int) $id) : null, array_keys($page->goalPrices))));
+        $goals = $this->goals->several(array_map(intval(...), array_values(array_filter(array_keys($page->goalPrices), is_numeric(...)))));
         $offered = $this->goals->offered();
         $own = array_filter([...$offered['own'], ...$offered['builtIn']], fn (Funnel $goal): bool => $goal->built_in?->price() === null && ! array_key_exists($goal->id, $page->goalPrices));
 

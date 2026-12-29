@@ -6,6 +6,7 @@ use App\Enums\TrafficValueBasis;
 use App\Models\TrafficChanceRun;
 use App\Models\TrafficGoalChance;
 use App\Models\TrafficPriceSet;
+use App\Models\TrafficStepChance;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Worth\ChanceTable;
 use App\Support\Traffic\Worth\GoalWorth;
@@ -21,8 +22,8 @@ use Brick\Math\RoundingMode;
  * → Value): as it is in force — the chance of an account times what an
  * account brings (StepWorth) — and by the goals with a price, each by its own
  * chance (GoalWorth). Both from the last run that has the goals' chances, at
- * the prices in force, so nothing but the two ways of counting tells them
- * apart.
+ * the prices in force; each goal from those of the visits today's is of that
+ * had its whole time.
  *
  * @phpstan-type Part array{goal: PricedGoal, chance: float, price: string, value: BigDecimal, thin: bool, today: array{chance: float, value: BigDecimal}|null}
  * @phpstan-type Step array{today: BigDecimal, byGoals: BigDecimal, parts: list<Part>, byHand: BigDecimal|null}
@@ -39,7 +40,7 @@ final class GoalWorthQuery
 
     /**
      * @param  int  $rounds  how many a game of the slice has
-     * @return array{run: TrafficChanceRun|null, goals: list<PricedGoal>, percent: int, visitors: int, counted: list<int>, steps: array<string, Step>} counted being the goals there is a chance of
+     * @return array{run: TrafficChanceRun|null, goals: list<PricedGoal>, percent: int, visitors: int, counted: array<int, int>, steps: array<string, Step>} visitors being how many visits of the slice today's is of; counted, how many each goal there is a chance of is
      */
     public function compare(Slice $slice, int $rounds): array
     {
@@ -54,7 +55,7 @@ final class GoalWorthQuery
 
         $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
         $table = $this->worth->table($run, $slice);
-        [$tables, $visitors] = $this->tables($run, $slice);
+        [$tables, $counted] = $this->tables($run, $slice);
         $manual = $this->worth->manualValues($slice->gameId);
         $rates = ['account_price' => 1.0, 'post_bonus' => $table->of($slice, 'post_bonus')['chance'], 'returned_bonus' => $table->of($slice, 'returned_bonus')['chance']];
         $steps = [];
@@ -79,21 +80,20 @@ final class GoalWorthQuery
             ];
         }
 
-        return ['run' => $run, 'goals' => $goals, 'percent' => $percent, 'visitors' => $visitors, 'counted' => array_keys($tables), 'steps' => $steps];
+        return ['run' => $run, 'goals' => $goals, 'percent' => $percent, 'visitors' => (int) TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', $slice->key())->where('step', 'opened')->value('visitors'), 'counted' => $counted, 'steps' => $steps];
     }
 
-    /** @return array{0: array<int, ChanceTable>, 1: int} each goal's chances in the slice and every one above it, and how many visits the slice's own are of */
+    /** @return array{0: array<int, ChanceTable>, 1: array<int, int>} each goal's chances in the slice and every one above it, and how many visits the slice's own are of */
     private function tables(TrafficChanceRun $run, Slice $slice): array
     {
-        $rows = [];
-        $visitors = 0;
+        $rows = $visits = [];
         $keys = array_map(fn (Slice $candidate): string => $candidate->key(), $slice->chain());
 
         foreach (TrafficGoalChance::query()->where('run_id', $run->id)->whereIn('slice_key', $keys)->get(['goal_id', 'slice_key', 'step', 'visitors', 'chance', 'thin']) as $row) {
             $rows[$row->goal_id][$row->slice_key][$row->step] = ['chance' => (string) $row->chance, 'thin' => $row->thin];
-            $visitors = $row->step === 'opened' && $row->slice_key === $slice->key() ? max($visitors, $row->visitors) : $visitors;
+            $visits[$row->goal_id] = $row->step === 'opened' && $row->slice_key === $slice->key() ? $row->visitors : $visits[$row->goal_id] ?? 0;
         }
 
-        return [array_map(fn (array $chances): ChanceTable => new ChanceTable($chances), $rows), $visitors];
+        return [array_map(fn (array $chances): ChanceTable => new ChanceTable($chances), $rows), $visits];
     }
 }

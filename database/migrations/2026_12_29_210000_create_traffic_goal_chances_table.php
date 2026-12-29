@@ -20,10 +20,12 @@ return new class extends Migration
             $table->json('goal_prices')->nullable();
         });
 
-        // Which goals a run's chances were asked of, {goal id: the version it
-        // was at}, and when they were all counted: null while they are not.
+        // The goals a run has the chances of, {goal id: the version counted},
+        // those that failed, {goal id: [the version, how many times]}, and
+        // when the last of them was counted: null until all were asked once.
         Schema::table('traffic_chance_runs', function (Blueprint $table) {
             $table->json('goals')->nullable();
+            $table->json('goals_failed')->nullable();
             $table->dateTime('goals_counted_at')->nullable();
         });
 
@@ -52,7 +54,7 @@ return new class extends Migration
         Schema::dropIfExists('traffic_goal_chances');
 
         Schema::table('traffic_chance_runs', function (Blueprint $table) {
-            $table->dropColumn(['goals', 'goals_counted_at']);
+            $table->dropColumn(['goals', 'goals_failed', 'goals_counted_at']);
         });
 
         Schema::table('traffic_price_sets', function (Blueprint $table) {

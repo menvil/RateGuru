@@ -367,7 +367,7 @@ changing none of them.
 **The list.** Every funnel and goal with who entered in the period, how many
 got to the end, the share they are, and the change against the period before.
 **Goals** leaves the goals alone: a goal is a funnel marked as one, its last
-step what is reached. The site's own 17 goals (Built-in goals) can't be changed;
+step what is reached. The site's own 18 goals (Built-in goals) can't be changed;
 copy one to make your own.
 
 **Building one.** **New funnel**, or **Start from a template**. For each step

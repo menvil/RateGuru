@@ -9,12 +9,14 @@ use App\Enums\FunnelOrder;
 use App\Enums\FunnelStepType;
 use App\Enums\FunnelWindow;
 use App\Enums\TrafficChannel;
+use App\Enums\TrafficStepValueMode;
 use App\Enums\UserRole;
 use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Livewire\Admin\FunnelList;
 use App\Livewire\Admin\FunnelScreen;
 use App\Livewire\Admin\StepWorthComparison;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
 use App\Models\Game;
@@ -24,12 +26,17 @@ use App\Models\TrafficGoalChance;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
 use App\Models\TrafficStepChance;
+use App\Models\TrafficStepValue;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Traffic\GoalWorthQuery;
 use App\Queries\Traffic\TrafficGoalSampleQuery;
+use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Traffic\Worth\Slice;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -146,6 +153,105 @@ it('asks of a visit only what it had the whole time for, and of no day before ev
     expect(app(TrafficGoalSampleQuery::class)->rows($medal->counts(), CarbonImmutable::now()))->toBeNull();
 });
 
+it('asks a vote of no visit from before guests’ votes were recorded, or since they are gone', function () {
+    // A member's vote is kept for long, a guest's for 90 days.
+    cameAndDid('zoe', '01 09:00', [AnalyticsStep::Arrived]);
+    moment(browserKey('zoe'), AnalyticsStep::PostVoted, CarbonImmutable::parse('2026-06-15 10:00:00'), ['subject' => 1]);
+    paidVisit('ann', '02 10:00');
+    paidVisit('bob', '10 10:00', [AnalyticsStep::GuestVoted]);
+    paidVisit('cat', '12 10:00');
+    $goal = votersGoal();
+
+    expect(app(FunnelQuery::class)->recordedSince($goal->counts()))->toBe(['2026-11-01', '2026-06-15'])
+        ->and(app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::now()))->toBe('2026-11-10')
+        ->and(sampled($goal))->toBe(['visits' => 2, 'brought' => 1, 'started' => [0, 0]]);
+
+    // None of a guest's at all: any there were would be gone after 90 days.
+    AnalyticsMoment::query()->where('step', AnalyticsStep::GuestVoted)->delete();
+    app()->forgetScopedInstances();
+    expect(app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::now()))->toBe('2026-11-01')
+        ->and(app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::parse('2027-02-20')))->toBe('2026-11-22');
+});
+
+it('pays for nothing two attempts share', function () {
+    $any = keptFunnel('Read and voted', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], order: FunnelOrder::AnyOrder)->toArray()]);
+    $three = keptFunnel('Three votes', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])])->toArray()]);
+    // One vote for both posts opened; then, days later, both again.
+    paidVisit('ann', '03 10:00', [AnalyticsStep::PostOpened, AnalyticsStep::PostVoted]);
+    paidVisit('ann', '04 10:00', [AnalyticsStep::PostOpened]);
+    paidVisit('ann', '20 10:00', [AnalyticsStep::PostOpened, AnalyticsStep::PostVoted]);
+    expect(sampled($any))->toBe(['visits' => 3, 'brought' => 2, 'started' => [0, 0]]);
+
+    // Four votes over two visits are three once, not twice.
+    foreach ([['06 10:00', [1]], ['07 10:00', [2, 3, 4]]] as [$at, $posts]) {
+        $visit = paidVisit('bob', $at);
+
+        foreach ($posts as $minute => $post) {
+            moment(browserKey('bob'), AnalyticsStep::PostVoted, CarbonImmutable::parse('2026-11-'.$at)->addMinutes($minute + 1), ['visit_id' => $visit->id, 'session_id' => $visit->id, 'subject' => $post]);
+        }
+    }
+
+    expect(sampled($three)['brought'])->toBe(1);
+});
+
+it('waits longer for a goal that begins with an account’s own step', function () {
+    // Signed up from it six days later, with thirty days for the post: over once the visit had 44.
+    $goal = keptFunnel('Posts after signing up', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::SignedUp, FunnelStepType::FirstPost], FunnelWindow::Month)->toArray()]);
+    cameAndDid('zoe', '01 09:00', [AnalyticsStep::Arrived, AnalyticsStep::SignedUp, AnalyticsStep::FirstPost]);
+    paidVisit('ann', '10 10:00', visit: ['holds_until' => null, 'channel' => TrafficChannel::Search, 'source_id' => null, 'click_hash' => null]);
+    paidVisit('bob', '20 10:00', visit: ['holds_until' => null, 'channel' => TrafficChannel::Search, 'source_id' => null, 'click_hash' => null]);
+
+    expect(sampled($goal)['visits'])->toBe(1);
+});
+
+it('says a goal is counted only once it is, and tries one that fails three times', function () {
+    paidVisit('ann', '05 10:00', [AnalyticsStep::PostVoted]);
+    $goal = votersGoal();
+    priceGoals([$goal->id => '0.10']);
+    Exceptions::fake();
+    $fails = true;
+    DB::listen(function (QueryExecuted $query) use (&$fails): void {
+        throw_if($fails && str_contains($query->sql, 'done_before') && in_array('post_voted', $query->bindings, true), new RuntimeException('Too long.'));
+    });
+    $this->artisan('traffic:work-out-worth')->assertSuccessful()->expectsOutputToContain('The chances of 3 goals worked out.');
+
+    expect(TrafficChanceRun::query()->sole()->goals)->not->toHaveKey($goal->id);
+    Livewire::test(StepWorthComparison::class)->assertSee('“Voted within a week” is being counted');
+
+    $this->artisan('traffic:work-out-worth --when-changed')->assertSuccessful();
+    $this->artisan('traffic:work-out-worth --when-changed')->assertSuccessful();
+    $this->artisan('traffic:work-out-worth --when-changed')->assertSuccessful()->doesntExpectOutputToContain('worked out');
+    Exceptions::assertReportedCount(3);
+    Livewire::test(StepWorthComparison::class)->assertSee('“Voted within a week” couldn’t be counted');
+
+    // The next night asks again.
+    $fails = false;
+    $this->artisan('traffic:work-out-worth')->assertSuccessful()->expectsOutputToContain('The chances of 4 goals worked out.');
+    Livewire::test(StepWorthComparison::class)->assertDontSee('couldn’t be counted')->assertDontSee('being counted');
+});
+
+it('pays the return bonus for a return within the week, as today’s worth does', function () {
+    foreach (range(1, 10) as $n) {
+        $at = CarbonImmutable::parse('2026-11-05 10:00:00')->addMinutes($n);
+        $visit = paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed], ['signup_at', 'account_at', 'returned_at']);
+        moment(browserKey('p'.$n), AnalyticsStep::Arrived, $at->addDays(3), ['visit_id' => $visit->id, 'session_id' => $visit->id]);
+    }
+
+    $this->artisan('traffic:work-out-worth')->assertSuccessful();
+    $steps = app(GoalWorthQuery::class)->compare(Slice::site(), 1)['steps'];
+
+    expect((string) $steps['opened']['today'])->toBe('0.70000000')->and((string) $steps['opened']['byGoals'])->toBe('0.70000000');
+});
+
+it('lists a step with a worth set by hand, though neither way finds it any', function () {
+    TrafficStepValue::query()->create(['game_id' => $this->game->id, 'step' => 'shared', 'value' => '0.05', 'mode' => TrafficStepValueMode::Always, 'set_by_user_id' => $this->admin->id]);
+    fortyClicks();
+    $this->artisan('traffic:work-out-worth')->assertSuccessful();
+
+    $rows = array_column(Livewire::test(StepWorthComparison::class)->set('of', (string) $this->game->id)->viewData('rows'), null, 'step');
+    expect($rows['shared']['byHand'])->toBe('$0.0500')->and($rows['shared']['today'])->toBe('$0');
+});
+
 it('works out the chances of every goal with a price at night, beside those of an account', function () {
     $goal = votersGoal();
     priceGoals([$goal->id => '0.10']);
@@ -159,7 +265,7 @@ it('works out the chances of every goal with a price at night, beside those of a
     $run = TrafficChanceRun::query()->sole();
     $site = TrafficGoalChance::query()->where('goal_id', $goal->id)->where('slice_key', '*')->get()->keyBy('step');
 
-    expect($run->goals)->toHaveKeys([$goal->id, builtIn(BuiltInGoal::Account)->id, builtIn(BuiltInGoal::Published)->id, builtIn(BuiltInGoal::Returned)->id])
+    expect($run->goals)->toHaveKeys([$goal->id, builtIn(BuiltInGoal::Account)->id, builtIn(BuiltInGoal::Published)->id, builtIn(BuiltInGoal::ReturnedWeek)->id])
         ->and($run->goals_counted_at)->not->toBeNull()
         ->and([$site['opened']->visitors, $site['opened']->reached, (float) $site['opened']->chance, $site['opened']->thin])->toBe([40, 10, 0.25, true])
         ->and((float) $site['started']->chance)->toBe(0.5)
@@ -190,7 +296,9 @@ it('works them out again within minutes of a change of the goals or their prices
     expect($again())->toBe(1);
 
     priceGoals([]);
-    expect($again())->toBe(1)->and(TrafficGoalChance::query()->where('goal_id', $goal->id)->exists())->toBeFalse();
+    // Nothing is counted for a price taken off: its chances go.
+    expect($again())->toBe(0)->and(TrafficGoalChance::query()->where('goal_id', $goal->id)->exists())->toBeFalse()
+        ->and(TrafficChanceRun::query()->sole()->goals)->not->toHaveKey($goal->id);
 });
 
 it('waits for the moments to be up to date, and leaves goals alone while funnels are switched off', function () {
@@ -241,6 +349,7 @@ it('prices only goals, and never the three with a price of their own', function 
     'no number' => [fn (): string => 'x', '0.1', 'Only a goal of Analytics'],
     'the confirmed account' => [fn (): int => builtIn(BuiltInGoal::Account)->id, '0.1', 'Only a goal of Analytics'],
     'a word' => [fn (): int => votersGoal()->id, 'ten', 'price of Voted within a week'],
+    'less than is kept' => [fn (): int => votersGoal()->id, '0.00004', 'four decimals at most'],
     'less than nothing' => [fn (): int => votersGoal()->id, '-1', 'price of Voted within a week'],
 ]);
 
@@ -252,9 +361,9 @@ it('keeps a goal with a price a goal, until its price is taken off', function ()
         ->and(fn () => app(SaveFunnelAction::class)->handle($this->admin, $goal->id, ['name' => $goal->name, 'is_goal' => false, 'definition' => $goal->definition], $goal->lock_version))
         ->toThrow(CannotManageTrafficException::class, 'has a price');
 
-    Livewire::test(FunnelScreen::class, ['funnelId' => $goal->id])->assertSee('Worth $0.050')->assertSee('It has a price. Take it off');
+    Livewire::test(FunnelScreen::class, ['funnelId' => $goal->id])->assertSee('Worth $0.05')->assertSee('It has a price. Take it off');
     Livewire::test(FunnelScreen::class, ['funnelId' => builtIn(BuiltInGoal::Account)->id])->assertSee('Worth $0.50');
-    Livewire::test(FunnelList::class)->assertSee('Worth $0.050');
+    Livewire::test(FunnelList::class)->assertSee('Worth $0.05');
 
     priceGoals([]);
     app(DeleteFunnelAction::class)->handle($this->admin, $goal->id);
@@ -299,7 +408,7 @@ it('adds what the other goals with a price bring, and tells their part', functio
     // 20% × $0.10 more.
     expect((string) $read['steps']['opened']['byGoals'])->toBe('0.24500000')
         ->and((string) $read['steps']['opened']['today'])->toBe('0.22500000')
-        ->and($parts->keys()->all())->toBe(['Account confirmed', 'Published a post', 'Came back next day', 'Voted within a week'])
+        ->and($parts->keys()->all())->toBe(['Account confirmed', 'Published a post', 'Came back within a week', 'Voted within a week'])
         ->and($parts['Voted within a week']['today'])->toBeNull()
         ->and($parts['Published a post']['chance'])->toBe(0.1)
         ->and($parts['Published a post']['today']['chance'])->toEqualWithDelta(0.1, 1e-9)
@@ -330,7 +439,7 @@ it('shows both on Value, for the game, source, device and countries chosen', fun
 
     $table = Livewire::test(StepWorthComparison::class)
         ->assertSeeInOrder(['Voted within a week', '$0.10', 'today —'])
-        ->assertSee('Fewer than 30 visits brought')->assertSee('from 40 visits');
+        ->assertSee('Fewer than 30 visits brought')->assertSee('from 40 visits of this slice');
     $rows = collect($table->viewData('rows'))->keyBy('step');
     expect([$rows['opened']['byGoals'], $rows['opened']['today'], $rows['opened']['difference'], $rows['opened']['percent']])->toBe(['$0.245', '$0.225', '+$0.0200', '+8.9%'])
         ->and($rows->keys()->all())->toBe(['opened', 'started', 'signup', 'account']);
@@ -349,7 +458,7 @@ it('says what isn’t counted yet, and what there is nothing to count from', fun
     priceGoals([$medal->id => '0.10']);
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
     // Forty were there long enough to come back, and none did: that is a chance, though of few.
-    Livewire::test(StepWorthComparison::class)->assertSee('Nothing to count “Earned a medal” from yet')->assertSee('“Published a post” and “Came back next day”: those chances can still move')->assertDontSee('being counted');
+    Livewire::test(StepWorthComparison::class)->assertSee('Nothing to count “Earned a medal” from yet')->assertSee('“Published a post” and “Came back within a week”: those chances can still move')->assertDontSee('being counted');
 
     priceGoals([$medal->id => '0.10', votersGoal()->id => '0.10']);
     Livewire::test(StepWorthComparison::class)->assertSee('“Voted within a week” is being counted');
@@ -381,7 +490,10 @@ it('leaves Value as it was while funnels are switched off, and the prices of goa
     expect(TrafficPriceSet::current()->goalPrices())->toBe([$goal->id => '0.0500']);
 });
 
-it('answers only who may open Traffic sources', function () {
+it('answers only who may open Traffic sources, and nobody while funnels are switched off', function () {
+    config(['analytics.funnels.enabled' => false]);
+    Livewire::test(StepWorthComparison::class)->assertForbidden();
+    config(['analytics.funnels.enabled' => true]);
     $this->actingAs(User::factory()->create(['role' => UserRole::Moderator]));
     Livewire::test(StepWorthComparison::class)->assertForbidden();
 });

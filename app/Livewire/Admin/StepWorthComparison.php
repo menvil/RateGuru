@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Admin;
 
+use App\Actions\Traffic\WorkOutGoalChancesAction;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSourceType;
@@ -51,7 +52,7 @@ final class StepWorthComparison extends Component
 
     public function boot(): void
     {
-        abort_unless(TrafficSourcesPage::canAccess(), 403);
+        abort_unless(TrafficSourcesPage::canAccess() && config('analytics.funnels.enabled'), 403);
     }
 
     public function render(GoalWorthQuery $worth, GameWorthQuery $games): View
@@ -72,14 +73,15 @@ final class StepWorthComparison extends Component
         );
         $rounds = $game === null ? 1 : $games->rounds($game);
         $read = $worth->compare($slice, $rounds);
-        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['today']->isZero() || ! $step['byGoals']->isZero());
+        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['today']->isZero() || ! $step['byGoals']->isZero() || $step['byHand'] !== null);
 
         return view('livewire.admin.step-worth-comparison', [
             'filters' => $options,
             'goals' => array_map(fn (PricedGoal $priced): array => [
                 'id' => $priced->goal->id,
                 'name' => $priced->goal->name,
-                'price' => TrafficMoney::brief($priced->price),
+                'price' => TrafficMoney::exact($priced->price),
+                'visits' => isset($read['counted'][$priced->goal->id]) ? number_format($read['counted'][$priced->goal->id]) : null,
                 'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $priced->goal->id]),
                 'today' => $priced->isCountedToday(),
             ], $read['goals']),
@@ -112,7 +114,7 @@ final class StepWorthComparison extends Component
 
     /**
      * @param  Step  $row
-     * @param  list<int>  $counted
+     * @param  array<int, int>  $counted
      * @return array<string, mixed>
      */
     private function row(string $step, array $row, string $name, array $counted): array
@@ -122,7 +124,7 @@ final class StepWorthComparison extends Component
         return [
             'step' => $step,
             'name' => $name,
-            'goals' => array_map(fn (array $part): array => ! in_array($part['goal']->goal->id, $counted, true) ? ['chance' => null, 'value' => null, 'today' => null] : [
+            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null, 'today' => null] : [
                 'chance' => GameValue::percent($part['chance']),
                 'value' => self::money($part['value']),
                 'today' => $part['today'] === null ? null : GameValue::percent($part['today']['chance']),
@@ -139,17 +141,23 @@ final class StepWorthComparison extends Component
      * What can't be read from the table alone: goals not counted yet, or with
      * nothing to count them from, and those this slice brought too few of.
      *
-     * @param  array{run: TrafficChanceRun|null, goals: list<PricedGoal>, counted: list<int>, steps: array<string, Step>, ...}  $read
+     * @param  array{run: TrafficChanceRun|null, goals: list<PricedGoal>, counted: array<int, int>, steps: array<string, Step>, ...}  $read
      * @return list<array{tone: string, text: string}>
      */
     private function notes(array $read, bool $everything): array
     {
-        $waiting = $empty = $thin = [];
+        $waiting = $failed = $empty = $thin = [];
 
         foreach ($read['goals'] as $at => $priced) {
             if (($read['run']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
-                $waiting[] = $priced->goal->name;
-            } elseif (! in_array($priced->goal->id, $read['counted'], true)) {
+                [$version, $times] = $read['run']->goals_failed[$priced->goal->id] ?? [null, 0];
+
+                if ($version === $priced->goal->lock_version && $times >= WorkOutGoalChancesAction::TRIES) {
+                    $failed[] = $priced->goal->name;
+                } else {
+                    $waiting[] = $priced->goal->name;
+                }
+            } elseif (! isset($read['counted'][$priced->goal->id])) {
                 $empty[] = $priced->goal->name;
             } elseif ($read['steps']['opened']['parts'][$at]['thin'] ?? true) {
                 $thin[] = $priced->goal->name;
@@ -157,7 +165,8 @@ final class StepWorthComparison extends Component
         }
 
         return array_values(array_filter([
-            $waiting === [] ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change.'],
+            $waiting === [] ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change, and what is shown of '.(count($waiting) === 1 ? 'it' : 'them').' until then is from before.'],
+            $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight.'],
             $empty === [] ? null : ['tone' => 'info', 'text' => 'Nothing to count '.self::named($empty).' from yet: that takes visits two weeks old or more, from days when every step of it was recorded, with all the time it gives behind them.'],
             $thin === [] ? null : ['tone' => 'warning', 'text' => 'Fewer than 30 visits '.($everything ? 'brought ' : 'of this slice brought ').self::named($thin).($everything ? ': those chances can still move a lot.' : ': those chances lean on the level above, the source, then the game, then the whole site.')],
         ]));

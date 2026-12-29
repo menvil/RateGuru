@@ -12,6 +12,7 @@ enum BuiltInGoal: string
     case Account = 'account';
     case Published = 'published';
     case Returned = 'returned';
+    case ReturnedWeek = 'returned_week';
     case NewAccount = 'new_account';
     case SignedUp = 'signed_up';
     case PostOpened = 'post_opened';
@@ -34,6 +35,7 @@ enum BuiltInGoal: string
             self::Account => 'an account is confirmed',
             self::Published => 'a new member publishes a first post',
             self::Returned => 'a new member comes back the day after signing up',
+            self::ReturnedWeek => 'a new member comes back on another day within a week of signing up',
             self::NewAccount => 'a new visitor signs up and confirms the account',
             self::SignedUp => 'someone signs up',
             self::PostOpened => 'a post is opened',
@@ -63,7 +65,7 @@ enum BuiltInGoal: string
         return match ($this) {
             self::Account => 'account_price',
             self::Published => 'post_bonus',
-            self::Returned => 'returned_bonus',
+            self::ReturnedWeek => 'returned_bonus',
             default => null,
         };
     }

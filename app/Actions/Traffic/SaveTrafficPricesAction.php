@@ -55,6 +55,7 @@ final class SaveTrafficPricesAction
             ->pluck('name', 'id');
         $money = ['numeric', 'regex:/^\d{1,10}(\.\d{1,8})?$/', 'min:0', 'max:1000'];
         $rules = ['account_price' => ['required', ...$money], 'post_bonus' => ['required', ...$money], 'returned_bonus' => ['required', ...$money], 'login_price' => ['required', ...$money]];
+        $messages = [];
         $names = ['account_price' => 'price of an account', 'post_bonus' => 'first post bonus', 'returned_bonus' => 'return bonus', 'login_price' => 'price of a sign-in'];
 
         foreach (array_keys($typed) as $sourceId) {
@@ -63,11 +64,13 @@ final class SaveTrafficPricesAction
         }
 
         foreach (array_keys($priced) as $goalId) {
-            $rules['goal_prices.'.$goalId] = $money;
+            // As many decimals as it is kept to: a smaller price would be saved as none.
+            $rules['goal_prices.'.$goalId] = ['numeric', 'regex:/^\d{1,10}(\.\d{1,4})?$/', 'min:0', 'max:1000'];
+            $messages['goal_prices.'.$goalId.'.regex'] = 'Type the :attribute in dollars, four decimals at most.';
             $names['goal_prices.'.$goalId] = 'price of '.($goals[(int) $goalId] ?? 'the goal');
         }
 
-        $validator = Validator::make([...$prices, 'source_account_prices' => $typed, 'goal_prices' => $priced], $rules, [], $names);
+        $validator = Validator::make([...$prices, 'source_account_prices' => $typed, 'goal_prices' => $priced], $rules, $messages, $names);
         $validator->after(function ($validator) use ($typed, $sources, $priced, $goals): void {
             foreach (array_keys($priced) as $goalId) {
                 if (! ctype_digit((string) $goalId) || ! isset($goals[(int) $goalId])) {
