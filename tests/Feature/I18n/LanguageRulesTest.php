@@ -58,6 +58,13 @@ it('writes a share as the reader\'s language does, a whole one without its decim
     ['cnr', '87,5', '90', '87,5%'],
 ]);
 
+it('rounds a share with its percent sign as it rounds one without', function () {
+    app()->setLocale('en');
+
+    expect(LocalNumber::percent(87.35, 1))->toBe('87.4%')
+        ->and(LocalNumber::decimal(87.35, 1))->toBe('87.4');
+});
+
 it('writes a count in the language named, for a text that goes to someone else', function () {
     app()->setLocale('en');
 

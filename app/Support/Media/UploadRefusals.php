@@ -72,9 +72,9 @@ final class UploadRefusals
         )));
     }
 
-    /** Rounded down: a refused file is larger than what it is told, whatever the limit. */
+    /** Rounded down, as the reader's language writes it: a refused file is larger than what it is told, whatever the limit. */
     private static function megabytes(int $kilobytes): string
     {
-        return (string) (floor($kilobytes / 1024 * 100) / 100);
+        return LocalNumber::decimal(floor($kilobytes / 1024 * 100) / 100, 2);
     }
 }

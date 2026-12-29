@@ -35,7 +35,9 @@ final class LocalNumber
      */
     public static function percent(float $percent, int $fractionDigits, ?string $locale = null): string
     {
-        return (string) self::formatter(NumberFormatter::PERCENT, $fractionDigits, $locale)->format($percent / 100);
+        // Rounded as a share out of 100 first: divided first, 87.35 becomes 0.8734999… and would round down to 87.3,
+        // where decimal() writes 87.4.
+        return (string) self::formatter(NumberFormatter::PERCENT, $fractionDigits, $locale)->format(round($percent, $fractionDigits) / 100);
     }
 
     private static function formatter(int $style, int $fractionDigits, ?string $locale): NumberFormatter
