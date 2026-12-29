@@ -4,7 +4,7 @@ return [
     'greeting' => 'Hej, :name!',
     'salutation' => 'Venlig hilsen :app',
     'fallback_greeting' => 'Hej!',
-    'error_greeting' => 'Hovsa!',
+    'error_greeting' => 'Noget gik galt.',
     'rights_reserved' => 'Alle rettigheder forbeholdes.',
     'action_fallback' => 'Hvis knappen „:action“ ikke virker, så kopiér dette link til din browser:',
 
@@ -20,12 +20,12 @@ return [
         'subject' => 'Nulstil din adgangskode',
         'line' => 'Vi har modtaget en anmodning om at nulstille adgangskoden til din konto.',
         'action' => 'Nulstil adgangskode',
-        'expire' => 'Dette link til nulstilling af adgangskoden udløber om :count minutter.',
+        'expire' => 'Dette link til nulstilling af adgangskoden udløber om :count min.',
         'ignore' => 'Hvis det ikke var dig, behøver du ikke gøre noget.',
     ],
 
     'contact' => [
-        'subject' => 'Ny besked via kontaktformularen: :subject',
+        'subject' => 'Ny besked fra webstedet: :subject',
         'heading' => 'Ny besked via kontaktformularen',
         'name' => 'Navn',
         'email' => 'E-mail',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Din præmie fra :site er klar',
-        'line' => 'Godt gået: du klarede :challenge. Her er din præmie:',
+        'line' => 'Godt gået! Du har gennemført udfordringen „:challenge“. Her er din præmie:',
         'action' => 'Se din præmie',
     ],
     'email_changed' => [
@@ -51,11 +51,11 @@ return [
         'connected' => [
             'subject' => ':provider er blevet forbundet med din konto',
             'line' => 'En :provider-konto er blevet forbundet med din :site-konto. Den kan nu bruges til at logge ind.',
-            'not_you' => 'Hvis det ikke var dig, så åbn din profil, og afbryd forbindelsen med det samme.',
+            'not_you' => 'Hvis det ikke var dig, så åbn din profil, og afbryd forbindelsen til den konto med det samme.',
         ],
         'disconnected' => [
             'subject' => 'Forbindelsen mellem :provider og din konto er blevet afbrudt',
-            'line' => 'Forbindelsen mellem en :provider-konto og din :site-konto er blevet afbrudt. Den kan ikke længere bruges til at logge ind.',
+            'line' => 'Forbindelsen mellem en :provider-konto og din :site-konto er blevet afbrudt. Du kan ikke længere bruge :provider til at logge ind.',
             'not_you' => 'Hvis det ikke var dig, så log ind, og tjek dine forbundne konti og din adgangskode.',
         ],
     ],
@@ -63,6 +63,6 @@ return [
         'subject' => 'Opret din adgangskode',
         'line' => 'Du har bedt om at oprette en adgangskode til din konto. Derefter kan du også logge ind med din e-mail og adgangskode.',
         'action' => 'Opret en adgangskode',
-        'expire' => 'Dette link udløber om :count minutter.',
+        'expire' => 'Dette link udløber om :count min.',
     ],
 ];

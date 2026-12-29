@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'accepted' => 'Trường :attribute phải được chấp nhận.',
+    'accepted' => 'Bạn cần đánh dấu chọn mục :attribute.',
     'required' => 'Trường :attribute không được bỏ trống.',
-    'string' => 'Trường :attribute phải là một chuỗi ký tự.',
+    'string' => 'Trường :attribute phải là văn bản.',
     'max' => [
         'array' => 'Chỉ được chọn tối đa :max mục trong trường :attribute.',
         'file' => 'Trường :attribute không được lớn hơn :max KB.',
@@ -16,8 +16,8 @@ return [
     'unique' => 'Đã có người sử dụng :attribute này.',
     'email' => 'Trường :attribute phải là địa chỉ email hợp lệ.',
     'confirmed' => 'Xác nhận :attribute không khớp.',
-    'array' => 'Trường :attribute phải là một mảng.',
-    'boolean' => 'Trường :attribute phải là true hoặc false.',
+    'array' => 'Trường :attribute phải là một danh sách.',
+    'boolean' => 'Trường :attribute phải là “có” hoặc “không”.',
     'current_password' => 'Mật khẩu không chính xác.',
     'dimensions' => 'Trường :attribute có kích thước hình ảnh không hợp lệ.',
     'enum' => 'Giá trị đã chọn cho :attribute không hợp lệ.',

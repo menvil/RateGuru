@@ -16,8 +16,8 @@ return [
     'unique' => ':attribute นี้ถูกใช้งานแล้ว',
     'email' => ':attribute ต้องเป็นที่อยู่อีเมลที่ถูกต้อง',
     'confirmed' => 'การยืนยัน :attribute ไม่ตรงกัน',
-    'array' => ':attribute ต้องเป็นอาร์เรย์',
-    'boolean' => ':attribute ต้องเป็น true หรือ false',
+    'array' => ':attribute ต้องเป็นรายการ',
+    'boolean' => ':attribute ต้องเป็น “ใช่” หรือ “ไม่ใช่”',
     'current_password' => 'รหัสผ่านไม่ถูกต้อง',
     'dimensions' => ':attribute มีขนาดรูปภาพไม่ถูกต้อง',
     'enum' => ':attribute ที่เลือกไม่ถูกต้อง',
@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'ประวัติย่อ',
+        'bio' => 'เกี่ยวกับฉัน',
         'categoryId' => 'หมวดหมู่',
         'current_password' => 'รหัสผ่านปัจจุบัน',
         'description' => 'คำอธิบาย',

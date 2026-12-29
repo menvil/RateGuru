@@ -4,12 +4,12 @@ return [
     'greeting' => 'مرحبًا :name!',
     'salutation' => 'مع خالص التحيات، :app',
     'fallback_greeting' => 'مرحبًا!',
-    'error_greeting' => 'عذرًا!',
+    'error_greeting' => 'حدث خطأ ما.',
     'rights_reserved' => 'جميع الحقوق محفوظة.',
     'action_fallback' => 'إذا لم يعمل زر «:action»، فانسخ هذا الرابط إلى متصفحك:',
 
     'verify' => [
-        'subject' => 'أكّد عنوان بريدك الإلكتروني',
+        'subject' => 'تأكيد عنوان بريدك الإلكتروني',
         'line' => 'يُرجى تأكيد عنوان بريدك الإلكتروني لإكمال إعداد حسابك.',
         'action' => 'تأكيد البريد الإلكتروني',
         'expires' => 'يُحذف الحساب الذي لا يُؤكَّد خلال :days أيام من التسجيل.',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'جائزتك من :site جاهزة',
-        'line' => 'أحسنت: أنجزت :challenge. إليك جائزتك:',
+        'line' => 'أحسنت! أكملت التحدي «:challenge». إليك جائزتك:',
         'action' => 'عرض جائزتك',
     ],
     'email_changed' => [

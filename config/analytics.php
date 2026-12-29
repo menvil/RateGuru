@@ -24,9 +24,11 @@ return [
     // The figures read ahead of the administrators every five minutes (analytics:warm-figures).
     // idle_hours: how long since an administrator last opened Analytics before nothing is read ahead.
     // views: the most views read ahead at once — the page's default period, then the periods administrators last chose.
+    // funnels: the most funnels read ahead for each of them, those opened last; 0 reads none.
     'read_ahead' => [
         'idle_hours' => 24,
         'views' => 4,
+        'funnels' => 3,
     ],
 
     // The visitors a city needs before it gets a row of its own on Geography.
@@ -52,6 +54,11 @@ return [
 
     // How many sources the Overview table lists before the rest fold into one row.
     'sources_top' => 10,
+
+    // The Funnels tab: the funnels administrators build, and the goals among them. Off, the tab isn't there; what is saved stays saved.
+    'funnels' => [
+        'enabled' => true,
+    ],
 
     // Analytics' own rows of the visits (analytics_visits, analytics:refresh-visits).
     // read: whether the tabs read them once they are filled; false reads the visits themselves.

@@ -9,7 +9,7 @@ return [
 
     'prompts' => [
         'no_account' => 'Pole veel kontot?',
-        'have_account' => 'Konto on juba olemas?',
+        'have_account' => 'Kas teil on juba konto?',
         'remembered_password' => 'Meenus parool?',
     ],
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Teie e-posti aadress on kinnitatud.',
         'link_expired' => 'See kinnituslink on aegunud. Küsige allpool uus.',
         'throttled' => 'Uue lingi saate küsida :minutes min pärast.',
-        'notice_changed_address' => 'Kinnitage oma uus e-posti aadress :email, et saaksite postitada, kommenteerida, hääletada ja teisi jälgida. Kui teil linki pole, küsige uus.',
+        'notice_changed_address' => 'Kinnitage oma uus e-posti aadress :email, et saaksite postitada, kommenteerida, hääletada ja teisi jälgida. Kui e-kiri pole kohale jõudnud, küsige uus link.',
     ],
 
     'social' => [

@@ -1,0 +1,24 @@
+/*
+ * What only the game pages draw — a game played (PlayGame) and a shared result — so the feed, a post and a profile
+ * download none of it. Those pages load it after app.css, whose layers it joins: the order line below names them as
+ * app.css does, so the rules land in its components layer even if this file were read first. The files keep the
+ * order the rules apply in, since of two of the same weight the later wins. versus.css is the round of a Versus game;
+ * another mechanic brings a file of its own beside it.
+ *
+ * Tailwind is named for reference only — nothing of its own is written here — so that it builds this file as it
+ * builds app.css: a colour mixed with color-mix() keeps its plain fallback for a browser without it.
+ */
+@layer properties, theme, base, components, utilities;
+@reference 'tailwindcss';
+
+@import './game/page.css';
+@import './game/headline.css';
+@import './game/buttons.css';
+@import './game/onward.css';
+@import './game/versus.css';
+@import './game/steps.css';
+@import './game/duel.css';
+@import './game/ladder.css';
+@import './game/sign-up.css';
+@import './game/share.css';
+@import './game/result.css';

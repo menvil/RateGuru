@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'greeting' => 'Bonjour :name !',
+    'greeting' => 'Bonjour, :name !',
     'salutation' => 'Cordialement, :app',
     'fallback_greeting' => 'Bonjour !',
-    'error_greeting' => 'Oups !',
+    'error_greeting' => 'Un problème est survenu.',
     'rights_reserved' => 'Tous droits réservés.',
     'action_fallback' => 'Si le bouton « :action » ne fonctionne pas, copiez ce lien dans votre navigateur :',
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nouveau message de contact : :subject',
-        'heading' => 'Nouveau message de contact',
+        'subject' => 'Nouveau message du site : :subject',
+        'heading' => 'Nouveau message du formulaire de contact',
         'name' => 'Nom',
         'email' => 'E-mail',
         'message_subject' => 'Objet',
@@ -35,13 +35,13 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Votre prix de :site est prêt',
-        'line' => 'Bravo : vous avez relevé :challenge. Voici votre prix :',
+        'line' => 'Bravo ! Vous avez réussi le défi « :challenge ». Voici votre prix :',
         'action' => 'Voir votre prix',
     ],
     'email_changed' => [
         'subject' => 'L’adresse e-mail de votre compte :site a été modifiée',
         'line' => 'L’adresse e-mail de votre compte :site a été remplacée par :email.',
-        'not_you' => 'Si ce n’était pas vous, connectez-vous et rétablissez-la immédiatement. Si vous ne pouvez pas vous connecter, écrivez-nous : :contact',
+        'not_you' => 'Si ce n’était pas vous, connectez-vous et rétablissez immédiatement l’ancienne adresse. Si vous ne pouvez pas vous connecter, écrivez-nous : :contact',
         'action' => 'Ouvrir votre profil',
     ],
 
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider a été associé à votre compte',
             'line' => 'Un compte :provider a été associé à votre compte :site. Il peut désormais être utilisé pour vous connecter.',
-            'not_you' => 'Si ce n’était pas vous, ouvrez votre profil et dissociez-le immédiatement.',
+            'not_you' => 'Si ce n’était pas vous, ouvrez votre profil et dissociez immédiatement ce compte.',
         ],
         'disconnected' => [
             'subject' => ':provider a été dissocié de votre compte',

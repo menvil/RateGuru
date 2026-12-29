@@ -16,7 +16,7 @@ return [
     'no_posts' => 'Vēl nav publicētu ierakstu',
     'processing_videos' => 'Video apstrādē',
     'processing_video' => 'Apstrādē',
-    'no_posts_description' => 'Šis lietotājs vēl nav publicējis nevienu ierakstu.',
+    'no_posts_description' => 'Šim lietotājam vēl nav publicētu ierakstu.',
     'no_activity' => 'Vēl nav aktivitātes',
     'activity_private' => 'Šī lietotāja aktivitāte ir privāta.',
     'rating_activity_visibility' => 'Kas redz manus vērtējumus',
@@ -35,7 +35,7 @@ return [
         'title' => 'Profila informācija',
         'description' => 'Atjauniniet sava konta profila informāciju un e-pasta adresi.',
         'email_unverified' => 'Jūsu e-pasta adrese vēl nav apstiprināta.',
-        'email_changed_meanwhile' => 'Jūsu e-pasta adrese tika mainīta citā cilnē vai sesijā. Pirms saglabāšanas pārlādējiet lapu, lai to redzētu.',
+        'email_changed_meanwhile' => 'Jūsu e-pasta adrese tika mainīta citā cilnē vai sesijā. Pārlādējiet lapu, lai redzētu jauno adresi, un tikai tad saglabājiet.',
         'resend_verification' => 'Nosūtīt apstiprinājuma e-pastu vēlreiz.',
         'verification_sent' => 'Uz jūsu e-pasta adresi ir nosūtīta jauna apstiprinājuma saite.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Konta dzēšana',
-        'description' => 'Jūsu profils tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Ja vēlaties noņemt arī ierakstus un komentārus, vispirms izdzēsiet tos.',
+        'description' => 'Jūsu konts tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Ja vēlaties noņemt arī ierakstus un komentārus, vispirms izdzēsiet tos.',
         'action' => 'Dzēst kontu',
         'confirm_title' => 'Dzēst kontu?',
-        'confirm_with_password' => 'Jūsu profils tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Ievadiet paroli, lai apstiprinātu.',
-        'confirm_with_email' => 'Jūsu profils tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Kontam nav paroles, tāpēc ievadiet savu e-pasta adresi (:email), lai apstiprinātu.',
+        'confirm_with_password' => 'Jūsu konts tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Ievadiet paroli, lai apstiprinātu dzēšanu.',
+        'confirm_with_email' => 'Jūsu konts tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Kontam nav paroles, tāpēc ievadiet savu e-pasta adresi (:email), lai apstiprinātu.',
         'email_mismatch' => 'Šī nav jūsu konta e-pasta adrese.',
     ],
 

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Analytics\MarkAnalyticsDayAction;
 use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
@@ -141,6 +142,8 @@ final class ManageMedalsAction
                 ->where('subject', AwardMedalsAction::subject($current->medal, $current->tier, $current->period)->key)->delete();
 
             $this->forgetNotices($current);
+            // A medal is a step of the day it was given on (analytics_moments): that day is read again without it.
+            app(MarkAnalyticsDayAction::class)->handle($current->awarded_at->utc()->toDateString());
 
             // A title the medal unlocked goes with it where the member no longer has it at its tier.
             app(GiveTitlesAction::class)->takeBackFor((int) $current->user_id, $current->medal, CarbonImmutable::now());

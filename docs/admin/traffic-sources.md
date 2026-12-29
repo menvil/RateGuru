@@ -851,7 +851,12 @@ hides its zone — so they are counted, not acted on. Logs → Clicks and
 Journeys show **seen**, **engaged** and each finding on a visit, and under
 them **Facts the page measured**: whether the visit looks like a person's,
 then what the page reported — on screen when it began, how long until it was
-and until it loaded, how long on screen, the first input and how many, the
+and until it loaded, how fast it came (the first byte, the first paint and the
+largest: what it was, which host its file came from, when the file began and
+finished loading and, where that host allows it, connecting and its answer),
+its slowest response to a touch, click or key (on which element, and how long
+waiting for the page, its handlers and drawing took), how long on screen, the
+first input and how many, the
 time zone, languages, system, screen and window, touch points, cores and
 memory, graphics, WebDriver, automation marks, BotD and a frame. Kept 90
 days, as a visit's details are; a journey shows them for each of its visits.
@@ -945,10 +950,12 @@ settings of your browser: its time zone, languages, operating system, screen,
 window and pixel size, number of touch points, processor cores and memory,
 how many plugins it lists, whether its graphics are drawn by a graphics card,
 whether it is inside another site's page, and whether automation software
-controls it. We keep this with the visit — the details for 90 days — and use
-it only to tell real visits from automated ones and to stop paying for fake
-traffic. It is never shared or sold, and never used to recognise you on other
-sites." Nothing goes to another company: the check runs in the site's own
+controls it. It also times how fast the page came and how quickly it answered
+a tap, click or key, noting which part of the page that was (never what you
+typed). We keep this with the visit — the details for 90 days — and use it
+only to tell real visits from automated ones, to stop paying for fake traffic,
+and to make the site faster. It is never shared or sold, and never used to
+recognise you on other sites." Nothing goes to another company: the check runs in the site's own
 script and reports to the site. Those settings together could help tell one
 browser from another, which is why the sentence names them all rather than
 promising there is no fingerprint.

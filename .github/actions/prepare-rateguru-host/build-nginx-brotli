@@ -1,29 +1,34 @@
 #!/usr/bin/env bash
 #
-# build-nginx-brotli — Nginx's brotli modules, built for the nginx of the
-# host's Ubuntu release on the machine that prepares the host, never on the
-# host itself.
+# build-nginx-brotli — Nginx's brotli modules, built for the nginx release the
+# preparation installs on the host, on the machine that prepares the host,
+# never on the host itself.
 #
-#   build-nginx-brotli --output DIR
-#   build-nginx-brotli --in-container --output DIR --owner UID:GID
+#   build-nginx-brotli --output DIR [--nginx-release FILE]
+#   build-nginx-brotli --in-container --output DIR --owner UID:GID --nginx-package VERSION \
+#       --nginx-repository URI --nginx-suite SUITE
 #
-# Ubuntu 22.04 ships no brotli module, and a host carries no compiler. So the
-# two dynamic modules of google/ngx_brotli are built here, in a container of
-# the host's own release, against the source of the nginx version that
-# release's nginx package runs, configured --with-compat — the flag that lets
+# nginx.org's packages ship no brotli module, and a host carries no compiler.
+# So the two dynamic modules of google/ngx_brotli are built here, in a
+# container of the host's own Ubuntu release, against the source of exactly
+# the nginx.org package the host is given — the release the preparation
+# resolved (FILE, infrastructure/build/host-nginx/release.json, written by
+# nginx-org-release --resolve) — configured --with-compat, the flag that lets
 # a module built outside the package load into the package's nginx. The first
 # form runs on the GitHub runner and starts that container; the second is what
 # runs inside it.
 #
-# Every input is pinned in infrastructure/config/nginx-brotli.json: the build
-# image by digest, the nginx source tarball and its SHA-256, the ngx_brotli
-# commit, and the commit of its brotli submodule — which must also be the one
-# that ngx_brotli commit records. The one input that is not pinned is the
-# release's nginx package itself, and the build reads it rather than trusts
-# it. It refuses to build when:
+# The container installs that package and takes its source from nginx.org's
+# signed repository, through apt, which verifies both against the signing key
+# committed in infrastructure/config/nginx-org — refused unless it holds
+# exactly the keys infrastructure/config/host-nginx.json pins. Every other
+# input is pinned in infrastructure/config/nginx-brotli.json: the build image
+# by digest, the ngx_brotli commit, and the commit of its brotli submodule —
+# which must also be the one that ngx_brotli commit records. It refuses to
+# build when:
 #
-#   - that nginx's version (nginx -v) is not the pinned source's: the nginx
-#     that loads a module must be the version it was built from; or
+#   - the release is not one of the configured branch at or above its minimum;
+#   - the package's nginx (nginx -v) is not the release it claims to be; or
 #   - its configure flags (nginx -V) do not carry --with-compat.
 #
 # Before a module leaves the container, the release's own nginx loads both,
@@ -91,6 +96,8 @@ CURL_BIN="$(gated_default RATEGURU_BROTLIBUILD_CURL_BIN curl)"
 GIT_BIN="$(gated_default RATEGURU_BROTLIBUILD_GIT_BIN git)"
 
 DEFAULT_CONFIG="${REPO_ROOT}/infrastructure/config/nginx-brotli.json"
+DEFAULT_RELEASE="${REPO_ROOT}/infrastructure/build/host-nginx/release.json"
+HOST_NGINX_CONFIG="$(gated_default RATEGURU_BROTLIBUILD_HOST_NGINX_CONFIG "${REPO_ROOT}/infrastructure/config/host-nginx.json")"
 
 # How long the container may run, all of it: well inside the prepare job's own
 # limit, so a stalled build never takes the preparation down with it. A normal
@@ -117,14 +124,25 @@ FETCH_TIMEOUT_SECONDS=300
 # Where the runner's files appear inside the container.
 CONTAINER_SCRIPT="/rateguru/build-nginx-brotli"
 CONTAINER_CONFIG="/rateguru/nginx-brotli.json"
+CONTAINER_KEY_MOUNT="/rateguru/nginx-org-signing-key.asc"
+CONTAINER_KEY="$(gated_default RATEGURU_BROTLIBUILD_CONTAINER_KEY "${CONTAINER_KEY_MOUNT}")"
 CONTAINER_OUTPUT="/rateguru/out"
+
+# nginx.org's repository for the host's release, where the package and its
+# source come from inside the container: infrastructure/config/host-nginx.json's,
+# which the runner reads and hands in (--nginx-repository, --nginx-suite).
+NGINX_ORG_SOURCES_URI=""
+NGINX_ORG_SOURCES_SUITE=""
+CONTAINER_KEYRING="$(gated_default RATEGURU_BROTLIBUILD_CONTAINER_KEYRING /etc/apt/keyrings/rateguru-nginx-org.gpg)"
+CONTAINER_SOURCES="$(gated_default RATEGURU_BROTLIBUILD_CONTAINER_SOURCES /etc/apt/sources.list.d/rateguru-nginx-org.sources)"
 
 MODULES=(ngx_http_brotli_filter_module.so ngx_http_brotli_static_module.so)
 
-# What the build installs in the container: the release's nginx, to read and
-# to load the result with, and the tools the build itself needs. The source
-# configure needs PCRE and zlib headers for nginx's own default modules.
-BUILD_PACKAGES=(nginx build-essential cmake git ca-certificates curl jq libpcre3-dev zlib1g-dev)
+# What the build installs in the container beside the release's nginx (to read
+# and to load the result with): the tools the build itself needs. The source
+# configure needs PCRE and zlib headers for nginx's own default modules;
+# dpkg-dev unpacks nothing here, but apt-get source wants it.
+BUILD_PACKAGES=(build-essential cmake git ca-certificates curl jq libpcre3-dev libpcre2-dev zlib1g-dev dpkg-dev)
 
 # --- Output -----------------------------------------------------------------------
 
@@ -140,13 +158,15 @@ say() {
 usage() {
     cat <<'USAGE'
 Usage:
-  build-nginx-brotli --output DIR [--config FILE]
-  build-nginx-brotli --in-container --output DIR --owner UID:GID [--config FILE]
+  build-nginx-brotli --output DIR [--config FILE] [--nginx-release FILE]
+  build-nginx-brotli --in-container --output DIR --owner UID:GID --nginx-package VERSION
+                     --nginx-repository URI --nginx-suite SUITE [--config FILE]
 
-Builds google/ngx_brotli's two dynamic modules for the nginx of Ubuntu 22.04,
-in the container image infrastructure/config/nginx-brotli.json pins, from the
-sources it pins, and writes them to DIR with a manifest. DIR must not exist;
-it is written whole or not at all.
+Builds google/ngx_brotli's two dynamic modules for the nginx.org release the
+preparation resolved (infrastructure/build/host-nginx/release.json), in the
+container image infrastructure/config/nginx-brotli.json pins, from the sources
+it pins, and writes them to DIR with a manifest. DIR must not exist; it is
+written whole or not at all.
 USAGE
 }
 
@@ -163,8 +183,7 @@ CONFIG=""
 BUILD_IMAGE=""
 BUILD_PLATFORM=""
 NGINX_VERSION=""
-SOURCE_URL=""
-SOURCE_SHA256=""
+NGINX_PACKAGE=""
 NGX_BROTLI_REPOSITORY=""
 NGX_BROTLI_COMMIT=""
 BROTLI_REPOSITORY=""
@@ -184,9 +203,6 @@ load_config() {
 
     BUILD_IMAGE="$(config_field .build_image)"
     BUILD_PLATFORM="$(config_field .build_platform)"
-    NGINX_VERSION="$(config_field .nginx.version)"
-    SOURCE_URL="$(config_field .nginx.source_url)"
-    SOURCE_SHA256="$(config_field .nginx.source_sha256)"
     NGX_BROTLI_REPOSITORY="$(config_field .ngx_brotli.repository)"
     NGX_BROTLI_COMMIT="$(config_field .ngx_brotli.commit)"
     BROTLI_REPOSITORY="$(config_field .brotli.repository)"
@@ -197,12 +213,8 @@ load_config() {
         || fail "build_image must be ubuntu:22.04 pinned by digest (ubuntu:22.04@sha256:<64 hex>), got: ${BUILD_IMAGE}"
     [[ "${BUILD_PLATFORM}" == linux/amd64 ]] \
         || fail "build_platform must be linux/amd64, the architecture every host runs, got: ${BUILD_PLATFORM}"
-    [[ "${NGINX_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-        || fail "nginx.version is not a version: ${NGINX_VERSION}"
-    [[ "${SOURCE_URL}" == "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" ]] \
-        || fail "nginx.source_url must be nginx.org's tarball of nginx ${NGINX_VERSION}, got: ${SOURCE_URL}"
-    [[ "${SOURCE_SHA256}" =~ ^[0-9a-f]{64}$ ]] \
-        || fail "nginx.source_sha256 is not a SHA-256: ${SOURCE_SHA256}"
+    jq -e 'has("nginx") | not' "${CONFIG}" >/dev/null \
+        || fail "${CONFIG} pins an nginx source: the release comes from the preparation's resolution (infrastructure/build/host-nginx/release.json), never from here"
     [[ "${NGX_BROTLI_REPOSITORY}" == https://github.com/google/ngx_brotli.git ]] \
         || fail "ngx_brotli.repository must be https://github.com/google/ngx_brotli.git, got: ${NGX_BROTLI_REPOSITORY}"
     [[ "${BROTLI_REPOSITORY}" == https://github.com/google/brotli.git ]] \
@@ -211,6 +223,15 @@ load_config() {
         || fail "ngx_brotli.commit must be a full commit hash, got: ${NGX_BROTLI_COMMIT}"
     [[ "${BROTLI_COMMIT}" =~ ^[0-9a-f]{40}$ ]] \
         || fail "brotli.commit must be a full commit hash, got: ${BROTLI_COMMIT}"
+}
+
+# set_nginx_package VERSION — the nginx.org package the build is for, and the
+# release it carries: 1.30.9-1~jammy is nginx 1.30.9.
+set_nginx_package() {
+    [[ "$1" =~ ^([0-9]+\.[0-9]+\.[0-9]+)-[0-9]+~${NGINX_ORG_SOURCES_SUITE}$ ]] \
+        || fail "not a version of nginx.org's package for ${NGINX_ORG_SOURCES_SUITE}: $1"
+    NGINX_PACKAGE="$1"
+    NGINX_VERSION="${BASH_REMATCH[1]}"
 }
 
 # check_output_dir DIR — the modules and their manifest, and nothing else: each
@@ -255,10 +276,22 @@ on_runner_exit() {
 }
 
 run_on_runner() {
-    local output="$1" parent
+    local output="$1" release="$2" parent key
 
-    require_tools jq sha256sum find mktemp "${DOCKER_BIN}" "${TIMEOUT_BIN}"
+    require_tools jq sha256sum find mktemp gpg "${DOCKER_BIN}" "${TIMEOUT_BIN}"
     load_config
+
+    # The release the host is given, judged against the branch and its minimum.
+    # shellcheck source=../../../infrastructure/scripts/nginx-org-release
+    source "${REPO_ROOT}/infrastructure/scripts/nginx-org-release"
+    nginx_org_load_config "${HOST_NGINX_CONFIG}" || exit 1
+    [[ -f "${release}" ]] || fail "no nginx release to build for: ${release} is missing — the preparation's resolution step writes it"
+    nginx_org_read_release "${release}" || exit 1
+    NGINX_ORG_SOURCES_URI="${NGINX_ORG_URI}"
+    NGINX_ORG_SOURCES_SUITE="${NGINX_ORG_SUITE}"
+    set_nginx_package "${NGINX_ORG_RELEASE_PACKAGE}"
+    key="${NGINX_ORG_KEY_FILE}"
+    nginx_org_key_matches_pins "${key}" || fail "${key} does not hold exactly the keys ${HOST_NGINX_CONFIG} pins"
     # Mounted into the container, which needs an absolute path.
     CONFIG="$(cd -- "$(dirname -- "${CONFIG}")" && pwd -P)/$(basename -- "${CONFIG}")"
 
@@ -274,7 +307,7 @@ run_on_runner() {
     # A signal ends the wait below at once, and the EXIT trap stops the build.
     trap 'exit 143' TERM INT HUP
 
-    say "building ngx_brotli ${NGX_BROTLI_COMMIT} (brotli ${BROTLI_COMMIT}) for nginx ${NGINX_VERSION} in ${BUILD_IMAGE} (${BUILD_PLATFORM})"
+    say "building ngx_brotli ${NGX_BROTLI_COMMIT} (brotli ${BROTLI_COMMIT}) for nginx.org's nginx ${NGINX_PACKAGE} in ${BUILD_IMAGE} (${BUILD_PLATFORM})"
 
     local status=0
 
@@ -284,12 +317,16 @@ run_on_runner() {
         "${DOCKER_BIN}" run --rm --name "${CONTAINER}" --platform "${BUILD_PLATFORM}" \
             --volume "${SCRIPT_PATH}:${CONTAINER_SCRIPT}:ro" \
             --volume "${CONFIG}:${CONTAINER_CONFIG}:ro" \
+            --volume "${key}:${CONTAINER_KEY_MOUNT}:ro" \
             --volume "${STAGING}:${CONTAINER_OUTPUT}" \
             "${BUILD_IMAGE}" \
             bash "${CONTAINER_SCRIPT}" --in-container \
                 --config "${CONTAINER_CONFIG}" \
                 --output "${CONTAINER_OUTPUT}" \
-                --owner "$(id -u):$(id -g)" &
+                --owner "$(id -u):$(id -g)" \
+                --nginx-package "${NGINX_PACKAGE}" \
+                --nginx-repository "${NGINX_ORG_SOURCES_URI}" \
+                --nginx-suite "${NGINX_ORG_SOURCES_SUITE}" &
     BUILD_PID=$!
     wait "${BUILD_PID}" || status=$?
     BUILD_PID=""
@@ -376,20 +413,40 @@ EOF
     say "the release's nginx loaded both modules and answered a $(wc -c < "${root}/html/load-test.css")-byte stylesheet with $(wc -c < "${root}/body") bytes of brotli"
 }
 
+apt_bounded() {
+    timeout "${APT_TIMEOUT_SECONDS}" "${APT_GET_BIN}" -o Acquire::Retries=3 -o Acquire::http::Timeout=30 "$@"
+}
+
 run_in_container() {
-    local output="$1" owner="$2" version_line version flags src ngx_brotli gitlink module package dynamic exported
+    local output="$1" owner="$2" package="$3" repository="$4" suite="$5" version_line version flags src ngx_brotli gitlink module installed dynamic exported
 
     [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--in-container runs as the container's root"
     [[ "${owner}" =~ ^[0-9]+:[0-9]+$ ]] || fail "--owner must be UID:GID, got: ${owner}"
     [[ -d "${output}" ]] || fail "--output is not a directory: ${output}"
+    # The runner judged it against host-nginx.json; here only its shape.
+    [[ "${repository}" =~ ^https://nginx\.org/packages(/[a-z]+)+$ ]] || fail "--nginx-repository is not one of nginx.org's repositories: ${repository}"
+    [[ "${suite}" =~ ^[a-z]+$ ]] || fail "--nginx-suite is not an Ubuntu suite: ${suite}"
+    NGINX_ORG_SOURCES_URI="${repository}"
+    NGINX_ORG_SOURCES_SUITE="${suite}"
+    set_nginx_package "${package}"
 
     export DEBIAN_FRONTEND=noninteractive
-    say "installing Ubuntu 22.04's nginx and the build tools"
-    timeout "${APT_TIMEOUT_SECONDS}" "${APT_GET_BIN}" -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -qq >/dev/null \
+    say "adding nginx.org's ${NGINX_ORG_SOURCES_SUITE} repository, binaries and sources, signed by the committed key"
+    apt_bounded update -qq >/dev/null \
         || fail "apt-get update did not finish within ${APT_TIMEOUT_SECONDS} seconds"
-    timeout "${APT_TIMEOUT_SECONDS}" "${APT_GET_BIN}" -o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
-        install -y -qq --no-install-recommends "${BUILD_PACKAGES[@]}" >/dev/null \
-        || fail "apt-get could not install the build's packages within ${APT_TIMEOUT_SECONDS} seconds"
+    apt_bounded install -y -qq --no-install-recommends ca-certificates gnupg >/dev/null \
+        || fail "apt-get could not install what reading the signing key needs within ${APT_TIMEOUT_SECONDS} seconds"
+    install -d -m 0755 "$(dirname -- "${CONTAINER_KEYRING}")"
+    gpg --batch --quiet --dearmor --output "${CONTAINER_KEYRING}" "${CONTAINER_KEY}" \
+        || fail "could not read the committed signing key"
+    printf '%s\n' "Types: deb deb-src" "URIs: ${NGINX_ORG_SOURCES_URI}" "Suites: ${NGINX_ORG_SOURCES_SUITE}" \
+        "Components: nginx" "Signed-By: ${CONTAINER_KEYRING}" > "${CONTAINER_SOURCES}"
+    apt_bounded update -qq >/dev/null \
+        || fail "apt-get update did not finish within ${APT_TIMEOUT_SECONDS} seconds"
+
+    say "installing nginx.org's nginx ${NGINX_PACKAGE} and the build tools"
+    apt_bounded install -y -qq --no-install-recommends "nginx=${NGINX_PACKAGE}" "${BUILD_PACKAGES[@]}" >/dev/null \
+        || fail "apt-get could not install nginx ${NGINX_PACKAGE} and the build's packages within ${APT_TIMEOUT_SECONDS} seconds"
 
     load_config
 
@@ -397,23 +454,24 @@ run_in_container() {
     version_line="$("${NGINX_BIN}" -v 2>&1)" || fail "the release's nginx did not report its version"
     version="$(sed -n 's#^.*nginx/\([0-9][0-9.]*\).*$#\1#p' <<<"${version_line}" | head -n 1)"
     [[ "${version}" == "${NGINX_VERSION}" ]] \
-        || fail "Ubuntu 22.04's nginx package is now nginx ${version:-unknown} (${version_line}), but infrastructure/config/nginx-brotli.json pins the source of nginx ${NGINX_VERSION}. A module built from that source would be refused by this nginx, so nothing is built: pin nginx ${version:-<version>}'s tarball and SHA-256 to build again"
+        || fail "nginx.org's package nginx ${NGINX_PACKAGE} runs nginx ${version:-unknown} (${version_line}), not ${NGINX_VERSION}: a module built from ${NGINX_VERSION}'s source would be refused by it, so nothing is built"
 
     flags="$("${NGINX_BIN}" -V 2>&1)" || fail "the release's nginx did not report its configure flags"
     grep -q -- '--with-compat' <<<"${flags}" \
-        || fail "Ubuntu 22.04's nginx ${version} is no longer configured --with-compat, so no module built outside its package can load into it — nothing is built"
+        || fail "nginx.org's nginx ${version} is not configured --with-compat, so no module built outside its package can load into it — nothing is built"
 
     say "the release's nginx is ${version}, configured --with-compat"
 
     rm -rf -- "${WORK}"
     mkdir -p -- "${WORK}"
 
-    say "fetching nginx ${NGINX_VERSION}'s source"
-    "${CURL_BIN}" -fsSL --connect-timeout 20 --max-time "${FETCH_TIMEOUT_SECONDS}" --retry 3 -o "${WORK}/nginx.tar.gz" "${SOURCE_URL}" \
-        || fail "could not download ${SOURCE_URL} within ${FETCH_TIMEOUT_SECONDS} seconds"
-    printf '%s  %s\n' "${SOURCE_SHA256}" "${WORK}/nginx.tar.gz" | sha256sum -c --quiet - \
-        || fail "${SOURCE_URL} does not have the pinned SHA-256 ${SOURCE_SHA256}"
-    tar -xzf "${WORK}/nginx.tar.gz" -C "${WORK}"
+    say "fetching nginx ${NGINX_PACKAGE}'s source from nginx.org, through apt"
+    (
+        cd "${WORK}"
+        apt_bounded source --download-only -qq "nginx=${NGINX_PACKAGE}" >/dev/null
+    ) || fail "apt-get could not fetch the source of nginx ${NGINX_PACKAGE} within ${APT_TIMEOUT_SECONDS} seconds"
+    [[ -f "${WORK}/nginx_${NGINX_VERSION}.orig.tar.gz" ]] || fail "the source package of nginx ${NGINX_PACKAGE} has no nginx_${NGINX_VERSION}.orig.tar.gz"
+    tar -xzf "${WORK}/nginx_${NGINX_VERSION}.orig.tar.gz" -C "${WORK}"
     src="${WORK}/nginx-${NGINX_VERSION}"
     [[ -x "${src}/configure" ]] || fail "the nginx source has no configure script"
 
@@ -465,11 +523,12 @@ run_in_container() {
         install -m 0644 "${src}/objs/${module}" "${output}/${module}"
     done
 
-    package="$(dpkg-query -W -f='${Version}' nginx-core 2>/dev/null || printf 'unknown')"
+    installed="$(dpkg-query -W -f='${Version}' nginx 2>/dev/null || printf 'unknown')"
+    [[ "${installed}" == "${NGINX_PACKAGE}" ]] || fail "the container runs nginx ${installed}, not the ${NGINX_PACKAGE} the build is for"
 
     jq -n \
         --arg version "${NGINX_VERSION}" \
-        --arg package "${package}" \
+        --arg package "${NGINX_PACKAGE}" \
         --arg ngx_brotli "${NGX_BROTLI_COMMIT}" \
         --arg brotli "${BROTLI_COMMIT}" \
         --arg filter "$(sha256sum "${output}/${MODULES[0]}" | cut -d' ' -f1)" \
@@ -482,13 +541,13 @@ run_in_container() {
 
     check_output_dir "${output}"
     chown -R "${owner}" "${output}"
-    say "built for nginx ${NGINX_VERSION} (Ubuntu package ${package})"
+    say "built for nginx ${NGINX_VERSION} (nginx.org's package ${NGINX_PACKAGE})"
 }
 
 # --- Entry point --------------------------------------------------------------------------
 
 main() {
-    local in_container=false output="" owner=""
+    local in_container=false output="" owner="" release="${DEFAULT_RELEASE}" package="" repository="" suite=""
 
     CONFIG="${DEFAULT_CONFIG}"
 
@@ -498,12 +557,16 @@ main() {
                 in_container=true
                 shift
                 ;;
-            --output|--owner|--config)
+            --output|--owner|--config|--nginx-release|--nginx-package|--nginx-repository|--nginx-suite)
                 [[ $# -ge 2 && -n "${2:-}" ]] || { usage >&2; fail "$1 requires a value"; }
                 case "$1" in
-                    --output) output="$2" ;;
-                    --owner)  owner="$2" ;;
-                    --config) CONFIG="$2" ;;
+                    --output)        output="$2" ;;
+                    --owner)         owner="$2" ;;
+                    --config)        CONFIG="$2" ;;
+                    --nginx-release) release="$2" ;;
+                    --nginx-package) package="$2" ;;
+                    --nginx-repository) repository="$2" ;;
+                    --nginx-suite) suite="$2" ;;
                 esac
                 shift 2
                 ;;
@@ -522,10 +585,13 @@ main() {
 
     if [[ "${in_container}" == true ]]; then
         [[ -n "${owner}" ]] || { usage >&2; fail "--in-container requires --owner"; }
-        run_in_container "${output}" "${owner}"
+        [[ -n "${package}" && -n "${repository}" && -n "${suite}" ]] \
+            || { usage >&2; fail "--in-container requires --nginx-package, --nginx-repository and --nginx-suite"; }
+        run_in_container "${output}" "${owner}" "${package}" "${repository}" "${suite}"
     else
-        [[ -z "${owner}" ]] || { usage >&2; fail "--owner is only for --in-container"; }
-        run_on_runner "${output}"
+        [[ -z "${owner}" && -z "${package}" && -z "${repository}" && -z "${suite}" ]] \
+            || { usage >&2; fail "--owner, --nginx-package, --nginx-repository and --nginx-suite are only for --in-container"; }
+        run_on_runner "${output}" "${release}"
     fi
 }
 

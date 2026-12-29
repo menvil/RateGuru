@@ -4,7 +4,7 @@ return [
     'greeting' => 'Merhaba :name!',
     'salutation' => 'Saygılarımızla, :app',
     'fallback_greeting' => 'Merhaba!',
-    'error_greeting' => 'Hay aksi!',
+    'error_greeting' => 'Bir şeyler ters gitti.',
     'rights_reserved' => 'Tüm hakları saklıdır.',
     'action_fallback' => '“:action” düğmesi çalışmıyorsa bu bağlantıyı tarayıcınıza kopyalayın:',
 
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => ':site hediyeniz hazır',
-        'line' => 'Tebrikler: :challenge meydan okumasını tamamladınız. İşte hediyeniz:',
+        'line' => 'Tebrikler! “:challenge” meydan okumasını tamamladınız. İşte hediyeniz:',
         'action' => 'Hediyeyi gör',
     ],
     'email_changed' => [
@@ -49,9 +49,9 @@ return [
         'account' => ':provider hesabı: :email',
         'action' => 'Bağlı hesapları gözden geçir',
         'connected' => [
-            'subject' => ':provider hesabınıza bağlandı',
+            'subject' => 'Hesabınıza bir :provider hesabı bağlandı',
             'line' => ':site hesabınıza bir :provider hesabı bağlandı. Artık giriş yapmak için kullanılabilir.',
-            'not_you' => 'Bunu siz yapmadıysanız profilinizi açın ve bağlantıyı hemen kesin.',
+            'not_you' => 'Bunu siz yapmadıysanız profilinizi açın ve bu hesabın bağlantısını hemen kesin.',
         ],
         'disconnected' => [
             'subject' => ':provider bağlantısı hesabınızdan kaldırıldı',

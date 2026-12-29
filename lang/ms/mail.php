@@ -4,7 +4,7 @@ return [
     'greeting' => 'Helo, :name!',
     'salutation' => 'Salam hormat, :app',
     'fallback_greeting' => 'Helo!',
-    'error_greeting' => 'Alamak!',
+    'error_greeting' => 'Ada sesuatu yang tidak beres.',
     'rights_reserved' => 'Hak cipta terpelihara.',
     'action_fallback' => 'Jika butang “:action” tidak berfungsi, salin pautan ini dan tampal pada bar alamat pelayar anda:',
 
@@ -26,7 +26,7 @@ return [
 
     'contact' => [
         'subject' => 'Mesej baharu daripada laman: :subject',
-        'heading' => 'Mesej baharu daripada laman',
+        'heading' => 'Mesej baharu daripada borang “Hubungi Kami”',
         'name' => 'Nama',
         'email' => 'E-mel',
         'message_subject' => 'Subjek',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Hadiah anda daripada :site sudah sedia',
-        'line' => 'Syabas: anda telah menyelesaikan :challenge. Ini hadiah anda:',
+        'line' => 'Syabas! Anda telah menyelesaikan cabaran “:challenge”. Ini hadiah anda:',
         'action' => 'Lihat hadiah anda',
     ],
     'email_changed' => [
@@ -51,11 +51,11 @@ return [
         'connected' => [
             'subject' => ':provider telah disambungkan ke akaun anda',
             'line' => 'Akaun :provider telah disambungkan ke akaun :site anda. Kini ia boleh digunakan untuk log masuk.',
-            'not_you' => 'Jika ini bukan anda, buka profil anda dan putuskan sambungannya dengan segera.',
+            'not_you' => 'Jika ini bukan anda, buka profil anda dan putuskan sambungan akaun itu dengan segera.',
         ],
         'disconnected' => [
-            'subject' => ':provider telah diputuskan sambungan daripada akaun anda',
-            'line' => 'Akaun :provider telah diputuskan sambungan daripada akaun :site anda. Ia tidak lagi boleh digunakan untuk log masuk.',
+            'subject' => 'Sambungan :provider dengan akaun anda telah diputuskan',
+            'line' => 'Sambungan akaun :provider dengan akaun :site anda telah diputuskan. Akaun :provider itu tidak lagi boleh digunakan untuk log masuk.',
             'not_you' => 'Jika ini bukan anda, log masuk dan semak akaun yang disambungkan serta kata laluan anda.',
         ],
     ],

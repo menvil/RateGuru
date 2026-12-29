@@ -72,7 +72,7 @@ final class MoveGameAttemptAction
             $locked->forceFill(['current_step_key' => $next?->key, 'last_activity_at' => now()])->save();
 
             if ($next !== null) {
-                $this->events->record($next->type === GameFlowStepType::FullResult ? GameEventType::ResultViewed : GameEventType::StepViewed, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['step_type' => $next->type->value]);
+                $this->events->record($next->type === GameFlowStepType::FullResult ? GameEventType::ResultViewed : GameEventType::StepViewed, (int) $locked->game_id, $visitor, attempt: $locked, detail: ['step_type' => $next->type->value, 'step_key' => $next->key]);
                 $this->signupForm->shown($locked, $next, $visitor, $steps);
             }
 

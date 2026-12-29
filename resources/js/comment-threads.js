@@ -12,7 +12,8 @@ import { typingIn } from './email-first.js';
 //
 // A link to a comment the page was drawn without (`#comment-{id}`) asks the component for it (revealComment()): a
 // reply past the first few of its thread, or a thread past those listed. The fragment never reaches the server.
-// Whether asked for or there already, it is washed with colour for a moment, to be found at a glance (app.css).
+// Whether asked for or there already, it is washed with colour for a moment, to be found at a glance
+// (resources/css/site/comment-arrived.css).
 //
 // Reply, and the comment button under a post, put the cursor where the words go: whoever presses one goes on to write.
 

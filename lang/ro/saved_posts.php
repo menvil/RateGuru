@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'save' => 'Salvează',
+    'save' => 'Salvați',
     'saved' => 'Salvat',
-    'unsave' => 'Elimină din salvate',
-    'save_post' => 'Salvează postarea',
+    'unsave' => 'Eliminați din salvate',
+    'save_post' => 'Salvați postarea',
     'saved_posts' => 'Postări salvate',
     'page_title' => 'Postări salvate',
     'empty_title' => 'Nicio postare salvată încă',

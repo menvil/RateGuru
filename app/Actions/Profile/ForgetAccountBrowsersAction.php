@@ -2,9 +2,11 @@
 
 namespace App\Actions\Profile;
 
+use App\Enums\AnalyticsStep;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\AnalyticsGamePid;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsVisit;
@@ -36,7 +38,9 @@ use App\Support\Analytics\AnalyticsVisitRow;
  * one visitor in every count, every distinct number Analytics shows stays as
  * it was, and Analytics' people keep their numbers in its precomputed cells
  * (only the key that finds a person's number changes). What is lost is only
- * the way back from the browser to the history.
+ * the way back from the browser to the history. The moments of the account's
+ * own steps, which no browser's hash finds, are the caller's to change once
+ * the account's links are gone (ForgetMemberMomentsAction).
  *
  * Not a browser another account is known by too — a computer two people
  * share: its history is that account's as much, and the hash stays, so the
@@ -67,11 +71,17 @@ final class ForgetAccountBrowsersAction
         User::query()->whereKey($ids)->orderBy('id')->lockForUpdate()->pluck('id');
     }
 
-    public function execute(int $userId): void
+    /** @return array<string, string> the new hash of each browser forgotten, by the old one */
+    public function execute(int $userId): array
     {
+        $renamed = [];
+
         foreach ($this->browsersOf($userId) as $old) {
-            $this->rekey($old, hash('sha256', random_bytes(32)));
+            $renamed[$old] = hash('sha256', random_bytes(32));
+            $this->rekey($old, $renamed[$old]);
         }
+
+        return $renamed;
     }
 
     /** @return list<string> every browser hash the account is known by, and no other living account is */
@@ -142,6 +152,8 @@ final class ForgetAccountBrowsersAction
         TrafficVisit::query()->where('visitor_hash', $old)->select('id')->chunkById(500, function ($visits) use ($newKey, $new): void {
             $ids = $visits->pluck('id')->all();
             AnalyticsVisit::query()->whereKey($ids)->update(['visitor_key' => $newKey]);
+            // What the visits recorded, the browser's or a member's until now: with no account known of it, the browser's again.
+            AnalyticsMoment::query()->whereIn('visit_id', $ids)->whereIn('step', AnalyticsStep::ofVisits())->update(['person_key' => $newKey]);
             // Only where the refresh keeps the hash at all: a game's or a paid click's visit (AnalyticsVisitRow).
             AnalyticsVisit::query()->whereKey($ids)->whereNotNull('visitor_hash')->update(['visitor_hash' => $new]);
         });

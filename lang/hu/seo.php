@@ -9,19 +9,19 @@ return [
         'description' => ':site: SFW-bejegyzések explicit képek és videók nélkül.',
     ],
     'post' => [
-        'description' => ':title – nézze meg és értékelje ezt a bejegyzést a(z) :site oldalon.',
+        'description' => ':title – nézze meg és értékelje ezt a bejegyzést a :site oldalon.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => ':name (@:username) bejegyzései a(z) :site oldalon.',
+        'description' => ':name (@:username) bejegyzései a :site oldalon.',
     ],
     'pages' => [
-        'about' => 'Mi a(z) :site, és hogyan működik.',
-        'contact' => 'Hogyan érheti el a(z) :site csapatát.',
-        'cookies' => 'A(z) :site által használt sütik és böngészőtárhely.',
-        'copyright' => 'Hogyan jelentheti a(z) :site oldalon a szerzői jogait sértő tartalmat.',
-        'guidelines' => 'A bejegyzések, szavazás és hozzászólások szabályai a(z) :site oldalon.',
-        'privacy' => 'Mit tárol Önről a(z) :site, miért és meddig.',
-        'terms' => 'A(z) :site felhasználási feltételei.',
+        'about' => 'Mi a :site, és hogyan működik.',
+        'contact' => 'Hogyan érheti el a :site csapatát.',
+        'cookies' => 'A :site által használt sütik és böngészőtárhely.',
+        'copyright' => 'Hogyan jelentheti a :site oldalon a szerzői jogait sértő tartalmat.',
+        'guidelines' => 'A közzététel, a szavazás és a hozzászólás szabályai a :site oldalon.',
+        'privacy' => 'Mit tárol Önről a :site, miért és meddig.',
+        'terms' => 'A :site felhasználási feltételei.',
     ],
 ];

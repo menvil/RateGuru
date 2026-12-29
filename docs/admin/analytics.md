@@ -100,7 +100,8 @@ sources table, Referral performance and Data notes, Site engagement's Compare
 sources, and the paid sources and segments on
 Campaigns. Games and Retention ignore the source and campaign, and say so while
 one is chosen. Experiments and Journeys ignore every filter: an experiment
-reads the visitors each version was given.
+reads the visitors each version was given. Funnels read the period alone: who
+enters is part of each funnel.
 
 ## Overview
 
@@ -341,5 +342,71 @@ Look up one visitor's or member's way through the site:
 
 A member's journey joins every browser they signed up or signed in with. Every
 lookup is written to the application log with who looked — "Admins only ·
-lookups are logged". A visitor ID in Traffic sources → Logs (a click, a
+lookups are logged". Opened from the people of a funnel's step, the journey
+says what became of them there, and **Back to the funnel** returns to the same
+page of the same people. A visitor ID in Traffic sources → Logs (a click, a
 milestone or a postback) opens here with that visitor looked up.
+
+## Funnels
+
+A funnel is a way through the site you put together yourself: from 2 to 6
+steps, how long people have for them, and who enters. It counts people, reads
+the past as well as what comes, and adds to the figures of the other tabs,
+changing none of them.
+
+**The list.** Every funnel and goal with who entered in the period, how many
+got to the end, the share they are, and the change against the period before.
+**Goals** leaves the goals alone: a goal is a funnel marked as one, its last
+step what is reached. The site's own 17 goals (Built-in goals) can't be changed;
+copy one to make your own.
+
+**Building one.** **New funnel**, or **Start from a template**. For each step
+pick what happened, and where it matters which post, medal, game or page, how
+many times, or on which later day. Then:
+
+- **In this order**, each step after the one before it, or **In any order**.
+- **How long people have**: one visit, or 1, 7, 30 or 90 days from the first
+  step. One visit is over once half an hour passes with nothing done.
+- **Who enters**: a source, campaign, device, country, kind of landing page, or
+  only people never seen before, all by the visit the first step was on.
+
+What it counts for the last 7 days is under the form as you build it.
+
+**One funnel**, opened by its name:
+
+- Each step's bar is everyone who got to it. The hatched part of a bar is those
+  who may still go on: their time isn't over.
+- A **share** is of those whose time is over alone, so the last few days don't
+  look worse than they are. While everyone still has time it says "Too early",
+  and under 30 people "—".
+- **Compare with the period before** puts a pale bar and the change under each
+  step. A step recorded only since part-way through is not compared, and the
+  page says since when.
+- **Breakdown** splits who entered by source, campaign, device, country or
+  landing page.
+- **Compare with…** sets another funnel beside it, both of the same traffic.
+- **What each step costs** is there when only paid visits enter: what their
+  clicks cost, by how many got to the step.
+
+**The people of a step.** **Who stopped here** under a step opens those who did
+it and not the next in the time they had; under the last step, those who got to
+the end.
+
+- **Who they are**, by source, device, country or landing page: how many, and
+  how often people from there don't go on from this step, the most often of
+  those shown marked. Click a row to list only them.
+- **The people**, the latest first, 50 a page, and at most the latest 100,000.
+  Narrow the list by source, device, country, landing page or day, or find one
+  person by the `visitor_…` or `user_…` ID, whatever the list is narrowed to.
+- **Open journey** shows everything that person did, on the Journeys tab. Each
+  one opened is written to the log with who looked.
+- Whoever stopped once and has come back since is not among those who stopped
+  while there is time left to go on: the sentence above says how many. A deleted
+  account is counted and listed, without an ID.
+
+Counting takes a few seconds on a busy month; the figures are then kept for 10
+minutes for every administrator, and those of the funnels opened last are read
+again before you ask. **Refresh** counts them now.
+
+**Archive** takes a funnel off wherever funnels are picked and keeps its
+figures; **Delete** can be undone from the message that follows.

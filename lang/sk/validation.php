@@ -10,7 +10,7 @@ return [
         'string' => 'Pole :attribute nesmie mať viac ako :max znakov.',
     ],
     'min' => [
-        'string' => 'Pole :attribute musí mať aspoň :min znakov.',
+        'string' => 'Počet znakov v poli :attribute musí byť aspoň :min.',
     ],
     'in' => 'Vybraná hodnota poľa :attribute je neplatná.',
     'unique' => 'Hodnota poľa :attribute je už obsadená.',

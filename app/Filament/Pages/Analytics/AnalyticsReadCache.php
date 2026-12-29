@@ -46,7 +46,9 @@ use Illuminate\Support\Str;
  * — a Refresh while it read — leaves the later one's kept. Each view an
  * administrator opens or chooses is noted (opened()), so the figures of the
  * views most likely to be opened next are read ahead before anyone asks,
- * each as an administrator who opened it reads it (recentViews(), ahead()).
+ * each as an administrator who opened it reads it (recentViews(), ahead());
+ * so are the figures of the funnels opened lately (openedFunnel(),
+ * recentFunnels()).
  */
 final class AnalyticsReadCache
 {
@@ -57,6 +59,9 @@ final class AnalyticsReadCache
 
     /** The view each administrator last opened or chose, and when. */
     private const string VIEWS = self::PREFIX.':views';
+
+    /** The funnels whose screens were opened, and when each last was. */
+    private const string FUNNELS = self::PREFIX.':funnels';
 
     /** How long one asking for figures being read waits for them at most, in seconds, before reading them itself. */
     public const int WAIT_SECONDS = 30;
@@ -133,6 +138,17 @@ final class AnalyticsReadCache
     }
 
     /**
+     * What was read before and is kept still, without reading it now.
+     *
+     * @param  array<string, mixed>  $state
+     * @return array{data: array<array-key, mixed>, readAt: CarbonImmutable}|null
+     */
+    public function find(string $name, array $state): ?array
+    {
+        return $this->kept(self::key($name, $state));
+    }
+
+    /**
      * How many figures this instance read, and how many it found kept.
      *
      * @return array{read: int, kept: int}
@@ -206,6 +222,20 @@ final class AnalyticsReadCache
         return array_slice(array_values($read), 0, max(0, (int) config('analytics.read_ahead.views')));
     }
 
+    /** Notes that a funnel's screen was opened, as opened() notes a view: its figures are read ahead next. */
+    public function openedFunnel(int $id): void
+    {
+        $now = CarbonImmutable::now('UTC');
+
+        Cache::put(self::FUNNELS, array_slice([$id => $now->toIso8601String()] + self::funnels($now), 0, max(1, (int) config('analytics.read_ahead.funnels')), true), $now->addHours((int) config('analytics.read_ahead.idle_hours')));
+    }
+
+    /** @return list<int> the funnels opened within the idle hours, the latest first, at most `analytics.read_ahead.funnels` */
+    public function recentFunnels(): array
+    {
+        return array_slice(array_keys(self::funnels(CarbonImmutable::now('UTC'))), 0, max(0, (int) config('analytics.read_ahead.funnels')));
+    }
+
     /**
      * What was kept under the key, while it counts.
      *
@@ -213,7 +243,9 @@ final class AnalyticsReadCache
      */
     private function kept(string $key): ?array
     {
-        $kept = Cache::get($key);
+        $minutes = (int) config('analytics.read_cache_minutes');
+        // Set to keep nothing, it lets go of what was kept before, too.
+        $kept = $minutes > 0 ? Cache::get($key) : null;
 
         if (! is_array($kept) || ! is_array($kept['data'] ?? null) || ! is_string($kept['at'] ?? null)) {
             return null;
@@ -221,7 +253,7 @@ final class AnalyticsReadCache
 
         $at = CarbonImmutable::parse($kept['at'])->utc();
 
-        if ($this->keptPast !== null && $at->addMinutes((int) config('analytics.read_cache_minutes'))->lessThanOrEqualTo($this->keptPast)) {
+        if ($this->keptPast !== null && $at->addMinutes($minutes)->lessThanOrEqualTo($this->keptPast)) {
             return null;
         }
 
@@ -272,6 +304,15 @@ final class AnalyticsReadCache
         }
 
         return $views;
+    }
+
+    /** @return array<int, string> when each funnel was last opened, within the idle hours, the latest first */
+    private static function funnels(CarbonImmutable $now): array
+    {
+        $kept = Cache::get(self::FUNNELS);
+        $since = $now->subHours((int) config('analytics.read_ahead.idle_hours'))->toIso8601String();
+
+        return array_filter(is_array($kept) ? $kept : [], fn (mixed $at, mixed $id): bool => is_int($id) && is_string($at) && $at > $since, ARRAY_FILTER_USE_BOTH);
     }
 
     /** @param  array<string, mixed>  $state */

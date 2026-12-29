@@ -25,6 +25,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $shared_at
  * @property bool $voted
  * @property bool $commented
+ * @property CarbonImmutable|null $waiting_vote_at when a vote on it that waits for an account was first cast there
+ * @property CarbonImmutable|null $waiting_rating_at when a rating answer that waits for an account was
  * @property CarbonImmutable $first_at
  */
 class TrafficVisitPost extends Model
@@ -49,6 +51,8 @@ class TrafficVisitPost extends Model
             'voted' => 'boolean',
             'commented' => 'boolean',
             'first_at' => 'immutable_datetime',
+            'waiting_vote_at' => 'immutable_datetime',
+            'waiting_rating_at' => 'immutable_datetime',
         ];
     }
 

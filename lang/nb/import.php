@@ -19,7 +19,7 @@ return [
         'too_large' => 'Bildet er for stort til å importeres.',
         'unsupported' => 'Filen kan ikke lastes ned automatisk fra denne lenken.',
         'provider_blocked' => 'Tjenesten blokkerte forespørselen.',
-        'feature_disabled' => 'Import fra lenke er deaktivert for øyeblikket.',
+        'feature_disabled' => 'Import fra lenke er slått av for øyeblikket.',
         'fetch_failed' => 'Kunne ikke laste ned filen fra denne lenken. Prøv igjen.',
         'site_refusing' => 'Nettstedet lar oss ikke laste ned denne filen automatisk. Last den ned selv, og last den opp fra enheten din.',
     ],

@@ -7,9 +7,10 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
 /**
- * Asks the CDN again to forget files that are gone, after it did not the
- * first time (MediaCdn::forgetOrLater()): for a day, which is longer than it
- * is ever away.
+ * Asks the CDN to forget files, and again until it does: files that are gone,
+ * after it did not the first time (MediaCdn::forgetOrLater()), and files put
+ * back, which nothing waits on (MediaCdn::forgetLater()). For a day, which is
+ * longer than it is ever away.
  */
 final class ForgetMediaAddressesJob implements ShouldQueue
 {

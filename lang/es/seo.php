@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Publicaciones SFW',
-        'description' => 'Publicaciones SFW en :site: sin fotos ni vídeos explícitos.',
+        'description' => 'Publicaciones SFW en :site: sin fotos ni videos explícitos.',
     ],
     'post' => [
         'description' => ':title: vea y valore esta publicación en :site.',
@@ -22,6 +22,6 @@ return [
         'copyright' => 'Cómo denunciar contenido en :site que infringe sus derechos de autor.',
         'guidelines' => 'Las normas para publicar, votar y comentar en :site.',
         'privacy' => 'Qué datos guarda :site sobre usted, por qué y durante cuánto tiempo.',
-        'terms' => 'Las condiciones de uso de :site.',
+        'terms' => 'Los términos de uso de :site.',
     ],
 ];

@@ -14,6 +14,10 @@
     @section('title', $shareTitle)
     {{-- A shared result names its own card below, so the layout writes none. --}}
     @section('own-share-meta', '1')
+    {{-- Drawn as the game's own steps are (resources/css/game.css). --}}
+    @pushOnce('page-styles', 'game-styles')
+        @vite('resources/css/game.css')
+    @endPushOnce
 
     @push('meta')
         <meta property="og:type" content="website">

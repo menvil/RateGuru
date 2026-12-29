@@ -4,7 +4,8 @@
 --}}
 <section class="rg-game__card" data-testid="game-step-landing">
     @if ($game['cover'])
-        <x-games.picture class="rg-game__cover" :image="$game['cover']" />
+        {{-- The largest thing on the page as it opens: fetched before the font and the scripts. --}}
+        <x-games.picture class="rg-game__cover" :image="$game['cover']" fetchpriority="high" />
     @endif
     <p class="rg-game__eyebrow">{{ __('games.play.pairs_meta', ['count' => $game['roundCount']]) }}</p>
     <x-games.headline :text="$shown['title']" />

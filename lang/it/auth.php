@@ -3,7 +3,7 @@
 return [
     'failed' => 'E-mail o password errata.',
     'password' => 'Password errata.',
-    'throttle' => 'Troppi tentativi. Riprovi tra :seconds secondi.',
+    'throttle' => 'Troppi tentativi. Riprovi tra :seconds sec.',
     'username_unavailable' => 'Impossibile creare un nome utente univoco. Provi con un nome diverso.',
     'session_ended' => 'La sessione è stata chiusa perché i dati di accesso di questo account sono cambiati. Acceda di nuovo.',
 
@@ -59,7 +59,7 @@ return [
         'title' => 'Reimposta password',
         'intro' => 'Inserisca il suo indirizzo e-mail e le invieremo un link per scegliere una nuova password.',
         'action' => 'Inviami un link via e-mail',
-        'not_arrived' => 'Se l’e-mail non arriva entro qualche minuto, controlli la cartella dello spam.',
+        'not_arrived' => 'Se l’e-mail non arriva entro qualche minuto, controlli la cartella Spam.',
         'sent_again' => 'Abbiamo inviato di nuovo l’e-mail.',
     ],
 
@@ -87,12 +87,12 @@ return [
         'confirmed' => 'Il suo indirizzo e-mail è confermato.',
         'link_expired' => 'Questo link di conferma è scaduto. Ne richieda uno nuovo qui sotto.',
         'throttled' => 'Potrà richiedere un nuovo link tra :minutes min.',
-        'notice_changed_address' => 'Confermi il suo nuovo indirizzo e-mail, :email, per pubblicare, commentare, votare e seguire altre persone. Se non ha un link, ne richieda uno nuovo.',
+        'notice_changed_address' => 'Confermi il suo nuovo indirizzo e-mail, :email, per pubblicare, commentare, votare e seguire altre persone. Se l’e-mail non è arrivata, richieda un nuovo link.',
     ],
 
     'social' => [
         'continue_with' => 'Continua con :provider',
-        'age_terms' => 'Continuando, conferma di avere almeno 18 anni e di accettare i :terms e l’:privacy.',
+        'age_terms' => 'Continuando, conferma di avere almeno 18 anni e di accettare :terms e :privacy.',
         'unavailable' => 'L’accesso con :provider non è al momento disponibile.',
         'unavailable_notice' => 'L’accesso con :provider è disattivato. Se finora accedeva con :provider, imposti una password per il suo account: le invieremo un link via e-mail.',
         'unavailable_set_password' => 'Imposta una password',

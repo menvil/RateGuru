@@ -2,11 +2,15 @@
 
 namespace App\Console\Commands;
 
+use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Filament\Pages\Analytics\AnalyticsReadCache;
+use App\Filament\Pages\Analytics\FunnelReadings;
 use App\Filament\Pages\GrowthAnalyticsPage;
+use App\Models\Funnel;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Support\Observability\DomainLogger;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
@@ -20,9 +24,10 @@ use Throwable;
  * filters offer, for the views likeliest to be opened
  * (AnalyticsReadCache::recentViews()), each read as the administrator who
  * last opened it reads it, kept for everyone under the very keys the page
- * asks for (GrowthAnalyticsPage::readAhead()). Figures still kept
- * past the next run are not read again. Nothing is read once no
- * administrator opened the page for `analytics.read_ahead.idle_hours`, nor
+ * asks for (GrowthAnalyticsPage::readAhead()). After them, the funnels opened
+ * last (AnalyticsReadCache::recentFunnels()), each over the same views.
+ * Figures still kept past the next run are not read again. Nothing is read
+ * once no administrator opened the page for `analytics.read_ahead.idle_hours`, nor
  * while the tabs read the visits themselves rather than Analytics' own rows
  * (AnalyticsRollupGate::reads()): every read would then be the slowest there
  * is, for nobody yet. No new read starts after --seconds, so a run ends
@@ -76,7 +81,7 @@ final class AnalyticsWarmFiguresCommand extends Command
 
         try {
             // Every view's first tab before any view's second: the tab a page opens on is the likeliest asked for.
-            foreach (GrowthAnalyticsPage::READ_CACHED as $tab) {
+            foreach ([...array_map(self::tab(...), GrowthAnalyticsPage::READ_CACHED), ...$this->funnels($cache)] as $readAhead) {
                 foreach ($views as $view) {
                     if (microtime(true) - $started >= $seconds) {
                         $skipped++;
@@ -89,7 +94,7 @@ final class AnalyticsWarmFiguresCommand extends Command
                     Auth::setUser($view['reader']);
 
                     try {
-                        GrowthAnalyticsPage::readAhead($tab, $view['period'], $view['from'], $view['to']);
+                        $readAhead($view['period'], $view['from'], $view['to']);
                     } catch (Throwable $exception) {
                         report($exception);
                         $failed++;
@@ -106,9 +111,42 @@ final class AnalyticsWarmFiguresCommand extends Command
         $milliseconds = (int) round((microtime(true) - $started) * 1000);
         $logger->info('analytics.figures.read_ahead', ['views' => count($views), 'read' => $read, 'kept' => $kept, 'failed' => $failed, 'skipped' => $skipped, 'ms' => $milliseconds]);
         $this->info("Read {$read} figures ahead for ".count($views).' views in '.$milliseconds.' ms; '.$kept.' were kept already'
-            .($skipped > 0 ? ", {$skipped} tab views left for lack of time" : '').($failed > 0 ? ", {$failed} failed" : '').'.');
+            .($skipped > 0 ? ", {$skipped} of them left for lack of time" : '').($failed > 0 ? ", {$failed} failed" : '').'.');
 
         return $failed > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** @return Closure(string, string, string): void reads a tab over a view's period */
+    private static function tab(string $tab): Closure
+    {
+        return fn (string $period, string $from, string $to) => GrowthAnalyticsPage::readAhead($tab, $period, $from, $to);
+    }
+
+    /**
+     * What reads each of the funnels opened last over a view's period. One
+     * that can no longer be counted is left out: its screen says so.
+     *
+     * @return list<Closure(string, string, string): void>
+     */
+    private function funnels(AnalyticsReadCache $cache): array
+    {
+        $opened = config('analytics.funnels.enabled') ? $cache->recentFunnels() : [];
+        $funnels = $opened === [] ? [] : Funnel::query()->whereKey($opened)->get()->sortBy(fn (Funnel $funnel): int|false => array_search($funnel->id, $opened, true));
+        $reads = [];
+
+        foreach ($funnels as $funnel) {
+            try {
+                $counts = $funnel->counts();
+            } catch (InvalidFunnelException) {
+                continue;
+            }
+
+            $reads[] = function (string $period, string $from, string $to) use ($counts): void {
+                app(FunnelReadings::class)->read($counts, GrowthAnalyticsPage::readPeriod($period, $from, $to));
+            };
+        }
+
+        return $reads;
     }
 
     /** Every address built from now on as a request to the site's address given builds it; none, as configured. */

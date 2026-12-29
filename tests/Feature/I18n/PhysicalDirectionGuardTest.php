@@ -23,8 +23,9 @@ use Symfony\Component\Finder\Finder;
  * physical on purpose is in the allow-lists below, each with why.
  *
  * The public site is everything a visitor or a reader is served: every Blade
- * view but the administration's, resources/css/app.css and theme.css, and
- * resources/js. The administration stays in English and left to right.
+ * view but the administration's, every stylesheet of resources/css but the
+ * administration's (publicStylesheets()), and resources/js. The
+ * administration stays in English and left to right.
  */
 
 /**
@@ -444,7 +445,7 @@ it('names sides only logically in the public stylesheets', function (string $sty
     $problems = physicalDirectionInStylesheet(File::get(resource_path($stylesheet)));
 
     expect($problems)->toBe([], "A physical side in resources/{$stylesheet}: use the logical property.\n".implode("\n", $problems));
-})->with(['css/app.css', 'css/theme.css']);
+})->with(publicStylesheets());
 
 it('names sides only logically in the public scripts', function () {
     $problems = [];

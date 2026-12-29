@@ -17,7 +17,7 @@ return [
     'email' => 'يجب أن يكون حقل :attribute عنوان بريد إلكتروني صالحًا.',
     'confirmed' => 'تأكيد حقل :attribute غير مطابق.',
     'array' => 'يجب أن يكون حقل :attribute مصفوفة.',
-    'boolean' => 'يجب أن تكون قيمة حقل :attribute صحيحة أو خاطئة.',
+    'boolean' => 'يجب أن تكون قيمة حقل :attribute «نعم» أو «لا».',
     'current_password' => 'كلمة المرور غير صحيحة.',
     'dimensions' => 'أبعاد الصورة في حقل :attribute غير صالحة.',
     'enum' => 'قيمة :attribute المحددة غير صالحة.',
@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'النبذة',
+        'bio' => 'النبذة التعريفية',
         'categoryId' => 'الفئة',
         'current_password' => 'كلمة المرور الحالية',
         'description' => 'الوصف',

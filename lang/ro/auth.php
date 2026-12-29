@@ -18,19 +18,19 @@ return [
         'username' => 'Nume de utilizator',
         'email' => 'E-mail',
         'password' => 'Parolă',
-        'password_confirmation' => 'Confirmă parola',
+        'password_confirmation' => 'Confirmați parola',
     ],
 
     'login' => [
         'title' => 'Autentificare',
-        'action' => 'Autentificare',
-        'remember' => 'Ține-mă minte',
+        'action' => 'Autentificați-vă',
+        'remember' => 'Țineți-mă minte',
         'forgot_password' => 'Ați uitat parola?',
     ],
 
     'register' => [
         'title' => 'Înregistrare',
-        'action' => 'Înregistrare',
+        'action' => 'Înregistrați-vă',
         'refused' => 'Nu am putut finaliza înregistrarea. Încercați din nou mai târziu.',
         'javascript_required' => 'Verificarea de securitate nu s-a încărcat. Activați JavaScript sau reîncărcați pagina pentru a finaliza înregistrarea.',
         'age_terms' => 'Am 18 ani sau mai mult și accept :terms și :privacy.',
@@ -43,9 +43,9 @@ return [
 
     'email_first' => [
 
-        'continue' => 'Continuă',
+        'continue' => 'Continuați',
 
-        'change' => 'Schimbă',
+        'change' => 'Schimbați',
 
         'signs_in_with' => 'Cu acest e-mail autentificarea se face prin :provider.',
 
@@ -56,25 +56,25 @@ return [
     ],
 
     'forgot_password' => [
-        'title' => 'Resetează parola',
+        'title' => 'Resetarea parolei',
         'intro' => 'Introduceți adresa de e-mail și vă vom trimite un link pentru a alege o parolă nouă.',
-        'action' => 'Trimite-mi un link',
+        'action' => 'Trimiteți-mi un link',
         'not_arrived' => 'Dacă e-mailul nu ajunge în câteva minute, verificați dosarul Spam.',
         'sent_again' => 'Am trimis din nou e-mailul.',
     ],
 
     'reset_password' => [
-        'action' => 'Resetează parola',
+        'action' => 'Resetați parola',
     ],
 
     'confirm_password' => [
         'intro' => 'Confirmați parola pentru a continua.',
-        'action' => 'Confirmă',
+        'action' => 'Confirmați',
     ],
 
     'confirm_identity' => [
         'intro' => 'Pentru siguranță, confirmați-vă identitatea: autentificați-vă din nou cu un cont conectat la profil.',
-        'continue_with' => 'Continuă cu :provider',
+        'continue_with' => 'Continuați cu :provider',
         'mismatch' => 'Acel cont :provider nu este cel conectat la profilul dumneavoastră.',
         'no_method' => 'Contul nu are parolă și nici altă metodă de autentificare care să funcționeze acum. Setați mai întâi o parolă — vă trimitem un link pe e-mail.',
         'confirmed' => 'Confirmat. Acum puteți continua.',
@@ -83,19 +83,19 @@ return [
     'verify_email' => [
         'intro' => 'Mulțumim pentru înregistrare! Deschideți linkul trimis pe e-mail pentru a confirma adresa. Dacă e-mailul nu a ajuns, putem trimite altul.',
         'link_sent' => 'Am trimis un nou link de confirmare la adresa de e-mail actuală.',
-        'resend' => 'Trimite din nou e-mailul',
+        'resend' => 'Trimiteți din nou e-mailul',
         'confirmed' => 'Adresa de e-mail este confirmată.',
         'link_expired' => 'Acest link de confirmare a expirat. Solicitați unul nou mai jos.',
         'throttled' => 'Puteți solicita un link nou peste :minutes min.',
-        'notice_changed_address' => 'Confirmați noua adresă de e-mail, :email, ca să puteți publica, comenta, vota și urmări alți utilizatori. Dacă nu aveți un link, solicitați unul nou.',
+        'notice_changed_address' => 'Confirmați noua adresă de e-mail, :email, ca să puteți publica, comenta, vota și urmări alți utilizatori. Dacă e-mailul nu a ajuns, solicitați un link nou.',
     ],
 
     'social' => [
-        'continue_with' => 'Continuă cu :provider',
+        'continue_with' => 'Continuați cu :provider',
         'age_terms' => 'Continuând, confirmați că aveți 18 ani sau mai mult și că acceptați :terms și :privacy.',
         'unavailable' => 'Autentificarea cu :provider nu este disponibilă momentan.',
-        'unavailable_notice' => 'Autentificarea cu :provider este dezactivată. Dacă vă autentificați cu :provider, setați o parolă pentru cont – vă vom trimite un link pe e-mail.',
-        'unavailable_set_password' => 'Setează o parolă',
+        'unavailable_notice' => 'Autentificarea cu :provider este dezactivată. Dacă până acum vă autentificați cu :provider, setați o parolă pentru cont – vă vom trimite un link pe e-mail.',
+        'unavailable_set_password' => 'Setați o parolă',
         'cancelled' => 'Autentificarea cu :provider a fost anulată. Încercați din nou.',
         'failed' => 'Nu v-am putut autentifica cu :provider. Încercați din nou.',
         'expired' => 'Autentificarea cu :provider a durat prea mult. Începeți din nou.',

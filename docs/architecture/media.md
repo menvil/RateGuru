@@ -334,7 +334,11 @@ answering at the media address from Cloudflare's cache, for up to the week its
 `Cache-Control` gives. So whatever hides, erases or purges a picture then asks
 Cloudflare to forget its addresses (`MediaCdn`), and is not done until it has:
 hiding is tried again by its job and the daily sweep, erasing by
-`media:finish-erasures`. Each address is named twice, since Cloudflare keeps
+`media:finish-erasures`. A hidden picture put back has its addresses forgotten
+too: one opened while it was hidden would go on answering "not found" from the
+cache. That is asked in the background, and again there until Cloudflare
+does: the picture is back without waiting for it, and what the worker has next,
+another picture to hide, does not wait for it either. Each address is named twice, since Cloudflare keeps
 apart what a page of the site read of a picture to share it. The zone and a
 token that may do nothing but that are part of the R2 connection. The site
 keeps its media there only with them, and while it does neither they nor the
@@ -726,7 +730,7 @@ The upload form takes a video or animated GIF in place of a picture
 type). From there:
 
 ```text
-UploadPostForm: mimetypes (uploads.videos.mimetypes), <= 100 MB;
+UploadPostForm: mimetypes (uploads.videos.mimetypes), <= 95 MB (max_upload_kilobytes);
                 the browser checks a clip's length from its metadata first
   -> CreatePostAction
        VideoUploadStorer: size limit, ffprobe + VideoIngestPolicy on what the
@@ -761,8 +765,16 @@ UploadPostForm: mimetypes (uploads.videos.mimetypes), <= 100 MB;
 - **Fair use of the one media worker:** an author may have at most
   `uploads.videos.max_processing_per_author` (2) videos processing at once,
   checked before the file is read and again under the author's lock.
-  Livewire's temporary uploads take up to 100 MB
+  Livewire's temporary uploads take up to 95 MB
   (`livewire.temporary_file_upload.rules`), 15 minutes, and 20 a minute.
+- **What a browser may send, and what the site takes:** a video a browser
+  sends goes up in one request, and Cloudflare's proxy refuses any request
+  over 100 MB, so the forms and Livewire take 95 MB
+  (`uploads.videos.max_upload_kilobytes`). What the site fetches itself (an
+  import) and what it processes keep 100 MB (`uploads.videos.max_kilobytes`),
+  so a video already taken is never refused later by the smaller figure. A
+  batch the studio's sample library sends at once is one request too: behind
+  the proxy, the whole batch must stay under 100 MB.
 - **What the author is told:** a refused file says why (too long, too large,
   unreadable); a draft says it is being processed; the notification says
   published, waiting for moderation, or not processed.

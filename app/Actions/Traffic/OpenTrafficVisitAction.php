@@ -3,6 +3,7 @@
 namespace App\Actions\Traffic;
 
 use App\Actions\Analytics\MarkAnalyticsDayAction;
+use App\Actions\Analytics\RecordHeldBrowserStayAction;
 use App\Actions\Analytics\RecordVisitPostAction;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficEvent;
@@ -37,7 +38,8 @@ use Throwable;
  * unpaid arrival, the visit is recorded now, never on the request for the
  * page, so a crawler that runs no script leaves nothing behind. While a paid
  * click still holds the browser, an unpaid return is that click's: no new
- * visit, and the game's steps go to the click. A signed-in member of staff
+ * visit, and the game's steps go to the click; that the visitor was there
+ * again is kept beside it (RecordHeldBrowserStayAction). A signed-in member of staff
  * or persona leaves no unpaid visit; their paid clicks count as anyone's.
  *
  * An unpaid arrival either continues the browser's session (SessionRule):
@@ -70,6 +72,7 @@ final class OpenTrafficVisitAction
         private readonly TrafficVisitWorth $worth,
         private readonly MarkTrafficVisitAction $marks,
         private readonly RecordVisitPostAction $posts,
+        private readonly RecordHeldBrowserStayAction $stays,
         private readonly MarkAnalyticsDayAction $analytics,
     ) {}
 
@@ -118,7 +121,14 @@ final class OpenTrafficVisitAction
     private function credit(array $arrival, array $flags, string $browserHash, ?int $userId, ?int $gameId, ?int $versionId, VisitorSignals $signals, CarbonImmutable $now): ?int
     {
         if (isset($arrival['visit'])) {
-            return $this->open((int) $arrival['visit'], $browserHash, $gameId, $versionId, $signals, $now);
+            $visit = $this->open((int) $arrival['visit'], $browserHash, $gameId, $versionId, $signals, $now);
+
+            // The ad's own address again, once its page had run: a tab kept, a link sent to oneself. The moment is kept to the second.
+            if ($visit?->opened_at !== null && $visit->opened_at->lessThan($now->startOfSecond())) {
+                $this->stays->handle($visit, $now);
+            }
+
+            return $visit === null ? null : (int) $visit->id;
         }
 
         if (BotSignals::isCrawler($signals->botFlags)) {
@@ -137,14 +147,21 @@ final class OpenTrafficVisitAction
 
         // The paid click holding the browser, met first on a later game page — its own landing sent the visitor to sign in — is opened here.
         // A page without a game leaves it as it was: neither opened by it nor kept from settling, so its network hears what it always did.
+        // That the visitor was there is kept beside it.
         if ($holding !== null) {
+            $this->stays->handle($holding, $now);
+
             if ($gameId === null) {
                 return (int) $holding->id;
             }
 
-            return $holding->opened_at === null
-                ? $this->open((int) $holding->id, $browserHash, $gameId, $versionId, $signals, $now)
-                : $this->touch($holding, $gameId, $versionId, $now);
+            if ($holding->opened_at === null) {
+                $opened = $this->open((int) $holding->id, $browserHash, $gameId, $versionId, $signals, $now);
+
+                return $opened === null ? null : (int) $opened->id;
+            }
+
+            return $this->touch($holding, $gameId, $versionId, $now);
         }
 
         // Staff checking the site leave no unpaid visit; the paid click holding their browser, above, is credited as anyone's.
@@ -316,9 +333,9 @@ final class OpenTrafficVisitAction
         return $role instanceof UserRole && $role !== UserRole::User;
     }
 
-    private function open(int $visitId, string $browserHash, ?int $gameId, ?int $versionId, VisitorSignals $signals, CarbonImmutable $now): ?int
+    private function open(int $visitId, string $browserHash, ?int $gameId, ?int $versionId, VisitorSignals $signals, CarbonImmutable $now): ?TrafficVisit
     {
-        return DB::transaction(function () use ($visitId, $browserHash, $gameId, $versionId, $signals, $now): ?int {
+        return DB::transaction(function () use ($visitId, $browserHash, $gameId, $versionId, $signals, $now): ?TrafficVisit {
             $visit = TrafficVisit::query()->whereKey($visitId)->where('visitor_hash', $browserHash)->lockForUpdate()->first();
 
             if ($visit === null) {
@@ -358,7 +375,7 @@ final class OpenTrafficVisitAction
                 $this->marks->convert($visit, TrafficEvent::Opened, $now, new MilestoneContext(gameId: $visit->game_id, versionId: $visit->version_id));
             }
 
-            return (int) $visit->id;
+            return $visit;
         });
     }
 

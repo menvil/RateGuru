@@ -20,7 +20,7 @@ return [
     'no_activity' => '暂无动态',
     'activity_private' => '该用户的动态不公开。',
     'rating_activity_visibility' => '谁可以看到我的评分',
-    'visibility_private' => '仅自己',
+    'visibility_private' => '仅我自己',
     'visibility_public' => '所有人',
     'joined' => '加入时间',
     'public_posts' => '帖子',
@@ -35,7 +35,7 @@ return [
         'title' => '个人资料信息',
         'description' => '更新您账号的个人资料信息和电子邮箱地址。',
         'email_unverified' => '您的电子邮箱地址尚未确认。',
-        'email_changed_meanwhile' => '您的电子邮箱地址已在另一个标签页或会话中更改。请先刷新页面查看，再保存。',
+        'email_changed_meanwhile' => '您的电子邮箱地址已在另一个标签页或会话中更改。请先刷新页面查看新地址，然后再保存。',
         'resend_verification' => '重新发送确认邮件。',
         'verification_sent' => '新的确认链接已发送到您的电子邮箱地址。',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => '删除账号',
-        'description' => '您的个人资料将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。如果也想移除帖子和评论，请先将它们删除。',
+        'description' => '您的账号将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。如果也想移除帖子和评论，请先将它们删除。',
         'action' => '删除账号',
         'confirm_title' => '要删除您的账号吗？',
-        'confirm_with_password' => '您的个人资料将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。请输入密码进行确认。',
-        'confirm_with_email' => '您的个人资料将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。您的账号没有密码，请输入您的电子邮箱地址（:email）进行确认。',
+        'confirm_with_password' => '您的账号将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。请输入密码进行确认。',
+        'confirm_with_email' => '您的账号将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。由于账号没有密码，请输入您的电子邮箱地址（:email）进行确认。',
         'email_mismatch' => '这不是您账号的电子邮箱地址。',
     ],
 

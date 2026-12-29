@@ -3,7 +3,7 @@
 return [
     'accepted' => 'Medan :attribute mesti diterima.',
     'required' => 'Medan :attribute diperlukan.',
-    'string' => 'Medan :attribute mestilah rentetan.',
+    'string' => 'Medan :attribute mestilah teks.',
     'max' => [
         'array' => 'Pilih tidak lebih daripada :max item dalam medan :attribute.',
         'file' => 'Medan :attribute tidak boleh melebihi :max KB.',
@@ -16,8 +16,8 @@ return [
     'unique' => 'Nilai :attribute ini telah pun digunakan.',
     'email' => 'Medan :attribute mestilah alamat e-mel yang sah.',
     'confirmed' => 'Pengesahan medan :attribute tidak sepadan.',
-    'array' => 'Medan :attribute mestilah tatasusunan.',
-    'boolean' => 'Medan :attribute mestilah benar atau palsu.',
+    'array' => 'Medan :attribute mestilah senarai.',
+    'boolean' => 'Medan :attribute mestilah ya atau tidak.',
     'current_password' => 'Kata laluan tidak betul.',
     'dimensions' => 'Medan :attribute mempunyai dimensi imej yang tidak sah.',
     'enum' => 'Pilihan :attribute tidak sah.',

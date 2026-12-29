@@ -3,7 +3,7 @@
 return [
     'follow' => 'Volgen',
     'following' => 'Volgend',
-    'unfollow' => 'Ontvolgen',
+    'unfollow' => 'Niet meer volgen',
     'followers' => 'Volgers',
     'following_count' => 'Volgend',
     'login_required' => 'Log in om auteurs te volgen.',

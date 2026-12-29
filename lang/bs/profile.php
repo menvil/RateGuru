@@ -16,7 +16,7 @@ return [
     'no_posts' => 'Još nema objava',
     'processing_videos' => 'Videozapisi u obradi',
     'processing_video' => 'U obradi',
-    'no_posts_description' => 'Ovaj korisnik još nije objavio nijednu objavu.',
+    'no_posts_description' => 'Ovaj korisnik još nema objava.',
     'no_activity' => 'Još nema aktivnosti',
     'activity_private' => 'Aktivnost ovog korisnika je privatna.',
     'rating_activity_visibility' => 'Ko vidi moje ocjene',
@@ -35,7 +35,7 @@ return [
         'title' => 'Podaci profila',
         'description' => 'Uredite podatke profila i e-mail adresu svog računa.',
         'email_unverified' => 'Vaša e-mail adresa još nije potvrđena.',
-        'email_changed_meanwhile' => 'Vaša e-mail adresa je promijenjena u drugoj kartici ili sesiji. Ponovo učitajte stranicu da je vidite prije čuvanja.',
+        'email_changed_meanwhile' => 'Vaša e-mail adresa je promijenjena u drugoj kartici ili sesiji. Ponovo učitajte stranicu da vidite novu adresu prije nego što sačuvate.',
         'resend_verification' => 'Ponovo pošalji e-mail za potvrdu.',
         'verification_sent' => 'Novi link za potvrdu poslan je na vašu e-mail adresu.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Brisanje računa',
-        'description' => 'Vaš profil će biti trajno izbrisan. Vaše objave, komentari i glasovi ostaju na stranici bez vašeg imena. Ako želite ukloniti i objave i komentare, prvo ih izbrišite.',
+        'description' => 'Vaš račun će biti trajno izbrisan. Vaše objave, komentari i glasovi ostaju na stranici bez vašeg imena. Ako želite ukloniti i objave i komentare, prvo ih izbrišite.',
         'action' => 'Izbriši račun',
         'confirm_title' => 'Izbrisati račun?',
-        'confirm_with_password' => 'Vaš profil će biti trajno izbrisan. Vaše objave, komentari i glasovi ostaju na stranici bez vašeg imena. Za potvrdu unesite lozinku.',
-        'confirm_with_email' => 'Vaš profil će biti trajno izbrisan. Vaše objave, komentari i glasovi ostaju na stranici bez vašeg imena. Račun nema lozinku, pa za potvrdu upišite svoju e-mail adresu (:email).',
+        'confirm_with_password' => 'Vaš račun će biti trajno izbrisan. Vaše objave, komentari i glasovi ostaju na stranici bez vašeg imena. Za potvrdu unesite lozinku.',
+        'confirm_with_email' => 'Vaš račun će biti trajno izbrisan. Vaše objave, komentari i glasovi ostaju na stranici bez vašeg imena. Račun nema lozinku, pa za potvrdu upišite svoju e-mail adresu (:email).',
         'email_mismatch' => 'Ovo nije e-mail adresa vašeg računa.',
     ],
 

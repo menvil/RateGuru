@@ -4,8 +4,8 @@ return [
     'greeting' => 'Përshëndetje, :name!',
     'salutation' => 'Me respekt, :app',
     'fallback_greeting' => 'Përshëndetje!',
-    'error_greeting' => 'Ups!',
-    'rights_reserved' => 'Të gjitha të drejtat të rezervuara.',
+    'error_greeting' => 'Diçka shkoi keq.',
+    'rights_reserved' => 'Të gjitha të drejtat e rezervuara.',
     'action_fallback' => 'Nëse butoni „:action“ nuk funksionon, kopjojeni këtë lidhje në shfletuesin tuaj:',
 
     'verify' => [
@@ -20,13 +20,13 @@ return [
         'subject' => 'Rivendosja e fjalëkalimit',
         'line' => 'Morëm një kërkesë për rivendosjen e fjalëkalimit të llogarisë suaj.',
         'action' => 'Rivendos fjalëkalimin',
-        'expire' => 'Kjo lidhje për rivendosjen e fjalëkalimit do të skadojë pas :count minutash.',
+        'expire' => 'Kjo lidhje për rivendosjen e fjalëkalimit do të skadojë pas :count min.',
         'ignore' => 'Nëse nuk ishit ju, nuk keni nevojë të bëni asgjë.',
     ],
 
     'contact' => [
-        'subject' => 'Mesazh i ri kontakti: :subject',
-        'heading' => 'Mesazh i ri kontakti',
+        'subject' => 'Mesazh i ri nga faqja: :subject',
+        'heading' => 'Mesazh i ri nga formulari i kontaktit',
         'name' => 'Emri',
         'email' => 'Email-i',
         'message_subject' => 'Subjekti',
@@ -35,13 +35,13 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Çmimi juaj nga :site është gati',
-        'line' => 'Ju lumtë: e kryet :challenge. Ja çmimi juaj:',
+        'line' => 'Ju lumtë! E kryet sfidën „:challenge“. Ja çmimi juaj:',
         'action' => 'Shiko çmimin',
     ],
     'email_changed' => [
         'subject' => 'Adresa juaj e email-it në :site u ndryshua',
         'line' => 'Adresa e email-it e llogarisë suaj në :site u ndryshua në :email.',
-        'not_you' => 'Nëse nuk ishit ju, hyni dhe kthejeni menjëherë si më parë. Nëse nuk mund të hyni, na shkruani: :contact',
+        'not_you' => 'Nëse nuk ishit ju, hyni dhe rikthejeni menjëherë adresën e mëparshme. Nëse nuk mund të hyni, na shkruani: :contact',
         'action' => 'Hap profilin',
     ],
 
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider u lidh me llogarinë tuaj',
             'line' => 'Një llogari :provider u lidh me llogarinë tuaj :site. Tani mund të përdoret për hyrje.',
-            'not_you' => 'Nëse nuk ishit ju, hapni profilin tuaj dhe shkëputeni menjëherë.',
+            'not_you' => 'Nëse nuk ishit ju, hapni profilin tuaj dhe shkëputeni menjëherë këtë llogari.',
         ],
         'disconnected' => [
             'subject' => ':provider u shkëput nga llogaria juaj',
@@ -63,6 +63,6 @@ return [
         'subject' => 'Vendosja e fjalëkalimit',
         'line' => 'Kërkuat të vendosni një fjalëkalim për llogarinë tuaj. Pas kësaj mund të hyni edhe me email-in dhe fjalëkalimin.',
         'action' => 'Vendos një fjalëkalim',
-        'expire' => 'Kjo lidhje do të skadojë pas :count minutash.',
+        'expire' => 'Kjo lidhje do të skadojë pas :count min.',
     ],
 ];

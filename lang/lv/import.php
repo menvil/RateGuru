@@ -2,7 +2,7 @@
 
 return [
     'from_url' => 'Augšupielādēt no saites',
-    'paste_url' => 'Ielīmējiet saiti…',
+    'paste_url' => 'Ielīmēt saiti…',
     'import' => 'Importēt',
     'preview' => 'Priekšskatījums',
     'use_this' => 'Izmantot šo',

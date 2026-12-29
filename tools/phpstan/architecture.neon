@@ -209,6 +209,27 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/RegistrationFunnelQueryTest.php, tests/Feature/Analytics/RegistrationFunnelCellsTest.php]
                 status: approved
             -
+                class: App\Queries\Analytics\FunnelQuery
+                methods: [selectRaw, whereRaw, orderByRaw, fromRaw]
+                reason: 'Analytics → Funnels counts the people who took the steps an administrator picked one after another and in time: the next moment of each step after every row by windows over a person''s moments, from the last step back to the second (MIN(CASE WHEN … END) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), RANGE … PRECEDING over the first second of a day for coming back, LAG for several posts), each step''s windows a query of a WITH read through fromRaw, which SQLite can parse where it can''t the same nested, each person''s best attempt by ROW_NUMBER(), then the people of each step (SUM(CASE WHEN …)) and the median seconds between two (AVG over the middle ranks), a tie of a split settled by its values, none last (CASE WHEN … IS NULL) — in one read of millions of moments, never one person at a time; portable, every value bound, every column and every step''s place named by the query.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/FunnelQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Analytics\FunnelPeopleQuery
+                methods: [selectRaw]
+                reason: 'Who the people of each step of a funnel are is told for every step at once: over FunnelQuery''s one row a person, how many of each source, device, country and landing page together got to the step, how many of them have had all the time the funnel gives, and how many of those went no further (SUM(CASE WHEN … THEN 1 ELSE 0 END), grouped by the four) — without reading up to millions of people; portable, every value bound, every column and every step''s place named by the query.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/FunnelPeopleQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Analytics\FunnelSpendQuery
+                methods: [selectRaw]
+                reason: 'What the paid clicks of who enters a funnel cost, and how much of it is an estimate, are summed in one statement (SUM(v.spend) and SUM(CASE WHEN … THEN v.spend END)), so a click whose estimate is settled meanwhile is counted once in both — portable, the flag bound and every column named by the query.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/FunnelSpendQueryTest.php]
+                status: approved
+            -
                 class: App\Queries\Analytics\AnalyticsGameDaysQuery
                 methods: [selectRaw, groupByRaw]
                 reason: 'The sums of a game''s days are read from a network day''s rows of games'' visits that arrived on one UTC day, for RefreshAnalyticsGameDaysAction to insert: the level, the days and the keys as bound values and columns, the moment of a sign-up not confirmed as a CASE expression grouped by, the first arrival and every sum the very SQL TrafficReportQuery reads a game''s visits with; then those sums summed again with every country together — portable, every value bound and every column named by the query.'

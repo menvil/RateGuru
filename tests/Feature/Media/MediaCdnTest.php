@@ -4,6 +4,7 @@ use App\Actions\Media\ChooseMediaStoreAction;
 use App\Actions\Media\SaveMediaStoreAction;
 use App\Actions\Settings\SaveProjectSettingsAction;
 use App\Enums\MediaStoreProvider;
+use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
 use App\Exceptions\Media\CannotManageMediaStoreException;
 use App\Filament\Pages\ProjectSettingsPage;
@@ -22,6 +23,7 @@ use App\Services\Media\MediaVariantWriter;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\SiteOrigin;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
@@ -46,11 +48,17 @@ beforeEach(function () {
     $this->admin = User::factory()->admin()->create();
 });
 
+/** @return Collection<int, HttpRequest> each request asking Cloudflare to forget addresses, in order */
+function cloudflarePurges(): Collection
+{
+    return Http::recorded(fn (HttpRequest $request): bool => str_starts_with($request->url(), 'https://api.cloudflare.com/'))
+        ->map(fn (array $asked): HttpRequest => $asked[0])->values();
+}
+
 /** @return list<string> every address Cloudflare was asked to forget */
 function forgottenAddresses(): array
 {
-    return Http::recorded(fn (HttpRequest $request): bool => str_starts_with($request->url(), 'https://api.cloudflare.com/'))
-        ->flatMap(fn (array $asked): array => array_filter($asked[0]->data()['files'], is_string(...)))->unique()->values()->all();
+    return cloudflarePurges()->flatMap(fn (HttpRequest $request): array => array_filter($request->data()['files'], is_string(...)))->unique()->values()->all();
 }
 
 /** A picture at R2 with one size of it, and a hidden post that shows it. */
@@ -149,6 +157,43 @@ it('asks Cloudflare again later when it did not forget what is gone already', fu
     expect(forgottenAddresses())->not->toBe([])->each->toStartWith('https://media.example.com/');
 });
 
+it('has Cloudflare forget a picture put back, whose address a look while it was hidden left answering "not found"', function () {
+    $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
+    $open = array_map(fn (string $path): string => "https://media.example.com/{$path}", [$asset->path, $asset->variants->sole()->path]);
+    $media = app(MediaLifecycleService::class);
+    expect($media->withdraw($asset))->toBeTrue();
+    Post::query()->where('image_asset_id', $asset->id)->update(['status' => PostStatus::Published]);
+    $before = cloudflarePurges()->count();
+
+    expect($media->reinstate($asset))->toBeTrue()
+        ->and(cloudflarePurges()->count())->toBeGreaterThan($before)
+        ->and(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain(...$open);
+});
+
+it('puts a picture back without waiting on Cloudflare, which is asked in the background, and again there until it forgets', function () {
+    $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
+    $open = $asset->path;
+    $media = app(MediaLifecycleService::class);
+    expect($media->withdraw($asset))->toBeTrue();
+    Post::query()->where('image_asset_id', $asset->id)->update(['status' => PostStatus::Published]);
+    $before = cloudflarePurges()->count();
+    Queue::fake();
+
+    expect($media->reinstate($asset))->toBeTrue()
+        ->and($asset->fresh())->visibility->toBe(MediaVisibility::Public)->path->toBe($open)
+        ->and($this->cloud->files)->toHaveKey("rg-media/{$open}")
+        ->and(cloudflarePurges())->toHaveCount($before);
+    $job = Queue::pushed(ForgetMediaAddressesJob::class)->sole(fn (ForgetMediaAddressesJob $job): bool => in_array($open, $job->paths, true));
+
+    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'try again later']]];
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'did not forget');
+    $refused = cloudflarePurges()->count();
+    $this->cloudflareSays = ['success' => true];
+    app()->call([$job, 'handle']);
+    expect(cloudflarePurges())->toHaveCount($refused + 1)
+        ->and(array_filter(cloudflarePurges()->last()['files'], is_string(...)))->toContain("https://media.example.com/{$open}");
+});
+
 it('forgets fifty addresses at a time, each once', function () {
     connectR2($this->admin);
     keepMediaAt(MediaStoreProvider::CloudflareR2);
@@ -219,7 +264,7 @@ it('comes back for a size made after the erasure was recorded, should Cloudflare
 
     $this->cloudflareSays = ['success' => true];
     expect(app(MediaEraser::class)->finish($erasure))->toBeTrue()
-        ->and(collect(Http::recorded(fn (HttpRequest $request): bool => str_contains($request->url(), 'purge_cache'))->last()[0]['files']))->toContain("https://media.example.com/{$size->path}");
+        ->and(collect(cloudflarePurges()->last()['files']))->toContain("https://media.example.com/{$size->path}");
 });
 
 it('keeps the address a store’s pictures come from, whatever a page read before the move says', function () {

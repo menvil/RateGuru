@@ -171,7 +171,7 @@ Text written by the site's users or its administrators — a post's title and de
 - **Text among the page's own words** — a label in a list, a name in a chip or a button beside an arrow, a value put into a sentence — sits in a `<bdi>`: it reads its own way where the page puts it. A sentence of the catalogs with such text in it is drawn with `App\Support\Locale\IsolatedTranslation::line()`, which escapes everything and puts each written piece in its own `<bdi>` (a post's title in a notification, the site's name in a game's byline, a search that found nothing).
 - **A display name** beside its avatar is `dir="auto"` on a block only as wide as the name (`w-fit max-w-full`): it stays beside the avatar, and a long Latin name is cut at its end.
 - **`dir="auto"` goes on the element that holds the text, never on a flex or grid container that lays out other things** — `dir` turns such a container's children round, and a `<bdi>` put straight into a flex row with words beside it becomes an item of its own, the space before it turned into the row's gap: the sentence goes into one `<span>` first (the game's "your name is on the card"). An element's own padding written by start and end follows its own direction: the post drawer's title keeps its room at its own end, so it starts where the description does. Where the element is placed by the page's direction, the text gets an inner block: a game option's label stays at the start of its picture while the words inside read, and are cut, their own way; and the message under a game's verdict stays with the verdict at the page's start, only as wide as its words.
-- **Fields people type such text into** — a post's title and description, a comment and a reply, a name and a bio, the search box, a report or a message — carry `dir="auto"`; an email, a password or a URL never does. An empty field has no letter to go by, and a browser lays it out left to right: `app.css` keeps such a field in the page's direction and lets each line typed into it take its own (`unicode-bidi: plaintext`), so a placeholder on an Arabic page still starts on the right.
+- **Fields people type such text into** — a post's title and description, a comment and a reply, a name and a bio, the search box, a report or a message — carry `dir="auto"`; an email, a password or a URL never does. An empty field has no letter to go by, and a browser lays it out left to right: `resources/css/site/right-to-left.css` keeps such a field in the page's direction and lets each line typed into it take its own (`unicode-bidi: plaintext`), so a placeholder on an Arabic page still starts on the right.
 - **Emails** carry the same marks where they insert what someone wrote: the contact message's name and subject in `<bdi>`, its body `dir="auto"`.
 - Text that already handled its direction stays as it is: an `@name` in `<bdi>`, a tag (`#name`) with `dir="auto"` — in a post's tags, the feed's tag filter and the sidebar's top tags — and the brand.
 
@@ -179,7 +179,7 @@ Attributes — an `aria-label`, an image's `alt`, a `title` tooltip, the page's 
 
 ### The rule for templates, styles and scripts
 
-The public site names sides only as start and end: every Blade view outside `filament/`, `components/admin/`, `livewire/admin/` and `dev/`, `resources/css/app.css` and `theme.css`, and `resources/js`.
+The public site names sides only as start and end: every Blade view outside `filament/`, `components/admin/`, `livewire/admin/` and `dev/`, every public stylesheet under `resources/css` (all but `filament/`), and `resources/js`.
 
 | instead of | write |
 |---|---|
@@ -207,13 +207,13 @@ The pair, the progress dots and the Next button's timer follow the line: on a ri
 
 ### Fonts
 
-Nothing is downloaded for Arabic, Urdu or Hebrew. `:root:lang(ar)`, `:lang(ur)` and `:lang(he)` in `app.css` put the system's own faces after Inter in `--font-sans` — Noto on Android and Linux, Geeza Pro or Arial Hebrew on Apple systems, Segoe UI or Tahoma on Windows — so Latin keeps the site's face and each Arabic or Hebrew letter falls through to a face that has it. `--font-mono` lists the same faces before Courier New, a monospaced face that has these scripts and tears joined Arabic apart. Urdu asks for Nastaliq first (Noto Nastaliq Urdu, Jameel Noori Nastaleeq, Urdu Typesetting), which stands far taller than Latin: an Urdu page raises the leading of the page, of every Tailwind text size and of the game's headlines.
+Nothing is downloaded for Arabic, Urdu or Hebrew. `:root:lang(ar)`, `:lang(ur)` and `:lang(he)` in `resources/css/site/right-to-left.css` put the system's own faces after Inter in `--font-sans` — Noto on Android and Linux, Geeza Pro or Arial Hebrew on Apple systems, Segoe UI or Tahoma on Windows — so Latin keeps the site's face and each Arabic or Hebrew letter falls through to a face that has it. `--font-mono` lists the same faces before Courier New, a monospaced face that has these scripts and tears joined Arabic apart. Urdu asks for Nastaliq first (Noto Nastaliq Urdu, Jameel Noori Nastaleeq, Urdu Typesetting), which stands far taller than Latin: an Urdu page raises the leading of the page, of every Tailwind text size and of the game's headlines.
 
 These rules sit outside every cascade layer on purpose. Tailwind writes the theme's variables (`--font-sans`, `--text-sm--line-height`, …) outside every layer, and an unlayered rule outranks a layered one whatever its selector: inside `@layer base` an override of a theme variable never applies. `RightToLeftBrowserTest` checks the faces and the Urdu leading in a real browser.
 
 ### Adding a language read right to left
 
-Declare it in `config/locales.php` with `'direction' => 'rtl'`; the layout needs nothing more. If Inter and the stacks above do not cover its script, add a `:lang()` stack of system faces to `app.css`.
+Declare it in `config/locales.php` with `'direction' => 'rtl'`; the layout needs nothing more. If Inter and the stacks above do not cover its script, add a `:lang()` stack of system faces to `resources/css/site/right-to-left.css`.
 
 ## Adding a new locale
 

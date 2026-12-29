@@ -169,6 +169,8 @@ SITE=""
 STATE_DIR=""
 APP_ROOT=""
 ENVIRONMENT_CLASS=""
+# The target's own sites, as a browser names the page a file is loaded for.
+SITE_ORIGINS=""
 
 load_target() {
     local target lifecycle tool
@@ -195,6 +197,7 @@ load_target() {
     [[ "${HOST}" == media ]] && SERVED=/media/ || SERVED=/build/assets/
     APP_ROOT="$(jq -r '.application_root' <<<"${target}")"
     ENVIRONMENT_CLASS="$(jq -r '.environment_class' <<<"${target}")"
+    SITE_ORIGINS="$(jq -r '[.public_hostnames[] | "https://" + .] | join(", ")' <<<"${target}")"
 }
 
 # --- The site ----------------------------------------------------------------------
@@ -259,6 +262,14 @@ render_no_listing() {
         "        add_header X-Robots-Tag \"noindex\";"
 }
 
+# A browser tells a page how long a file of another host took — connecting, the
+# host's answer, whether it had the file already — only where that host lets
+# it. The site's pages measure their largest picture so.
+render_timing() {
+    printf '%s\n' \
+        "        add_header Timing-Allow-Origin \"${SITE_ORIGINS}\";"
+}
+
 render_media_files() {
     printf '%s\n' \
         "    # The public disk, by the path the application's own site serves it from." \
@@ -269,6 +280,7 @@ render_media_files() {
         "        # A page of the site reads a picture's bytes to share it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
         "        add_header X-Content-Type-Options \"nosniff\";"
+    render_timing
     render_no_listing
     printf '%s\n' \
         "" \
@@ -306,6 +318,7 @@ render_static_files() {
         "        # another host only where that host lets it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
         "        add_header X-Content-Type-Options \"nosniff\";"
+    render_timing
     render_no_listing
     printf '%s\n' \
         "" \

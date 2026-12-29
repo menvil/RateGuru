@@ -16,7 +16,7 @@ return [
     'no_posts' => 'Zatím žádné zveřejněné příspěvky',
     'processing_videos' => 'Zpracovávaná videa',
     'processing_video' => 'Zpracovává se',
-    'no_posts_description' => 'Tento uživatel zatím nezveřejnil žádné příspěvky.',
+    'no_posts_description' => 'Tento uživatel zatím nemá žádné zveřejněné příspěvky.',
     'no_activity' => 'Zatím žádná aktivita',
     'activity_private' => 'Aktivita tohoto uživatele je soukromá.',
     'rating_activity_visibility' => 'Kdo vidí moje hodnocení',
@@ -35,7 +35,7 @@ return [
         'title' => 'Informace o profilu',
         'description' => 'Upravte údaje ve svém profilu a e-mailovou adresu.',
         'email_unverified' => 'Vaše e-mailová adresa ještě není potvrzená.',
-        'email_changed_meanwhile' => 'Vaše e-mailová adresa byla změněna na jiné kartě nebo v jiné relaci. Než změny uložíte, načtěte stránku znovu, ať ji vidíte.',
+        'email_changed_meanwhile' => 'Vaše e-mailová adresa byla změněna na jiné kartě nebo v jiné relaci. Načtěte stránku znovu, aby se zobrazila nová adresa, a teprve potom změny uložte.',
         'resend_verification' => 'Poslat potvrzovací e-mail znovu.',
         'verification_sent' => 'Na vaši e-mailovou adresu jsme poslali nový potvrzovací odkaz.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Smazání účtu',
-        'description' => 'Váš profil bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Chcete-li odstranit i příspěvky a komentáře, nejdřív je smažte.',
+        'description' => 'Váš účet bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Chcete-li odstranit i příspěvky a komentáře, nejdřív je smažte.',
         'action' => 'Smazat účet',
         'confirm_title' => 'Chcete smazat svůj účet?',
-        'confirm_with_password' => 'Váš profil bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Pro potvrzení zadejte své heslo.',
-        'confirm_with_email' => 'Váš profil bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Účet nemá heslo, proto pro potvrzení napište svou e-mailovou adresu (:email).',
+        'confirm_with_password' => 'Váš účet bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Pro potvrzení zadejte své heslo.',
+        'confirm_with_email' => 'Váš účet bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Účet nemá heslo, proto pro potvrzení napište svou e-mailovou adresu (:email).',
         'email_mismatch' => 'Toto není e-mailová adresa vašeho účtu.',
     ],
 

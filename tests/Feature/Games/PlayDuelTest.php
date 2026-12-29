@@ -77,7 +77,7 @@ it('opens the gate for a guest on the way to the boss, keeps it however often th
         ->assertSeeHtml('data-duel-phase="gate"')
         ->assertSeeHtml('data-testid="game-duel-save"')
         ->assertSeeHtml('data-signup-screen="gate"')
-        ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
+        ->assertSeeHtml('Save your progress before you face <bdi>@jessica</bdi>')
         // A second ask — a double tap on the way on — stays at the gate.
         ->call('fight')
         ->assertSeeHtml('data-duel-phase="gate"')
@@ -104,7 +104,7 @@ it('shows each pair as both played it after a loss, and offers a rematch once', 
     $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 0)
         ->assertSeeHtml('data-duel-phase="lost"')
         ->assertSeeHtml('data-testid="game-duel-pairs"')
-        ->assertSeeHtmlInOrder(['Almost!', '0 : 1', '1 rematch left', 'Rematch on a new set'])
+        ->assertSeeHtmlInOrder(['Almost!', '0 : 1', '1 rematch left', 'Rematch with new pairs'])
         ->call('rematch')
         ->assertSeeHtml('data-duel-phase="round"');
 
@@ -254,7 +254,7 @@ it('puts the share of players beaten in the gate\'s own title, and gives way to 
     // Too few players yet to say a share: the site's own words.
     fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
         ->call('fight')
-        ->assertSeeHtml('Save your run before <bdi>@jessica</bdi>')
+        ->assertSeeHtml('Save your progress before you face <bdi>@jessica</bdi>')
         ->assertDontSeeHtml('{percent}');
 });
 

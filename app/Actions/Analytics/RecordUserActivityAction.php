@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Support\Analytics\ActivityDay;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -89,14 +90,16 @@ final class RecordUserActivityAction
     /**
      * A vote that waits for an account (docs/architecture/guest-votes.md) — a guest's, or an unconfirmed
      * account's — on the visit of the browser it was cast from, counted as a member's is, so the visit shows what
-     * its visitor did. No day of an account: there is none yet, and when the account counts the vote
+     * its visitor did, with the moment of the first on each post. No day of an account: there is none yet, and when the account counts the vote
      * (CountWaitingVotesAction) its day is recorded without counting the vote on a visit again. In a transaction of
      * its own; a failure is reported, never in the way of the vote.
+     *
+     * @param  bool  $rating  whether it is an answer to a rating question rather than a vote on the post
      */
-    public function waitingVoteQuietly(?int $postId, string $browserHash, CarbonImmutable $at): void
+    public function waitingVoteQuietly(int $postId, string $browserHash, CarbonImmutable $at, bool $rating): void
     {
         try {
-            DB::transaction(fn () => $this->countOnVisit(UserActivity::Voted, $postId, $browserHash, $at));
+            DB::transaction(fn () => $this->countOnVisit(UserActivity::Voted, $postId, $browserHash, $at, fn (int $visitId) => $this->posts->waitedOn($visitId, $postId, $rating, $at)));
         } catch (Throwable $exception) {
             report($exception);
         }
@@ -139,8 +142,12 @@ final class RecordUserActivityAction
         });
     }
 
-    /** One more of the thing on the browser's visit, and the flag of its row of the post. */
-    private function countOnVisit(UserActivity $activity, ?int $postId, string $browserHash, CarbonImmutable $at): void
+    /**
+     * One more of the thing on the browser's visit, and the flag of its row of the post.
+     *
+     * @param  (Closure(int): void)|null  $also  what else to keep on that visit
+     */
+    private function countOnVisit(UserActivity $activity, ?int $postId, string $browserHash, CarbonImmutable $at, ?Closure $also = null): void
     {
         $counter = $activity->visitCounter();
 
@@ -163,6 +170,10 @@ final class RecordUserActivityAction
 
         if ($postId !== null) {
             $this->posts->actedOn((int) $visit->id, $postId, $activity, $at);
+        }
+
+        if ($also !== null) {
+            $also((int) $visit->id);
         }
 
         // The visit counted on can be a paid click days old: Analytics reads its day again — its counts and its posts

@@ -28,7 +28,7 @@ return [
     'mimes' => 'El campo :attribute debe ser un archivo de tipo: :values.',
     'not_regex' => 'El formato del campo :attribute no es válido.',
     'regex' => 'El formato del campo :attribute no es válido.',
-    'uploaded' => 'El campo :attribute no se pudo subir.',
+    'uploaded' => 'No se pudo subir el archivo del campo :attribute.',
     'url' => 'El campo :attribute debe contener un enlace válido.',
 
     // The field names public forms submit, so a message reads as a sentence
@@ -57,7 +57,7 @@ return [
         'avatar' => 'avatar',
         'importedImageUrl' => 'enlace',
         'tag' => 'etiqueta',
-        'video' => 'vídeo',
+        'video' => 'video',
     ],
     'file' => 'El campo :attribute debe ser un archivo.',
     'mimetypes' => 'El campo :attribute debe ser un archivo de tipo: :values.',

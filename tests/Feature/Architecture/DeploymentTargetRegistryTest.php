@@ -947,6 +947,21 @@ it('requires every public hostname to be a non-empty string', function () {
     expect($exit)->toBe(0, 'a valid list of hostname strings must be accepted');
 });
 
+it('rejects a public hostname that holds a line break, whose halves would each pass as one', function () {
+    foreach ([
+        '["one.example\ntwo.example"]',
+        '["one.example\n"]',
+        '["ok.example", "two.example\nthree.example"]',
+    ] as $value) {
+        [$exit, $output] = validateMutatedRegistry(
+            ".targets[\"staging-main\"].public_hostnames = {$value}",
+        );
+
+        expect($exit)->not->toBe(0, "should have rejected public_hostnames = {$value}")
+            ->and($output)->toContain('staging-main: a public hostname holds a line break');
+    }
+});
+
 it('resolves the registry path identically in common and the CLI', function () {
     $registry = targetRegistryPath();
     $scratch = sys_get_temp_dir().'/registry-resolution-'.uniqid();

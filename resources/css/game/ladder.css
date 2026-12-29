@@ -1,0 +1,180 @@
+@layer components {
+    /*
+     * The ladder: each rival a row joined to the next by a rail — green below one beaten — the one to beat now in
+     * the accent, the ones still ahead without a ground of their own.
+     */
+    .rg-game__ladder {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-game__ladder > li + li::before {
+        display: block;
+        width: 2px;
+        height: 14px;
+        margin-inline-start: 35px;
+        background: var(--rg-border-2);
+        content: "";
+    }
+
+    .rg-game__ladder > li:has(> .rg-game__rival--beaten) + li::before {
+        background: var(--rg-good);
+    }
+
+    .rg-game__rival {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 14px;
+        border: 1px solid var(--rg-border);
+        border-radius: 14px;
+        background: var(--rg-card);
+    }
+
+    .rg-game__rival--current {
+        border-color: var(--rg-accent-border);
+        background: var(--rg-accent-soft);
+    }
+
+    .rg-game__rival--next {
+        background: transparent;
+    }
+
+    /* A row of a card of its own: no frame. */
+    .rg-game__rival--plain {
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    .rg-game__rival-who {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .rg-game__rival-name {
+        overflow: hidden;
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--rg-text);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-game__rival-meta {
+        font-size: 13px;
+        color: var(--rg-text-2);
+    }
+
+    /* The rival's target: a square per pair, filled for each it matched. */
+    .rg-game__rival-aim {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+        font-size: 12px;
+        color: var(--rg-text-2);
+        white-space: nowrap;
+    }
+
+    .rg-game__rival-beaten {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        height: 24px;
+        padding: 0 9px;
+        border-radius: var(--rg-radius-pill);
+        background: var(--rg-good-soft);
+        font-size: 12px;
+        font-weight: 700;
+        color: var(--rg-good);
+        white-space: nowrap;
+    }
+
+    .rg-game__aim-dots {
+        display: flex;
+        gap: 4px;
+    }
+
+    .rg-game__aim-dot {
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        background: var(--rg-border-2);
+    }
+
+    .rg-game__aim-dot--on {
+        background: var(--rg-text);
+    }
+
+    /* The challenge on the result, and the save block on a Duel screen: cards of their own. */
+    .rg-game__card--hot,
+    .rg-game__duel-save {
+        padding: 16px;
+        border: 1px solid var(--rg-accent-border);
+        border-radius: 18px;
+        background: var(--rg-accent-soft);
+    }
+
+    .rg-game__duel-save {
+        gap: 10px;
+        border-color: var(--rg-border);
+        background: var(--rg-card-2);
+    }
+
+    .rg-game__duel-pairs {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13.5px;
+        color: var(--rg-text-2);
+    }
+
+    .rg-game__duel-pairs th,
+    .rg-game__duel-pairs td {
+        height: 34px;
+        padding: 0 4px;
+        border-top: 1px solid var(--rg-border);
+        text-align: center;
+    }
+
+    .rg-game__duel-pairs thead th {
+        height: 24px;
+        border-top: 0;
+        font-size: 12px;
+        font-weight: 700;
+    }
+
+    .rg-game__duel-mark {
+        display: inline-flex;
+        color: var(--rg-muted);
+    }
+
+    .rg-game__duel-mark--hit {
+        color: var(--rg-good);
+    }
+
+    .rg-game__duel-mark--miss {
+        color: var(--rg-danger-text);
+    }
+
+    /* The rival's pick, at the other top corner from the player's. */
+    .rg-game__badge--rival {
+        inset-inline-start: 12px;
+        inset-inline-end: auto;
+        background: var(--rg-accent);
+        color: var(--rg-on-accent);
+        letter-spacing: 0;
+        text-transform: none;
+    }
+
+    .rg-game__actions--stack {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

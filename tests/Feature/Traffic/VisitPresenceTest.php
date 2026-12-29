@@ -36,7 +36,7 @@ function landing(string $clickId): array
     $page = (string) clickOn('/?rg_src=exo&cid='.$clickId, PRESENCE_BROWSER)->assertOk()->getContent();
     preg_match('/<meta name="rg-arrival" content="([^"]+)">/', $page, $meta);
 
-    return [html_entity_decode($meta[1] ?? ''), str_contains($page, '<meta name="rg-presence" content="1">')];
+    return [html_entity_decode($meta[1] ?? ''), (bool) preg_match('/<meta name="rg-presence" content="1"/', $page)];
 }
 
 function reportPresence(?string $arrival, array $fields, string $agent = DESKTOP_CHROME_USER_AGENT): void
@@ -235,4 +235,41 @@ it('refuses a report whose facts are too long, and records nothing for a browser
     $this->post(route('traffic.signal'), ['signal' => 'presence', 'arrival' => $arrival, 'vis0' => '1'])->assertNoContent();
 
     expect(TrafficVisit::query()->sole()->seen_at)->toBeNull();
+});
+
+it('keeps what the first byte was made of whole beside it, from the earliest report that has one, and only words and numbers the page may send', function () {
+    [$arrival] = landing('tag-first-byte');
+    $parts = fn (): array => array_intersect_key(TrafficVisit::query()->sole()->detail->presence, array_flip(['ttfb_ms', 'nav_dns_ms', 'nav_connect_ms', 'nav_tls_ms', 'nav_wait_ms', 'server_ms', 'nav_protocol']));
+
+    // A part past an hour is an hour; a protocol the page cannot name is left out.
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '400', 'ndns' => '40', 'ncon' => '450', 'ntls' => '220', 'nwait' => '9999999', 'nsrv' => '180', 'nproto' => 'spdy']);
+
+    $first = ['ttfb_ms' => 400, 'nav_dns_ms' => 40, 'nav_connect_ms' => 450, 'nav_tls_ms' => 220, 'nav_wait_ms' => 3_600_000, 'server_ms' => 180];
+    expect($parts())->toBe($first);
+
+    // A later page of the visit, slower, and one a move brought in, with no first byte: neither changes any of it.
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '1600', 'ndns' => '0', 'ncon' => '0', 'ntls' => '0', 'nwait' => '1500', 'nsrv' => '900', 'nproto' => 'h2']);
+    reportPresence($arrival, ['vis0' => '1', 'fcp' => '300']);
+
+    expect($parts())->toBe($first);
+});
+
+it('keeps how fast the page came, each largest paint and slowest response whole from the report that has the larger, whatever order they came in', function () {
+    [$arrival] = landing('tag-speed');
+    $speed = fn (): array => array_intersect_key(TrafficVisit::query()->sole()->detail->presence, array_flip(['ttfb_ms', 'fcp_ms', 'lcp_ms', 'lcp_element', 'lcp_from', 'lcp_load_start_ms', 'lcp_load_end_ms', 'lcp_connect_ms', 'lcp_wait_ms', 'lcp_cache', 'inp_ms', 'inp_wait_ms', 'inp_run_ms', 'inp_draw_ms', 'inp_target', 'inp_kind']));
+
+    // The heading first; a picture later. Words the page cannot send are left out, and a number past an hour is an hour.
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '900', 'fcp' => '1500', 'lcp' => '1500', 'lcpel' => 'text', 'lcpfrom' => 'elsewhere', 'inp' => '96', 'inpwait' => '50', 'inprun' => '30', 'inpdraw' => '16', 'inpel' => 'button feed-vote', 'inpkind' => 'pointer']);
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '900', 'fcp' => '1500', 'lcp' => '2600', 'lcpel' => 'image', 'lcpfrom' => 'media', 'lcps' => '1700', 'lcpe' => '2500', 'lcpconn' => '9999999', 'lcpwait' => '40', 'lcpcache' => 'network', 'inp' => '200', 'inpwait' => '150', 'inprun' => '30', 'inpdraw' => '20', 'inpkind' => 'key']);
+
+    expect($speed())->toBe([
+        'ttfb_ms' => 900, 'fcp_ms' => 1500, 'lcp_ms' => 2600, 'lcp_element' => 'image', 'lcp_from' => 'media', 'lcp_load_start_ms' => 1700, 'lcp_load_end_ms' => 2500, 'lcp_connect_ms' => 3_600_000, 'lcp_wait_ms' => 40, 'lcp_cache' => 'network',
+        // A key on an element the page no longer had: the earlier response's target does not stay beside it.
+        'inp_ms' => 200, 'inp_wait_ms' => 150, 'inp_run_ms' => 30, 'inp_draw_ms' => 20, 'inp_kind' => 'key',
+    ]);
+
+    // A report the browser sent earlier, come last: it changes neither.
+    reportPresence($arrival, ['vis0' => '1', 'lcp' => '1500', 'lcpel' => 'text', 'inp' => '96', 'inpel' => 'button feed-vote', 'inpkind' => 'pointer']);
+
+    expect($speed())->toMatchArray(['lcp_ms' => 2600, 'lcp_element' => 'image', 'inp_ms' => 200, 'inp_kind' => 'key'])->not->toHaveKey('inp_target');
 });

@@ -21,7 +21,7 @@ return [
         'provider_blocked' => 'Palveluntarjoaja esti pyynnön.',
         'feature_disabled' => 'Lataaminen linkistä on tällä hetkellä pois käytöstä.',
         'fetch_failed' => 'Tiedostoa ei voitu ladata tästä linkistä. Yritä uudelleen.',
-        'site_refusing' => 'Sivusto ei juuri nyt salli tämän tiedoston automaattista lataamista. Lataa se itse ja lähetä se sitten laitteeltasi.',
+        'site_refusing' => 'Sivusto ei salli tämän tiedoston automaattista lataamista. Lataa se itse ja lähetä se sitten laitteeltasi.',
     ],
 
     'manual_upload_hint' => 'Tallenna kuva laitteellesi ja lataa se palveluun itse.',

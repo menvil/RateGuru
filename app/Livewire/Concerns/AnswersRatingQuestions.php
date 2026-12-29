@@ -137,7 +137,7 @@ trait AnswersRatingQuestions
 
         // A new answer, not one changed, counts on the browser's visit as a member's does.
         if ($answer === CastWaitingVoteAction::ANSWER_NEW) {
-            app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now());
+            app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now(), rating: true);
         }
 
         $this->dispatch($this->ratingAnsweredEvent($postId, $groupKey), postId: $post->id, groupKey: $groupKey);

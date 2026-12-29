@@ -3,7 +3,7 @@
 return [
     'failed' => 'Feil e-postadresse eller passord.',
     'password' => 'Feil passord.',
-    'throttle' => 'For mange forsøk. Prøv igjen om :seconds sekunder.',
+    'throttle' => 'For mange forsøk. Prøv igjen om :seconds sek.',
     'username_unavailable' => 'Kunne ikke opprette et unikt brukernavn. Prøv et annet navn.',
     'session_ended' => 'Du ble logget ut fordi innloggingsopplysningene for denne kontoen er endret. Logg inn på nytt.',
 
@@ -76,7 +76,7 @@ return [
         'intro' => 'Av hensyn til sikkerheten din må du bekrefte at det er deg: logg inn på nytt med en konto som er koblet til profilen din.',
         'continue_with' => 'Fortsett med :provider',
         'mismatch' => 'Den :provider-kontoen er ikke den som er koblet til profilen din.',
-        'no_method' => 'Kontoen din har verken passord eller en annen innloggingsmåte som virker akkurat nå. Opprett et passord først – vi sender deg en lenke på e-post.',
+        'no_method' => 'Kontoen din har verken passord eller en annen innloggingsmåte som virker akkurat nå. Angi et passord først – vi sender deg en lenke på e-post.',
         'confirmed' => 'Bekreftet. Du kan fortsette nå.',
     ],
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'E-postadressen din er bekreftet.',
         'link_expired' => 'Denne bekreftelseslenken er utløpt. Be om en ny nedenfor.',
         'throttled' => 'Du kan be om en ny lenke om :minutes min.',
-        'notice_changed_address' => 'Bekreft den nye e-postadressen din, :email, for å kunne publisere, kommentere, stemme og følge andre. Har du ingen lenke, kan du be om en ny.',
+        'notice_changed_address' => 'Bekreft den nye e-postadressen din, :email, for å kunne publisere, kommentere, stemme og følge andre. Hvis e-posten ikke har kommet, kan du be om en ny lenke.',
     ],
 
     'social' => [
@@ -102,7 +102,7 @@ return [
         'email_missing' => ':provider-kontoen din delte ingen e-postadresse, så den kan ikke brukes til å logge inn.',
         'email_taken' => 'E-postadressen til denne :provider-kontoen tilhører en annen :site-konto. Logg inn på den kontoen for å koble til :provider der.',
         'link_expired' => 'Økten for kobling av kontoen utløp eller ble endret. Start koblingen av kontoen på nytt.',
-        'already_signed_in' => 'Du er allerede logget inn. For også å kunne logge inn med :provider, koble den til under Tilkoblede kontoer.',
+        'already_signed_in' => 'Du er allerede logget inn. For også å kunne logge inn med :provider, koble den til under «Tilkoblede kontoer».',
         'already_linked' => 'Denne :provider-kontoen er allerede koblet til en annen konto.',
         'provider_already_linked' => 'Kontoen din er allerede koblet til en annen :provider-konto.',
         'pending_link' => 'Det finnes allerede en konto med denne e-postadressen. Logg inn slik du gjorde før – med passordet ditt eller med en annen sosial konto – så kobles :provider-kontoen din til automatisk.',

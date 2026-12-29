@@ -12,6 +12,6 @@ return [
     'cannot_follow' => 'Momentálně nemůžete sledovat autory.',
     'feature_disabled' => 'Funkce sledování je vypnutá.',
     'notifications' => [
-        'followed_author_posted' => 'Nový příspěvek od :author: :title',
+        'followed_author_posted' => 'Nový příspěvek od uživatele :author: „:title“',
     ],
 ];

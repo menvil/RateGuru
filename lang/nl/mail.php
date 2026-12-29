@@ -4,7 +4,7 @@ return [
     'greeting' => 'Hallo :name!',
     'salutation' => 'Met vriendelijke groet, :app',
     'fallback_greeting' => 'Hallo!',
-    'error_greeting' => 'Oeps!',
+    'error_greeting' => 'Er is iets misgegaan.',
     'rights_reserved' => 'Alle rechten voorbehouden.',
     'action_fallback' => 'Werkt de knop “:action” niet? Kopieer dan deze link naar uw browser:',
 
@@ -20,12 +20,12 @@ return [
         'subject' => 'Stel uw wachtwoord opnieuw in',
         'line' => 'We hebben een verzoek ontvangen om het wachtwoord van uw account opnieuw in te stellen.',
         'action' => 'Wachtwoord opnieuw instellen',
-        'expire' => 'Deze link om uw wachtwoord opnieuw in te stellen verloopt over :count minuten.',
+        'expire' => 'Deze link om uw wachtwoord opnieuw in te stellen is :count min. geldig.',
         'ignore' => 'Was u dit niet? Dan hoeft u niets te doen.',
     ],
 
     'contact' => [
-        'subject' => 'Nieuw bericht via het contactformulier: :subject',
+        'subject' => 'Nieuw bericht via de site: :subject',
         'heading' => 'Nieuw bericht via het contactformulier',
         'name' => 'Naam',
         'email' => 'E-mail',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Uw prijs van :site staat klaar',
-        'line' => 'Goed gedaan: u hebt :challenge voltooid. Hier is uw prijs:',
+        'line' => 'Goed gedaan! U hebt de uitdaging “:challenge” voltooid. Hier is uw prijs:',
         'action' => 'Prijs bekijken',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider is gekoppeld aan uw account',
             'line' => 'Er is een :provider-account gekoppeld aan uw :site-account. U kunt het nu gebruiken om in te loggen.',
-            'not_you' => 'Was u dit niet? Open dan uw profiel en ontkoppel het meteen.',
+            'not_you' => 'Was u dit niet? Open dan uw profiel en ontkoppel dat account meteen.',
         ],
         'disconnected' => [
             'subject' => ':provider is ontkoppeld van uw account',
@@ -63,6 +63,6 @@ return [
         'subject' => 'Stel uw wachtwoord in',
         'line' => 'U hebt gevraagd om een wachtwoord voor uw account in te stellen. Daarna kunt u ook inloggen met uw e-mailadres en wachtwoord.',
         'action' => 'Wachtwoord instellen',
-        'expire' => 'Deze link verloopt over :count minuten.',
+        'expire' => 'Deze link is :count min. geldig.',
     ],
 ];

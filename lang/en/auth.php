@@ -44,16 +44,16 @@ return [
     'email_first' => [
         'continue' => 'Continue',
         'change' => 'Change',
-        'signs_in_with' => 'This email logs in with :provider.',
+        'signs_in_with' => 'For this email, log in with :provider.',
         'failed' => 'We could not check this email. Try again.',
-        'too_many' => 'Too many tries. Wait a minute and try again.',
+        'too_many' => 'Too many attempts. Wait a minute and try again.',
     ],
 
     'forgot_password' => [
         'title' => 'Reset password',
         'intro' => 'Enter your email address and we will send you a link to choose a new password.',
         'action' => 'Email me a link',
-        'not_arrived' => 'If it has not arrived in a few minutes, check your spam folder.',
+        'not_arrived' => 'If the email has not arrived in a few minutes, check your spam folder.',
         'sent_again' => 'We have sent the email again.',
     ],
 
@@ -81,7 +81,7 @@ return [
         'confirmed' => 'Your email address is confirmed.',
         'link_expired' => 'This confirmation link has expired. Request a new one below.',
         'throttled' => 'You can request a new link in :minutes min.',
-        'notice_changed_address' => 'Confirm your new email address, :email, to post, comment, vote and follow. If you have no link, request a new one.',
+        'notice_changed_address' => 'Confirm your new email address, :email, to post, comment, vote and follow. If the email has not arrived, request a new link.',
     ],
 
     'social' => [

@@ -105,7 +105,7 @@ it('keeps public rendering of finalized comments identical to ordinary hidden on
     app(FinalizeCommentRemovalAction::class)->handle($admin, $root, 'reason');
 
     // Structural tombstone semantics unchanged: the root renders as
-    // [comment removed by moderator], nothing leaks the finalization.
+    // [comment hidden by a moderator], nothing leaks the finalization.
     $roots = app(CommentListQuery::class)->get($post->id, 'newest', 10);
 
     expect($roots)->toHaveCount(1)

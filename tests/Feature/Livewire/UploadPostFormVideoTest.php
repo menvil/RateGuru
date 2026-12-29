@@ -124,7 +124,7 @@ it('says a file over the size limit is too large', function () {
 });
 
 it('says how large a video may be to an author whose file is larger', function (int $kilobytes, string $megabytes) {
-    config(['uploads.videos.max_kilobytes' => $kilobytes]);
+    config(['uploads.videos.max_upload_kilobytes' => $kilobytes]);
     $runner = bindRecordingMediaToolRunner();
 
     Livewire::actingAs(User::factory()->create())
@@ -180,7 +180,7 @@ it('renders a dropzone that takes pictures and videos, sends each to its own fie
         ->toContain('maxVideoSeconds: 90')
         ->toContain('data-testid="upload-video-preview"')
         ->toContain('data-testid="upload-progress"')
-        ->toContain(e(__('ui.upload.media_drop_hint_video', ['seconds' => 90, 'megabytes' => 100])))
+        ->toContain(e(__('ui.upload.media_drop_hint_video', ['seconds' => 90, 'megabytes' => 95])))
         // Switching to the link tab lets both fields' files go.
         ->toContain("\$wire.cancelUpload('video')");
 });
@@ -194,9 +194,18 @@ it('says before a picture is chosen which ones it takes and how large, as the se
 });
 
 it('lets Livewire take a file as large as a video, and no faster than a person sends them', function () {
-    expect(config('livewire.temporary_file_upload.rules'))->toContain('max:'.config('uploads.videos.max_kilobytes'))
+    expect(config('livewire.temporary_file_upload.rules'))->toContain('max:'.config('uploads.videos.max_upload_kilobytes'))
         ->and(config('livewire.temporary_file_upload.middleware'))->toBe('throttle:20,1')
         ->and(config('livewire.temporary_file_upload.max_upload_time'))->toBeGreaterThanOrEqual(15);
+});
+
+it('takes a video a browser sends in one request that Cloudflare\'s proxy lets through, and no more than the site processes', function () {
+    // The proxy refuses a request over 100 MB, counted in thousands; a
+    // multipart envelope is a few hundred bytes, 64 KB leaves it room.
+    $upload = (int) config('uploads.videos.max_upload_kilobytes') * 1024;
+
+    expect($upload + 64 * 1024)->toBeLessThanOrEqual(100_000_000)
+        ->and($upload)->toBeLessThanOrEqual((int) config('uploads.videos.max_kilobytes') * 1024);
 });
 
 it('removes what a failed write of the original left, and says the failure as it was', function () {

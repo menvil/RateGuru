@@ -13,7 +13,7 @@ return [
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Postările lui :name (@:username) pe :site.',
+        'description' => 'Postări de la :name (@:username) pe :site.',
     ],
     'pages' => [
         'about' => 'Ce este :site și cum funcționează.',
@@ -22,6 +22,6 @@ return [
         'copyright' => 'Cum puteți raporta conținut de pe :site care vă încalcă drepturile de autor.',
         'guidelines' => 'Regulile pentru postare, vot și comentarii pe :site.',
         'privacy' => 'Ce date păstrează :site despre dumneavoastră, de ce și cât timp.',
-        'terms' => 'Condițiile de utilizare ale :site.',
+        'terms' => 'Termenii de utilizare pentru :site.',
     ],
 ];

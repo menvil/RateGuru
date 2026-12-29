@@ -19,11 +19,6 @@ use Livewire\Livewire;
  * Messages, where a preview shows it in any language.
  */
 
-function pushMessage(PushKind $kind): PushMessage
-{
-    return PushMessage::query()->where('kind', $kind->value)->sole();
-}
-
 it('starts every kind a person can be sent as shipped, in every language, the top of the day switched off', function () {
     expect(PushMessage::query()->orderBy('id')->pluck('kind')->map(fn (PushKind $kind): string => $kind->value)->all())
         ->toBe(array_map(fn (PushKind $kind): string => $kind->value, PushKind::messages()));

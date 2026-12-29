@@ -2,6 +2,7 @@
 
 use App\Actions\Analytics\RefreshAnalyticsDayAction;
 use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
+use App\Actions\Analytics\RefreshAnalyticsMomentsAction;
 use App\Actions\Auth\ScreenRegistrationAction;
 use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Actions\Games\ApplyGameTrafficAction;
@@ -23,6 +24,7 @@ use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
+use App\Actions\Traffic\LinkAccountBrowserAction;
 use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\ReadProjectTranslationGenerationAction;
 use App\Actions\Translations\StartProjectTranslationGenerationAction;
@@ -38,8 +40,12 @@ use App\Data\Studio\StudioVoteData;
 use App\Data\Studio\StudioVotesData;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
+use App\Enums\AnalyticsStep;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
+use App\Enums\FunnelOrder;
+use App\Enums\FunnelStepType;
+use App\Enums\FunnelWindow;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
@@ -56,6 +62,7 @@ use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
+use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\ReportStatus;
 use App\Enums\StudioActionStatus;
@@ -70,6 +77,7 @@ use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
+use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
@@ -85,6 +93,7 @@ use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\AnalyticsDirtyGameDay;
 use App\Models\AnalyticsGameCell;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\Category;
 use App\Models\Comment;
@@ -92,6 +101,7 @@ use App\Models\EngagementChallenge;
 use App\Models\EngagementFact;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementXpRule;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -113,6 +123,7 @@ use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\PostRatingTotal;
+use App\Models\PostVote;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushDelivery;
@@ -171,7 +182,12 @@ use App\Services\Media\VideoProbeResult;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
+use App\Support\Analytics\AnalyticsVisitRow;
 use App\Support\Analytics\CampaignKey;
+use App\Support\Analytics\Funnels\FunnelAudience;
+use App\Support\Analytics\Funnels\FunnelDefinition;
+use App\Support\Analytics\Funnels\FunnelStep;
+use App\Support\Analytics\JourneyTimeline;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
@@ -223,6 +239,7 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\TranslationEngine\Exceptions\TranslationProviderException;
 use App\Support\Translations\Generation\ProjectTranslationGenerationPlan;
+use App\Support\Translations\Generation\ProjectTranslationSourceFingerprint;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
@@ -662,6 +679,32 @@ function operationalFiles(): array
 }
 
 /**
+ * What no operational file may say, so recovery and restore never automate DNS
+ * or a CDN: a DNS provider's or CDN's name, a DNS record API, a forced
+ * certificate renewal. The scope guards of recovery and restore ask it of
+ * every file of operationalFiles().
+ *
+ * One file is let off one word: infrastructure/config/trusted-proxies.json
+ * names cloudflare as the proxy whose published, read-only lists of address
+ * ranges Nginx trusts its header from, and those lists' addresses. It changes
+ * no DNS and calls no API, and the scripts that read it never name the
+ * provider themselves: they take it, and its addresses, from that file. Every
+ * other word stays forbidden in it too.
+ *
+ * @return list<string>
+ */
+function operationalFileForbiddenWords(string $path): array
+{
+    $words = ['cloudflare', 'route53', 'dns_record', 'certbot --force-renewal'];
+
+    if (realpath($path) === realpath(base_path('infrastructure/config/trusted-proxies.json'))) {
+        return array_values(array_diff($words, ['cloudflare']));
+    }
+
+    return $words;
+}
+
+/**
  * Is this run measuring a `develop → main` promotion?
  *
  * Every diff-based scope guard asks "what did THIS change touch", and answers it
@@ -880,6 +923,44 @@ function executableSourceLines(string $source): string
 }
 
 /**
+ * The public site's stylesheets, as paths under resources/ in name order:
+ * every file of resources/css but the administration's own
+ * (resources/css/filament), which a visitor is never served. Read from the
+ * folder rather than listed, so a rule split off into a file of its own stays
+ * under the guards that scan them; plain PHP, so a dataset can name them
+ * before the application is booted.
+ *
+ * @return list<string>
+ */
+function publicStylesheets(): array
+{
+    return array_values(array_filter(stylesheets(), fn (string $path): bool => ! str_starts_with($path, 'css/filament/')));
+}
+
+/**
+ * Every stylesheet under resources/css, the administration's included, by
+ * its path under resources/ ("css/game/versus.css"), sorted: the one list the
+ * stylesheet guards read, so none of them sees a file another misses.
+ *
+ * @return list<string>
+ */
+function stylesheets(): array
+{
+    $resources = dirname(__DIR__).'/resources';
+    $sheets = [];
+
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($resources.'/css', FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->getExtension() === 'css') {
+            $sheets[] = substr(str_replace('\\', '/', $file->getPathname()), strlen($resources) + 1);
+        }
+    }
+
+    sort($sheets);
+
+    return $sheets;
+}
+
+/**
  * The lowest PHP release the hosts may run — PHP_MIN_VERSION, as
  * install-bootstrap-runtime declares it. Read from the script so the runtime
  * installer's fixtures and Composer's PHP requirement follow one number when
@@ -983,6 +1064,11 @@ function sourcedLibraryNames(): array
  * `watch-media-copy` asks Backblaze about a site's media copy from GitHub, and
  * is of no use on the host it watches: whoever has taken that would stop it.
  *
+ * `install-host-nginx` runs only as a slice of Prepare Host, from the bundle
+ * that carries the nginx release its runner resolved, and `nginx-org-release`,
+ * which it sources, resolves that release on the runner: neither is of use
+ * from an installed copy, which would carry no release.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -991,7 +1077,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-host-nginx', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'nginx-org-release', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
 }
 
 /**
@@ -9072,6 +9158,75 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
 }
 
 /**
+ * Nothing when the page is no wider than the screen; otherwise how much wider,
+ * the elements that reach furthest past its right edge (by test id, or tag and
+ * first classes), and a screenshot under tests/Browser/Screenshots, which CI
+ * uploads when the job fails — so a page too wide on another machine names
+ * what pushed it, not only that something did.
+ */
+function pageWiderThanScreen(mixed $page): string
+{
+    // A page a form's redirect has just brought in is in the DOM before its stylesheets arrive, and a browser paints it
+    // only once they have: measured from then, as a visitor first sees it, not with half its styles.
+    waitForScript($page, "document.readyState === 'complete' && [...document.querySelectorAll('link[rel=\"stylesheet\"]')].every(link => link.sheet)", true, 10.0);
+
+    $wider = (string) $page->script(<<<'JS'
+        (() => {
+            const screen = window.innerWidth;
+            const page = document.documentElement.scrollWidth;
+            if (page <= screen) return '';
+            const past = [];
+            for (const element of document.querySelectorAll('body *')) {
+                const box = element.getBoundingClientRect();
+                if (box.width === 0 || box.right <= screen + 0.5) continue;
+                const id = element.getAttribute('data-testid');
+                const classes = typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 3) : [];
+                past.push([Math.round(box.right), id ? `[data-testid=${id}]` : [element.tagName.toLowerCase(), ...classes].join('.')]);
+            }
+            past.sort((a, b) => b[0] - a[0]);
+            const widest = [...document.querySelectorAll('body *')].reduce((best, element) => element.getBoundingClientRect().right > (best?.getBoundingClientRect().right ?? 0) ? element : best, null);
+            const style = (element) => {
+                const computed = getComputedStyle(element);
+                return `${element.tagName.toLowerCase()} width ${computed.width}, min-width ${computed.minWidth}, transform ${computed.transform}, animation ${computed.animationName}, display ${computed.display}, overflow-x ${computed.overflowX}`;
+            };
+            // The page's own top-level blocks, where they stand now: what sits beside or pushes the rest.
+            const boxes = [...document.body.querySelectorAll(':scope > *, :scope > * > *')].filter(element => element.getBoundingClientRect().width > 0)
+                .slice(0, 12).map(element => {
+                    const box = element.getBoundingClientRect();
+                    const id = element.getAttribute('data-testid') || element.id;
+                    const name = id ? `#${id}` : [element.tagName.toLowerCase(), ...(typeof element.className === 'string' ? element.className.trim().split(/\s+/).filter(Boolean).slice(0, 2) : [])].join('.');
+                    return `${name} ${Math.round(box.left)}–${Math.round(box.right)} ${getComputedStyle(element).position}`;
+                });
+            return `${page}px wide on a ${screen}px screen: ` + past.slice(0, 8).map(([right, name]) => `${name} to ${right}px`).join('; ')
+                + (widest ? `; widest is ${style(widest)}; its parent ${style(widest.parentElement)}` : '')
+                + `; body's blocks: ${boxes.join(', ')}; body padding ${getComputedStyle(document.body).padding}, html scrollLeft ${document.documentElement.scrollLeft}`;
+        })()
+        JS);
+
+    if ($wider === '') {
+        return '';
+    }
+
+    // Wider for a moment, while something moves in, or for good: measured again as it would settle.
+    $widths = [];
+    foreach ([100_000, 200_000, 400_000, 800_000] as $wait) {
+        usleep($wait);
+        $widths[] = $page->script('document.documentElement.scrollWidth');
+    }
+    $wider .= '; then '.implode(', ', $widths).'px at 0.1, 0.3, 0.7 and 1.5 s';
+
+    try {
+        $name = 'wide-'.Str::slug(Str::limit((string) test()->name(), 80, '')).'-'.substr(md5((string) microtime(true)), 0, 6);
+        $page->screenshot(true, $name);
+        $wider .= "; screenshot tests/Browser/Screenshots/{$name}.png";
+    } catch (Throwable) {
+        // The widths above already say what is too wide.
+    }
+
+    return $wider;
+}
+
+/**
  * What a page that never reached its state can still tell about itself, for
  * waitForScript()'s failure: which of the site's scripts and stylesheets never
  * loaded (watchBrowserJavaScriptErrors() keeps them on the page), and a
@@ -9989,6 +10144,12 @@ function withoutShippedPushTexts(): void
     PushMessage::query()->delete();
 }
 
+/** The one row of a kind's push texts. */
+function pushMessage(PushKind $kind): PushMessage
+{
+    return PushMessage::query()->where('kind', $kind->value)->sole();
+}
+
 /**
  * Web push with keys made and the mode set, as an administrator saves them
  * (docs/architecture/push.md) — On by default.
@@ -10415,6 +10576,17 @@ function outdatedCategory(string $locale, string $translation = 'Willkommen', st
 function translationSourceOf(string $unit, string $locale): ?array
 {
     return ProjectTranslationSource::query()->where('unit_id', $unit)->where('locale', $locale)->first()?->only(['fingerprint', 'reference']);
+}
+
+/** Records that a language's translation of a unit was made from this English. */
+function recordTranslationMadeFrom(string $unit, string $locale, string $english): void
+{
+    ProjectTranslationSource::query()->create([
+        'unit_id' => $unit,
+        'locale' => $locale,
+        'reference' => $english,
+        'fingerprint' => ProjectTranslationSourceFingerprint::for($unit, $english),
+    ]);
 }
 
 /**
@@ -11385,7 +11557,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11633,7 +11805,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11699,6 +11871,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
+        'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -13154,7 +13327,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -13502,7 +13675,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13537,6 +13710,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
+        'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -14491,8 +14665,8 @@ function publicHttpStubs(): array
                         exit 1
                     fi
                     # The current public-active render alone: a live site's refresh refused.
-                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
-                        echo "nginx: [emerg] the live updates location is refused" >&2
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                        echo "nginx: [emerg] the current render is refused" >&2
                         exit 1
                     fi
                     dump >/dev/null || exit 1
@@ -14642,25 +14816,31 @@ function publicHttpStubs(): array
                     fi
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
-                    # Live updates' address: the current render answers a plain
-                    # request itself; an earlier one hands it to the
-                    # application, which knows no such page.
-                    if [[ "${path}" == /live/app/* ]]; then
-                        [[ -e "${STUB_TOGGLES}/live-address-silent" ]] && exit 52
+                    # The render's own word: the current render answers it
+                    # itself; an earlier one hands it to the application,
+                    # which knows no such page.
+                    if [[ "${path}" == /.well-known/rateguru-render ]]; then
+                        [[ -e "${STUB_TOGGLES}/render-proof-silent" ]] && exit 52
                         # An address that answers once on each loopback address, and never after.
-                        if [[ -e "${STUB_TOGGLES}/live-address-silent-after-one" ]]; then
-                            asked="${STUB_STATE}/live-address-asked-${address//[^0-9A-Za-z.]/_}"
+                        if [[ -e "${STUB_TOGGLES}/render-proof-silent-after-one" ]]; then
+                            asked="${STUB_STATE}/render-proof-asked-${address//[^0-9A-Za-z.]/_}"
                             [[ -e "${asked}" ]] && exit 52
                             touch "${asked}"
                         fi
-                        if grep -q 'location ^~ /live/app/' "${live}"; then
-                            if [[ -e "${STUB_TOGGLES}/live-address-refused" ]]; then respond 403 "" "Forbidden"
-                            else respond 426 "" ""; fi
+                        word="$(sed -n 's/^ *return 200 "\(.*\)\\n";$/\1/p' <(sed -n '/location = \/.well-known\/rateguru-render {/,/}/p' "${live}"))"
+                        if [[ -n "${word}" ]]; then
+                            if [[ -e "${STUB_TOGGLES}/render-proof-refused" ]]; then respond 403 "" "Forbidden"
+                            else respond 200 "" "${word}"$'\n'; fi
                         elif [[ -e "${STUB_TOGGLES}/app-down" ]]; then respond 502 "" "Bad Gateway"
                         else respond 404 "" "not found"; fi
                         exit 0
                     fi
-                    [[ -e "${STUB_TOGGLES}/app-down-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
+                    # Live updates' address: the render that has them answers a plain request itself.
+                    if [[ "${path}" == /live/app/* ]] && grep -q 'location ^~ /live/app/' "${live}"; then
+                        respond 426 "" ""
+                        exit 0
+                    fi
+                    [[ -e "${STUB_TOGGLES}/app-down-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14997,7 +15177,7 @@ function publicHttpsRender(string $state, string $render = ''): string
  *
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-live-updates'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-proxy-upload-limit'): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
@@ -17873,6 +18053,166 @@ function analyticsClick(string $browser, TrafficCampaign $campaign, array $attri
         'campaign_key' => CampaignKey::paid((int) $campaign->id),
         ...$attributes,
     ]);
+}
+
+/**
+ * A funnel on the list, as it was saved.
+ *
+ * @param  list<FunnelStep|FunnelStepType>  $steps
+ */
+function keptFunnel(string $name, array $steps = [FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::SignedUp], array $attributes = []): Funnel
+{
+    return Funnel::query()->forceCreate(['name' => $name, 'definition' => funnelOf($steps)->toArray(), 'is_goal' => false, 'lock_version' => 1, ...$attributes]);
+}
+
+/** The moments as read up to now, so funnels can be counted. */
+function readMoments(): void
+{
+    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+}
+
+/** Opens the menu behind a button of an admin screen and picks the item that says so much. */
+function chooseFromMenu(mixed $page, string $button, string $item): void
+{
+    $page->click($button);
+    $found = "[...document.querySelectorAll('.rg-admin-menu__item')].find((item) => item.checkVisibility() && item.textContent.includes(".json_encode($item).'))';
+    waitForScript($page, $found.' !== undefined');
+    $page->script($found.'.click()');
+}
+
+/** From now on a funnel's count is answered only a while after it was asked for, as on a busy site; nothing kept answers for it, so Refresh counts again. */
+function countSlowly(mixed $page, int $milliseconds = 1500): void
+{
+    $page->script(<<<JS
+        (() => {
+            const fetched = window.fetch
+            window.slowCounts = 0
+            window.fetch = async (...request) => {
+                const counts = String(request[1]?.body ?? '').includes('readNext')
+                const answer = await fetched(...request)
+
+                if (counts) {
+                    window.slowCounts++
+                    await new Promise((done) => setTimeout(done, {$milliseconds}))
+                }
+
+                return answer
+            }
+        })()
+    JS);
+    app(AnalyticsReadCache::class)->forgetAll();
+}
+
+/** The days given written, their visits first, every day a test puts anything on when none is. */
+function writeMoments(string ...$days): int
+{
+    $days = $days !== [] ? $days : ['2026-11-14', '2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19'];
+    $moments = app(RefreshAnalyticsMomentsAction::class);
+
+    return array_sum(array_map($moments->ofVisits(...), $days)) + array_sum(array_map($moments->ofPlaysGoneOnWith(...), $days)) + array_sum(array_map($moments->ofMembers(...), $days));
+}
+
+/** A moment of a person's, at a time, or at “day hour:minute” of November 2026 (UTC). */
+function moment(int $person, AnalyticsStep $step, CarbonImmutable|string $at, array $attributes = []): AnalyticsMoment
+{
+    $moment = $at instanceof CarbonImmutable ? $at : CarbonImmutable::parse('2026-11-'.$at, 'UTC');
+
+    return AnalyticsMoment::query()->create(['person_key' => $person, 'step' => $step, 'subject' => 0, 'detail' => '', 'happened_at' => $moment->getTimestamp(), 'day' => $moment->toDateString(), 'visit_id' => null, 'session_id' => null, ...$attributes]);
+}
+
+/**
+ * A funnel of these steps, the ones given by their type narrowed by nothing.
+ *
+ * @param  list<FunnelStep|FunnelStepType>  $steps
+ * @param  array<string, mixed>  $audience
+ */
+function funnelOf(array $steps, FunnelWindow $window = FunnelWindow::Week, FunnelOrder $order = FunnelOrder::InOrder, array $audience = []): FunnelDefinition
+{
+    return new FunnelDefinition(array_map(fn ($step) => $step instanceof FunnelStep ? $step : FunnelStep::of($step), $steps), $order, $window, FunnelAudience::fromArray($audience));
+}
+
+/** The one moment written of a step, on the post given when one is. */
+function momentOf(AnalyticsStep $step, int $subject = 0): AnalyticsMoment
+{
+    return AnalyticsMoment::query()->where('step', $step)->where('subject', $subject)->sole();
+}
+
+/** A member's vote on a post, on a day their activity has. */
+function votedAt(User $member, string $at): int
+{
+    $post = Post::factory()->published()->create(['published_at' => '2026-11-01'])->id;
+    PostVote::factory()->create(['user_id' => $member->id, 'post_id' => $post, 'created_at' => $at]);
+
+    if (! UserActivityDay::query()->where('user_id', $member->id)->where('day', substr($at, 0, 10))->exists()) {
+        activeOn($member, substr($at, 0, 10), ['voted']);
+    }
+
+    return $post;
+}
+
+function linkBrowser(User $member, string $browser, string $at): void
+{
+    app(LinkAccountBrowserAction::class)->handle($member->id, hash('sha256', $browser), CarbonImmutable::parse($at));
+}
+
+/**
+ * Every moment written, the earliest first, as "15 10:02 post_opened 7" — the
+ * day of the month and the time it happened, the step, what it was done on
+ * and which kind it was — of one person's or everyone's.
+ *
+ * @return list<string>
+ */
+function momentsWritten(?int $person = null): array
+{
+    return AnalyticsMoment::query()->when($person !== null, fn ($of) => $of->where('person_key', $person))->orderBy('happened_at')->orderBy('id')->get()
+        ->map(fn (AnalyticsMoment $moment): string => rtrim(gmdate('d H:i', $moment->happened_at).' '.$moment->step->value.' '.($moment->subject ?: '').$moment->detail))
+        ->all();
+}
+
+function browserKey(string $browser): int
+{
+    return AnalyticsVisitRow::key(hash('sha256', $browser));
+}
+
+/** The ID a browser is shown by. */
+function visitorOf(string $browser): string
+{
+    return JourneyTimeline::visitorId(hash('sha256', $browser));
+}
+
+/**
+ * A browser that landed at “day hour:minute” of November 2026 and did, so many
+ * minutes apart, as many of the steps as told: on a visit as given, whose
+ * other steps than the first are of post 7, and as the person given.
+ *
+ * @param  list<AnalyticsStep>  $did
+ */
+function cameAndDid(string $browser, string $at, array $did, int $apart = 1, array $visit = [], ?int $person = null): TrafficVisit
+{
+    $landed = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
+    $entry = analyticsVisit($browser, ['network_day' => $landed->toDateString(), 'arrived_at' => $landed, ...$visit]);
+
+    foreach ($did as $turn => $step) {
+        moment($person ?? browserKey($browser), $step, $landed->addMinutes($apart * $turn), ['visit_id' => $entry->id, 'session_id' => $entry->id, 'subject' => $turn === 0 ? 0 : 7]);
+    }
+
+    return $entry;
+}
+
+/** A member who signed up in the browser at the moment given, confirmed at once. */
+function memberOf(string $browser, string $signedUpAt, array $attributes = []): User
+{
+    $hash = hash('sha256', $browser);
+    $attribution = retentionAccount($signedUpAt, attributes: ['visitor_hash' => $hash, ...$attributes]);
+    app(LinkAccountBrowserAction::class)->handle($attribution->user_id, $hash, CarbonImmutable::parse($signedUpAt));
+
+    return $attribution->user;
+}
+
+/** The day a member did the things given on, as RecordUserActivityAction records it. */
+function activeOn(User $member, string $day, array $did): void
+{
+    UserActivityDay::factory()->create(['user_id' => $member->id, 'day' => $day, 'voted' => false, ...array_fill_keys($did, true), 'first_at' => $day.' 09:00:00']);
 }
 
 /**
