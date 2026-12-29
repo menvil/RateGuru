@@ -69,7 +69,7 @@ final class SourceGoals extends Component
 
     public function boot(): void
     {
-        abort_unless(GrowthAnalyticsPage::canAccess(), 403);
+        abort_unless(GrowthAnalyticsPage::canAccess() && config('analytics.funnels.enabled'), 403);
     }
 
     public function readFigures(): void

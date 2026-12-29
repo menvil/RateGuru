@@ -40,6 +40,12 @@ final readonly class TrafficReportFilter
         return new self($this->fromDay, $this->toDay, $where);
     }
 
+    /** Whether it keeps only a game's, a device's, a country's or a campaign's visits of a source. */
+    public function narrowsVisits(): bool
+    {
+        return array_intersect_key($this->where, array_flip(['game_id', 'device', 'country', 'campaign_id'])) !== [];
+    }
+
     /** A wider span of arrivals than the days, so the arrival index narrows the scan first. */
     public function arrivedFrom(): CarbonImmutable
     {

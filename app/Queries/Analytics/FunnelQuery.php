@@ -103,6 +103,19 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * The same, of the sources named alone, null being the visits from before
+     * sources were recorded: each person counted by the attempt they are
+     * among everyone, not by the best of those from one of these sources.
+     *
+     * @param  non-empty-list<string|null>  $sources
+     * @return list<array{values: array<string, int|string|null>, figures: FunnelFigures}>
+     */
+    public function bySources(FunnelDefinition $funnel, AnalyticsPeriod $period, array $sources): array
+    {
+        return $this->gate->readsMoments() ? $this->grouped($funnel, $period, AnalyticsDimension::Source->columns(), count($sources), $sources) : [];
+    }
+
+    /**
      * The same, by the paid source and the campaign the visit came by, the
      * campaign null of a banner or a link, which have none: the figures of
      * every one somebody entered by. Null until the moments can be read.
@@ -132,12 +145,16 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
     /**
      * @param  non-empty-list<string>  $columns  of the visit the first step was counted with
+     * @param  list<string|null>|null  $only  the values of the first of them to read
      * @return list<array{values: array<string, int|string|null>, figures: FunnelFigures}> of each of their values
      */
-    private function grouped(FunnelDefinition $funnel, AnalyticsPeriod $period, array $columns, int $limit): array
+    private function grouped(FunnelDefinition $funnel, AnalyticsPeriod $period, array $columns, int $limit, ?array $only = null): array
     {
         $rows = AnalyticsMoment::query()
             ->fromSub($this->people($funnel, $period, $columns), 'a')
+            ->when($only !== null, fn (Builder $all): Builder => $all->where(fn (Builder $some): Builder => $some
+                ->whereIn('a.'.$columns[0], array_values(array_filter($only ?? [], is_string(...))))
+                ->when(in_array(null, $only ?? [], true), fn (Builder $those): Builder => $those->orWhereNull('a.'.$columns[0]))))
             ->groupBy(array_map(fn (string $column): string => 'a.'.$column, $columns))
             ->select(array_map(fn (string $column): string => 'a.'.$column, $columns))
             ->selectRaw(self::counts($funnel), [])
