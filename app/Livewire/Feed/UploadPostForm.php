@@ -31,6 +31,7 @@ use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Locale\LocalNumber;
 use App\Support\Media\UploadRefusals;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
@@ -419,7 +420,7 @@ final class UploadPostForm extends Component
                 if ($e->isWaitingForVideos()) {
                     // Of the limit, which is what refused the post: the author may have more videos processing than it.
                     $limit = (int) config('uploads.videos.max_processing_per_author');
-                    $this->submitError = trans_choice('ui.upload.error_videos_processing', $limit, ['count' => $limit]);
+                    $this->submitError = trans_choice('ui.upload.error_videos_processing', $limit, ['count' => LocalNumber::format($limit)]);
                 } else {
                     report($e);
                     $this->submitError = __('ui.upload.error_generic');
@@ -427,8 +428,8 @@ final class UploadPostForm extends Component
             } catch (VideoIngestException $e) {
                 // The file's fault, not the site's: said, never reported.
                 $this->submitError = match (true) {
-                    $e instanceof VideoTooLongException => __('ui.upload.error_video_too_long', ['seconds' => (int) config('uploads.videos.max_duration_seconds')]),
-                    $e instanceof VideoTooLargeException => __('ui.upload.error_video_too_large', ['megabytes' => intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024)]),
+                    $e instanceof VideoTooLongException => __('ui.upload.error_video_too_long', ['seconds' => LocalNumber::format((int) config('uploads.videos.max_duration_seconds'))]),
+                    $e instanceof VideoTooLargeException => __('ui.upload.error_video_too_large', ['megabytes' => LocalNumber::format(intdiv((int) config('uploads.videos.max_upload_kilobytes'), 1024))]),
                     default => __('ui.upload.error_invalid_video'),
                 };
             } catch (\Throwable $e) {

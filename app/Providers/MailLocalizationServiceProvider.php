@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
+use App\Support\Locale\LocalNumber;
 use App\Support\Notifications\MailAddressee;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Auth\Notifications\ResetPassword;
@@ -63,7 +64,7 @@ final class MailLocalizationServiceProvider extends ServiceProvider
             // Only to an account the cleanup of unconfirmed accounts removes:
             // one that confirmed an address before and has changed it is not.
             if ($notifiable instanceof User && app(UnconfirmedAccountsQuery::class)->isUnconfirmed($notifiable)) {
-                $mail->line(__('mail.verify.expires', ['days' => UnconfirmedAccountsQuery::GRACE_DAYS]));
+                $mail->line(__('mail.verify.expires', ['days' => LocalNumber::format(UnconfirmedAccountsQuery::GRACE_DAYS)]));
             }
 
             return $mail
@@ -82,7 +83,7 @@ final class MailLocalizationServiceProvider extends ServiceProvider
                 ->line(__("{$text}.line"))
                 ->action(__("{$text}.action"), self::resetUrl($token, $notifiable, $first))
                 ->line(__("{$text}.expire", [
-                    'count' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
+                    'count' => LocalNumber::format((int) config('auth.passwords.'.config('auth.defaults.passwords').'.expire')),
                 ]))
                 ->line(__('mail.reset.ignore'))
                 ->salutation(__('mail.salutation', ['app' => app(ProjectSettingsManager::class)->current()->siteName()]));

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Auth;
 
+use App\Support\Locale\LocalNumber;
 use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,7 +80,7 @@ final class AuthenticateUserAction
 
         // The form the number asks for: "1 second", never "1 seconds".
         throw ValidationException::withMessages([
-            'email' => trans_choice('auth.throttle', $seconds, ['seconds' => $seconds]),
+            'email' => trans_choice('auth.throttle', $seconds, ['seconds' => LocalNumber::format($seconds)]),
         ]);
     }
 

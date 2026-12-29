@@ -80,10 +80,10 @@
 
                 <span class="flex min-w-0 flex-1 flex-col">
                     @if ($confirming)
-                        <b class="text-[13.5px] font-semibold text-rg-warn" data-testid="waiting-votes-bar-title">{{ trans_choice('ui.waiting_votes.bar_email', $count, ['count' => $count]) }}</b>
+                        <b class="text-[13.5px] font-semibold text-rg-warn" data-testid="waiting-votes-bar-title">{{ trans_choice('ui.waiting_votes.bar_email', $count, ['count' => \App\Support\Locale\LocalNumber::format($count)]) }}</b>
                         <small class="line-clamp-2 text-xs text-rg-muted sm:line-clamp-none">{{ __('ui.waiting_votes.bar_email_hint', ['email' => $email]) }}</small>
                     @else
-                        <b class="text-[13.5px] font-semibold" data-testid="waiting-votes-bar-title">{{ trans_choice('ui.waiting_votes.bar_waiting', $count, ['count' => $count]) }}</b>
+                        <b class="text-[13.5px] font-semibold" data-testid="waiting-votes-bar-title">{{ trans_choice('ui.waiting_votes.bar_waiting', $count, ['count' => \App\Support\Locale\LocalNumber::format($count)]) }}</b>
                         <small class="line-clamp-2 text-xs text-rg-muted sm:line-clamp-none">{{ trans_choice('ui.waiting_votes.bar_sign_in', $count) }}</small>
                     @endif
                 </span>
@@ -95,7 +95,7 @@
 
             @if ($confirming)
                 <x-ui.modal state="confirm" size="sm" trap-focus autofocus close-on-escape :title="__('ui.waiting_votes.confirm_title')" data-testid="waiting-votes-confirm">
-                    <p class="leading-relaxed">{{ trans_choice('ui.waiting_votes.confirm_text', $count, ['count' => $count, 'email' => $email]) }}</p>
+                    <p class="leading-relaxed">{{ trans_choice('ui.waiting_votes.confirm_text', $count, ['count' => \App\Support\Locale\LocalNumber::format($count), 'email' => $email]) }}</p>
 
                     <x-slot:footer>
                         <form method="POST" action="{{ route('verification.send') }}" data-submit-once>

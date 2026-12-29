@@ -22,7 +22,7 @@
         </button>
 
         <span class="{{ $upActive ? 'text-rg-good' : ($downActive ? 'text-rg-accent2' : 'text-rg-text2') }} text-[12.5px] font-semibold">
-            {{ $score }}
+            {{ \App\Support\Locale\LocalNumber::format($score) }}
         </span>
 
         <button

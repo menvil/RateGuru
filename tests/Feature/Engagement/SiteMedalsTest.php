@@ -378,6 +378,9 @@ it('gives a tier’s description the form for its number, by the rules of the la
     expect(SiteMedals::counted($russian, 1, 'ru'))->toBe('Отдайте 1 голос')
         ->and(SiteMedals::counted($russian, 3, 'ru'))->toBe('Отдайте 3 голоса')
         ->and(SiteMedals::counted($russian, 25, 'ru'))->toBe('Отдайте 25 голосов')
+        // The number as the language the text is in writes it, whichever the page is in.
+        ->and(SiteMedals::counted($russian, 1000, 'ru'))->toBe("Отдайте 1\u{a0}000 голосов")
+        ->and(SiteMedals::counted('Gib {count} Stimmen ab', 1000, 'de'))->toBe('Gib 1.000 Stimmen ab')
         ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1, 'en'))->toBe('Cast one vote')
         ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1000, 'en'))->toBe('Cast 1,000 votes')
         // By the site's own rules: Montenegrin as Serbian, its few form for 2 to 4; the spaces around a | let go.
