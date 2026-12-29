@@ -20455,6 +20455,21 @@
         --rg-admin-table-row-height: 52px;
     }
 
+    /* With a goal chosen: its column before Human-like. */
+    .rg-admin-analytics__sources--goal {
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(84px, 0.9fr)) minmax(140px, 1.3fr) minmax(92px, 1fr) minmax(150px, 1fr);
+    }
+
+    /* A goal's name is as long as its administrator made it; the whole of it is in the heading's title. */
+    .rg-admin-analytics__goal-name {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
     .rg-admin-analytics__source-row--pickable {
         cursor: pointer;
     }
@@ -21086,11 +21101,13 @@
      * reference, the metric column held in place while the versions scroll
      * under it on a narrow card; its rows are no links, so they never light up.
      */
-    .rg-admin-analytics__compare-card .rg-admin-card__header--aside {
+    .rg-admin-analytics__compare-card .rg-admin-card__header--aside,
+    .rg-admin-analytics__registration-card .rg-admin-card__header--aside {
         flex-wrap: wrap;
     }
 
-    .rg-admin-analytics__compare-card .rg-admin-card__heading {
+    .rg-admin-analytics__compare-card .rg-admin-card__heading,
+    .rg-admin-analytics__registration-card .rg-admin-card__heading {
         flex: 1 1 320px;
     }
 
@@ -21579,6 +21596,11 @@
         align-items: center;
         gap: var(--rg-admin-space-2);
         padding-block: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-analytics__campaign-funnel {
+        flex-shrink: 0;
+        margin-left: auto;
     }
 
     .rg-admin-analytics__campaigns .rg-admin-analytics__campaign-row--level-1 .rg-admin-analytics__campaign-name-cell {
@@ -23474,6 +23496,22 @@
         grid-row: 2;
     }
 
+    .rg-admin-analytics__funnel-ways {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-3);
+    }
+
+    /* On a phone the ways on go under the description. */
+    @media (max-width: 639.98px) {
+        .rg-admin-analytics__funnel-ways {
+            grid-column: 1 / -1;
+            grid-row: 3;
+            margin-top: var(--rg-admin-space-2);
+        }
+    }
+
     .rg-admin-analytics__journey-link {
         display: inline-flex;
         align-items: center;
@@ -24599,6 +24637,38 @@
         align-items: center;
         gap: var(--rg-admin-space-2);
         white-space: nowrap;
+    }
+
+    /* Analytics → Overview, under Traffic sources: the goal its column counts, and when it was read. */
+    .rg-admin-source-goals {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-5);
+        margin-top: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-source-goals p {
+        flex: 1 1 420px;
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-source-goals a {
+        color: var(--rg-admin-text-strong);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .rg-admin-source-goals__read {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-source-goals__skeleton {
+        display: inline-block;
+        vertical-align: middle;
     }
 
     /*

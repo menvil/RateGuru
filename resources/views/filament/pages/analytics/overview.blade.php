@@ -42,7 +42,12 @@
         <x-admin.ui.card title="Acquisition funnel" :description="$data['funnel']['note']" class="rg-admin-analytics__funnel-card" data-testid="analytics-funnel">
             {{-- Which journey is picked when it is followed: one of the people the filters keep. --}}
             <x-slot:aside>
-                <a href="{{ GrowthAnalyticsPage::getUrl(['tab' => 'journeys']) }}" class="rg-admin-analytics__journey-link" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.openExampleJourney() }" data-testid="analytics-example-journey">See an example journey<x-admin.ui.icon name="arrow-right" :size="13" /></a>
+                <div class="rg-admin-analytics__funnel-ways">
+                    @if ($funnels)
+                        <x-admin.ui.button size="sm" icon="filter" wire:click="openAsFunnel('acquisition')" data-testid="analytics-acquisition-as-funnel">Open as a funnel</x-admin.ui.button>
+                    @endif
+                    <a href="{{ GrowthAnalyticsPage::getUrl(['tab' => 'journeys']) }}" class="rg-admin-analytics__journey-link" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.openExampleJourney() }" data-testid="analytics-example-journey">See an example journey<x-admin.ui.icon name="arrow-right" :size="13" /></a>
+                </div>
             </x-slot:aside>
             <ol class="rg-admin-analytics__funnel">
                 @foreach ($data['funnel']['steps'] as $step)
@@ -146,13 +151,21 @@
 
     <x-admin.ui.card :title="$data['sourcesTitle']" :description="$data['sourcesNote']" flush @class(['rg-admin-analytics__sources-card', 'rg-admin-analytics__sources-card--lit' => $data['sources']['lit']]) data-testid="analytics-sources">
         <x-slot:aside>
+            @if ($goals !== null)
+                <x-admin.ui.filter-dropdown label="Goal" id="rg-admin-analytics-goal" class="rg-admin-traffic__campaign-filter rg-admin-goal-filter" :options="$goals['options']" :value="(string) $goals['goal']?->id" wire:model.live="goal" wire:key="analytics-goal-{{ md5(json_encode([$goals['options'], $goals['goal']?->id])) }}" />
+            @endif
             <x-admin.ui.segmented label="Sort" compact :options="GrowthAnalyticsPage::SORTS" :value="$this->sort" wire:model.live="sort" class="rg-admin-analytics__sort" />
         </x-slot:aside>
-        <div class="rg-admin-table__scroll">
-            <div class="rg-admin-table__grid rg-admin-analytics__sources" role="table" aria-label="Traffic sources">
+        {{-- With a goal chosen the table has a column of it, before Human-like: its figures come from the component under the table, after the rest. --}}
+        @php($goal = $goals['goal'] ?? null)
+        <div class="rg-admin-table__scroll" wire:key="{{ $goal === null ? 'analytics-sources-table' : $goals['key'].'-table' }}" @if ($goal !== null) x-data="{ goals: null }" x-on:source-goals.window="goals = $event.detail" @endif>
+            <div @class(['rg-admin-table__grid rg-admin-analytics__sources', 'rg-admin-analytics__sources--goal' => $goal !== null]) role="table" aria-label="Traffic sources">
                 <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                     <div class="rg-admin-table__cell rg-admin-analytics__source-cell" role="columnheader">Source · medium</div>
                     @foreach (['Visitors', 'Started', 'Completed', 'Registered', 'Activated', 'Human-like'] as $column)
+                        @if ($goal !== null && $loop->last)
+                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader" title="{{ $goal->name }}"><span class="rg-admin-analytics__goal-name">Reached “{{ $goal->name }}”</span></div>
+                        @endif
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">{{ $column }}</div>
                     @endforeach
                     <div class="rg-admin-table__cell" role="columnheader">Attribution basis</div>
@@ -177,6 +190,9 @@
                         </div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-analytics__figure" role="cell"><span class="rg-admin-analytics__count">{{ $row['visitors'] }}</span></div>
                         @foreach ($row['cells'] as $index => [$count, $rate])
+                            @if ($goal !== null && $loop->last)
+                                @include('filament.pages.analytics.elements.source-goal', ['of' => $row['key'] !== null || $row['group'] === 'Unattributed' ? 'of '.$row['key'] : 'rest'])
+                            @endif
                             <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-analytics__figure" role="cell">
                                 <span>{{ $count }}</span>
                                 <span @class(['rg-admin-analytics__rate', 'rg-admin-analytics__rate--due' => $index === 2 && $row['due']])>{{ $rate }}</span>
@@ -189,13 +205,20 @@
                     <div class="rg-admin-table__cell rg-admin-analytics__source-cell" role="cell">All sources</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell"><span class="rg-admin-analytics__count">{{ $data['sources']['total']['visitors'] }}</span></div>
                     @foreach ($data['sources']['total']['cells'] as $cell)
+                        @if ($goal !== null && $loop->last)
+                            @include('filament.pages.analytics.elements.source-goal', ['of' => 'all'])
+                        @endif
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $cell }}</div>
                     @endforeach
                     <div class="rg-admin-table__cell rg-admin-analytics__basis rg-admin-analytics__basis--quiet" role="cell">{{ $data['sources']['total']['unattributed'] }}</div>
                 </div>
             </div>
         </div>
-        <x-slot:footer>A visitor who came from two sources counts in each, so the rows can add up to more than All sources. A rate shows “—” until the number it divides by reaches {{ $data['sources']['minimum'] }}.</x-slot:footer>
+        <x-slot:footer>A visitor who came from two sources counts in each, so the rows can add up to more than All sources. A rate shows “—” until the number it divides by reaches {{ $data['sources']['minimum'] }}.
+            @if ($goal !== null)
+                @livewire('admin.source-goals', $goals['given'], key($goals['key']))
+            @endif
+        </x-slot:footer>
     </x-admin.ui.card>
 
     <div class="rg-admin-analytics__trio">

@@ -43,5 +43,5 @@
 @endif
 
 @if ($data['building'] !== '')
-    <livewire:admin.funnel-editor :build="$data['building']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :key="'funnel-editor-'.$data['building']" />
+    <livewire:admin.funnel-editor :build="$data['building']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :who="$data['builtFor']" :key="'funnel-editor-'.$data['building'].($data['builtFor'] === [] ? '' : '-'.md5(serialize($data['builtFor'])))" />
 @endif

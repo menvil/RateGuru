@@ -27,6 +27,7 @@ use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Queries\Traffic\CampaignsInStageQuery;
 use App\Queries\Traffic\GoalUsesQuery;
+use App\Support\Traffic\Money\TrafficMoney;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -116,6 +117,32 @@ it('counts how many of each campaign’s and banner’s people reached a goal, a
         // One person is too few for a share.
         ->and(goalSays($rows['Forum banner']['cells'][0]))->toBe(['1', '—', '$3.00'])
         ->and([$rows['US popunder']['visits'], $rows['US popunder']['spend']])->toBe(['2', '$2.00']);
+});
+
+it('counts what no visit took of a campaign’s spend, as the tables above do, but not while the visits are narrowed', function () {
+    $banner = TrafficSource::factory()->placement()->create(['name' => 'Forum banner']);
+    cameByAd('ann', $this->one, '05 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened], ['spend' => '1.50', 'device' => TrafficDevice::Mobile]);
+    cameByAd('eve', $banner, '07 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened], ['device' => TrafficDevice::Mobile]);
+
+    // A day billed to each campaign that nobody came by it, and the banner's price of one.
+    foreach ([[$this->source->id, $this->one->id, '10'], [$this->source->id, $this->other->id, '4'], [$banner->id, null, '3']] as [$source, $campaign, $amount]) {
+        TrafficSpendDay::factory()->create(['source_id' => $source, 'campaign_id' => $campaign, 'network_day' => '2026-11-09', 'amount' => $amount, 'allocated_amount' => '0', 'counted' => true]);
+    }
+
+    fillAnalyticsRollup();
+    readMoments();
+    $spent = fn (array $where): array => array_map(fn (array $row): array => [$row['visits'], $row['spend'], $row['cells'][0]['cost']], goalRows(goalsRead(['goal' => (string) $this->readers->id, 'where' => $where])));
+
+    expect($spent([]))->toEqual(['US popunder' => ['1', '$11.50', '$11.50'], 'DE popunder' => ['0', '$4.00', '—'], 'Forum banner' => ['1', '$3.00', '$3.00']])
+        ->and($spent(['campaign_id' => $this->one->id]))->toEqual(['US popunder' => ['1', '$11.50', '$11.50']])
+        ->and($spent(['device' => 'mobile']))->toEqual(['US popunder' => ['1', '$1.50', '$1.50'], 'Forum banner' => ['1', '$0.00', '—']]);
+
+    $page = Livewire::withQueryParams(['tab' => 'campaigns', 'period' => '30d'])->test(TrafficSourcesPage::class)->call('load');
+    $above = fn (): array => [...array_map(fn (array $row): string => TrafficMoney::format($row['figures']->spend), array_column($page->viewData('campaignGroups')[0]['rows'], null, 'name')), 'Forum banner' => TrafficMoney::format($page->viewData('placements')[0]['paid'])];
+    expect($above())->toEqual(['US popunder' => '$11.50', 'DE popunder' => '$4.00', 'Forum banner' => '$3.00']);
+
+    $page->set('device', 'mobile');
+    expect($above())->toEqual(['US popunder' => '$1.50', 'DE popunder' => '$0.00', 'Forum banner' => '$0.00']);
 });
 
 it('counts whoever came by both for the ad network once the page is narrowed to it, and for the banner once to those', function () {
@@ -367,10 +394,14 @@ it('asks for a shorter period than a goal is counted over, and waits for the ste
     expect(goalRows($table)['US popunder'])->spend->toBe('$2.00')->cells->toBe([['state' => 'none']]);
 
     config(['analytics.max_range_days' => 93]);
+    $read = goalsRead();
     AnalyticsRollupState::current()->forceFill(['moments_filled_at' => null])->save();
     app()->forgetScopedInstances();
     $table = goalsRead()->assertSee('no goal can be counted for now')->assertViewHas('waiting', 0);
     expect(goalRows($table)['US popunder']['cells'])->toBe([['state' => 'none']]);
+
+    // What was counted before stays as it was read.
+    expect(goalRows($read->call('$refresh')->assertDontSee('no goal can be counted'))['US popunder']['cells'][0]['state'])->toBe('read');
 });
 
 it('is in Campaigns while funnels are on, with the goals and the filters of the address', function () {
@@ -392,7 +423,11 @@ it('is in Campaigns while funnels are on, with the goals and the filters of the 
         ->assertDontSee('Campaigns by goal')->assertViewHas('goals', null)->assertViewHas('campaign', fn (array $panel): bool => $panel['goals'] === null);
 });
 
-it('is nobody’s who may not open Traffic sources', function () {
+it('is nobody’s who may not open Traffic sources, and answers nobody while funnels are switched off', function () {
+    $open = goalsRead();
+    config(['analytics.funnels.enabled' => false]);
+    $open->call('refreshFigures')->assertForbidden();
+    config(['analytics.funnels.enabled' => true]);
     $this->actingAs(User::factory()->moderator()->create());
 
     Livewire::test(CampaignGoals::class, ['period' => '30d'])->assertForbidden();

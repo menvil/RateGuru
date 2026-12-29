@@ -1865,7 +1865,11 @@ own (`CampaignGoals`), so nothing on the page waits for it.
   row of the one that got them furthest; while that one still has time, the
   share counts what those before it came to, as it does in the funnel itself.
 - **What one cost.** All the campaign cost under the same filters by how many
-  reached the goal; a banner's with the days of its price nobody came on.
+  reached the goal, with what no visit took of it (`TrafficSpendQuery::waiting()`):
+  a day billed to a campaign nobody came by, a banner's price on the days nobody
+  came. None of that while only a game's, a device's or a country's visits are
+  kept, since it has none; the campaigns' and the banners' tables above count
+  the same.
 - **When.** The visits and spend are read first, as they are now, so they are
   those of the tables above. Then comes each goal the table needs, one a request,
   kept for 10 minutes for whoever asks next (`CampaignGoalReadings`) by what it
