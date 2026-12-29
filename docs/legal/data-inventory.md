@@ -160,7 +160,9 @@ one, the line says so.
   the browser. To tell people from bots, and to see how fast the site is for
   its visitors.
 - **Other tracking tables**: posts a browser opened, and when a guest's vote
-  on each was cast (90 days); postbacks
+  on each was cast (90 days); the times a visitor who came by an ad was
+  on the site while the ad's click held their browser, each from when to when
+  (with the visit, 400 days); postbacks
   (90 days); account attribution and account browsers (no purge; the hash
   emptied, the browsers deleted, with the account); member activity days
   (400 days, members only); Analytics' own copies (`docs/architecture/analytics.md`,

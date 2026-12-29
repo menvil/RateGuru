@@ -12,7 +12,8 @@ use App\Support\Traffic\Capture\BotSignals;
  * (AnalyticsStep::ofVisits()), read from its row of traffic_visits, its rows
  * of traffic_visit_posts and the events of the plays begun on it: that it
  * came — once its page ran, as every visitor of Analytics is counted —, the
- * registration steps, each post it opened or shared, each vote or rating
+ * registration steps, each day the visitor of a paid click came back while it
+ * held their browser, each post it opened or shared, each vote or rating
  * answer a guest cast that waits for an account, each game it saw and what
  * was done in each play. None of a crawler's visit.
  *
@@ -32,6 +33,9 @@ final class VisitSteps
         'auth_opened_at', 'auth_trigger', 'register_form_at', 'social_started_at', 'signup_submitted_at', 'signup_refused_at', 'login_at',
     ];
 
+    /** @var list<string> the columns of traffic_visit_stays */
+    public const array STAY_COLUMNS = ['visit_id', 'began_at', 'last_at'];
+
     /** @var list<string> the columns of traffic_visit_posts */
     public const array POST_COLUMNS = ['visit_id', 'post_id', 'views', 'first_at', 'shared_at', 'waiting_vote_at', 'waiting_rating_at'];
 
@@ -50,6 +54,14 @@ final class VisitSteps
         GameEventType::DuelStarted->value => AnalyticsStep::DuelStarted,
         GameEventType::DuelFinished->value => AnalyticsStep::DuelFinished,
         GameEventType::LadderCompleted->value => AnalyticsStep::LadderFinished,
+    ];
+
+    /** @var list<string> the events after which a play has a result, whether it was looked at or not */
+    private const array RESULTS = [
+        GameEventType::Completed->value,
+        GameEventType::ResultViewed->value,
+        GameEventType::DuelFinished->value,
+        GameEventType::LadderCompleted->value,
     ];
 
     /** @var array<string, AnalyticsStep> the steps kept as a moment of the visit itself, by their column */
@@ -79,7 +91,7 @@ final class VisitSteps
     /** Whether a step can be of a play, which goes on after the visit it began on. */
     public static function isOfPlays(AnalyticsStep $step): bool
     {
-        return $step === AnalyticsStep::GameSeen || in_array($step, self::PLAYS, true);
+        return in_array($step, [AnalyticsStep::GameSeen, AnalyticsStep::GameQuit], true) || in_array($step, self::PLAYS, true);
     }
 
     /** @return list<string> the types of the events of a play that are steps (GameEventType) */
@@ -93,9 +105,10 @@ final class VisitSteps
      * @param  iterable<array<string, mixed>>  $posts  its rows, POST_COLUMNS
      * @param  iterable<array<string, mixed>>  $plays  the events of the plays begun on it (AnalyticsMomentsQuery::plays()), the earliest first
      * @param  int  $silence  how long a session lasts with nothing done in it, in seconds
-     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool}> the earliest first
+     * @param  list<array{0: int, 1: int}>  $stays  the times its visitor was on the site while it held their browser (stays())
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool, until: int}> the earliest first, each with whether it was in the visit's own session and until when that is known to have gone on by then
      */
-    public static function of(array $visit, iterable $posts, iterable $plays, int $silence): array
+    public static function of(array $visit, iterable $posts, iterable $plays, int $silence, array $stays = []): array
     {
         if (BotSignals::isCrawler((int) $visit['bot_flags'])) {
             return [];
@@ -129,17 +142,110 @@ final class VisitSteps
         }
 
         $steps = [...$steps, ...self::ofGames($visit, $plays)];
-        usort($steps, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
         $held = $visit['holds_until'] !== null;
+
+        usort($steps, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
         $last = $held ? self::seconds($visit['arrived_at']) : self::seconds($visit['last_seen_at']);
 
-        return array_map(function (array $step) use ($held, $silence, &$last): array {
+        return array_map(function (array $step) use ($held, $silence, $stays, &$last): array {
             $later = $held || $step['step'] === AnalyticsStep::LoggedIn || self::isOfPlays($step['step']);
             $own = ! $later || $silence >= $step['at'] - $last;
-            $last = $own ? max($last, $step['at']) : $last;
+            $last = $own ? self::wentOn(max($last, $step['at']), $stays, $silence) : $last;
 
-            return [...$step, 'own' => $own];
+            return [...$step, 'own' => $own, 'until' => $last];
         }, $steps);
+    }
+
+    /**
+     * That the visitor of a paid click came back while it held their browser,
+     * once a UTC day after the one it was made on: at the beginning of a stay,
+     * or — of the time before those were kept, and of a play gone on with in a
+     * tab left open — at whatever else the click recorded; after a silence as
+     * long as ends a session, and never before its page first ran. What was
+     * done on another visit, and a goal, which an account reaches wherever it
+     * is confirmed, say nothing of this browser. What it did besides breaks
+     * the silence, and is no return to this click.
+     *
+     * @param  array<string, mixed>  $visit
+     * @param  array<int, array{step: AnalyticsStep, at: int, ...}>  $steps  of()
+     * @param  list<array{0: int, 1: int}>  $stays  stays()
+     * @param  array<int, mixed>  $elsewhere  by their place, the steps done in a session known, on another visit
+     * @param  list<array{0: int, 1: int, ...}>  $others  from when to when the browser was busy with anything but the click
+     * @return list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool, until: int}>
+     */
+    public static function returns(array $visit, array $steps, array $stays, int $silence, array $elsewhere = [], array $others = []): array
+    {
+        if ($visit['holds_until'] === null || $visit['opened_at'] === null || BotSignals::isCrawler((int) $visit['bot_flags'])) {
+            return [];
+        }
+
+        $last = self::seconds($visit['arrived_at']);
+        $arrived = gmdate('Y-m-d', $last);
+        $until = self::seconds($visit['holds_until']);
+        // Everything that shows the visitor was there: from when to when, and whether a return can be by it.
+        $signs = [[$opened = self::seconds($visit['opened_at']), $opened, false]];
+
+        foreach ($steps as $n => ['step' => $step, 'at' => $at]) {
+            if (! isset($elsewhere[$n]) && $step !== AnalyticsStep::GameGoalReached) {
+                $signs[] = [$at, $at, true];
+            }
+        }
+
+        foreach ($stays as [$began, $still]) {
+            $signs[] = [$began, $still, true];
+        }
+
+        foreach ($others as [$began, $still]) {
+            $signs[] = [$began, $still, false];
+        }
+
+        usort($signs, fn (array $one, array $other): int => [$one[0], $one[2]] <=> [$other[0], $other[2]]);
+        $came = [];
+
+        foreach ($signs as [$at, $still, $shows]) {
+            $day = gmdate('Y-m-d', $at);
+
+            if ($shows && $at >= $opened && $at <= $until && $at - $last > $silence && $day > $arrived) {
+                $came[$day] ??= [...self::step(AnalyticsStep::CameBack, gmdate('Y-m-d H:i:s', $at)), 'own' => false, 'until' => $at];
+            }
+
+            $last = max($last, $still);
+        }
+
+        return array_values($came);
+    }
+
+    /**
+     * The times a visitor was on the site while a paid click held their
+     * browser, as traffic_visit_stays keeps them.
+     *
+     * @param  iterable<array<string, mixed>>  $rows  STAY_COLUMNS, the earliest first
+     * @return list<array{0: int, 1: int}> from when to when
+     */
+    public static function stays(iterable $rows): array
+    {
+        $stays = [];
+
+        foreach ($rows as $row) {
+            $stays[] = [self::seconds($row['began_at']), self::seconds($row['last_at'])];
+        }
+
+        return $stays;
+    }
+
+    /**
+     * Until when a session something was last done in at the moment given is
+     * known to have gone on, by the stays recorded meanwhile.
+     *
+     * @param  list<array{0: int, 1: int}>  $stays  stays()
+     */
+    public static function wentOn(int $last, array $stays, int $silence): int
+    {
+        foreach ($stays as [$began, $still]) {
+            $last = $silence >= $began - $last ? max($last, $still) : $last;
+        }
+
+        return $last;
     }
 
     /**
@@ -153,7 +259,7 @@ final class VisitSteps
      */
     private static function ofGames(array $visit, iterable $plays): array
     {
-        $seen = $steps = [];
+        $seen = $steps = $finished = [];
         $entered = $visit['entry_visit_id'] === null || (int) $visit['entry_visit_id'] === (int) $visit['id'];
 
         // Of a session's later visit the landing is the session's: it was opened by the game's own page.
@@ -167,7 +273,14 @@ final class VisitSteps
             $type = (string) $play['type'];
             $by = $play['user_id'] === null ? null : (int) $play['user_id'];
             $seen[$game] ??= self::step(AnalyticsStep::GameSeen, $play['occurred_at'], $game, version: $version, by: $by);
-            $steps[] = self::step(self::PLAYS[$type], $play['occurred_at'], $game, match (GameEventType::from($type)) {
+
+            if (in_array($type, self::RESULTS, true)) {
+                $finished[(int) $play['attempt_id']] = true;
+            }
+
+            // Left with no result yet, which every page of a play offers, is not what was done after one.
+            $step = $type === GameEventType::Exit->value && ! isset($finished[(int) $play['attempt_id']]) ? AnalyticsStep::GameQuit : self::PLAYS[$type];
+            $steps[] = self::step($step, $play['occurred_at'], $game, match (GameEventType::from($type)) {
                 GameEventType::RoundAnswered => (string) ((int) $play['round_index'] + 1),
                 // Before the step's key was recorded, its type, which tells it where the flow has one of the type.
                 GameEventType::ResultViewed, GameEventType::StepViewed => (string) ($play['step_key'] ?? 'type:'.$play['step_type']),

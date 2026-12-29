@@ -43,6 +43,9 @@ final class RefreshAnalyticsMomentsAction
     /** Rows written in one statement: well under every engine's limit on bound values. */
     private const int WRITE = 500;
 
+    /** How much later, in seconds, a visit can hear of a vote a guest cast than the vote itself says. */
+    private const int ONE_VOTE = 60;
+
     public function __construct(
         private readonly AnalyticsMomentsQuery $moments,
         private readonly NumberMembersAction $numbers,
@@ -103,10 +106,11 @@ final class RefreshAnalyticsMomentsAction
         $visits = $this->moments->visitsById($ids);
         $posts = $this->moments->posts($ids);
         $plays = $this->moments->plays($ids);
+        $stays = $this->moments->stays($ids);
         $steps = $last = [];
 
         foreach ($visits as $id => $visit) {
-            $steps[$id] = VisitSteps::of($visit, $posts[$id] ?? [], $plays[$id] ?? [], self::silence());
+            $steps[$id] = VisitSteps::of($visit, $posts[$id] ?? [], $plays[$id] ?? [], self::silence(), $stays[$id] ?? []);
 
             if (($at = VisitSteps::lastOf($steps[$id])) !== null) {
                 $last[$id] = $at;
@@ -115,11 +119,17 @@ final class RefreshAnalyticsMomentsAction
 
         ['persons' => $persons, 'users' => $users] = $this->visitors->handle($visits, $last);
         $written = $this->moments->writtenOfVisits($ids);
-        $settled = self::settled($visits, $written);
+        // Told once, and after the posts are read: a click that comes to its last day meanwhile is one or the other throughout.
+        $past = array_filter($visits, self::pastItsPosts(...));
+        $settled = self::settled($past, $written);
         $later = $this->onLaterVisits($visits, $steps);
+        // Whether a step counts as a return is known once those done on another visit are.
+        $came = self::returnsWritten($past, $written) + $this->returns(array_diff_key($visits, $past), $steps, $stays, $later);
         $rows = [];
 
         foreach ($visits as $id => $visit) {
+            array_push($steps[$id], ...$came[$id] ?? []);
+
             foreach ($steps[$id] as $n => $step) {
                 // Of a session no visit was recorded of, the day is its own.
                 [$on, $session] = $settled[self::stepOf($id, $step['step']->value, $step['subject'], $step['detail'], $step['at'])]
@@ -131,6 +141,38 @@ final class RefreshAnalyticsMomentsAction
         $changed = $this->write($rows, $written, $users, fn (): bool => $this->visitors->handle($this->moments->visitsById($ids), $last)['persons'] === $persons);
 
         return $changed ?? $this->visits($ids);
+    }
+
+    /**
+     * The returns of the paid clicks among the visits (VisitSteps::returns()),
+     * looked at again by whatever else their browser did around them: come
+     * back to another click or to the play of another visit, or still there on
+     * one, the visitor did not come back to this one.
+     *
+     * @param  array<int, array<string, mixed>>  $visits
+     * @param  array<int, list<array{step: AnalyticsStep, at: int, ...}>>  $steps
+     * @param  array<int, list<array{0: int, 1: int}>>  $stays
+     * @param  array<int, array<int, array{0: string, 1: int}>>  $later  onLaterVisits()
+     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool, until: int}>> by visit, those with any
+     */
+    private function returns(array $visits, array $steps, array $stays, array $later): array
+    {
+        $returns = fn (int $id, array $others = []): array => VisitSteps::returns($visits[$id], $steps[$id], $stays[$id] ?? [], self::silence(), $later[$id] ?? [], $others);
+        $came = array_filter(array_combine(array_keys($visits), array_map($returns, array_keys($visits))));
+
+        if ($came === []) {
+            return [];
+        }
+
+        $hashes = array_map(fn (int $id): string => (string) $visits[$id]['visitor_hash'], array_keys($came));
+        $busy = $this->moments->busy(array_values(array_unique($hashes)), min(array_map(fn (array $of): int => $of[0]['at'], $came)) - self::silence(), max(array_map(fn (int $id): int => VisitSteps::seconds($visits[$id]['holds_until']), array_keys($came))));
+
+        foreach (array_keys($came) as $id) {
+            $others = array_filter($busy[(string) $visits[$id]['visitor_hash']] ?? [], fn (array $span): bool => $span[2] !== $id);
+            $came[$id] = $others === [] ? $came[$id] : $returns($id, array_values($others));
+        }
+
+        return $came;
     }
 
     /**
@@ -170,13 +212,18 @@ final class RefreshAnalyticsMomentsAction
             }
         }
 
-        $around = $this->moments->visitsAround(array_values(array_unique($hashes)), min($moments), max($moments), self::silence());
+        $hashes = array_values(array_unique($hashes));
+        $around = $this->moments->visitsAround($hashes, min($moments), max($moments), self::silence());
+        ['browsers' => $played, 'members' => $playedBy] = $this->moments->playedAround($hashes, array_keys(array_diff_key($members, [0 => true])), min($moments), max($moments));
 
         foreach ($after as $id => $by) {
             foreach ($by as $member => $at) {
                 $trail = array_merge(...array_map(fn (string $hash): array => $around[$hash] ?? [], $of($id, $member)));
-                usort($trail, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
                 $days = array_column($trail, 'day', 'visit');
+                // What was done in other plays meanwhile, whatever visits those began on.
+                $others = array_merge($playedBy[$member] ?? [], ...array_map(fn (string $hash): array => $played[$hash] ?? [], $of($id, $member)));
+                $trail = [...$trail, ...array_map(fn (int $then): array => ['at' => $then, 'until' => $then, 'visit' => null, 'session' => null], $others)];
+                usort($trail, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
 
                 foreach (array_combine(array_keys($at), self::placed(array_values($at), $trail, [])) as $n => ['session' => $session, 'visit' => $on]) {
                     if ($session !== null) {
@@ -201,13 +248,23 @@ final class RefreshAnalyticsMomentsAction
             $users = array_keys($block);
             $steps = $this->stepsOf($day, $block);
             $persons = $this->numbers->handle($users);
-            $around = fn (): array => [$this->moments->trails($day, array_values($persons)), $this->moments->clicksHolding($day, array_values($persons))];
+            $around = fn (): array => [$this->moments->trails($day, array_values($persons), self::silence()), $this->moments->clicksHolding($day, array_values($persons))];
             [$trails, $clicks] = $around();
+            ['votes' => $cast, 'signIns' => $signIns] = $this->moments->castAsGuests($day, array_values($persons));
             $rows = [];
 
             foreach ($steps as $user => $did) {
                 $person = $persons[$user];
 
+                // A guest's vote counted since is the one the visit recorded as it was first cast, dated by when it was last changed.
+                // What they cast once the account was theirs to vote with — confirmed, for a new one — is one of their own.
+                $signedIn = [...$signIns[$person] ?? [], ...array_column(array_filter($did, fn (array $step): bool => $step['step'] === AnalyticsStep::Confirmed), 'at')];
+                $did = array_values(array_filter($did, function (array $step) use ($cast, $signedIn, $person): bool {
+                    $asGuest = $cast[$person.'|'.$step['step']->value.'|'.$step['subject']] ?? null;
+
+                    return $asGuest === null || $step['at'] < $asGuest - self::ONE_VOTE
+                        || array_filter($signedIn, fn (int $at): bool => $at >= $asGuest && $at < $step['at']) !== [];
+                }));
                 usort($did, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
                 $places = self::placed(array_column($did, 'at'), $trails[$person] ?? [], $clicks[$person] ?? []);
 
@@ -300,7 +357,7 @@ final class RefreshAnalyticsMomentsAction
      * The session each of the moments given was in, and the visit it was on.
      *
      * @param  list<int>  $moments  the earliest first
-     * @param  list<array{at: int, until: int, visit: int|null, session: int, ...}>  $trail  what is known of the person until then, the earliest first
+     * @param  list<array{at: int, until: int, visit: int|null, session: int|null, ...}>  $trail  what is known of the person until then, the earliest first; of no session, that they were still in the one they were in
      * @param  list<array{visit: int, from: int, until: int}>  $clicks  the paid clicks that held their browser
      * @return list<array{session: int|null, visit: int|null}> in the same order
      */
@@ -314,6 +371,18 @@ final class RefreshAnalyticsMomentsAction
         foreach ($moments as $at) {
             for (; $next < count($trail) && $trail[$next]['at'] <= $at; $next++) {
                 ['until' => $until, 'visit' => $visit, 'session' => $session] = $trail[$next];
+
+                if ($session === null) {
+                    // Of the sessions no silence has ended by then, the one something was done in last.
+                    $last = array_key_last(array_filter($live, fn (array $going): bool => self::silence() >= $trail[$next]['at'] - $going['until']));
+
+                    if ($last !== null) {
+                        $live[$last]['until'] = max($live[$last]['until'], $until);
+                    }
+
+                    continue;
+                }
+
                 $before = $live[$session] ?? ['until' => $until, 'visit' => $session];
                 unset($live[$session]);
                 $live[$session] = ['until' => max($until, $before['until']), 'visit' => $visit ?? $before['visit']];
@@ -342,25 +411,52 @@ final class RefreshAnalyticsMomentsAction
      * visit_details): with a post gone, a silence shows that was none. The
      * other steps stay where they were while it was there.
      *
-     * @param  array<int, array<string, mixed>>  $visits
+     * @param  array<int, array<string, mixed>>  $past  those clicks
      * @param  list<array<string, mixed>>  $written
      * @return array<string, array{0: string, 1: int|null}>
      */
-    private static function settled(array $visits, array $written): array
+    private static function settled(array $past, array $written): array
     {
-        $kept = CarbonImmutable::now('UTC')->subDays((int) config('traffic.retention_days.visit_details'))->getTimestamp();
         $settled = [];
 
         foreach ($written as $moment) {
-            $visit = $visits[(int) $moment['visit_id']];
-
-            if ($visit['holds_until'] !== null && VisitSteps::seconds($visit['arrived_at']) < $kept) {
+            if (isset($past[(int) $moment['visit_id']])) {
                 $settled[self::stepOf((int) $moment['visit_id'], (string) $moment['step'], (int) $moment['subject'], (string) $moment['detail'], (int) $moment['happened_at'])]
                     = [(string) $moment['day'], $moment['session_id'] === null ? null : (int) $moment['session_id']];
             }
         }
 
         return $settled;
+    }
+
+    /**
+     * The returns written of the paid clicks whose posts may be past their
+     * days, by visit, none of one without: by what is left another would be
+     * told, or one no longer. Those of the rest are worked out.
+     *
+     * @param  array<int, array<string, mixed>>  $past  those clicks
+     * @param  list<array<string, mixed>>  $written
+     * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool, until: int}>>
+     */
+    private static function returnsWritten(array $past, array $written): array
+    {
+        $returns = array_map(fn (): array => [], $past);
+
+        foreach ($written as $moment) {
+            if ($moment['step'] === AnalyticsStep::CameBack->value && isset($returns[(int) $moment['visit_id']])) {
+                $at = (int) $moment['happened_at'];
+                $returns[(int) $moment['visit_id']][] = ['step' => AnalyticsStep::CameBack, 'at' => $at, 'subject' => 0, 'detail' => '', 'version' => null, 'by' => null, 'own' => false, 'until' => $at];
+            }
+        }
+
+        return $returns;
+    }
+
+    /** @param  array<string, mixed>  $visit  a paid click of before the posts of visits are kept from */
+    private static function pastItsPosts(array $visit): bool
+    {
+        return $visit['holds_until'] !== null
+            && VisitSteps::seconds($visit['arrived_at']) < CarbonImmutable::now('UTC')->subDays((int) config('traffic.retention_days.visit_details'))->getTimestamp();
     }
 
     private static function stepOf(int $visit, string $step, int $subject, string $detail, int $at): string
