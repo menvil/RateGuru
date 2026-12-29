@@ -26,7 +26,7 @@ return [
     'public_posts' => 'Beiträge',
     'stats' => 'Statistik',
     'score' => 'Punkte',
-    'comments' => ':count Kommentare',
+    'comments' => 'Kommentare: :count',
     'post_image' => 'Beitragsbild',
     'username_url_hint' => 'Ihre öffentliche Profil-URL lautet /u/:username.',
     'error_generic' => 'Beim Aktualisieren Ihres Profils ist ein Fehler aufgetreten.',
@@ -42,7 +42,7 @@ return [
 
     'password' => [
         'update_title' => 'Passwort ändern',
-        'update_description' => 'Verwenden Sie ein langes, zufälliges Passwort, damit Ihr Konto sicher bleibt.',
+        'update_description' => 'Ein langes, zufälliges Passwort schützt Ihr Konto besser.',
         'current' => 'Aktuelles Passwort',
         'new' => 'Neues Passwort',
         'set_title' => 'Passwort festlegen',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Konto löschen',
-        'description' => 'Ihr Profil wird endgültig gelöscht. Ihre Beiträge, Kommentare und Stimmen bleiben ohne Ihren Namen auf der Website. Wenn auch Ihre Beiträge und Kommentare verschwinden sollen, löschen Sie sie vorher.',
+        'description' => 'Ihr Konto wird endgültig gelöscht. Ihre Beiträge, Kommentare und Stimmen bleiben ohne Ihren Namen auf der Website. Wenn auch Ihre Beiträge und Kommentare verschwinden sollen, löschen Sie sie vorher.',
         'action' => 'Konto löschen',
         'confirm_title' => 'Ihr Konto löschen?',
-        'confirm_with_password' => 'Ihr Profil wird endgültig gelöscht. Ihre Beiträge, Kommentare und Stimmen bleiben ohne Ihren Namen auf der Website. Geben Sie zur Bestätigung Ihr Passwort ein.',
-        'confirm_with_email' => 'Ihr Profil wird endgültig gelöscht. Ihre Beiträge, Kommentare und Stimmen bleiben ohne Ihren Namen auf der Website. Ihr Konto hat kein Passwort – geben Sie zur Bestätigung Ihre E-Mail-Adresse (:email) ein.',
+        'confirm_with_password' => 'Ihr Konto wird endgültig gelöscht. Ihre Beiträge, Kommentare und Stimmen bleiben ohne Ihren Namen auf der Website. Geben Sie zur Bestätigung Ihr Passwort ein.',
+        'confirm_with_email' => 'Ihr Konto wird endgültig gelöscht. Ihre Beiträge, Kommentare und Stimmen bleiben ohne Ihren Namen auf der Website. Ihr Konto hat kein Passwort – geben Sie zur Bestätigung Ihre E-Mail-Adresse (:email) ein.',
         'email_mismatch' => 'Das ist nicht die E-Mail-Adresse Ihres Kontos.',
     ],
 

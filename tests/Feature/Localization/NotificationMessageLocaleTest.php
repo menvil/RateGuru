@@ -77,7 +77,7 @@ it('says how many others in the form the number takes in the reader\'s language'
 })->with([
     ['en', 1, 'Kate Moss and 1 other commented on your post'],
     ['en', 4, 'Kate Moss and 4 others commented on your post'],
-    ['ru', 4, 'Kate Moss и ещё 4 прокомментировали ваш пост'],
+    ['ru', 4, 'Kate Moss и ещё 4 человека прокомментировали ваш пост'],
     ['pl', 1, 'Nowe komentarze pod Twoim postem: Kate Moss i 1 inna osoba'],
     ['pl', 3, 'Nowe komentarze pod Twoim postem: Kate Moss i 3 inne osoby'],
     ['pl', 5, 'Nowe komentarze pod Twoim postem: Kate Moss i 5 innych osób'],

@@ -165,7 +165,7 @@ it('sends follower notifications with the fresh author identity on the happy pat
         ->and($notification->data['author_id'])->toBe($author->id)
         ->and($notification->data['author_username'])->toBe('live_author')
         ->and($notification->data['message_params'])->toBe(['name' => 'Live Author', 'title' => $post->title])
-        ->and(NotificationMessage::for($notification))->toBe('Live Author posted '.$post->title);
+        ->and(NotificationMessage::for($notification))->toBe('Live Author posted “'.$post->title.'”');
 });
 
 it('keeps identity-bearing notifications out of direct notify() call sites', function () {
