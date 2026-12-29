@@ -166,9 +166,20 @@ needs no certificate, and the browser stays on TCP. A site's own server, chosen
 by the name the browser asks for, answers with its own certificate.
 
 `install-quic-listener` owns it. **Prepare** runs it through
-`install-bootstrap-services`, in the host run, **before** the sites are
-written, so a site's QUIC listener always meets the one that gives the socket
-its options:
+`install-bootstrap-services`, in the host run, once the sites are written and
+**before** their one reload (`--apply --no-reload`): its `nginx -t` tests the
+listener beside the candidate sites, so a damaged installed site the run
+repairs never stops it, and Nginx never runs a site's QUIC listener without the
+one that gives the socket its options. A target-scoped repair never converges
+it: its `--check` reports a missing listener as `HOST-REQ` wherever it would
+write or enable a vhost that speaks HTTP/3, so the repair stops before it
+changes anything.
+
+Both `install-quic-listener` and `prepare-public-http` read Nginx's
+configuration through one sourced library, `nginx-config-analysis`: a
+directive is every token up to its `;`, however many lines it takes, quoted
+words and comments read as Nginx reads them, and the options of a socket the
+same set for both.
 
 - `--check` refuses, before anything changes, an Nginx built without HTTP/3
   (`--with-http_v3_module`, which this page's release has), a file of that
@@ -202,8 +213,8 @@ The sites that speak it — the public site (`prepare-public-https`, the
 current `public-active` render), staging's vhost (`install-bootstrap-services`)
 and the file hosts (`install-file-host`) — say a plain `listen 443 quic;`,
 `http3 on;`, and `Alt-Svc: h3=":443"; ma=86400` on every answer. Each is
-written only beside the listener: Prepare's host run converges it first; a
-target-scoped repair, which never touches it, and `install-file-host` run on
+written only beside the listener: Prepare's host run reloads its sites only
+together with it; a target-scoped repair, which never touches it, and `install-file-host` run on
 its own refuse to write or enable such a site, with nothing changed, where
 the listener's `--verify` fails. Writing the site without QUIC there instead
 would leave a file that is neither render, which `--verify` could not tell
@@ -229,9 +240,10 @@ in a proxied zone, the origin's `Alt-Svc` should go with it.
 
 ### What a release with it does
 
-1. **Prepare Staging Host** (from `develop`): the listener first, then
-   staging's vhost and the file hosts' sites, each with `nginx -t` and a
-   reload. **Verify Staging Infrastructure** then passes `quic-listener`.
+1. **Prepare Staging Host** (from `develop`): staging's vhost and the
+   listener, tested together and taken in one reload, then the file hosts'
+   sites, each with `nginx -t` and a reload. **Verify Staging
+   Infrastructure** then passes `quic-listener`.
 2. Merge into `main`.
 3. **Refresh tits.guru public site** (from `main`): the live site from the
    render before HTTP/3 (`no-http3`) to the current one, proved by its word

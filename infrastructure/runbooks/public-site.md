@@ -672,9 +672,9 @@ directly: the grey cloud, as the way back from the proxy.
 
 At the release, in this order:
 
-1. **Prepare Staging Host** (from `develop`): the host's one QUIC listener,
-   then staging's vhost and the file hosts. **Verify Staging Infrastructure**
-   passes `quic-listener`.
+1. **Prepare Staging Host** (from `develop`): staging's vhost and the host's
+   one QUIC listener, taken in one reload, then the file hosts. **Verify
+   Staging Infrastructure** passes `quic-listener`.
 2. Merge into `main`.
 3. **Refresh tits.guru public site** (`REFRESH tits.guru PUBLIC SITE`, from
    `main`): `no-http3` to the current render, proved by the word `http3`.

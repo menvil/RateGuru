@@ -76,11 +76,14 @@
 #                                that gives UDP port 443 its socket options
 #                                (reuseport) for every site that speaks
 #                                HTTP/3, staging's among them, which says a
-#                                plain `listen 443 quic;`. Host run only,
-#                                BEFORE the sites are written, so a site's QUIC
-#                                listener always meets it; a target-scoped run
-#                                never touches it, and refuses to write or enable
-#                                a vhost that speaks HTTP/3 where its --verify
+#                                plain `listen 443 quic;`. Host run only, once
+#                                the sites are written and BEFORE their one
+#                                reload (its --apply --no-reload tests them
+#                                together and reloads nothing), so Nginx never
+#                                runs a site's QUIC listener without it; a
+#                                target-scoped run never touches it, reports it
+#                                as HOST-REQ, and refuses to write or enable a
+#                                vhost that speaks HTTP/3 where its --verify
 #                                does not pass;
 #   install-public-storage-access owns the narrow www-data POSIX ACL on
 #                                shared and shared/storage;
@@ -2398,6 +2401,8 @@ report_child_contracts() {
         report_child_state "quic-listener:install-quic-listener" \
             "the host's one QUIC listener, which gives UDP port 443 reuseport for every site that speaks HTTP/3" \
             "${QUIC_LISTENER_INSTALLER_BIN}" --verify
+    else
+        report_quic_listener_prerequisite
     fi
 
     local target_id
@@ -2583,6 +2588,27 @@ report_mail_gateway_plan() {
         item CONFLICT "mail-gateway:plan" "install-mail-gateway --check refuses (an invalid routing plan, a mail transport agent RateGuru does not own, or a held/outbound transition only activate-mail-outbound may make)" \
             "run install-mail-gateway --check for the reason; --apply never takes over an existing mail transport agent"
     fi
+}
+
+# report_quic_listener_prerequisite — target scope: the host's one QUIC
+# listener is the host's, never converged here, and a target's vhost that
+# speaks HTTP/3 is written or enabled only beside it. Where this run would
+# write or enable one and the listener's --verify fails, that is a host
+# prerequisite (HOST-REQ), reported before anything changes, so a repair stops
+# there rather than after changing something else first. A vhost already the
+# committed file, and enabled, is not asked about.
+report_quic_listener_prerequisite() {
+    local target_id
+    for target_id in "${ACTIVE_TARGETS[@]}"; do
+        quic_site_needs_listener "${target_id}" || continue
+
+        if quic_listener_in_place; then
+            item PASS "quic-listener:${target_id}" "the host's one QUIC listener is in place, beside which this run writes ${target_id}'s Nginx site, which speaks HTTP/3"
+        else
+            item HOST-REQ "quic-listener:${target_id}" "${target_id}'s Nginx site speaks HTTP/3 and this run would write or enable it, and the host's one QUIC listener is not in place (install-quic-listener --verify fails)" \
+                "run Prepare Host, which installs the listener — a target-scoped run never does, and writes such a site only beside it"
+        fi
+    done
 }
 
 # report_child_state NAME LABEL BIN ARGS... — a failing child contract is
@@ -3803,20 +3829,44 @@ converge_nginx_brotli() {
         || fail "install-nginx-brotli --apply failed — aborting before any later component (its output above says what it put back, or what it left and why)"
 }
 
-# The host's one QUIC listener, before any site is written: every site that
-# speaks HTTP/3 — staging's among them — says a plain `listen 443 quic;`, and
-# this one server gives that socket its options. The child tests nginx with its
-# file in place, puts back what it changed when nginx refuses it, and reloads
-# only for a change, or for a listener Nginx has not taken.
+# The host's one QUIC listener, once the sites are written and before their
+# one reload: every site that speaks HTTP/3 — staging's among them — says a
+# plain `listen 443 quic;`, and this one server gives that socket its options.
+# The child writes its file and tests nginx with it beside the candidate sites,
+# putting its file back when nginx refuses them; it reloads nothing
+# (--no-reload). A changed listener, or one Nginx has not taken, is one more
+# reason for the reload converge_nginx_service makes.
 converge_quic_listener() {
     if "${QUIC_LISTENER_INSTALLER_BIN}" --verify >/dev/null 2>&1; then
         action "child:install-quic-listener already compliant (its own --verify passes) — skipped"
         return 0
     fi
 
-    action "child:install-quic-listener --apply (owns the host's one QUIC listener, which every site that speaks HTTP/3 shares)"
-    "${QUIC_LISTENER_INSTALLER_BIN}" --apply \
-        || fail "install-quic-listener --apply failed — aborting before the Nginx sites are touched (its output above says what it put back)"
+    action "child:install-quic-listener --apply --no-reload (owns the host's one QUIC listener, which every site that speaks HTTP/3 shares; tested beside the sites, reloaded with them)"
+    "${QUIC_LISTENER_INSTALLER_BIN}" --apply --no-reload \
+        || fail "install-quic-listener --apply failed beside the candidate sites — the sites are put back, and nothing was reloaded (its output above says what it put back)"
+    NGINX_FILES_CHANGED=true
+    QUIC_LISTENER_APPLIED=true
+}
+
+QUIC_LISTENER_APPLIED=false
+
+# verify_quic_listener_after_reload — once the one reload is made, the running
+# Nginx holds a UDP 443 socket for each worker: the listener taken. Bounded, as
+# a reload replaces its workers while it returns.
+verify_quic_listener_after_reload() {
+    [[ "${QUIC_LISTENER_APPLIED}" == true ]] || return 0
+
+    local attempt
+    for ((attempt = 1; attempt <= NGINX_WORKER_WAIT_ATTEMPTS; attempt++)); do
+        "${QUIC_LISTENER_INSTALLER_BIN}" --verify >/dev/null 2>&1 && {
+            action "child:install-quic-listener --verify passes: the running Nginx took the listener"
+            return 0
+        }
+        sleep "${RETRY_DELAY_SECONDS}"
+    done
+
+    fail "after the reload, install-quic-listener --verify still fails — the running Nginx has not taken the host's one QUIC listener; the sites are put back"
 }
 
 # The proxy's addresses for every site, once the sites have converged: the
@@ -4056,6 +4106,20 @@ nginx_source_speaks_quic() {
     grep -Eq '^[[:space:]]*listen[[:space:]][^;#]*[[:space:]]quic([[:space:];]|$)' "$1"
 }
 
+# quic_site_needs_listener TARGET_ID — this run would write or enable a vhost
+# of the target's that speaks HTTP/3. One already the committed file, and
+# enabled, is left as it is, and needs nothing of this run.
+quic_site_needs_listener() {
+    local target_id="$1"
+    nginx_source_speaks_quic "$(src_nginx_site "${target_id}")" || return 1
+    target_file_drifted "$(dst_nginx_site "${target_id}")" "$(src_nginx_site "${target_id}")" \
+        || [[ "$(enabled_link_state "${target_id}")" != ok ]]
+}
+
+quic_listener_in_place() {
+    [[ -x "${QUIC_LISTENER_INSTALLER_BIN}" ]] && "${QUIC_LISTENER_INSTALLER_BIN}" --verify >/dev/null 2>&1
+}
+
 # apply_gate_quic_listener — before the first mutation. Host scope: the child
 # is there to run, the host's Nginx speaks HTTP/3, and no other server gives
 # UDP port 443 the options only the listener may give; the host run converges
@@ -4077,12 +4141,8 @@ apply_gate_quic_listener() {
 
     local target_id
     for target_id in "${ACTIVE_TARGETS[@]}"; do
-        nginx_source_speaks_quic "$(src_nginx_site "${target_id}")" || continue
-        target_file_drifted "$(dst_nginx_site "${target_id}")" "$(src_nginx_site "${target_id}")" \
-            || [[ "$(enabled_link_state "${target_id}")" != ok ]] \
-            || continue
-
-        [[ -x "${QUIC_LISTENER_INSTALLER_BIN}" ]] && "${QUIC_LISTENER_INSTALLER_BIN}" --verify >/dev/null 2>&1 \
+        quic_site_needs_listener "${target_id}" || continue
+        quic_listener_in_place \
             || fail "${target_id}'s Nginx site speaks HTTP/3, and the host's one QUIC listener is not in place (install-quic-listener --verify fails): a target-scoped run writes it only beside the listener — Prepare Host installs the listener first; nothing was changed"
     done
 }
@@ -4293,18 +4353,23 @@ perform_apply() {
         disable_unfit_file_hosts "${target_id}"
     done
 
-    # The host's one QUIC listener, host scope only, before the sites: a
-    # site's `listen 443 quic;` then always meets the server that gives the
-    # socket its options.
-    if ! target_scoped; then
-        converge_quic_listener
-    fi
-
     NGINX_FILES_CHANGED=false
     for target_id in "${ACTIVE_TARGETS[@]}"; do
         converge_nginx_files "${target_id}"
     done
+
+    # The host's one QUIC listener, host scope only: once the sites are
+    # written, so its nginx -t tests them with it — a damaged site this run
+    # repairs never stops it — and before the one reload below, so Nginx
+    # never runs a site's `listen 443 quic;` without the server that gives
+    # the socket its options. It reloads nothing itself.
+    if ! target_scoped; then
+        converge_quic_listener
+    fi
     converge_nginx_service
+    if ! target_scoped; then
+        verify_quic_listener_after_reload
+    fi
 
     # 10a. Brotli for that Nginx, host scope only: one configuration for every
     # site, on an nginx whose sites have just passed nginx -t. Then the

@@ -1011,7 +1011,7 @@ function nginxSecurityFloor(): string
  */
 function sourcedLibraryNames(): array
 {
-    return ['common', 'restore-common', 'smtp-submission', 'public-smtp-port', 'mail-inbound-host', 'recovery-outbound-hold'];
+    return ['common', 'restore-common', 'smtp-submission', 'public-smtp-port', 'mail-inbound-host', 'recovery-outbound-hold', 'nginx-config-analysis'];
 }
 
 /**
@@ -13434,6 +13434,8 @@ function bsvcWriteStubs(string $scratch): void
             printf '{$log} %s\\n' "\$*" >> "\${STUB_LOG}/{$log}.log"
             [[ -e "\${STUB_TOGGLES}/{$log}-t-fail" ]] && exit 1
             [[ -e "\${STUB_TOGGLES}/{$log}-unfit-module" ]] && exit 1
+            # A site whose installed file is damaged fails the test, as Nginx would, until the committed one replaces it.
+            [[ "{$log}" == nginx ]] && grep -qs 'DAMAGED' "\${STUB_FS}/etc/nginx/sites-available/rateguru-staging" && exit 1
             exit 0
             STUB);
     }
@@ -13501,6 +13503,8 @@ function bsvcWriteStubs(string $scratch): void
                 *--apply*)
                     [[ -x "${STUB_TOGGLES}/${me}-apply-hook" ]] && "${STUB_TOGGLES}/${me}-apply-hook"
                     [[ -e "${STUB_TOGGLES}/${me}-apply-fail" ]] && exit 1
+                    # The QUIC listener's own nginx -t: every site installed beside it is tested with it.
+                    if [[ "${me}" == quic-listener-installer ]] && ! "$(dirname "$0")/nginx" -t; then exit 1; fi
                     touch "${STUB_TOGGLES}/${me}-compliant"
                     if [[ "${me}" == mail-capture-installer ]]; then
                         touch "${STUB_TOGGLES}/verify-mail-capture-compliant"

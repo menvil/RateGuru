@@ -105,10 +105,15 @@ function quicListenerHost(): array
     ]];
 }
 
-/** @return array{0: int, 1: string} the exit code and everything it printed */
+/**
+ * install-quic-listener with MODE — its words, each given as --WORD: "apply no-reload".
+ *
+ * @return array{0: int, 1: string} the exit code and everything it printed
+ */
 function runQuicListener(array $host, string $mode, array $env = []): array
 {
-    $process = new Process([base_path('infrastructure/scripts/install-quic-listener'), "--{$mode}"], env: [...$host['env'], ...$env]);
+    $arguments = array_map(static fn (string $word): string => "--{$word}", explode(' ', $mode));
+    $process = new Process([base_path('infrastructure/scripts/install-quic-listener'), ...$arguments], env: [...$host['env'], ...$env]);
     $process->run();
 
     return [$process->getExitCode(), $process->getOutput().$process->getErrorOutput()];
@@ -294,6 +299,13 @@ it('refuses before anything changes what it could never install beside', functio
     'another site giving *:443 a backlog' => [function (array $host): void {
         quicListenerSite($host, 'n8n', "server { listen *:443 quic backlog=1024; }\n");
     }, '/etc/nginx/sites-enabled/n8n: listen *:443 quic backlog=1024'],
+    // A directive is every token up to its ;, however many lines it takes.
+    'another site giving reuseport on a line of its own' => [function (array $host): void {
+        quicListenerSite($host, 'n8n', "server {\n    listen 443\n        quic reuseport;\n    server_name n8n.example;\n}\n");
+    }, '/etc/nginx/sites-enabled/n8n: listen 443 quic reuseport'],
+    'another site whose listen spans three lines' => [function (array $host): void {
+        quicListenerSite($host, 'n8n', "server {\n    listen\n        [::]:443\n        quic rcvbuf=1m;\n}\n");
+    }, '/etc/nginx/sites-enabled/n8n: listen [::]:443 quic rcvbuf=1m'],
     'an Nginx built without HTTP/3' => [function (array $host): void {
         touch($host['state'].'/no-http3');
     }, 'the host\'s Nginx is built without HTTP/3 (--with-http_v3_module)'],
@@ -312,6 +324,31 @@ it('lets any other site of the host say a plain listen 443 quic of its own, befo
 
     [$exit, $output] = runQuicListener($host, 'apply');
     expect($exit)->toBe(0, $output)->and(runQuicListener($host, 'verify')[0])->toBe(0);
+});
+
+it('writes and tests the listener without reloading Nginx for a caller that reloads it once, with its sites', function () {
+    $host = quicListenerHost();
+
+    [$exit, $output] = runQuicListener($host, 'apply no-reload');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('Nginx is not reloaded here (--no-reload)')
+        ->toContain('PENDING  nginx:listening')
+        ->and(quicListenerLog($host))->toBe("nginx -t\n")
+        ->and(file_get_contents($host['fs'].QUIC_LISTENER_FILE))->toBe(publicHttpQuicListener());
+
+    // Until the caller's reload, its --verify says Nginx has not taken it; after it, it passes.
+    expect(runQuicListener($host, 'verify')[0])->toBe(1);
+    touch($host['state'].'/listening');
+    expect(runQuicListener($host, 'verify')[0])->toBe(0);
+
+    // Refused beside nginx -t all the same, and put back.
+    unlink($host['fs'].QUIC_LISTENER_FILE);
+    file_put_contents($host['state'].'/nginx-refuses', publicHttpQuicListener());
+    [$exit, $output] = runQuicListener($host, 'apply no-reload');
+    expect($exit)->toBe(1, $output)->and(file_exists($host['fs'].QUIC_LISTENER_FILE))->toBeFalse();
+
+    [$exit, $output] = runQuicListener($host, 'verify no-reload');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('--no-reload belongs to --apply alone');
 });
 
 it('leaves an Nginx that is not running to open the listener when it starts', function () {
@@ -386,10 +423,57 @@ it('names the listener, the Alt-Svc and the options of the socket alike in every
         ->and("'".$value('install-file-host', 'ALT_SVC')."'")->toBe($altSvc)
         ->and(stagingVhost())->toContain('    '.NGINX_ALT_SVC."\n");
 
-    // The options of a socket the listener alone gives: install-quic-listener's pattern and
-    // prepare-public-http's analysis name the same parameters.
-    $options = $value('install-quic-listener', 'SOCKET_OPTIONS');
-    expect(preg_match('/def socket_option: IN\(([^)]*)\)\s*or test\("\^\(([^)]*)\)="\);/', File::get(infraScript('prepare-public-http')), $analysis))->toBe(1);
-    $named = static fn (string $list): array => array_map(static fn (string $word): string => trim($word, ' "'), explode(',', $list));
-    expect($options)->toBe('^('.implode('|', $named($analysis[1])).'|('.$analysis[2].')=.*)$');
+    // How a directive is read, and which of its parameters are the socket's: one library, which both the
+    // listener's --check and prepare-public-http's analysis of the loaded configuration source, and neither
+    // reads Nginx's configuration any other way.
+    $library = File::get(infraScript('nginx-config-analysis'));
+    expect(substr_count($library, 'def tokens:'))->toBe(1)
+        ->and(substr_count($library, 'def socket_option:'))->toBe(1)
+        ->and(substr_count($library, 'def quic_listeners:'))->toBe(1);
+    foreach (['install-quic-listener', 'prepare-public-http'] as $script) {
+        $code = executableSourceLines(File::get(infraScript($script)));
+        expect($code)->toContain('source "${SCRIPT_DIR}/nginx-config-analysis"')
+            ->not->toContain('def tokens:')
+            ->not->toContain('def socket_option:')
+            ->not->toContain('def quic_listeners:')
+            ->toContain('${NGINX_CONFIG_DEFS}');
+    }
+});
+
+it('reads a listener of another site as Nginx does, however its directive is laid out', function () {
+    // The same directives, as the listener's --check reads them from the files and as prepare-public-http's
+    // analysis reads the loaded configuration: the same socket, the same options of it.
+    $site = implode("\n", [
+        'server {',
+        '    listen 443',
+        '        quic reuseport;',
+        '    listen [::]:443 quic',
+        '        rcvbuf=1m; listen 127.0.0.1:443 quic reuseport;',
+        '    # listen 443 quic sndbuf=1m;',
+        '    listen "443" quic \'bind\';',
+        '}',
+    ])."\n";
+    $host = quicListenerHost();
+    quicListenerSite($host, 'n8n', $site);
+
+    [$exit, $output] = runQuicListener($host, 'check');
+    preg_match_all('/^  FAIL     nginx:quic +(\S+: listen [^—]+?) —/m', $output, $refused);
+    expect($exit)->toBe(1, $output)->and($refused[1])->toBe([
+        '/etc/nginx/sites-enabled/n8n: listen 443 quic reuseport',
+        '/etc/nginx/sites-enabled/n8n: listen [::]:443 quic rcvbuf=1m',
+        '/etc/nginx/sites-enabled/n8n: listen 443 quic bind',
+    ]);
+
+    $analysis = json_decode(publicHttpBash(<<<'BASH'
+        set -Eeuo pipefail
+        source infrastructure/scripts/prepare-public-http
+        printf '# configuration file /etc/nginx/sites-enabled/n8n:\n%s' "${SITE}" \
+            | jq -Rs -c --arg own none --argjson names '[]' --argjson mx '[]' --argjson sockets '["*:443"]' "${NGINX_ANALYSIS}"
+        BASH, ['SITE' => $site]), true);
+    expect($analysis['quic_options'])->toBe([
+        ['socket' => '*:443', 'file' => '/etc/nginx/sites-enabled/n8n', 'options' => ['reuseport']],
+        ['socket' => '[::]:443', 'file' => '/etc/nginx/sites-enabled/n8n', 'options' => ['rcvbuf=1m']],
+        ['socket' => '127.0.0.1:443', 'file' => '/etc/nginx/sites-enabled/n8n', 'options' => ['reuseport']],
+        ['socket' => '*:443', 'file' => '/etc/nginx/sites-enabled/n8n', 'options' => ['bind']],
+    ]);
 });

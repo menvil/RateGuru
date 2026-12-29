@@ -348,10 +348,16 @@ generalized in Phase 8.
 10. active-target Nginx (host run: first `install-nginx-brotli
     --disable-unfit`, which takes out a brotli the installed nginx would
     refuse, or a half-installed one, and installs nothing — so it can never
-    fail the `nginx -t` below; then `install-quic-listener` (verify → skip |
-    apply), so that the staging vhost's `listen 443 quic;` always meets the
-    one server that gives the socket `reuseport`; then install site + enabled symlink → `nginx -t` →
-    reload if running/changed, enable+start on a clean host; unrelated
+    fail the `nginx -t` below; then install site + enabled symlink; then
+    `install-quic-listener` (verify → skip | `--apply --no-reload`, host run
+    only), whose `nginx -t` tests the listener beside the sites just written —
+    so a damaged installed site this run repairs never stops it — and which
+    reloads nothing; then `nginx -t` → ONE reload if running/changed (a listener
+    written, or one Nginx has not taken, is a change), enable+start on a clean
+    host, and the listener's `--verify` once more, proving the running Nginx
+    took it. Nginx never runs the staging vhost's `listen 443 quic;` without the
+    one server that gives the socket `reuseport`. A failure anywhere in this puts
+    the sites back. Unrelated
     sites, including the distro default, are never removed or disabled —
     a real conflict surfaces via `nginx -t` and is reported, not resolved
     by inventing cleanup policy)
@@ -435,19 +441,22 @@ media and static hosts of `install-file-host` do the same
 The vhost gives its QUIC listener no socket option: `reuseport` is the host's
 one QUIC listener's (step 10, host-nginx.md). Without it the vhost still
 passes `nginx -t`, but every worker shares one UDP socket, which spreads a
-connection's packets among them. So **Prepare Staging Host** converges the
-listener before it writes the vhost, and a target-scoped repair, which never
-touches the listener, writes or enables the vhost only where
-`install-quic-listener --verify` passes; elsewhere it refuses before the first
-change, naming Prepare Host. It refuses rather than write the vhost without
-QUIC: that file would be neither the committed one nor any other, and
-`--verify` could not tell it from drift. A repair whose vhost is already the
-committed one does not ask.
+connection's packets among them. So **Prepare Staging Host** writes the vhost,
+converges the listener beside it (`--apply --no-reload`, whose `nginx -t`
+tests both), and reloads Nginx once for the two — a damaged installed vhost is
+replaced before anything is tested, as it always was. A target-scoped repair,
+which never touches the listener, writes or enables the vhost only where
+`install-quic-listener --verify` passes: its `--check` reports a missing
+listener as `HOST-REQ` (so `repair-target` stops before changing anything),
+and its `--apply` refuses before the first change, naming Prepare Host. It
+refuses rather than write the vhost without QUIC: that file would be neither
+the committed one nor any other, and `--verify` could not tell it from drift.
+A repair whose vhost is already the committed one, and enabled, does not ask.
 
 A host on the vhost before HTTP/3 is drift for `--verify` (the installed file
 is not the committed one), and **Prepare Staging Host** takes it there: the
-listener first, then the vhost, one `nginx -t` and one reload for the sites,
-as for any change to the committed vhost.
+vhost and the listener, one `nginx -t` and one reload for both, as for any
+change to the committed vhost.
 
 ## Transaction and failure safety
 

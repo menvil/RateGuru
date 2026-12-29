@@ -108,6 +108,15 @@ umask 022
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
 REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." >/dev/null 2>&1 && pwd -P)"
 
+[[ -r "${SCRIPT_DIR}/nginx-config-analysis" ]] || {
+    printf 'ERROR: this bundle is incomplete: %s/nginx-config-analysis is missing — nothing was changed\n' "${SCRIPT_DIR}" >&2
+    exit 1
+}
+
+# The one reading of Nginx's configuration, which install-quic-listener shares.
+# shellcheck source=nginx-config-analysis
+source "${SCRIPT_DIR}/nginx-config-analysis"
+
 # --- Test override gate -------------------------------------------------------
 
 rateguru_test_overrides_allowed() {
@@ -719,72 +728,11 @@ nginx_test() {
     return "${status}"
 }
 
-# The loaded configuration, read the way Nginx reads it: every file nginx -T
-# prints, tokenized by Nginx's own rules — a quoted string is one token, #
-# opens a comment only where a token starts, { } ; stand alone except the { of
-# a ${variable} — and every server block of the http context with its listen,
-# server_name and root. From that, the facts the public site's safety rests on.
-read -r -d '' NGINX_ANALYSIS <<'JQ' || true
-def files:
-  split("\n")
-  | reduce .[] as $line ({done: [], cur: null};
-      if ($line | test("^# configuration file .+:$")) then
-        (if .cur == null then . else .done += [.cur] end)
-        | .cur = {path: ($line | capture("^# configuration file (?<p>.+):$").p), lines: []}
-      elif .cur == null then .
-      else .cur.lines += [$line]
-      end)
-  | (if .cur == null then .done else .done + [.cur] end)
-  | map({path, text: (.lines | join("\n"))});
-
-def tokens:
-  [ scan("\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|#[^\\n]*|[{};]|(?:\\$\\{[^}]*\\}|[^\\s{};\"'#])(?:\\$\\{[^}]*\\}|[^\\s{};])*") ]
-  | map(select(startswith("#") | not)
-        | if startswith("\"") or startswith("'") then {t: .[1:-1], q: true} else {t: ., q: false} end);
-
-def servers($path):
-  reduce (.text | tokens)[] as $k ({stack: [], stmt: [], servers: [], loose: [], srv: null};
-    if ($k.q | not) and $k.t == "{" then
-      (.stmt[0] // "") as $name
-      | (if $name == "server" and ((.stack | length) == 0 or (.stack | last) == "http") then
-           .srv = (.servers | length)
-           | .servers += [{file: $path, n: (.servers | length), depth: ((.stack | length) + 1), listen: [], names: [], root: null}]
-         else . end)
-      | .stack += [$name]
-      | .stmt = []
-    elif ($k.q | not) and $k.t == "}" then
-      (if .srv != null and (.stack | length) == .servers[.srv].depth then .srv = null else . end)
-      | .stack |= .[:-1]
-      | .stmt = []
-    elif ($k.q | not) and $k.t == ";" then
-      (.stmt[0] // "") as $d
-      | (.stmt[1:]) as $args
-      | (if .srv != null and (.stack | length) == .servers[.srv].depth then
-           if $d == "listen" then .servers[.srv].listen += [$args]
-           elif $d == "server_name" then .servers[.srv].names += ($args | map(ascii_downcase))
-           elif $d == "root" then .servers[.srv].root = ($args[0] // null)
-           else . end
-         elif (.stack | length) == 0 and ($d == "listen" or $d == "server_name") then
-           .loose += [$d]
-         else . end)
-      | .stmt = []
-    else
-      .stmt += [$k.t]
-    end)
-  | {servers: (.servers | map(del(.depth))), loose: (.loose | unique | map({file: $path, directive: .}))};
-
-def socket:
-  .[0] as $a
-  | (.[1:] | any(. == "default_server" or . == "default")) as $default
-  | (if ($a | test("^[0-9]+$")) then {addr: "*", port: $a}
-     elif ($a | test("^\\[[^]]*\\]:[0-9]+$")) then ($a | capture("^(?<addr>\\[[^]]*\\]):(?<port>[0-9]+)$"))
-     elif ($a | test("^\\[[^]]*\\]$")) then {addr: $a, port: "80"}
-     elif ($a | startswith("unix:")) then {addr: $a, port: null}
-     elif ($a | test("^[^:]+:[0-9]+$")) then ($a | capture("^(?<addr>[^:]+):(?<port>[0-9]+)$"))
-     else {addr: $a, port: "80"} end)
-  | .addr |= (if . == "*" or . == "0.0.0.0" then "*" else . end)
-  | {socket: "\(.addr):\(.port)", addr, port, default: $default};
-
+# The loaded configuration, read the way Nginx reads it (nginx-config-analysis):
+# every file nginx -T prints, tokenized by Nginx's own rules, and every server
+# block of the http context with its listen, server_name and root. From that,
+# the facts the public site's safety rests on.
+read -r -d '' NGINX_ANALYSIS_FACTS <<'JQ' || true
 def matches($host):
   if startswith("~") then "regex"
   elif . == $host then "exact"
@@ -794,14 +742,6 @@ def matches($host):
   else null end;
 
 def id: "\(.file)#\(.n)";
-
-def quic: .[1:] | any(. == "quic");
-
-# The listen parameters that are options of the socket rather than of the
-# server: Nginx takes them from one server of an address and port, and refuses
-# every site over a second. install-quic-listener knows the same ones.
-def socket_option: IN("reuseport", "default_server", "default", "bind", "deferred")
-  or test("^(backlog|rcvbuf|sndbuf|ipv6only|fastopen|so_keepalive|accept_filter)=");
 
 # A QUIC listener is a UDP socket of its own: it routes no TCP name, so the
 # sockets judged here are TCP's alone, and the QUIC listeners are kept apart,
@@ -816,7 +756,7 @@ def socket_option: IN("reuseport", "default_server", "default", "bind", "deferre
     loose: [$parsed[].loose[]],
     ours: ($ours | map({sockets: (.sockets | map(.socket)), defaults: (.sockets | map(select(.default) | .socket)), names,
         quic: (.quic | map(.socket)), quic_options: (.quic | map(select(.options != []) | .socket))})),
-    quic_options: [$all[] | .file as $f | .quic[] | select(.options != []) | {socket, file: $f, options}],
+    quic_options: [quic_listeners[] | select(.options != []) | {socket, file, options}],
     defaults: ($sockets | map(. as $s | {
         socket: $s,
         explicit: [$others[] | select(any(.sockets[]; .socket == $s and .default)) | id],
@@ -840,6 +780,7 @@ def socket_option: IN("reuseport", "default_server", "default", "bind", "deferre
                       end))}]
   }
 JQ
+NGINX_ANALYSIS="${NGINX_CONFIG_DEFS}"$'\n'"${NGINX_ANALYSIS_FACTS}"
 
 NGINX_FACTS=""
 

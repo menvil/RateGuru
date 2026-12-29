@@ -5,6 +5,9 @@
 #
 #   install-quic-listener --check    read-only (root): what --apply would change, and whether it may
 #   install-quic-listener --apply    install it, or bring it back to the render (root)
+#   install-quic-listener --apply --no-reload
+#                                    the same, tested with nginx -t and not reloaded:
+#                                    the caller reloads once, with the sites it wrote
 #   install-quic-listener --verify   read-only (root): installed, and Nginx listening on it
 #
 # HTTP/3 runs over QUIC, on UDP port 443. Each site that speaks it says
@@ -29,12 +32,14 @@
 # Every site this repository renders with HTTP/3 — the public site
 # (prepare-public-https), staging's (install-bootstrap-services) and the file
 # hosts (install-file-host) — says a plain `listen 443 quic;`, and so may any
-# other site of the host. Each of the three writes such a site only where this
-# --verify passes. A server elsewhere that gives a QUIC listener on *:443 or
-# [::]:443 any option of the socket (SOCKET_OPTIONS) is refused by --check
-# before anything changes: nginx -t would refuse this file beside it, and that
-# server is not this installer's to change. A listener on one address of its
-# own (127.0.0.1:443) is another socket, and no business of this one.
+# other site of the host. Prepare's host run tests and reloads such sites only
+# together with this listener; a target-scoped repair and install-file-host
+# write one only where this --verify passes. A server elsewhere that gives a
+# QUIC listener on *:443 or [::]:443 any option of the socket
+# (nginx-config-analysis' socket_option) is refused by --check before anything
+# changes: nginx -t would refuse this file beside it, and that server is not
+# this installer's to change. A listener on one address of its own
+# (127.0.0.1:443) is another socket, and no business of this one.
 #
 # --verify fails on a file that is not the render, an Nginx built without HTTP/3
 # (--with-http_v3_module, which nginx.org's build carries and install-host-nginx
@@ -49,16 +54,30 @@
 # here — install-bootstrap-services owns whether it runs.
 #
 # Host-wide, one file for every site: run by install-bootstrap-services in the
-# host run, before it writes the sites, so a site's QUIC listener always meets
-# the one that gives the socket its options. A target-scoped repair never
-# touches it. Like every installer an orchestrator invokes, it takes no lock of
-# its own. Every mode needs root: the configuration and the sockets of other
-# processes are root's.
+# host run with --no-reload, once it has written the sites and before its one
+# reload, so the sites and the listener pass nginx -t together — a damaged
+# site the run repairs never stops the listener — and Nginx never runs a site's
+# QUIC listener without the one that gives the socket its options. A
+# target-scoped repair never touches it. Like every installer an orchestrator
+# invokes, it takes no lock of its own. Every mode needs root: the
+# configuration and the sockets of other processes are root's.
 #
 # Test overrides: the RATEGURU_QUICLISTENER_* variables below are honoured only
 # alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
 
 set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+
+[[ -r "${SCRIPT_DIR}/nginx-config-analysis" ]] || {
+    printf 'ERROR: this bundle is incomplete: %s/nginx-config-analysis is missing — nothing was changed\n' "${SCRIPT_DIR}" >&2
+    exit 1
+}
+
+# The one reading of Nginx's configuration, which prepare-public-http shares: a
+# directive is every token up to its ;, however many lines it takes.
+# shellcheck source=nginx-config-analysis
+source "${SCRIPT_DIR}/nginx-config-analysis"
 
 # --- Test override gate -------------------------------------------------------
 
@@ -90,17 +109,16 @@ OWNER_MARKER="# RateGuru — the host's one QUIC listener, owned by install-quic
 # The UDP sockets the listener opens, as ss names their local address.
 SOCKETS=("0.0.0.0:443" "[::]:443")
 
-# The addresses of a listen directive that are those sockets, as Nginx reads
-# them, and the listen parameters that are options of the socket rather than
-# of the server: Nginx takes them from one server of an address and port, and
-# refuses every site over a second. prepare-public-http's analysis of the
-# loaded configuration knows the same ones.
-WILDCARD_ADDRESSES='^((\*|0\.0\.0\.0|\[::\]):)?443$'
-SOCKET_OPTIONS='^(reuseport|default_server|default|bind|deferred|(backlog|rcvbuf|sndbuf|ipv6only|fastopen|so_keepalive|accept_filter)=.*)$'
+# The same sockets as nginx-config-analysis names the one a listen directive
+# opens: 443, *:443 and 0.0.0.0:443 are all *:443.
+QUIC_SOCKETS=("*:443" "[::]:443")
 
 # --- Output ---------------------------------------------------------------------
 
 MODE=""
+# --apply --no-reload: the file written and tested, Nginx not reloaded — the
+# caller writes sites beside it and reloads once for all of them.
+NO_RELOAD=false
 COUNT_FAIL=0
 COUNT_DRIFT=0
 
@@ -126,7 +144,7 @@ usage() {
     cat <<'USAGE'
 Usage:
   install-quic-listener --check
-  install-quic-listener --apply
+  install-quic-listener --apply [--no-reload]
   install-quic-listener --verify
 
 The one QUIC listener of the host's Nginx: the server that gives UDP port 443
@@ -144,7 +162,7 @@ require_root() {
 
 require_tools() {
     local tool
-    for tool in cmp stat install mktemp mv rm cp chown chmod awk grep "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${SS_BIN}" "${PGREP_BIN}"; do
+    for tool in jq cmp stat install mktemp mv rm cp chown chmod awk grep "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${SS_BIN}" "${PGREP_BIN}"; do
         command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
     done
 }
@@ -216,39 +234,24 @@ nginx_active() {
 }
 
 # foreign_socket_options — every QUIC listener outside this file, on *:443 or
-# [::]:443, that gives the socket an option of its own (SOCKET_OPTIONS), as
-# "FILE: listen ...", one a line. Read from the files Ubuntu's layout includes
-# in the http block (conf.d and sites-enabled), not from nginx -T: a second
+# [::]:443, that gives the socket an option of its own (socket_option), as
+# "FILE: listen ...", one a line, however many lines the directive took. Read
+# from the files Ubuntu's layout includes in the http block (conf.d and
+# sites-enabled), laid out as nginx -T prints them, and judged by the reading
+# prepare-public-http judges nginx -T by — not from nginx -T itself: a second
 # server giving them is exactly what makes Nginx refuse to print the
 # configuration at all.
 foreign_socket_options() {
     local path
-    for path in "$(physical /etc/nginx/conf.d)"/*.conf "$(physical /etc/nginx/sites-enabled)"/*; do
-        [[ -f "${path}" && "${path}" != "$(physical "${LISTENER_FILE}")" ]] || continue
-        # The patterns through the environment: awk -v would undo their backslashes.
-        QUIC_ADDRESSES="${WILDCARD_ADDRESSES}" QUIC_OPTIONS="${SOCKET_OPTIONS}" awk -v file="${path#"${FS_ROOT}"}" '
-            BEGIN { addresses = ENVIRON["QUIC_ADDRESSES"]; options = ENVIRON["QUIC_OPTIONS"] }
-            {
-                line = $0
-                sub(/#.*/, "", line)
-                count = split(line, statements, ";")
-                for (i = 1; i <= count; i++) {
-                    # What follows the last brace is the directive: "server { listen ...".
-                    statement = statements[i]
-                    sub(/^.*[{}]/, "", statement)
-                    gsub(/^[[:space:]]+|[[:space:]]+$/, "", statement)
-                    words = split(statement, word, /[[:space:]]+/)
-                    if (word[1] != "listen" || word[2] !~ addresses) continue
-                    quic = 0
-                    given = 0
-                    for (k = 3; k <= words; k++) {
-                        if (word[k] == "quic") quic = 1
-                        else if (word[k] ~ options) given = 1
-                    }
-                    if (quic && given) print file ": " statement
-                }
-            }' "${path}"
-    done
+    {
+        for path in "$(physical /etc/nginx/conf.d)"/*.conf "$(physical /etc/nginx/sites-enabled)"/*; do
+            [[ -f "${path}" && "${path}" != "$(physical "${LISTENER_FILE}")" ]] || continue
+            printf '# configuration file %s:\n' "${path#"${FS_ROOT}"}"
+            cat -- "${path}"
+            printf '\n'
+        done
+    } | jq -Rsr --arg v4 "${QUIC_SOCKETS[0]}" --arg v6 "${QUIC_SOCKETS[1]}" "${NGINX_CONFIG_DEFS}"'
+        quic_listeners[] | select((.socket == $v4 or .socket == $v6) and .options != []) | "\(.file): \(.listen)"'
 }
 
 # worker_pids — the running Nginx's workers, one a line: the ones that serve,
@@ -335,6 +338,9 @@ report() {
         item PASS "nginx:listening" "Nginx is not running: it opens the listener when it starts"
     elif listening; then
         item PASS "nginx:listening" "Nginx holds ${LISTENING_DETAIL}"
+    elif [[ "${MODE}" == apply && "${NO_RELOAD}" == true ]]; then
+        # Not a drift of this run's: the caller's one reload is still to come.
+        item PENDING "nginx:listening" "${LISTENING_DETAIL} — the caller's reload, still to come, takes the listener"
     else
         item DRIFT "nginx:listening" "${LISTENING_DETAIL} — the running Nginx has not taken the listener; --apply reloads it"
     fi
@@ -454,7 +460,9 @@ run_apply() {
         action "nginx -t passes"
     fi
 
-    if ! nginx_active; then
+    if [[ "${NO_RELOAD}" == true ]]; then
+        action "Nginx is not reloaded here (--no-reload): the caller reloads it once, with the sites it wrote beside the listener"
+    elif ! nginx_active; then
         action "Nginx is not running: it opens the listener when it starts"
     elif [[ "${WRITTEN}" == true ]] || ! listening; then
         action "reloading Nginx: every site that speaks HTTP/3 shares the listener"
@@ -493,6 +501,10 @@ installer_main() {
                 MODE="${1#--}"
                 shift
                 ;;
+            --no-reload)
+                NO_RELOAD=true
+                shift
+                ;;
             -h|--help)
                 usage
                 exit 0
@@ -505,6 +517,7 @@ installer_main() {
     done
 
     [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply or --verify is required"; }
+    [[ "${NO_RELOAD}" == false || "${MODE}" == apply ]] || { usage >&2; fail "--no-reload belongs to --apply alone"; }
 
     case "${MODE}" in
         check)  run_check ;;
