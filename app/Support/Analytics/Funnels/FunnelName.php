@@ -46,7 +46,8 @@ final class FunnelName
     {
         $taken = self::folded($taken);
         $unnumbered = (string) preg_replace('/ \d{1,3}$/D', '', $name);
-        $base = mb_substr(isset($taken[self::fold($unnumbered)]) ? $unnumbered : $name, 0, self::NUMBERED);
+        // Cut in the middle of the name, it can end in a space: one more before the number would make two.
+        $base = rtrim(mb_substr(isset($taken[self::fold($unnumbered)]) ? $unnumbered : $name, 0, self::NUMBERED));
         $free = $name;
 
         for ($n = 2; isset($taken[self::fold($free)]); $n++) {

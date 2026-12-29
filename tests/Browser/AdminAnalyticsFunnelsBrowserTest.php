@@ -329,6 +329,9 @@ it('leaves the focus with the steps as they are moved and removed, the source ch
 })->with([1440, 390]);
 
 it('has every column and menu of the list in sight, whatever the width leaves', function (int $width) {
+    $page = visitAdminEditor('/admin/analytics?tab=funnels&period=7d', $width);
+    waitForScript($page, "(() => { const card = document.querySelector('[data-testid=\"funnels\"] .rg-admin-table__scroll').getBoundingClientRect(), icon = document.querySelector('[data-testid=\"funnels-empty\"] svg')?.getBoundingClientRect(); return icon !== undefined && Math.abs((icon.left + icon.right) / 2 - (card.left + card.right) / 2) < 2 })()");
+
     keptFunnel('To an account');
     $page = visitFunnels('', $width);
     $page->click('#rg-admin-funnel-templates');

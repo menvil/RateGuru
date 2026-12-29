@@ -249,6 +249,15 @@ it('unfolds the site’s own goals, listed first of all when goals alone are ask
     funnelList(['only' => 'goals'])->assertSee('No goals of your own');
 });
 
+it('lets go of what was kept once nothing is to be kept', function () {
+    keptFunnel('To an account');
+    readFunnelList(funnelList());
+    expect(funnelList()->viewData('waiting'))->toBe(0);
+
+    config(['analytics.read_cache_minutes' => 0]);
+    expect(funnelList()->viewData('waiting'))->toBeGreaterThan(0);
+});
+
 it('says when the figures on screen were read, whatever was folded since', function () {
     keptFunnel('To an account');
     $list = readFunnelList(funnelList()->call('toggleBuiltIn'))->assertSee('Figures read 12:00 UTC');
@@ -276,6 +285,13 @@ it('archives, takes out of the archive, deletes and brings back, each at the ver
 
     Livewire::withQueryParams(['tab' => 'funnels'])->test(GrowthAnalyticsPage::class)->dispatch('restore-funnel', id: $funnel->id)->assertDispatched('funnels-changed')->assertDispatched('rg-admin-toast', message: '“To an account” is back');
     expect(Funnel::query()->find($funnel->id))->not->toBeNull();
+
+    // Switched off meanwhile, the page leaves it deleted.
+    $funnel->delete();
+    $page = Livewire::withQueryParams(['tab' => 'funnels'])->test(GrowthAnalyticsPage::class);
+    config(['analytics.funnels.enabled' => false]);
+    $page->dispatch('restore-funnel', id: $funnel->id)->assertNotDispatched('funnels-changed');
+    expect($funnel->fresh()->trashed())->toBeTrue();
 });
 
 it('lists the rest when one can’t be counted, saying what is wrong with it', function () {

@@ -224,7 +224,9 @@ final class AnalyticsReadCache
      */
     private function kept(string $key): ?array
     {
-        $kept = Cache::get($key);
+        $minutes = (int) config('analytics.read_cache_minutes');
+        // Set to keep nothing, it lets go of what was kept before, too.
+        $kept = $minutes > 0 ? Cache::get($key) : null;
 
         if (! is_array($kept) || ! is_array($kept['data'] ?? null) || ! is_string($kept['at'] ?? null)) {
             return null;
@@ -232,7 +234,7 @@ final class AnalyticsReadCache
 
         $at = CarbonImmutable::parse($kept['at'])->utc();
 
-        if ($this->keptPast !== null && $at->addMinutes((int) config('analytics.read_cache_minutes'))->lessThanOrEqualTo($this->keptPast)) {
+        if ($this->keptPast !== null && $at->addMinutes($minutes)->lessThanOrEqualTo($this->keptPast)) {
             return null;
         }
 

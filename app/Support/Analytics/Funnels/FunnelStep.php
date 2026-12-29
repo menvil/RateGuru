@@ -86,9 +86,11 @@ final readonly class FunnelStep
             };
         }
 
-        // Once is what any step takes.
-        if (($refinement['times'] ?? null) === 1) {
-            unset($refinement['times']);
+        // Once is what any step takes, and the day after the first a return can be on.
+        foreach (['times', 'from_day'] as $name) {
+            if (($refinement[$name] ?? null) === 1) {
+                unset($refinement[$name]);
+            }
         }
 
         self::check($type, $refinement);
@@ -218,6 +220,10 @@ final readonly class FunnelStep
 
         if (isset($refinement['times'], $refinement['post'])) {
             throw new InvalidFunnelException('One post is voted on once: count the posts, or pick one.');
+        }
+
+        if (isset($refinement['times'], $refinement['rating'])) {
+            throw new InvalidFunnelException('Count the posts voted on, or an answer to the rating question.');
         }
 
         if (isset($refinement['times']) && $refinement['times'] > 100) {

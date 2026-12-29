@@ -24344,6 +24344,11 @@
         gap: var(--rg-admin-space-2);
     }
 
+    /* What is said across the table is as wide as the part of it on screen. */
+    .rg-admin-table__scroll:has(> .rg-admin-funnels__table) {
+        container-type: inline-size;
+    }
+
     .rg-admin-funnels__table {
         --rg-admin-table-columns: minmax(190px, 1.1fr) minmax(256px, 2.4fr) 82px 76px minmax(120px, 1fr) 80px 92px 88px 52px;
         --rg-admin-table-min-width: 1040px;
@@ -24509,7 +24514,8 @@
     }
 
     .rg-admin-funnels__empty > [role="cell"] {
-        margin-inline: auto;
+        width: calc(100cqi - 2 * var(--rg-admin-space-4));
+        max-width: none;
     }
 
     .rg-admin-funnels__group--sub {

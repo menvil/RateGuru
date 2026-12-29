@@ -62,7 +62,7 @@ trait BuildsFunnels
     {
         $user = auth()->user();
 
-        if (! self::isId($id) || ! $user instanceof User) {
+        if (! config('analytics.funnels.enabled') || ! self::isId($id) || ! $user instanceof User) {
             return;
         }
 

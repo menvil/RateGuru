@@ -32,4 +32,5 @@ it('numbers a copy with the first number free', function (string $name, array $t
     ['Round 8', ['Round 8'], 'Round 8 2'],
     ['Round 8', ['Round 8', 'Round'], 'Round 2'],
     [str_repeat('a', 120), [str_repeat('a', 120)], str_repeat('a', 115).' 2'],
+    [str_repeat('a', 114).' abcde', [str_repeat('a', 114).' abcde', str_repeat('a', 114).' 2'], str_repeat('a', 114).' 3'],
 ]);
