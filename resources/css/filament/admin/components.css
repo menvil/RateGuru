@@ -17580,6 +17580,22 @@
         white-space: nowrap;
     }
 
+    /* A goal's name is as long as its administrator made it: the button is no wider than this, and cuts it. */
+    .rg-admin-goal-filter {
+        min-width: 0;
+        max-width: min(100%, 300px);
+    }
+
+    .rg-admin-goal-filter .rg-admin-filter-dropdown__trigger {
+        max-width: 100%;
+    }
+
+    .rg-admin-goal-filter .rg-admin-filter-dropdown__trigger > span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .rg-admin-traffic__tabs .rg-admin-tabs {
         margin-left: calc(var(--rg-admin-space-3) * -1);
         border-bottom: 0;
