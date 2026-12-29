@@ -44,6 +44,14 @@ it('draws a page with one main landmark, one top heading and valid nesting', fun
     libxml_clear_errors();
 
     $ids = array_map(fn (Element $element): string => $element->getAttribute('id'), iterator_to_array($document->querySelectorAll('[id]')));
+    // Going down, a heading is at most one level below the one before it: a screen reader's outline has no gaps.
+    $levels = array_map(fn (Element $heading): int => (int) substr($heading->localName, 1), iterator_to_array($document->querySelectorAll('h1, h2, h3, h4, h5, h6')));
+    $skips = [];
+    foreach ($levels as $index => $level) {
+        if ($index > 0 && $level > $levels[$index - 1] + 1) {
+            $skips[] = 'h'.$levels[$index - 1].' → h'.$level;
+        }
+    }
     $buttonsHoldingControls = array_filter(
         iterator_to_array($document->querySelectorAll('[role="button"]')),
         fn (Element $button): bool => $button->querySelector('a[href], button, input, select, textarea, [role="button"]') !== null,
@@ -52,6 +60,7 @@ it('draws a page with one main landmark, one top heading and valid nesting', fun
     expect($parseErrors)->toBe([])
         ->and($document->querySelectorAll('main')->length)->toBe(1)
         ->and($document->querySelectorAll('h1')->length)->toBe(1)
+        ->and($skips)->toBe([])
         ->and($buttonsHoldingControls)->toBe([])
         ->and(array_keys(array_filter(array_count_values($ids), fn (int $count): bool => $count > 1)))->toBe([])
         // Livewire's settings for the bundle, and no script of Livewire's own beside it.
