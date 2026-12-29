@@ -1727,6 +1727,17 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   the open country's cities under it, share bars, Other countries and Location unknown last.
 - **Journeys:** the search (“Look up a visitor_… or user_… ID”), “Admins only · lookups are logged”, Examples; the
   journey's heading, the timeline (`x-admin.ui.timeline-item`) beside Attribution and Identity.
+- **Funnels** (while `analytics.funnels.enabled` is on; last of the tabs; `only`, `funnel`, `split`, `with`,
+  `traffic`, `over`, `before` and `build` in the address): “Funnels and goals” with All or Goals, Start from a template
+  and New funnel (primary); each row its name — a goal's behind `target` — the steps as chips with an arrow between
+  them, the time they have, who enters, Entered, Converted with its share (“Too early” while everyone still has time)
+  and Change; Built-in goals and Archived fold. The editor is a drawer (OVL-02) that asks before it closes with
+  something changed. One funnel: Back; its name over chips saying how it counts; Compare with…, Edit, Duplicate and the
+  row menu; Entered, Got to the end (Reached the goal), Conversion and Still have time; Compare with the period before
+  (a pale bar under each step) and Breakdown. The steps are bars on one scale, the last one ink, those who still have
+  time hatched, the step most are lost from on the due colour's ground with a line saying how many; on a phone each
+  step's figures stand under its bar. Under them the breakdown — Best and Lowest marked where a share is shown — and
+  What each step costs. Two funnels stand side by side, or one over the other: ours filled, the other an outline.
 - **Elements:** what the kit has no component for is the screen's own, under `resources/views/filament/pages/analytics`
   and `…/experiments`, on `.rg-admin-analytics*` and `.rg-admin-experiments*` classes. The kit grew the icons the
   screens ask for (`flask-conical`, `user-round`, `user-check`, `chart-no-axes-column`, `link-2`, `radio`,

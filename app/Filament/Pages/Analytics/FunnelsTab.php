@@ -9,10 +9,11 @@ use App\Support\Analytics\AnalyticsFilter;
 /**
  * Analytics → Funnels: the funnels administrators built and the goals among
  * them, the site's own goals after them, each with how many entered and got
- * to its end in the page's period (FunnelList); and the editor of one over
- * them (FunnelEditor). Each has filters of its own — who enters — so the
- * page's device, source and campaign don't apply. Both are components of
- * their own, so this only says which funnel is being built.
+ * to its end in the page's period (FunnelList); the screen of one, step by
+ * step (FunnelScreen); and the editor of one over them (FunnelEditor). Each
+ * has filters of its own — who enters — so the page's device, source and
+ * campaign don't apply. All are components of their own, so this only says
+ * which funnel is open, and which is being built.
  */
 final class FunnelsTab implements AnalyticsTab
 {
@@ -20,12 +21,22 @@ final class FunnelsTab implements AnalyticsTab
     public function data(GrowthAnalyticsPage $page, AnalyticsFilter $filter): array
     {
         $period = $filter->period;
+        // One deleted, or that can't be read any more, has no screen: the list says so.
+        $readable = fn (string $id): string => $id !== '' && self::counts(Funnel::query()->find((int) $id)) ? $id : '';
+        $funnel = $readable((string) $page->funnel);
+        $with = $funnel === '' ? '' : $readable((string) $page->with);
 
         return [
             'period' => $period->isCustom() ? '' : $period->preset,
             'from' => $period->isCustom() ? $period->fromDay : '',
             'to' => $period->isCustom() ? $period->toDay : '',
             'only' => (string) $page->only,
+            'funnel' => $funnel,
+            'split' => $funnel === '' ? '' : (string) $page->split,
+            'with' => $with,
+            'traffic' => $with === '' ? '' : (string) $page->traffic,
+            'over' => $with !== '' && $page->over === '1',
+            'before' => $funnel !== '' && $page->before === '1',
             'building' => self::canBuild((string) $page->build) ? (string) $page->build : '',
         ];
     }
@@ -39,6 +50,11 @@ final class FunnelsTab implements AnalyticsTab
 
         $funnel = Funnel::query()->find((int) $of[2]);
 
-        return $funnel !== null && ($of[1] !== '' || $funnel->built_in === null) && rescue(fn () => $funnel->counts(), null, false) !== null;
+        return $funnel !== null && ($of[1] !== '' || $funnel->built_in === null) && self::counts($funnel);
+    }
+
+    private static function counts(?Funnel $funnel): bool
+    {
+        return $funnel !== null && rescue(fn () => $funnel->counts(), null, false) !== null;
     }
 }

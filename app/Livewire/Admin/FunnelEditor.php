@@ -231,7 +231,7 @@ final class FunnelEditor extends Component
             return;
         }
 
-        $this->dispatch('funnel-saved', message: '“'.$funnel->name.'” saved');
+        $this->dispatch('funnel-saved', message: '“'.$funnel->name.'” saved', id: $funnel->id);
     }
 
     /** The funnel as it is now, what was typed here replaced. */

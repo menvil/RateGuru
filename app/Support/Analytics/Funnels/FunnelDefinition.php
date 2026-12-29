@@ -98,6 +98,12 @@ final readonly class FunnelDefinition
         );
     }
 
+    /** The same funnel of paid or unpaid traffic alone, or of both, whichever its own is of. */
+    public function withTraffic(?string $traffic): self
+    {
+        return new self($this->steps, $this->order, $this->window, $this->audience->withTraffic($traffic));
+    }
+
     /** @return array{steps: list<array<string, int|string|bool>>, order: string, window: string, audience: array<string, int|string|bool>} */
     public function toArray(): array
     {

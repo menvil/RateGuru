@@ -48,7 +48,15 @@ final readonly class FunnelWords
 
     public function who(FunnelAudience $audience): string
     {
-        $who = array_filter([
+        $who = $this->narrowed($audience);
+
+        return $who === [] ? 'Everyone' : implode(' · ', $who);
+    }
+
+    /** @return list<string> each thing who enters is narrowed to; nothing of everyone */
+    public function narrowed(FunnelAudience $audience): array
+    {
+        return array_values(array_filter([
             match ($audience->traffic) {
                 FunnelAudience::PAID => 'Paid traffic',
                 FunnelAudience::UNPAID => 'Unpaid traffic',
@@ -66,9 +74,25 @@ final readonly class FunnelWords
                 default => 'Landed on another page',
             },
             $audience->newOnly ? 'New visitors only' : null,
-        ]);
+        ]));
+    }
 
-        return $who === [] ? 'Everyone' : implode(' · ', $who);
+    /** How long something took: “40 s”, “5 min”, “2 h 15 min”, “3 days 4 h”. */
+    public static function duration(int $seconds): string
+    {
+        if ($seconds < 60) {
+            return $seconds.' s';
+        }
+
+        $minutes = (int) round($seconds / 60);
+        $hours = (int) round($seconds / 3600);
+
+        return match (true) {
+            $minutes < 60 => $minutes.' min',
+            $minutes < 600 => intdiv($minutes, 60).' h'.($minutes % 60 === 0 ? '' : ' '.($minutes % 60).' min'),
+            $hours < 24 => $hours.' h',
+            default => intdiv($hours, 24).' '.str('day')->plural(intdiv($hours, 24)).($hours % 24 === 0 ? '' : ' '.($hours % 24).' h'),
+        };
     }
 
     /** What narrows a step beside a post, a game or its version. */

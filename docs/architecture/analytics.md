@@ -624,7 +624,7 @@ same step on the same thing, in the same second and on the same visit, is one
 row. It is worked out from what was recorded, wherever that is kept, and is
 written again when written wrong or lost — but for the session of a paid
 click's steps once the posts that showed it going on are past their days
-(below). No tab reads it yet.
+(below). The Funnels tab counts from it ("Counting a funnel" below).
 
 - **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
   unless a crawler made it — as a visitor is counted everywhere —, and whether
@@ -866,8 +866,8 @@ goal is a funnel marked as one, its last step what is reached. At most 200.
 **The Funnels tab** is there while `analytics.funnels.enabled` is on. It reads
 nothing itself (`FunnelsTab`): the list and the editor are Livewire components
 of their own, so nothing typed or counted there reads the page again. The page
-keeps in its address which list is shown and whose editor is open
-(`BuildsFunnels`).
+keeps in its address which list is shown, which funnel is open and what is
+looked at in it, and whose editor is open (`BuildsFunnels`).
 
 - **The list** (`FunnelList`) is drawn at once and its figures come after it:
   what is kept already with it, the rest a few at a time, each request asking
@@ -876,11 +876,35 @@ keeps in its address which list is shown and whose editor is open
   waits for the funnel being counted then; the page and the editor don't.
   Another period, or goals alone, draws another list in its place (its key
   names them), so a count asked for before never puts the old one back.
+- **One funnel** (`FunnelScreen`) is its own component too, and everything
+  looked at in it — the period before, a split of who entered, another funnel
+  beside it, of whose traffic and how both are drawn — the page's state, given
+  to it: another choice draws another screen in its place, so none waits for a
+  count or is put back by one. What it shows is read as the list's figures are,
+  one figure a request, in the order the screen is read. What it says of them
+  is `FunnelReport`'s: a share is of those whose time is over alone; **where
+  most are lost** is the step from which the largest share of them went
+  on no further; a step recorded only since a day inside the period says so, and
+  from one not recorded yet as the period before began nothing is compared.
+- **A split** (`FunnelQuery::by()`) puts each person under what the visit
+  they entered on was — its device, country, source, campaign or landing page —
+  so the groups add up to everyone who entered. The first twenty are kept, the
+  rest counted together: by their own figures, or — of more values than are
+  read, as campaign tags can have — as everyone but those shown.
+- **What each step cost** is there for a funnel only paid visits enter. It is
+  what the clicks of its audience cost on the period's days
+  (`FunnelSpendQuery`), whether their page ran or not, by how many got to the
+  step: of a funnel that begins further on than the landing, the clicks that
+  never got there too. What a network reported that no click took is no person's and left out.
+- **Another funnel** is counted beside it with both of the same traffic, all,
+  paid or unpaid, in place of each one's own; everything else either lets in
+  stays. Steps are matched by their place.
 - **The figures** (`FunnelReadings`) are kept as a slow tab's are, below, but
   one funnel at a time, by what it counts and the days counted: the editor's
-  preview and the list, or two funnels that count the same, read them once, and
-  the same days are never taken for the ones another period compares them with.
-  Nothing is kept while the moments can't be read.
+  preview, the list and the screen, or two funnels that count the same, read
+  them once, and the same days are never taken for the ones another period
+  compares them with. A split and the spend are kept beside them. Nothing is
+  kept while the moments can't be read.
 - **The words** a funnel is said in (`FunnelWords`) take the names of today
   (`FunnelNamesQuery`), read once for the whole list; whatever is no longer
   there is called by its number.

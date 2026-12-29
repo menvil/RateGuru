@@ -2,7 +2,6 @@
 
 use App\Enums\AnalyticsStep;
 use App\Enums\FunnelStepType;
-use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Models\ProjectSettings;
 use App\Models\TrafficSource;
 use App\Models\User;
@@ -132,7 +131,8 @@ it('builds a funnel, says what it counts as it is built, and lists it once saved
     $page->fill('#rg-admin-funnel-name', 'Reads, then joins');
     waitForScript($page, "document.querySelector('[data-testid=\"funnel-save\"]').disabled", false);
     $page->click('@funnel-save');
-    waitForScript($page, "document.querySelector('[data-testid=\"funnel-editor\"]') === null");
+    waitForScript($page, "document.querySelector('[data-testid=\"funnel-editor\"]') === null && document.querySelector('[data-testid=\"funnel-title\"]')?.textContent.trim()", 'Reads, then joins');
+    $page->click('@funnel-back');
     waitForFunnelFigures($page);
 
     expect(funnelRows($page))->toBe([['Reads, then joins', 'Landed > Opened a post > Signed up', '40', '10 25.0%']])
@@ -145,7 +145,7 @@ it('closes the editor at once with nothing changed, and asks first once somethin
     keptFunnel('To an account');
     $page = visitFunnels();
     $open = function () use ($page): void {
-        $page->click('To an account');
+        chooseFromMenu($page, 'button[aria-label="More actions for To an account"]', 'Edit');
         waitForScript($page, "document.querySelector('[data-testid=\"funnel-editor\"]') !== null");
     };
     $closed = fn (): mixed => waitForScript($page, "document.querySelector('[data-testid=\"funnel-editor\"]') === null && document.querySelector('.rg-admin-drawer') === null");
@@ -181,16 +181,16 @@ it('unfolds the site’s goals and copies one, archives a funnel, and brings bac
     waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 18);
     waitForFunnelFigures($page);
 
-    $menu = function (string $name, string $item) use ($page): void {
-        $page->click('button[aria-label="More actions for '.$name.'"]');
-        waitForScript($page, "[...document.querySelectorAll('.rg-admin-menu__item')].some((item) => item.checkVisibility() && item.textContent.includes('{$item}'))");
-        $page->script("[...document.querySelectorAll('.rg-admin-menu__item')].find((item) => item.checkVisibility() && item.textContent.includes('{$item}')).click()");
-    };
+    $menu = fn (string $name, string $item) => chooseFromMenu($page, 'button[aria-label="More actions for '.$name.'"]', $item);
 
     $menu('Signed up', 'Duplicate');
     waitForScript($page, "document.querySelector('#rg-admin-funnel-name')?.value", 'Signed up 2');
     $page->click('@funnel-save');
-    waitForScript($page, "document.querySelector('[data-testid=\"funnel-editor\"]') === null && document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 19);
+    waitForScript($page, "document.querySelector('[data-testid=\"funnel-editor\"]') === null && document.querySelector('[data-testid=\"funnel-title\"]')?.textContent.trim()", 'Signed up 2');
+    $page->click('@funnel-back');
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 2);
+    $page->click('@funnels-built-in');
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 19);
 
     $menu('To an account', 'Archive');
     waitForScript($page, "document.querySelector('[data-testid=\"funnels-archived\"]')?.textContent.includes('Archived · 1')");
@@ -214,29 +214,6 @@ it('lists goals alone, by the address too, and starts a funnel from a template',
     expect($page->script("document.querySelectorAll('[data-testid=\"funnel-step\"]').length"))->toBe(4);
     $page->assertNoJavaScriptErrors();
 });
-
-/** From now on a count is answered only a while after it was asked for, as on a busy site; nothing kept answers for it, so Refresh counts again. */
-function countSlowly(mixed $page, int $milliseconds = 1500): void
-{
-    $page->script(<<<JS
-        (() => {
-            const fetched = window.fetch
-            window.slowCounts = 0
-            window.fetch = async (...request) => {
-                const counts = String(request[1]?.body ?? '').includes('readNext')
-                const answer = await fetched(...request)
-
-                if (counts) {
-                    window.slowCounts++
-                    await new Promise((done) => setTimeout(done, {$milliseconds}))
-                }
-
-                return answer
-            }
-        })()
-    JS);
-    app(AnalyticsReadCache::class)->forgetAll();
-}
 
 it('shows another period, or goals alone, though the count of the one before is still on its way', function () {
     // Three more, eleven days ago: of the last 30 days, not of the last 7.
@@ -264,7 +241,7 @@ it('shows another period, or goals alone, though the count of the one before is 
     $page->assertNoJavaScriptErrors();
 });
 
-it('keeps an open menu open while figures land, and counts on after a funnel is saved', function () {
+it('keeps an open menu open while figures land, and opens the funnel saved though the list still counts', function () {
     foreach (['First', 'Second', 'Third'] as $name) {
         keptFunnel($name);
     }
@@ -282,8 +259,11 @@ it('keeps an open menu open while figures land, and counts on after a funnel is 
     $page->script("window.slowCounts = 0; document.querySelector('[data-testid=\"funnels-refresh\"]').click()");
     waitForScript($page, 'window.slowCounts > 0');
     $page->click('@funnel-save');
-    waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-row\"]').length", 4);
+    waitForScript($page, "document.querySelector('[data-testid=\"funnel-title\"]')?.textContent.trim()", 'Duelist', 15.0);
+    waitForScript($page, "document.querySelector('[data-testid=\"funnel-read-at\"]') !== null", true, 15.0);
+    $page->click('@funnel-back');
     waitForFunnelFigures($page);
+    expect(funnelRows($page))->toHaveCount(4);
     $page->assertNoJavaScriptErrors();
 });
 

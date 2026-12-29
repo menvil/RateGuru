@@ -5,10 +5,10 @@
 
 <div @class(['rg-admin-table__row rg-admin-funnels__row', 'rg-admin-funnels__row--built-in' => $row['builtIn']]) role="row" wire:key="funnel-{{ $row['id'] }}" data-testid="funnel-row" data-funnel="{{ $row['id'] }}">
     <div class="rg-admin-table__cell rg-admin-table__cell--padded rg-admin-funnels__name" role="cell">
-        @if ($row['builtIn'] || $row['archived'] || $row['broken'] !== null)
+        @if ($row['broken'] !== null)
             <span class="rg-admin-funnels__title">{{ $row['name'] }}</span>
         @else
-            <button type="button" class="rg-admin-funnels__title rg-admin-funnels__title--link" x-on:click="$dispatch('build-funnel', { what: '{{ $row['id'] }}' })">{{ $row['name'] }}</button>
+            <button type="button" id="rg-admin-funnel-open-{{ $row['id'] }}" class="rg-admin-funnels__title rg-admin-funnels__title--link" x-on:click="$dispatch('open-funnel', { id: '{{ $row['id'] }}' })">{{ $row['name'] }}</button>
         @endif
         <span class="rg-admin-funnels__meta">
             @if ($row['goal'])
@@ -60,6 +60,9 @@
 
     <div class="rg-admin-table__cell rg-admin-table__cell--end" role="cell">
         <x-admin.ui.row-menu id="rg-admin-funnel-menu-{{ $row['id'] }}" :label="'More actions for '.$row['name']">
+            @if ($row['broken'] === null)
+                <x-admin.ui.menu-item icon="eye" x-on:click="$dispatch('open-funnel', { id: '{{ $row['id'] }}' })">Open</x-admin.ui.menu-item>
+            @endif
             @if (! $row['builtIn'] && ! $row['archived'] && $row['broken'] === null)
                 <x-admin.ui.menu-item icon="pencil" x-on:click="$dispatch('build-funnel', { what: '{{ $row['id'] }}' })">Edit</x-admin.ui.menu-item>
             @endif

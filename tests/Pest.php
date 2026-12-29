@@ -76,6 +76,7 @@ use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
+use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
@@ -18048,6 +18049,38 @@ function keptFunnel(string $name, array $steps = [FunnelStepType::Landed, Funnel
 function readMoments(): void
 {
     AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+}
+
+/** Opens the menu behind a button of an admin screen and picks the item that says so much. */
+function chooseFromMenu(mixed $page, string $button, string $item): void
+{
+    $page->click($button);
+    $found = "[...document.querySelectorAll('.rg-admin-menu__item')].find((item) => item.checkVisibility() && item.textContent.includes(".json_encode($item).'))';
+    waitForScript($page, $found.' !== undefined');
+    $page->script($found.'.click()');
+}
+
+/** From now on a funnel's count is answered only a while after it was asked for, as on a busy site; nothing kept answers for it, so Refresh counts again. */
+function countSlowly(mixed $page, int $milliseconds = 1500): void
+{
+    $page->script(<<<JS
+        (() => {
+            const fetched = window.fetch
+            window.slowCounts = 0
+            window.fetch = async (...request) => {
+                const counts = String(request[1]?.body ?? '').includes('readNext')
+                const answer = await fetched(...request)
+
+                if (counts) {
+                    window.slowCounts++
+                    await new Promise((done) => setTimeout(done, {$milliseconds}))
+                }
+
+                return answer
+            }
+        })()
+    JS);
+    app(AnalyticsReadCache::class)->forgetAll();
 }
 
 /** The days given written, their visits first, every day a test puts anything on when none is. */

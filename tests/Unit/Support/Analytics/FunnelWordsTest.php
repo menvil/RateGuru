@@ -58,7 +58,7 @@ it('says who enters', function (array $audience, string $who) {
 ]);
 
 it('gives a share only of those whose time is over, and only of enough of them', function () {
-    $figures = new FunnelFigures([100, 60, 30], [40, 25, 10], 60, [null, 60, 90]);
+    $figures = new FunnelFigures([100, 60, 30], [40, 25, 10], 60, [null, 60, 90], [0, 35, 60]);
 
     expect($figures->converted())->toBe(30)
         ->and($figures->conversion())->toBe(0.25)

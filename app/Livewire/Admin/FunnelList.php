@@ -2,23 +2,19 @@
 
 namespace App\Livewire\Admin;
 
-use App\Actions\Analytics\ArchiveFunnelAction;
-use App\Actions\Analytics\DeleteFunnelAction;
-use App\Actions\Analytics\UnarchiveFunnelAction;
 use App\Enums\BuiltInGoal;
 use App\Enums\FunnelOrder;
 use App\Enums\FunnelTemplate;
 use App\Exceptions\Analytics\InvalidFunnelException;
-use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Filament\Pages\Analytics\FunnelReadings;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\Funnel;
-use App\Models\User;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
+use App\Support\Analytics\Funnels\FunnelReport;
 use App\Support\Analytics\Funnels\FunnelWords;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -49,10 +45,12 @@ use Throwable;
  * version its row was drawn at; built, edited and copied in the page's editor
  * (FunnelEditor). Every request asks again that the viewer may open Analytics.
  *
- * @phpstan-type Reading array{people: non-empty-list<int>, settled: non-empty-list<int>, open: int, seconds: list<int|null>, at: string}
+ * @phpstan-type Reading array{people: non-empty-list<int>, settled: non-empty-list<int>, open: int, seconds: list<int|null>, waiting: list<int>, at: string}
  */
 final class FunnelList extends Component
 {
+    use ChangesFunnels;
+
     /** How many funnels of their own are listed before Show more. */
     public const int PAGE = 25;
 
@@ -162,22 +160,6 @@ final class FunnelList extends Component
     public function funnelsChanged(): void
     {
         $this->funnels = null;
-    }
-
-    public function archive(mixed $id, mixed $version): void
-    {
-        $this->change($id, $version, fn (User $admin, int $funnel, int $version): Funnel => app(ArchiveFunnelAction::class)->handle($admin, $funnel, $version), 'archived');
-    }
-
-    public function unarchive(mixed $id, mixed $version): void
-    {
-        $this->change($id, $version, fn (User $admin, int $funnel, int $version): Funnel => app(UnarchiveFunnelAction::class)->handle($admin, $funnel, $version), 'is out of the archive');
-    }
-
-    /** Only marked, so the page offers Undo. */
-    public function delete(mixed $id, mixed $version): void
-    {
-        $this->change($id, $version, fn (User $admin, int $funnel, int $version): Funnel => app(DeleteFunnelAction::class)->handle($admin, $funnel, $version), 'deleted', undo: true);
     }
 
     public function render(): View
@@ -351,54 +333,16 @@ final class FunnelList extends Component
 
         $fewest = (int) config('analytics.row_min_denominator');
         $figures = FunnelFigures::fromArray($now);
-        $share = $figures->conversion($fewest);
         $earlier = is_array($before) ? FunnelFigures::fromArray($before)->conversion($fewest) : null;
-        $change = $share === null || $earlier === null ? null : round(100 * $share, 1) - round(100 * $earlier, 1);
 
         return [
             'state' => 'read',
             'entered' => number_format($figures->people[0]),
             'converted' => number_format($figures->converted()),
-            'share' => match (true) {
-                $figures->isTooEarly() => 'Too early',
-                $share === null => '—',
-                default => number_format(100 * $share, 1).'%',
-            },
-            'change' => match (true) {
-                ! $compared, $before === false => ['text' => '—', 'tone' => ''],
-                $before === null => null,
-                $change === null => ['text' => '—', 'tone' => ''],
-                round($change, 1) == 0.0 => ['text' => 'The same', 'tone' => ''],
-                default => ['text' => ($change > 0 ? '+' : '−').number_format(abs($change), 1).' pts', 'tone' => $change > 0 ? 'up' : 'down'],
-            },
+            'share' => FunnelReport::share($figures, $figures->conversion($fewest)),
+            // Read after the period's own; of a period with none before it, or one that couldn't be read, nothing to compare with.
+            'change' => $compared && $before === null ? null : FunnelReport::points($figures->conversion($fewest), $earlier),
         ];
-    }
-
-    /**
-     * @param  Closure(User, int, int): Funnel  $change
-     */
-    private function change(mixed $id, mixed $version, Closure $change, string $done, bool $undo = false): void
-    {
-        $admin = auth()->user();
-
-        if (! is_int($id) || ! is_int($version) || ! $admin instanceof User) {
-            return;
-        }
-
-        try {
-            $funnel = $change($admin, $id, $version);
-        } catch (CannotManageTrafficException $exception) {
-            // The list is drawn anew with it: what somebody else changed is on screen from now on.
-            $this->dispatch('rg-admin-toast', message: $exception->isStale() ? 'Someone changed this funnel meanwhile. The list shows it as it is now.' : $exception->getMessage(), tone: 'error');
-
-            return;
-        }
-
-        $this->dispatch('rg-admin-toast',
-            message: '“'.$funnel->name.'” '.$done,
-            tone: 'success',
-            action: $undo ? ['label' => 'Undo', 'event' => 'restore-funnel', 'params' => ['id' => $funnel->id]] : null,
-        );
     }
 
     /**

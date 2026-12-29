@@ -4,6 +4,8 @@ namespace App\Support\Analytics\Funnels;
 
 use App\Enums\TrafficDevice;
 use App\Exceptions\Analytics\InvalidFunnelException;
+use App\Support\Analytics\AnalyticsSource;
+use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\LandingRoute;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -98,6 +100,21 @@ final readonly class FunnelAudience
     public function isEveryone(): bool
     {
         return $this->toArray() === [];
+    }
+
+    /** Whether everyone who enters came by a paid click, so what they cost is known. */
+    public function isPaid(): bool
+    {
+        return $this->traffic === self::PAID || ($this->traffic !== self::UNPAID && (
+            ($this->source !== null && AnalyticsSource::paidSourceId($this->source) !== null)
+            || ($this->campaign !== null && CampaignKey::paidCampaignId($this->campaign) !== null)
+        ));
+    }
+
+    /** The same people, of paid or unpaid traffic alone, or of both. */
+    public function withTraffic(?string $traffic): self
+    {
+        return new self($traffic, $this->source, $this->campaign, $this->device, $this->country, $this->landing, $this->landingId, $this->newOnly);
     }
 
     /**

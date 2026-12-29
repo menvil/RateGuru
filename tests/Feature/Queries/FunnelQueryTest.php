@@ -409,7 +409,7 @@ function countedByHand(FunnelDefinition $funnel, AnalyticsPeriod $period, array 
     $day = fn (AnalyticsMoment $moment): int => intdiv($moment->happened_at, 86400);
     $people = $settled = array_fill(0, $steps, 0);
     $gaps = array_fill(0, $steps, []);
-    $open = 0;
+    $waiting = array_fill(0, $steps, 0);
 
     // Within one visit each session is a journey of its own, of the same person.
     foreach ($journeys as $of) {
@@ -497,10 +497,12 @@ function countedByHand(FunnelDefinition $funnel, AnalyticsPeriod $period, array 
             }
         }
 
-        $open += (int) ($best[0] < $steps && $still);
+        for ($step = 0; $step < $steps; $step++) {
+            $waiting[$step] += (int) ($best[0] <= $step && $still);
+        }
     }
 
-    return new FunnelFigures($people, $settled, $open, [null, ...array_map(fn (array $of): ?int => $of === [] ? null : (int) round((float) collect($of)->median()), array_slice($gaps, 1))]);
+    return new FunnelFigures($people, $settled, $waiting[$steps - 1], [null, ...array_map(fn (array $of): ?int => $of === [] ? null : (int) round((float) collect($of)->median()), array_slice($gaps, 1))], $waiting);
 }
 
 it('gives the figures of a count made one person at a time, over journeys made up at random', function (int $seed) {

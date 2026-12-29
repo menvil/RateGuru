@@ -2,27 +2,46 @@
 
 namespace App\Filament\Pages\Analytics;
 
+use App\Enums\AnalyticsDimension;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\FunnelQuery;
+use App\Queries\Analytics\FunnelSpendQuery;
 use App\Support\Analytics\AnalyticsPeriod;
+use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use Carbon\CarbonImmutable;
+use Closure;
 use RuntimeException;
 
 /**
- * The figures of a funnel in a period, and in the one before it, each kept
- * for a few minutes once read (AnalyticsReadCache): by what the funnel counts
- * and the days, not by the funnel, so an editor's preview and the list, or
- * two funnels that count the same, read them once. Counting takes seconds on
- * a busy site: whoever shows many asks what is kept first (find()) and reads
- * the rest one at a time (read()).
+ * The figures of a funnel in a period, in the one before it and split by who
+ * entered, and what those people cost, each kept for a few minutes once read
+ * (AnalyticsReadCache): by what the funnel counts and the days, not by the
+ * funnel, so an editor's preview and the list, or two funnels that count the
+ * same, read them once. Counting takes seconds on a busy site: whoever shows
+ * many asks what is kept first (find()) and reads the rest one at a time
+ * (read()).
+ *
+ * @phpstan-import-type Kept from FunnelFigures
+ *
+ * @phpstan-type Split array{rows: list<array{value: string|null, figures: Kept}>, rest: Kept|null, others: int, more: bool}
  */
 final readonly class FunnelReadings
 {
-    private const string NAME = 'funnel';
+    /** How many values of a split are kept apart, those most people entered with; the others are counted together. */
+    public const int VALUES = 20;
 
-    public function __construct(private FunnelQuery $funnels, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache) {}
+    /** How many values are read at most: a split by campaign tags can have any number. */
+    private const int MOST_VALUES = 2000;
+
+    private const string FIGURES = 'funnel-figures';
+
+    private const string SPLIT = 'funnel-split';
+
+    private const string SPEND = 'funnel-spend';
+
+    public function __construct(private FunnelQuery $funnels, private FunnelSpendQuery $spend, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache, private int $most = self::MOST_VALUES) {}
 
     /**
      * The figures as they are kept.
@@ -34,9 +53,9 @@ final readonly class FunnelReadings
     public function find(FunnelDefinition $funnel, AnalyticsPeriod $period, bool $before = false, ?CarbonImmutable $since = null): ?array
     {
         $of = $before ? $period->previous() : $period;
-        $kept = $of === null ? null : $this->cache->find(self::NAME, self::state($funnel, $of));
+        $kept = $of === null ? null : $this->kept(self::FIGURES, self::state($funnel, $of), $since);
 
-        return $kept === null || ($since !== null && $kept['readAt']->lessThan($since)) ? null : self::reading($kept);
+        return $kept === null ? null : self::reading($kept);
     }
 
     /**
@@ -47,20 +66,119 @@ final readonly class FunnelReadings
      */
     public function read(FunnelDefinition $funnel, AnalyticsPeriod $period, bool $before = false, ?CarbonImmutable $since = null): ?array
     {
-        $kept = $this->find($funnel, $period, $before, $since);
         $of = $before ? $period->previous() : $period;
+        $read = $of === null ? null : $this->remember(
+            self::FIGURES,
+            self::state($funnel, $of),
+            $since,
+            fn (): array => ($this->funnels->figures($funnel, $of) ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was counted.'))->toArray(),
+        );
 
-        // Nothing to count from is no figure to keep for the next one who asks.
-        if ($kept !== null || $of === null || ! $this->gate->readsMoments()) {
-            return $kept;
+        return $read === null ? null : self::reading($read);
+    }
+
+    /** @return array{split: Split, readAt: CarbonImmutable}|null the split as it is kept (split()) */
+    public function findSplit(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $by, ?CarbonImmutable $since = null): ?array
+    {
+        $kept = $this->kept(self::SPLIT, [...self::state($funnel, $period), 'by' => $by->value], $since);
+
+        return $kept === null ? null : self::splitReading($kept);
+    }
+
+    /**
+     * The figures of each value of a dimension, the most people first, those
+     * after the first VALUES counted together: what the visit a person
+     * entered on was — of a landing, its kind of page (FunnelAudience::LANDINGS).
+     *
+     * @return array{split: Split, readAt: CarbonImmutable}|null
+     */
+    public function split(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $by, ?CarbonImmutable $since = null): ?array
+    {
+        $read = $this->remember(self::SPLIT, [...self::state($funnel, $period), 'by' => $by->value], $since, fn (): array => $this->countSplit($funnel, $period, $by));
+
+        return $read === null ? null : self::splitReading($read);
+    }
+
+    /** @return array{spend: string|null, estimated: string|null, readAt: CarbonImmutable}|null what is kept of what they cost (spend()) */
+    public function findSpend(FunnelAudience $audience, AnalyticsPeriod $period, ?CarbonImmutable $since = null): ?array
+    {
+        $kept = $this->kept(self::SPEND, self::spendState($audience, $period), $since);
+
+        return $kept === null ? null : self::spendReading($kept);
+    }
+
+    /** @return array{spend: string|null, estimated: string|null, readAt: CarbonImmutable}|null what everyone who enters cost; none unless all of them were paid for */
+    public function spend(FunnelAudience $audience, AnalyticsPeriod $period, ?CarbonImmutable $since = null): ?array
+    {
+        $read = $this->remember(self::SPEND, self::spendState($audience, $period), $since, fn (): array => $this->spend->of($audience, $period) ?? []);
+
+        return $read === null ? null : self::spendReading($read);
+    }
+
+    /** @return Split */
+    private function countSplit(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $by): array
+    {
+        $rows = [];
+
+        $values = $this->funnels->by($funnel, $period, $by, $this->most);
+        $more = count($values) === $this->most;
+
+        foreach ($values as ['values' => $values, 'figures' => $figures]) {
+            $value = array_values($values)[0] ?? null;
+            $value = $by === AnalyticsDimension::Landing ? FunnelAudience::landingOf($value === null ? null : (string) $value) : $value;
+            $key = $value === null ? '' : 'of '.$value;
+            $rows[$key] = ['value' => $value === null ? null : (string) $value, 'figures' => isset($rows[$key]) ? $rows[$key]['figures']->plus($figures) : $figures];
         }
 
-        return self::reading($this->cache->remember(
-            self::NAME,
-            self::state($funnel, $of),
-            $since !== null,
-            fn (): array => ($this->funnels->figures($funnel, $of) ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was counted.'))->toArray(),
-        ));
+        // Kinds of page are made of several values each: the most people first again.
+        usort($rows, fn (array $one, array $other): int => $other['figures']->people[0] <=> $one['figures']->people[0]);
+        $others = array_slice($rows, self::VALUES);
+        $rest = $others === [] ? null : self::together(array_column($others, 'figures'), $funnel);
+
+        // More values than are read: the others are all who entered but those shown.
+        if ($more) {
+            $all = $this->read($funnel, $period)['figures'] ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was split.');
+            $rest = $all->less(self::together(array_column(array_slice($rows, 0, self::VALUES), 'figures'), $funnel));
+        }
+
+        return [
+            'rows' => array_map(fn (array $row): array => ['value' => $row['value'], 'figures' => $row['figures']->toArray()], array_slice($rows, 0, self::VALUES)),
+            'rest' => $rest?->toArray(),
+            'others' => count($others),
+            'more' => $more,
+        ];
+    }
+
+    /** @param  list<FunnelFigures>  $figures */
+    private static function together(array $figures, FunnelDefinition $funnel): FunnelFigures
+    {
+        return array_reduce($figures, fn (FunnelFigures $all, FunnelFigures $some): FunnelFigures => $all->plus($some), FunnelFigures::none(count($funnel->steps)));
+    }
+
+    /**
+     * @param  array<string, mixed>  $state
+     * @return array{data: array<array-key, mixed>, readAt: CarbonImmutable}|null
+     */
+    private function kept(string $name, array $state, ?CarbonImmutable $since): ?array
+    {
+        $kept = $this->cache->find($name, $state);
+
+        return $kept === null || ($since !== null && $kept['readAt']->lessThan($since)) ? null : $kept;
+    }
+
+    /**
+     * What is kept, or what is read now; null while there is nothing to read
+     * from: no figure to keep for the next one who asks.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  Closure(): array<array-key, mixed>  $read
+     * @return array{data: array<array-key, mixed>, readAt: CarbonImmutable}|null
+     */
+    private function remember(string $name, array $state, ?CarbonImmutable $since, Closure $read): ?array
+    {
+        $kept = $this->kept($name, $state, $since);
+
+        return $kept ?? ($this->gate->readsMoments() ? $this->cache->remember($name, $state, $since !== null, $read) : null);
     }
 
     /**
@@ -69,10 +187,33 @@ final readonly class FunnelReadings
      */
     private static function reading(array $kept): array
     {
-        /** @var array{people: non-empty-list<int>, settled: non-empty-list<int>, open: int, seconds: list<int|null>} $figures */
+        /** @var Kept $figures */
         $figures = $kept['data'];
 
         return ['figures' => FunnelFigures::fromArray($figures), 'readAt' => $kept['readAt']];
+    }
+
+    /**
+     * @param  array{data: array<array-key, mixed>, readAt: CarbonImmutable}  $kept
+     * @return array{split: Split, readAt: CarbonImmutable}
+     */
+    private static function splitReading(array $kept): array
+    {
+        /** @var Split $split */
+        $split = $kept['data'];
+
+        return ['split' => $split, 'readAt' => $kept['readAt']];
+    }
+
+    /**
+     * @param  array{data: array<array-key, mixed>, readAt: CarbonImmutable}  $kept
+     * @return array{spend: string|null, estimated: string|null, readAt: CarbonImmutable}
+     */
+    private static function spendReading(array $kept): array
+    {
+        $text = fn (string $name): ?string => is_string($kept['data'][$name] ?? null) ? $kept['data'][$name] : null;
+
+        return ['spend' => $text('spend'), 'estimated' => $text('estimated'), 'readAt' => $kept['readAt']];
     }
 
     /**
@@ -85,5 +226,11 @@ final readonly class FunnelReadings
     private static function state(FunnelDefinition $funnel, AnalyticsPeriod $of): array
     {
         return ['counts' => $funnel->toArray(), 'days' => [$of->fromDay, $of->toDay], 'soFar' => $of->arrivedBefore !== null];
+    }
+
+    /** @return array<string, mixed> */
+    private static function spendState(FunnelAudience $audience, AnalyticsPeriod $period): array
+    {
+        return ['who' => $audience->toArray(), 'days' => [$period->fromDay, $period->toDay]];
     }
 }

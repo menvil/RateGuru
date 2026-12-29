@@ -2,7 +2,9 @@
 
 namespace App\Queries\Analytics;
 
+use App\Enums\AnalyticsDimension;
 use App\Enums\GameFlowStepType;
+use App\Enums\TrafficDevice;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalTier;
 use App\Models\Game;
@@ -14,6 +16,9 @@ use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelNames;
+use App\Support\Analytics\Funnels\FunnelWords;
+use App\Support\Geo\Countries;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * What everything funnels are narrowed to is called now (FunnelNames): each
@@ -56,6 +61,40 @@ final class FunnelNamesQuery
             campaigns: ($ids = self::ids($campaigns)) === [] ? [] : TrafficCampaign::query()->whereKey($ids)->get(['id', 'name', 'external_id'])->mapWithKeys(fn (TrafficCampaign $campaign): array => [(int) $campaign->id => $campaign->label()])->all(),
             flowSteps: $flows === [] ? [] : $this->flowSteps(self::ids($flows)),
         );
+    }
+
+    /**
+     * What the values a funnel is split by are called, and what each is of:
+     * a source its group — Paid, Organic, Referral —, a paid campaign its source, one known by its
+     * tag alone that.
+     *
+     * @param  list<string>  $values
+     * @return array<string, array{label: string, meta: string|null}>
+     */
+    public function values(AnalyticsDimension $by, array $values): array
+    {
+        if ($by === AnalyticsDimension::Source) {
+            $ids = self::ids(array_map(AnalyticsSource::paidSourceId(...), $values));
+            $names = $ids === [] ? [] : TrafficSource::query()->whereKey($ids)->pluck('name', 'id')->map(fn (mixed $name): string => (string) $name)->all();
+            $called = array_map(fn (string $key): array => ['label' => AnalyticsSource::label($key, $names), 'meta' => AnalyticsSource::group($key)], $values);
+        } elseif ($by === AnalyticsDimension::Campaign) {
+            $ids = self::ids(array_map(CampaignKey::paidCampaignId(...), $values));
+            $campaigns = $ids === [] ? new Collection : TrafficCampaign::query()->whereKey($ids)->with('source')->get()->keyBy('id');
+            $called = array_map(function (string $key) use ($campaigns): array {
+                $campaign = $campaigns->get(CampaignKey::paidCampaignId($key) ?? 0);
+
+                return ['label' => $campaign?->label() ?? CampaignKey::label($key), 'meta' => CampaignKey::paidCampaignId($key) === null ? 'A campaign tag' : $campaign?->source?->name];
+            }, $values);
+        } else {
+            $called = array_map(fn (string $value): array => ['label' => match ($by) {
+                AnalyticsDimension::Device => TrafficDevice::tryFrom($value)?->label() ?? $value,
+                AnalyticsDimension::Country => Countries::name($value),
+                AnalyticsDimension::Landing => FunnelWords::LANDINGS[$value] ?? $value,
+                default => $value,
+            }, 'meta' => null], $values);
+        }
+
+        return array_combine($values, $called);
     }
 
     /**

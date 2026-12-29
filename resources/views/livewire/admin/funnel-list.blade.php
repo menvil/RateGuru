@@ -11,7 +11,7 @@
      */
 @endphp
 
-<div class="rg-admin-funnels" x-init="restore($el)" data-testid="funnels">
+<div class="rg-admin-funnels" x-init="restore($el, '.rg-admin-funnels__heading')" data-testid="funnels">
     @unless ($reads)
         <x-admin.ui.inline-notice tone="info" data-testid="funnels-not-counted">
             The steps of the visits are being brought up to date, so nothing can be counted for now. Funnels can be built and saved all the same.
@@ -21,7 +21,7 @@
     <x-admin.ui.card flush class="rg-admin-funnels__card">
         <div class="rg-admin-funnels__toolbar">
             <div class="rg-admin-funnels__about">
-                <h2 class="rg-admin-card__title">Funnels and goals</h2>
+                <h2 class="rg-admin-card__title rg-admin-funnels__heading" tabindex="-1">Funnels and goals</h2>
                 <p class="rg-admin-card__description">Each funnel follows the people who did its first step in the period through up to six steps the site already records, in a game or without one. A funnel marked “Use as a goal” is a goal: its last step is what counts. Device, source and campaign above don’t apply here: each funnel says itself who enters.</p>
             </div>
             <div class="rg-admin-funnels__tools">
@@ -125,18 +125,16 @@
 
         <x-slot:footer class="rg-admin-funnels__foot">
             <p>Converted counts everyone who got to the end so far; its share leaves out those who still have time.{{ $compared === null ? '' : ' Change compares that share with '.$compared.', in percentage points.' }} Every step is recorded all the time, so a new funnel shows the past at once.</p>
-            @if ($reads)
-                <span class="rg-admin-funnels__read">
-                    @if ($waiting > 0)
-                        <span aria-live="polite" data-testid="funnels-counting">Counting…</span>
-                        <span wire:key="funnels-read-{{ $asked }}" x-init="$wire.readNext()" hidden></span>
-                    @elseif ($readAt !== null)
-                        <span data-testid="funnels-read-at">Figures read {{ $readAt }} UTC</span>
-                    @endif
-                    {{-- There while they are counted too: it goes on where a request that failed left off. --}}
-                    <x-admin.ui.button variant="ghost" size="sm" icon="refresh-cw" wire:click="refreshFigures" wire:loading.attr="disabled" wire:target="refreshFigures" data-testid="funnels-refresh">Refresh</x-admin.ui.button>
-                </span>
-            @endif
+            <span class="rg-admin-funnels__read">
+                @if ($waiting > 0)
+                    <span aria-live="polite" data-testid="funnels-counting">Counting…</span>
+                    <span wire:key="funnels-read-{{ $asked }}" x-init="$wire.readNext()" hidden></span>
+                @elseif ($readAt !== null)
+                    <span data-testid="funnels-read-at">Figures read {{ $readAt }} UTC</span>
+                @endif
+                {{-- There while they are counted, or can't be: it goes on where a request that failed left off. --}}
+                <x-admin.ui.button variant="ghost" size="sm" icon="refresh-cw" wire:click="refreshFigures" wire:loading.attr="disabled" wire:target="refreshFigures" data-testid="funnels-refresh">Refresh</x-admin.ui.button>
+            </span>
         </x-slot:footer>
     </x-admin.ui.card>
 </div>
