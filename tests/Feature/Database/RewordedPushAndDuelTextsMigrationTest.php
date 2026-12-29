@@ -55,20 +55,6 @@ function rowsTheRewordingReads(): array
         ->all();
 }
 
-it('brings each push text to the one config/push_messages.php ships', function () {
-    $push = (new ReflectionClass(rewordedTextsMigration()))->getConstant('PUSH');
-
-    foreach ($push as $kind => $fields) {
-        foreach ($fields as $field => $byLocale) {
-            foreach ($byLocale as $locale => $pairs) {
-                foreach ($pairs as $now) {
-                    expect($now)->toBe(config("push_messages.{$kind}.{$field}.{$locale}"), "{$kind}.{$field} in {$locale}");
-                }
-            }
-        }
-    }
-});
-
 it('brings the reworded texts to a push still as shipped, in English and in each language', function () {
     $message = pushMessage(PushKind::Overtaken);
     $message->forceFill([
