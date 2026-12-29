@@ -271,6 +271,11 @@ it('converges a clean PRE_DEPLOY host end to end: files, link, log directory, ch
             // comes out before the sites are tested; the rest converges
             // once they have.
             'nginx-brotli-installer --disable-unfit',
+            // The host's one QUIC listener: host-wide, before the sites, so
+            // staging's `listen 443 quic;` meets the server that gives the
+            // socket its options.
+            'quic-listener-installer --verify',
+            'quic-listener-installer --apply',
             'nginx-brotli-installer --verify',
             'nginx-brotli-installer --apply',
             // The proxy's addresses: host-wide, once the sites have converged.
@@ -3636,6 +3641,90 @@ it('stops before the first change when the proxy\'s addresses could never be ins
         expect($applyExit)->not->toBe(0)
             ->and($applyOutput)->toContain('install-trusted-proxies --check refuses (run it for the reason) — nothing was changed')
             ->and(bsvcLog($scratch, 'children.log'))->not->toContain('-installer --apply');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('converges the host\'s one QUIC listener before it writes the sites, reports it, and never in a target-scoped run', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('PASS     quic-listener:install-quic-listener — child verify passed (the host\'s one QUIC listener, which gives UDP port 443 reuseport for every site that speaks HTTP/3)');
+
+        // Staging's vhost, on the render before HTTP/3, and no listener yet: what a host has before the change.
+        @unlink($scratch.'/toggles/quic-listener-installer-compliant');
+        $vhost = $scratch.'/fs/etc/nginx/sites-available/rateguru-staging';
+        file_put_contents($vhost, nginxWithoutHttp3(stagingVhost()));
+        expect(file_get_contents($vhost))->not->toContain('quic')->not->toContain('Alt-Svc');
+
+        [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);
+        expect($checkExit)->not->toBe(0)
+            ->and($checkOutput)->toContain('MISSING  quic-listener:install-quic-listener — child verify does not pass yet');
+
+        foreach (glob($scratch.'/log/*') ?: [] as $log) {
+            file_put_contents($log, '');
+        }
+
+        // One listener for every site: a target-scoped run never asks it, and writes staging's vhost all the same.
+        [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        expect($targetExit)->toBe(0, $targetOutput)
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('quic-listener-installer')
+            ->and(file_get_contents($vhost))->toBe(stagingVhost());
+
+        file_put_contents($vhost, (string) preg_replace('/^    http3 on;\n/m', '', stagingVhost()));
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->toBe(0, $applyOutput)
+            ->and(file_get_contents($vhost))->toBe(stagingVhost());
+
+        // Its plan before the first change; its --apply before staging's vhost is written, after what no
+        // longer fits the installed Nginx has come out.
+        $vhostWritten = strpos($applyOutput, 'file:/etc/nginx/sites-available/rateguru-staging installing');
+        expect(bsvcLog($scratch, 'children.log'))->toContain('quic-listener-installer --check')
+            ->toContain('quic-listener-installer --apply')
+            ->and($vhostWritten)->not->toBeFalse()
+            ->and(strpos($applyOutput, 'child:install-quic-listener --apply'))->toBeLessThan($vhostWritten)
+            ->and(strpos($applyOutput, 'child:install-quic-listener --apply'))->toBeGreaterThan(strpos($applyOutput, 'child:install-nginx-brotli --disable-unfit'));
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('stops before the first change when the host\'s one QUIC listener could never be installed', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        @unlink($scratch.'/toggles/quic-listener-installer-compliant');
+        touch($scratch.'/toggles/quic-listener-installer-check-fail');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->not->toBe(0)
+            ->and($applyOutput)->toContain('install-quic-listener --check refuses (run it for the reason) — nothing was changed')
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('-installer --apply');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('aborts before the Nginx sites are touched when the host\'s one QUIC listener cannot be applied', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        @unlink($scratch.'/toggles/quic-listener-installer-compliant');
+        touch($scratch.'/toggles/quic-listener-installer-apply-fail');
+        $vhost = $scratch.'/fs/etc/nginx/sites-available/rateguru-staging';
+        file_put_contents($vhost, "# the vhost before this run\n");
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->not->toBe(0)
+            ->and($applyOutput)->toContain('install-quic-listener --apply failed — aborting before the Nginx sites are touched')
+            ->and(file_get_contents($vhost))->toBe("# the vhost before this run\n");
     } finally {
         bsvcCleanup($scratch);
     }

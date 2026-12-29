@@ -247,6 +247,40 @@ it('serves the built scripts, styles and fonts alone, for good and to every page
         ->and(is_dir($host['fs'].'/var/lib/rateguru-static-host'))->toBeTrue();
 });
 
+it('answers over HTTP/3 with a plain QUIC listener, and says so with every file it serves', function (string $which, string $site) {
+    $host = fileHost();
+    [$exit, $output] = runFileHost($host, 'apply', which: $which);
+    expect($exit)->toBe(0, $output);
+
+    // The socket's options are the host's one QUIC listener's; the folder it serves sets headers of its
+    // own and says Alt-Svc again. Port 80 only sends a browser on, and says nothing of it.
+    expect(preg_match_all('/^server \{\n.*?^\}/ms', (string) file_get_contents($host['fs'].$site), $servers))->toBe(2);
+    expect(nginxHttp3Problems($servers[0][1]))->toBe([])
+        ->and($servers[0][0])->not->toContain('quic')->not->toContain('Alt-Svc');
+})->with(['media' => ['media', MEDIA_HOST_SITE], 'static' => ['static', STATIC_HOST_SITE]]);
+
+it('takes a site of the render before HTTP/3 for drift, and writes the current one over it', function () {
+    $host = fileHost();
+    runFileHost($host, 'apply');
+    $current = (string) file_get_contents($host['fs'].MEDIA_HOST_SITE);
+
+    // The site as the render before HTTP/3 wrote it: no QUIC listener, and no Alt-Svc.
+    $earlier = nginxWithoutHttp3($current);
+    expect($earlier)->not->toContain('quic')->not->toContain('Alt-Svc')->toContain("    listen [::]:443 ssl http2;\n\n    server_name");
+    file_put_contents($host['fs'].MEDIA_HOST_SITE, $earlier);
+
+    [$exit, $output] = runFileHost($host, 'verify');
+    expect($exit)->not->toBe(0)
+        ->and($output)->toContain('DRIFT    site')->toContain('rateguru-staging-media is different — --apply installs it');
+
+    file_put_contents($host['log'].'/commands.log', '');
+    [$exit, $output] = runFileHost($host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('installing the media host\'s site rateguru-staging-media')
+        ->and(file_get_contents($host['fs'].MEDIA_HOST_SITE))->toBe($current)
+        ->and(fileHostLog($host))->toContain('nginx -t')->toContain('systemctl reload nginx');
+});
+
 it('lets search engines list a production target’s pictures, and lets every site of it time them', function () {
     $registry = buildMutatedRegistry('.targets["tits-guru"].media_hostname = "media.tits.guru" | .targets["tits-guru"].public_hostnames += ["www.tits.guru"]');
     $host = fileHost(['registry' => $registry]);

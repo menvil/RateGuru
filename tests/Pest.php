@@ -10326,6 +10326,72 @@ function nginxLocationBody(string $block, string $prefix): string
     return $location[1];
 }
 
+/** How every site this repository renders tells a browser it answers over HTTP/3, on every answer. */
+const NGINX_ALT_SVC = "add_header Alt-Svc 'h3=\":443\"; ma=86400' always;";
+
+/**
+ * Why an Nginx server block does not speak HTTP/3 the way every site this
+ * repository renders does, a line each; none when it does. A plain QUIC
+ * listener on *:443 and [::]:443 — the socket's options, reuseport above all,
+ * are the host's one QUIC listener's (install-quic-listener), never a site's —
+ * http3 on, and Alt-Svc on every answer. Nginx gives a level the add_header
+ * directives of the level above only when it has none of its own, so the
+ * server and every location with an add_header of its own say it.
+ *
+ * @return list<string>
+ */
+function nginxHttp3Problems(string $server): array
+{
+    $code = executableSourceLines($server);
+    $problems = [];
+
+    foreach (['listen 443 quic;', 'listen [::]:443 quic;', 'http3 on;'] as $directive) {
+        if (preg_match('/^\s*'.preg_quote($directive, '/').'$/m', $code) !== 1) {
+            $problems[] = "no {$directive}";
+        }
+    }
+    if (preg_match('/^\s*listen [^;]*\bquic\b[^;]*\b(reuseport|default_server|default)\b/m', $code) === 1) {
+        $problems[] = 'a QUIC listener gives the socket an option of its own';
+    }
+
+    // Each level that opens a block, by its line, with the add_header lines it gives itself.
+    $levels = [];
+    $open = [];
+    foreach (explode("\n", $code) as $number => $line) {
+        $line = trim($line);
+        if (str_ends_with($line, '{')) {
+            $open[] = $number;
+            $levels[$number] = ['line' => $line, 'headers' => []];
+        } elseif ($line === '}') {
+            array_pop($open);
+        } elseif (str_starts_with($line, 'add_header ') && $open !== []) {
+            $levels[end($open)]['headers'][] = $line;
+        }
+    }
+    foreach ($levels as $level) {
+        if (($level['headers'] !== [] || str_starts_with($level['line'], 'server')) && ! in_array(NGINX_ALT_SVC, $level['headers'], true)) {
+            $problems[] = "{$level['line']} gives no Alt-Svc";
+        }
+    }
+
+    return $problems;
+}
+
+/**
+ * A site of this repository's, as the render before HTTP/3 wrote it: its QUIC
+ * listeners and http3 with their comment, the server's Alt-Svc with the one
+ * that says why, and each location's Alt-Svc taken out — what a host holds
+ * before the change, for the change to find.
+ */
+function nginxWithoutHttp3(string $site): string
+{
+    return (string) preg_replace([
+        '/^    # HTTP\/3, over QUIC .*?^    http3 on;\n/ms',
+        '/^    # A browser that reads it .*?^    add_header Alt-Svc .*?;\n\n/ms',
+        '/^        add_header Alt-Svc .*;\n/m',
+    ], '', $site);
+}
+
 /**
  * Makes the project offer these installed languages through the same action
  * the Languages page uses — so a test cannot set up a state the application
@@ -11557,7 +11623,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11805,7 +11871,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11872,6 +11938,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
+        'RATEGURU_BOOTSTRAPSVC_QUIC_LISTENER_INSTALLER_BIN' => $scratch.'/bin/quic-listener-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -13327,7 +13394,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -13675,7 +13742,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13711,6 +13778,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
+        'RATEGURU_BOOTSTRAPSVC_QUIC_LISTENER_INSTALLER_BIN' => $scratch.'/bin/quic-listener-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -14664,8 +14732,8 @@ function publicHttpStubs(): array
                         echo "nginx: [emerg] the configuration without the public site is refused" >&2
                         exit 1
                     fi
-                    # The current public-active render alone: a live site's refresh refused.
-                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                    # The current public-active render alone, by its own word: a live site's refresh refused.
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-current-render" ]] && grep -qF "return 200 \"${STUB_RENDER_WORD}\\n\";" "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
                         echo "nginx: [emerg] the current render is refused" >&2
                         exit 1
                     fi
@@ -14840,7 +14908,7 @@ function publicHttpStubs(): array
                         respond 426 "" ""
                         exit 0
                     fi
-                    [[ -e "${STUB_TOGGLES}/app-down-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
+                    [[ -e "${STUB_TOGGLES}/app-down-with-current-render" ]] && grep -qF "return 200 \"${STUB_RENDER_WORD}\\n\";" "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14874,6 +14942,7 @@ function publicHttpStubs(): array
  *   sites       name => content, replacing the sites-enabled the host carries
  *   registry    the installed registry's JSON (default: the committed one)
  *   ipv6        IPv6 on loopback, as publicHttpIpv6() lays it out (default: available)
+ *   quic        the host's one QUIC listener in conf.d (default: there)
  *
  * @return array{scratch: string, fs: string, state: string, log: string, toggles: string, bin: string, run: string, env: array<string, string>}
  */
@@ -14904,6 +14973,12 @@ function publicHttpHost(array $options = []): array
     foreach ($sites as $name => $content) {
         file_put_contents($fs.'/etc/nginx/sites-available/'.$name, $content);
         symlink('/etc/nginx/sites-available/'.$name, $fs.'/etc/nginx/sites-enabled/'.$name);
+    }
+
+    // The host's one QUIC listener, as Prepare lays it down before any site
+    // that speaks HTTP/3.
+    if ($options['quic'] ?? true) {
+        file_put_contents($fs.'/etc/nginx/conf.d/rateguru-quic.conf', publicHttpQuicListener());
     }
 
     foreach (publicHttpStubs() as $name => $body) {
@@ -14958,8 +15033,35 @@ function publicHttpHost(array $options = []): array
             'STUB_STATE' => $scratch.'/state',
             'STUB_LOG' => $scratch.'/log',
             'STUB_TOGGLES' => $scratch.'/toggles',
+            // What tells the current public-active render from every earlier one.
+            'STUB_RENDER_WORD' => publicHttpsRenderWord(),
         ],
     ];
+}
+
+/** The word the current public-active render answers at /.well-known/rateguru-render. */
+function publicHttpsRenderWord(): string
+{
+    static $word = null;
+
+    if ($word === null) {
+        expect(preg_match('/^RENDER_PROOF_BODY="([^"]+)"$/m', File::get(infraScript('prepare-public-https')), $found))->toBe(1);
+        $word = $found[1];
+    }
+
+    return $word;
+}
+
+/** The host's one QUIC listener, exactly as install-quic-listener renders it. */
+function publicHttpQuicListener(): string
+{
+    static $listener = null;
+
+    return $listener ??= publicHttpBash(<<<'BASH'
+        set -Eeuo pipefail
+        source infrastructure/scripts/install-quic-listener
+        render_listener
+        BASH);
 }
 
 /**
@@ -15177,7 +15279,7 @@ function publicHttpsRender(string $state, string $render = ''): string
  *
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-proxy-upload-limit'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-http3'): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);

@@ -72,6 +72,14 @@
 #                                configuration), and their refresh once a day.
 #                                Host run only, after the sites have converged;
 #                                a target-scoped run never touches it;
+#   install-quic-listener        owns the host's one QUIC listener: the server
+#                                that gives UDP port 443 its socket options
+#                                (reuseport) for every site that speaks
+#                                HTTP/3, staging's among them, which says a
+#                                plain `listen 443 quic;`. Host run only,
+#                                BEFORE the sites are written, so a site's QUIC
+#                                listener always meets it; a target-scoped run
+#                                never touches it;
 #   install-public-storage-access owns the narrow www-data POSIX ACL on
 #                                shared and shared/storage;
 #   install-file-host            owns the host names a target's pictures and
@@ -320,6 +328,9 @@ NGINX_BROTLI_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_I
 # The proxy's addresses Nginx reads the visitor's address from: one file for
 # every site, host scope only, like brotli.
 TRUSTED_PROXIES_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN "${SCRIPT_DIR}/install-trusted-proxies")"
+# The host's one QUIC listener, which every site that speaks HTTP/3 shares:
+# host scope only, like brotli.
+QUIC_LISTENER_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_QUIC_LISTENER_INSTALLER_BIN "${SCRIPT_DIR}/install-quic-listener")"
 # The deployment-marker half of the Nightwatch installer, and only that half:
 # the sudo wrapper the GitHub deploy channel invokes after a deployment, its
 # sudoers grant and the primitive behind it. The AGENT stays what it always
@@ -2381,6 +2392,10 @@ report_child_contracts() {
         report_child_state "trusted-proxies:install-trusted-proxies" \
             "the proxy's addresses Nginx reads the visitor's address from, refreshed once a day" \
             "${TRUSTED_PROXIES_INSTALLER_BIN}" --verify
+
+        report_child_state "quic-listener:install-quic-listener" \
+            "the host's one QUIC listener, which gives UDP port 443 reuseport for every site that speaks HTTP/3" \
+            "${QUIC_LISTENER_INSTALLER_BIN}" --verify
     fi
 
     local target_id
@@ -3786,6 +3801,22 @@ converge_nginx_brotli() {
         || fail "install-nginx-brotli --apply failed — aborting before any later component (its output above says what it put back, or what it left and why)"
 }
 
+# The host's one QUIC listener, before any site is written: every site that
+# speaks HTTP/3 — staging's among them — says a plain `listen 443 quic;`, and
+# this one server gives that socket its options. The child tests nginx with its
+# file in place, puts back what it changed when nginx refuses it, and reloads
+# only for a change, or for a listener Nginx has not taken.
+converge_quic_listener() {
+    if "${QUIC_LISTENER_INSTALLER_BIN}" --verify >/dev/null 2>&1; then
+        action "child:install-quic-listener already compliant (its own --verify passes) — skipped"
+        return 0
+    fi
+
+    action "child:install-quic-listener --apply (owns the host's one QUIC listener, which every site that speaks HTTP/3 shares)"
+    "${QUIC_LISTENER_INSTALLER_BIN}" --apply \
+        || fail "install-quic-listener --apply failed — aborting before the Nginx sites are touched (its output above says what it put back)"
+}
+
 # The proxy's addresses for every site, once the sites have converged: the
 # child tests nginx with its file in place, puts back what it changed when
 # nginx refuses it, and reloads only for a change.
@@ -4017,6 +4048,19 @@ apply_gate_trusted_proxies() {
         || fail "install-trusted-proxies --check refuses (run it for the reason) — nothing was changed"
 }
 
+# apply_gate_quic_listener — host scope, before the first mutation: the child
+# is there to run, the host's Nginx speaks HTTP/3, and no other server gives
+# UDP port 443 the options only the listener may give.
+apply_gate_quic_listener() {
+    target_scoped && return 0
+
+    [[ -x "${QUIC_LISTENER_INSTALLER_BIN}" ]] \
+        || fail "install-quic-listener is not executable: ${QUIC_LISTENER_INSTALLER_BIN} — run from a full repository checkout"
+
+    "${QUIC_LISTENER_INSTALLER_BIN}" --check >/dev/null 2>&1 \
+        || fail "install-quic-listener --check refuses (run it for the reason) — nothing was changed"
+}
+
 # --- Apply --------------------------------------------------------------------
 
 # apply_gate_prerequisites — the authoritative earlier-slice verifies, never
@@ -4166,6 +4210,7 @@ perform_apply() {
     apply_gate_media_fetch
     apply_gate_nginx_brotli
     apply_gate_trusted_proxies
+    apply_gate_quic_listener
 
     # Destination safety.
     apply_gate_destinations
@@ -4221,6 +4266,13 @@ perform_apply() {
     for target_id in "${ACTIVE_TARGETS[@]}"; do
         disable_unfit_file_hosts "${target_id}"
     done
+
+    # The host's one QUIC listener, host scope only, before the sites: a
+    # site's `listen 443 quic;` then always meets the server that gives the
+    # socket its options.
+    if ! target_scoped; then
+        converge_quic_listener
+    fi
 
     NGINX_FILES_CHANGED=false
     for target_id in "${ACTIVE_TARGETS[@]}"; do

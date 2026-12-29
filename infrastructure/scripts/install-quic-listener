@@ -1,0 +1,453 @@
+#!/usr/bin/env bash
+#
+# install-quic-listener — the one QUIC listener of the host's Nginx, which every
+# site that speaks HTTP/3 shares.
+#
+#   install-quic-listener --check    read-only (root): what --apply would change, and whether it may
+#   install-quic-listener --apply    install it, or bring it back to the render (root)
+#   install-quic-listener --verify   read-only (root): installed, and Nginx listening on it
+#
+# HTTP/3 runs over QUIC, on UDP port 443. Each site that speaks it says
+# `listen 443 quic;` (and `listen [::]:443 quic;`) in its own server, and Nginx
+# opens one socket for the address and port for all of them. The options of
+# that socket may be given by one server only — a second server giving them
+# makes nginx -t refuse the whole configuration ("duplicate listen options") —
+# and QUIC needs one of them: reuseport, a socket of its own for each worker,
+# so that the packets of a connection keep reaching the worker that holds it.
+#
+# So one file of the host gives them, and no site's file ever does:
+#
+#   /etc/nginx/conf.d/rateguru-quic.conf
+#                      root:root 0644, in Nginx's http block: one server,
+#                      `listen 443 quic reuseport default_server` and the same
+#                      on [::]:443, which answers no name of its own. A QUIC
+#                      handshake for a name no site serves over HTTP/3 is
+#                      refused there (ssl_reject_handshake), so it needs no
+#                      certificate, and the browser stays on TCP. A file of
+#                      that name RateGuru did not write is never taken over
+#
+# Every site this repository renders with HTTP/3 — the public site
+# (prepare-public-https), staging's (install-bootstrap-services) and the file
+# hosts (install-file-host) — says a plain `listen 443 quic;`, and so may any
+# other site of the host. A server elsewhere that gives a QUIC listener of 443
+# reuseport or default_server is refused by --check before anything changes:
+# nginx -t would refuse this file beside it, and that server is not this
+# installer's to change.
+#
+# --verify fails on a file that is not the render, an Nginx built without HTTP/3
+# (--with-http_v3_module, which nginx.org's build carries and install-host-nginx
+# requires), or, while Nginx runs, no UDP socket on port 443 of each address:
+# the file is there and the running Nginx has not taken it. --apply writes the
+# file beside its place and moves it in, puts it to nginx -t, and reloads Nginx
+# when it runs; a refusal puts back what was there. A reload a run cut short
+# never made is made by the next --apply. Nginx is never started or restarted
+# here — install-bootstrap-services owns whether it runs.
+#
+# Host-wide, one file for every site: run by install-bootstrap-services in the
+# host run, before it writes the sites, so a site's QUIC listener always meets
+# the one that gives the socket its options. A target-scoped repair never
+# touches it. Like every installer an orchestrator invokes, it takes no lock of
+# its own. Every mode needs root: the configuration, nginx -T and the sockets
+# are root's.
+#
+# Test overrides: the RATEGURU_QUICLISTENER_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+# --- Test override gate -------------------------------------------------------
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]] && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+EFFECTIVE_UID="$(gated_default RATEGURU_QUICLISTENER_EUID "${EUID}")"
+FS_ROOT="$(gated_default RATEGURU_QUICLISTENER_FS_ROOT '')"
+NGINX_BIN="$(gated_default RATEGURU_QUICLISTENER_NGINX_BIN nginx)"
+SYSTEMCTL_BIN="$(gated_default RATEGURU_QUICLISTENER_SYSTEMCTL_BIN systemctl)"
+SS_BIN="$(gated_default RATEGURU_QUICLISTENER_SS_BIN ss)"
+FILE_OWNER="$(gated_default RATEGURU_QUICLISTENER_FILE_OWNER root)"
+FILE_GROUP="$(gated_default RATEGURU_QUICLISTENER_FILE_GROUP root)"
+
+# How long a reload is given before the new workers hold the sockets.
+LISTEN_WAIT_SECONDS="$(gated_default RATEGURU_QUICLISTENER_LISTEN_WAIT 10)"
+
+LISTENER_FILE="/etc/nginx/conf.d/rateguru-quic.conf"
+OWNER_MARKER="# RateGuru — the host's one QUIC listener, owned by install-quic-listener."
+
+# The UDP sockets the listener opens, as ss names their local address.
+SOCKETS=("0.0.0.0:443" "[::]:443")
+
+# --- Output ---------------------------------------------------------------------
+
+MODE=""
+COUNT_FAIL=0
+COUNT_DRIFT=0
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+action() {
+    printf '[apply] %s\n' "$*"
+}
+
+item() {
+    local status="$1" name="$2" detail="$3"
+    printf '  %-8s %-40s %s\n' "${status}" "${name}" "${detail}"
+    case "${status}" in
+        FAIL) COUNT_FAIL=$((COUNT_FAIL + 1)) ;;
+        DRIFT|MISSING) COUNT_DRIFT=$((COUNT_DRIFT + 1)) ;;
+    esac
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  install-quic-listener --check
+  install-quic-listener --apply
+  install-quic-listener --verify
+
+The one QUIC listener of the host's Nginx: the server that gives UDP port 443
+its socket options (reuseport) for every site that speaks HTTP/3.
+USAGE
+}
+
+physical() {
+    printf '%s%s\n' "${FS_ROOT}" "$1"
+}
+
+require_root() {
+    [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--${MODE} must run as root"
+}
+
+require_tools() {
+    local tool
+    for tool in cmp stat install mktemp mv rm awk grep "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${SS_BIN}"; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
+    done
+}
+
+# --- The render -------------------------------------------------------------------
+
+render_listener() {
+    printf '%s\n' \
+        "${OWNER_MARKER}" \
+        "#" \
+        "# Rendered by install-quic-listener. Do not edit it on the host: --verify" \
+        "# compares it with the render, and --apply writes it again." \
+        "#" \
+        "# Every site of the host that speaks HTTP/3 says a plain \`listen 443 quic;\`," \
+        "# and Nginx opens one UDP socket for all of them. This server alone gives it" \
+        "# its options: reuseport, a socket for each worker, so that a QUIC" \
+        "# connection keeps reaching the worker that holds it. Nginx takes them from" \
+        "# one server only, and refuses the configuration over a second." \
+        "#" \
+        "# It is the default server for QUIC and serves no name: a handshake for a" \
+        "# name no site serves over HTTP/3 is refused, and the browser stays on TCP." \
+        "server {" \
+        "    listen 443 quic reuseport default_server;" \
+        "    listen [::]:443 quic reuseport default_server;" \
+        "" \
+        "    ssl_reject_handshake on;" \
+        "}"
+}
+
+WORK=""
+
+make_work() {
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "${WORK}"' EXIT
+    render_listener >"${WORK}/render"
+}
+
+# --- State ------------------------------------------------------------------------
+
+# listener_state — absent | current | changed | mode:<why> | foreign:<why>.
+listener_state() {
+    local path identity
+    path="$(physical "${LISTENER_FILE}")"
+
+    if [[ ! -e "${path}" && ! -L "${path}" ]]; then
+        printf 'absent\n'
+    elif [[ -L "${path}" || ! -f "${path}" ]]; then
+        printf 'foreign:not a regular file\n'
+    elif [[ "$(head -n 1 -- "${path}" 2>/dev/null)" != "${OWNER_MARKER}" ]]; then
+        printf 'foreign:not written by RateGuru (its first line is not the marker install-quic-listener writes)\n'
+    elif ! cmp -s -- "${WORK}/render" "${path}"; then
+        printf 'changed\n'
+    else
+        identity="$(stat -c '%U:%G %a' -- "${path}" 2>/dev/null || true)"
+        if [[ "${identity}" != "${FILE_OWNER}:${FILE_GROUP} 644" ]]; then
+            printf 'mode:it is %s, not %s:%s 644\n' "${identity:-unreadable}" "${FILE_OWNER}" "${FILE_GROUP}"
+        else
+            printf 'current\n'
+        fi
+    fi
+}
+
+nginx_has_http3() {
+    "${NGINX_BIN}" -V 2>&1 | grep -q -- '--with-http_v3_module'
+}
+
+nginx_active() {
+    "${SYSTEMCTL_BIN}" is-active --quiet nginx >/dev/null 2>&1
+}
+
+# foreign_socket_options — every listener outside this file that gives UDP port
+# 443 reuseport or default_server, as "FILE: listen ...", one a line. Read from
+# the files Ubuntu's layout includes in the http block (conf.d and
+# sites-enabled), not from nginx -T: a second reuseport is exactly what makes
+# Nginx refuse to print the configuration at all.
+foreign_socket_options() {
+    local path
+    for path in "$(physical /etc/nginx/conf.d)"/*.conf "$(physical /etc/nginx/sites-enabled)"/*; do
+        [[ -f "${path}" && "${path}" != "$(physical "${LISTENER_FILE}")" ]] || continue
+        awk -v file="${path#"${FS_ROOT}"}" '
+            {
+                line = $0
+                sub(/#.*/, "", line)
+                count = split(line, statements, ";")
+                for (i = 1; i <= count; i++) {
+                    statement = statements[i]
+                    gsub(/^[[:space:]{}]+|[[:space:]]+$/, "", statement)
+                    if (statement ~ /^listen[[:space:]]+([^[:space:]]*:)?443([[:space:]]|$)/ \
+                        && statement ~ /[[:space:]]quic([[:space:]]|$)/ \
+                        && statement ~ /[[:space:]](reuseport|default_server|default)([[:space:]]|$)/) {
+                        print file ": " statement
+                    }
+                }
+            }' "${path}"
+    done
+}
+
+# listening — Nginx holds a UDP socket on port 443 of each address.
+listening() {
+    local sockets socket
+    sockets="$("${SS_BIN}" -H -l -u -n 2>/dev/null | awk '{ print $4 }')" || return 1
+    for socket in "${SOCKETS[@]}"; do
+        grep -Fxq -- "${socket}" <<<"${sockets}" || return 1
+    done
+}
+
+# report_preconditions — what must hold before --apply may write anything: a
+# FAIL each for what does not.
+report_preconditions() {
+    local state line dir
+    dir="$(physical "$(dirname -- "${LISTENER_FILE}")")"
+
+    if nginx_has_http3; then
+        item PASS "nginx:http3" "the host's Nginx is built --with-http_v3_module"
+    else
+        item FAIL "nginx:http3" "the host's Nginx is built without HTTP/3 (--with-http_v3_module) — install-host-nginx installs nginx.org's build, which has it"
+    fi
+
+    if [[ -L "${dir}" || ! -d "${dir}" ]]; then
+        item FAIL "path:$(dirname -- "${LISTENER_FILE}")" "is not a directory — Nginx's layout is not Ubuntu's, which install-host-nginx keeps"
+    fi
+
+    state="$(listener_state)"
+    [[ "${state}" != foreign:* ]] \
+        || item FAIL "file:${LISTENER_FILE}" "${state#foreign:} — a file of that name RateGuru did not write is never taken over"
+
+    while IFS= read -r line; do
+        [[ -z "${line}" ]] || item FAIL "nginx:quic" "${line} — only the host's one QUIC listener gives UDP port 443 reuseport or default_server; nginx -t would refuse it beside this one"
+    done < <(foreign_socket_options)
+}
+
+report() {
+    local state
+    report_preconditions
+
+    state="$(listener_state)"
+    case "${state}" in
+        current) item PASS "file:${LISTENER_FILE}" "exactly the render, ${FILE_OWNER}:${FILE_GROUP} 644: reuseport on *:443 and [::]:443 for QUIC" ;;
+        absent)  item MISSING "file:${LISTENER_FILE}" "absent — --apply writes it" ;;
+        changed) item DRIFT "file:${LISTENER_FILE}" "differs from the render — --apply writes it again" ;;
+        mode:*)  item DRIFT "file:${LISTENER_FILE}" "${state#mode:} — --apply puts that right" ;;
+    esac
+
+    if ! nginx_active; then
+        item PASS "nginx:listening" "Nginx is not running: it opens the listener when it starts"
+    elif listening; then
+        item PASS "nginx:listening" "Nginx holds UDP ${SOCKETS[*]}"
+    else
+        item DRIFT "nginx:listening" "Nginx holds no UDP socket on port 443 of each address — it has not taken the listener; --apply reloads it"
+    fi
+}
+
+summary() {
+    printf 'SUMMARY  fail=%d drift=%d\n' "${COUNT_FAIL}" "${COUNT_DRIFT}"
+}
+
+run_check() {
+    require_root
+    require_tools
+    make_work
+    printf 'install-quic-listener --check (read-only)\n'
+    report
+    summary
+    (( COUNT_FAIL == 0 ))
+}
+
+run_verify() {
+    require_root
+    require_tools
+    make_work
+    printf 'install-quic-listener --verify (read-only)\n'
+    report
+    summary
+    (( COUNT_FAIL + COUNT_DRIFT == 0 ))
+}
+
+# --- Apply, with its way back -------------------------------------------------------
+
+SAVED=false
+WRITTEN=false
+RELOADED=false
+
+# put_back — the file as it was before this run, or none; Nginx tested on what
+# is left, and reloaded when this run had reloaded it.
+put_back() {
+    local path incomplete=false
+    trap - ERR
+    set +e
+    path="$(physical "${LISTENER_FILE}")"
+
+    rm -f -- "${path}.rateguru-incoming"
+    if [[ "${WRITTEN}" == true ]]; then
+        if [[ "${SAVED}" == true ]]; then
+            cp -p -- "${WORK}/saved" "${path}" || incomplete=true
+        else
+            rm -f -- "${path}" || incomplete=true
+        fi
+        if ! "${NGINX_BIN}" -t >/dev/null 2>&1; then
+            incomplete=true
+        elif [[ "${RELOADED}" == true ]]; then
+            "${SYSTEMCTL_BIN}" reload nginx >/dev/null 2>&1 || incomplete=true
+        fi
+    fi
+
+    if [[ "${incomplete}" == true ]]; then
+        printf 'the way back is INCOMPLETE: check %s and nginx -t by hand\n' "${LISTENER_FILE}"
+        return 1
+    fi
+    printf 'what it replaced was put back\n'
+}
+
+MAIN_BASHPID=""
+
+# on_apply_error — a step that failed puts back what this run changed. set -E
+# carries the trap into $(...), and only the main process puts anything back.
+on_apply_error() {
+    local status=$?
+    [[ "${BASHPID}" == "${MAIN_BASHPID}" ]] || exit "${status}"
+    trap - ERR
+    fail "--apply failed; $(put_back)"
+}
+
+run_apply() {
+    local state path output
+    require_root
+    require_tools
+    make_work
+
+    report_preconditions >"${WORK}/preconditions"
+    if (( COUNT_FAIL > 0 )); then
+        cat "${WORK}/preconditions" >&2
+        fail "--apply refuses (above) — nothing was changed"
+    fi
+
+    path="$(physical "${LISTENER_FILE}")"
+    state="$(listener_state)"
+    MAIN_BASHPID="${BASHPID}"
+    trap on_apply_error ERR
+
+    if [[ "${state}" != current ]]; then
+        if [[ -f "${path}" ]]; then
+            cp -p -- "${path}" "${WORK}/saved"
+            SAVED=true
+        fi
+        action "writing ${LISTENER_FILE} (${state%%:*}): reuseport on *:443 and [::]:443 for QUIC"
+        # Written beside its place and moved over it: Nginx never reads half a file.
+        WRITTEN=true
+        install -m 0644 -o "${FILE_OWNER}" -g "${FILE_GROUP}" -- "${WORK}/render" "${path}.rateguru-incoming"
+        mv -f -- "${path}.rateguru-incoming" "${path}"
+
+        if ! output="$("${NGINX_BIN}" -t 2>&1)"; then
+            printf '%s\n' "${output}" >&2
+            trap - ERR
+            fail "nginx -t refuses ${LISTENER_FILE} — $(put_back)"
+        fi
+        action "nginx -t passes"
+    fi
+
+    if ! nginx_active; then
+        action "Nginx is not running: it opens the listener when it starts"
+    elif [[ "${WRITTEN}" == true ]] || ! listening; then
+        action "reloading Nginx: every site that speaks HTTP/3 shares the listener"
+        # A reload that fails leaves Nginx on what it ran: only one that went
+        # through is made again on the way back.
+        "${SYSTEMCTL_BIN}" reload nginx || { trap - ERR; fail "systemctl reload nginx failed — $(put_back)"; }
+        RELOADED=true
+
+        local waited=0
+        until listening; do
+            if (( waited >= LISTEN_WAIT_SECONDS )); then
+                trap - ERR
+                fail "after the reload Nginx holds no UDP socket on port 443 of each address — $(put_back)"
+            fi
+            waited=$((waited + 1))
+            sleep 1
+        done
+    fi
+    trap - ERR
+
+    COUNT_FAIL=0
+    COUNT_DRIFT=0
+    report
+    summary
+    (( COUNT_FAIL + COUNT_DRIFT == 0 )) || fail "the QUIC listener is not as rendered after --apply (above)"
+    action "apply complete — the host's one QUIC listener, ${LISTENER_FILE}"
+}
+
+# --- Entry point --------------------------------------------------------------------------
+
+installer_main() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --check|--apply|--verify)
+                [[ -z "${MODE}" ]] || { usage >&2; fail "mode given more than once"; }
+                MODE="${1#--}"
+                shift
+                ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                usage >&2
+                fail "unknown argument: $1"
+                ;;
+        esac
+    done
+
+    [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply or --verify is required"; }
+
+    case "${MODE}" in
+        check)  run_check ;;
+        apply)  run_apply ;;
+        verify) run_verify ;;
+    esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    installer_main "$@"
+fi

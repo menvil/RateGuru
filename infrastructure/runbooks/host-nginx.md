@@ -5,8 +5,9 @@ hosts, mail capture, and the owner's own n8n site — runs on one Nginx. It come
 from nginx.org's **stable branch**, at or above the minimum in
 `infrastructure/config/host-nginx.json` (1.30.9), not from Ubuntu's archive.
 Ubuntu 22.04 keeps Nginx at 1.18.0 and only backports fixes into it. nginx.org's
-stable releases carry HTTP/3, which the sites will be given in a change of their
-own, and take security releases as they come.
+stable releases carry HTTP/3, which the sites this repository renders speak
+(see [HTTP/3](#http3-the-hosts-one-quic-listener) below), and take security
+releases as they come.
 
 `infrastructure/scripts/install-host-nginx` owns it, as a slice of Prepare Host
 right after the base runtime and before anything writes a site.
@@ -135,6 +136,102 @@ The host opens 80 and 443 through ufw's profile "Nginx Full", which Ubuntu's
 explicit rules for 80/tcp, 443/tcp and 443/udp (the last one for HTTP/3), with
 the comment `rateguru-host-nginx`. The profile going away then changes nothing.
 Every other rule is left alone.
+
+## HTTP/3: the host's one QUIC listener
+
+HTTP/3 runs over QUIC, on UDP port 443. Every site that speaks it says
+`listen 443 quic;` (and `listen [::]:443 quic;`) in its own server, and Nginx
+opens one UDP socket for each address, shared by all of them. The options of a
+socket may be given by **one server only**: a second server that gives
+`listen 443 quic reuseport` makes `nginx -t` refuse the whole configuration
+("duplicate listen options for 0.0.0.0:443"), and with it every site of the
+host. QUIC needs one of those options: `reuseport`, a socket for each worker,
+so that the packets of a connection keep reaching the worker that holds it.
+
+So one file gives them, and no site's file ever does:
+
+```nginx
+# /etc/nginx/conf.d/rateguru-quic.conf — install-quic-listener
+server {
+    listen 443 quic reuseport default_server;
+    listen [::]:443 quic reuseport default_server;
+
+    ssl_reject_handshake on;
+}
+```
+
+It is the default server for QUIC and serves no name. A handshake for a name
+no site serves over HTTP/3 is refused there (`ssl_reject_handshake`), so it
+needs no certificate, and the browser stays on TCP. A site's own server, chosen
+by the name the browser asks for, answers with its own certificate.
+
+`install-quic-listener` owns it. **Prepare** runs it through
+`install-bootstrap-services`, in the host run, **before** the sites are
+written, so a site's QUIC listener always meets the one that gives the socket
+its options:
+
+- `--check` refuses, before anything changes, an Nginx built without HTTP/3
+  (`--with-http_v3_module`, which this page's release has), a file of that
+  name RateGuru did not write, and another server — in `conf.d` or
+  `sites-enabled` — that gives UDP 443 `reuseport` or `default_server`;
+- `--apply` writes the file beside its place and moves it in, runs
+  `nginx -t`, and reloads Nginx when it runs; a refusal puts back what was
+  there. A reload a run cut short never made is made by the next one;
+- `--verify` fails on a file that is not the render and, while Nginx runs, on
+  no UDP socket on port 443 of each address (`ss`): the file is there and the
+  running Nginx has not taken it.
+
+The sites that speak it — the public site (`prepare-public-https`, the
+current `public-active` render), staging's vhost (`install-bootstrap-services`)
+and the file hosts (`install-file-host`) — say a plain `listen 443 quic;`,
+`http3 on;`, and `Alt-Svc: h3=":443"; ma=86400` on every answer.
+`prepare-public-https` refuses GO LIVE and a refresh, and **Verify tits.guru
+HTTPS** fails the live site, on a host where `reuseport` for UDP 443 does not
+come from this file.
+
+**Every other site of the host** — the owner's n8n site among them — may
+speak HTTP/3 the same way: a plain `listen 443 quic;` in its own server, with
+its own certificate, beside ours. It must never give that listener
+`reuseport` or `default_server`: `nginx -t` would refuse every site, and
+Prepare's `--check` stops before it changes anything. Today the n8n site
+listens on TCP alone, and a QUIC handshake for its name is refused by the
+listener, so a browser keeps asking it over TCP, as before.
+
+The firewall rule for 443/udp is above. Behind Cloudflare's proxy a visitor
+speaks to Cloudflare, which speaks HTTP/2 to the host over TCP, so HTTP/3 on
+the host matters for what reaches it directly: a name on the grey cloud,
+staging (not proxied), and the file hosts while no CDN answers them.
+
+### What a release with it does
+
+1. **Prepare Staging Host** (from `develop`): the listener first, then
+   staging's vhost and the file hosts' sites, each with `nginx -t` and a
+   reload. **Verify Staging Infrastructure** then passes `quic-listener`.
+2. Merge into `main`.
+3. **Refresh tits.guru public site** (from `main`): the live site from the
+   render before HTTP/3 (`no-http3`) to the current one, proved by its word
+   `http3` (public-site.md, "A live site's render").
+
+### Rehearsal (2026-12-29, an Ubuntu 22.04 container)
+
+nginx.org's 1.30.9 on Ubuntu 22.04's OpenSSL 3.0.2, in Ubuntu's layout, 8
+workers. The sites as the host has them before the change — staging's vhost,
+the live public site on `no-http3`, the four file hosts — the default site,
+and an n8n-like site of the owner's: a proxy on `443 ssl` with `http2 on`, no
+QUIC. HTTP/3 was asked with aioquic.
+
+| Check | Result |
+|---|---|
+| Before | nothing on UDP 443; the n8n site over HTTP/2 |
+| `install-quic-listener --check`, `--apply`, `--verify` | MISSING then written, `nginx -t`, one reload; a UDP 443 socket for each of the 8 workers, on 0.0.0.0 and [::] |
+| The new renders, `nginx -t` and a reload | passes; `reuseport` in the listener alone, a plain `listen 443 quic;` in each of our six sites; still 8 sockets an address |
+| HTTP/3 to each of our names, on 127.0.0.1 and ::1 | ALPN `h3`, `Alt-Svc: h3=":443"; ma=86400`: tits.guru's render word `http3` (200), staging 401 (its password), each file host's file 200 |
+| 30 HTTP/3 requests in a row across the workers | all answered |
+| Alt-Svc over TCP on `/` (502, no PHP-FPM), a missing build file and AVIF (404) and the render word | on each; `Cache-Control: no-store` kept beside it, and the media host's CORS and cache headers too |
+| The n8n site | HTTP/2 and HTTP/1.1 as before, on 127.0.0.1 and ::1; a QUIC handshake for its name, or a name nobody lists, refused by the listener |
+| The n8n site given a plain `listen 443 quic;` | `nginx -t` passes, it answers over HTTP/3 beside ours, ours still do, `--verify` passes |
+| … or `listen 443 quic reuseport;` | `nginx -t` refuses: "duplicate listen options for 0.0.0.0:443"; `--check` names it |
+| Without the listener | the sites pass `nginx -t` and share one socket an address; `--verify` fails; `--apply` on the running Nginx gives a socket for each worker again, and HTTP/3 answers |
 
 ## The switch, and the way back
 

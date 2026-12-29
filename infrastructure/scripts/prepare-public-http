@@ -795,14 +795,22 @@ def matches($host):
 
 def id: "\(.file)#\(.n)";
 
+def quic: .[1:] | any(. == "quic");
+
+# A QUIC listener is a UDP socket of its own: it routes no TCP name, so the
+# sockets judged here are TCP's alone, and the QUIC listeners are kept apart,
+# with whether each gives the socket its options (reuseport).
 [files[] | servers(.path)] as $parsed
 | ([$parsed[].servers[]]
-    | map(.sockets = (if (.listen | length) == 0 then [["80"]] else .listen end | map(socket)))) as $all
+    | map(.sockets = (if (.listen | length) == 0 then [["80"]] else .listen end | map(select(quic | not) | socket))
+          | .quic = (.listen | map(select(quic) | (socket | {socket, default}) + {reuseport: (.[1:] | any(. == "reuseport"))})))) as $all
 | ($all | map(select(.file != $own))) as $others
 | ($all | map(select(.file == $own))) as $ours
 | {
     loose: [$parsed[].loose[]],
-    ours: ($ours | map({sockets: (.sockets | map(.socket)), defaults: (.sockets | map(select(.default) | .socket)), names})),
+    ours: ($ours | map({sockets: (.sockets | map(.socket)), defaults: (.sockets | map(select(.default) | .socket)), names,
+        quic: (.quic | map(.socket)), quic_options: (.quic | map(select(.reuseport or .default) | .socket))})),
+    quic_options: [$all[] | .file as $f | .quic[] | select(.reuseport) | {socket, file: $f}],
     defaults: ($sockets | map(. as $s | {
         socket: $s,
         explicit: [$others[] | select(any(.sockets[]; .socket == $s and .default)) | id],

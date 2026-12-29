@@ -110,6 +110,12 @@ ACME_PATH=".well-known/acme-challenge"
 MEDIA_CACHE_CONTROL="public, max-age=604800"
 STATIC_CACHE_CONTROL="public, max-age=31536000, immutable"
 
+# HTTP/3, as every site of the host this repository renders speaks it: a plain
+# QUIC listener, whose socket options are the host's one QUIC listener's
+# (install-quic-listener), and Alt-Svc telling the browser, for a day.
+QUIC_LISTENER_FILE="/etc/nginx/conf.d/rateguru-quic.conf"
+ALT_SVC='h3=":443"; ma=86400'
+
 # --- Output ---------------------------------------------------------------------
 
 MODE=""
@@ -227,6 +233,11 @@ render_site() {
         "server {" \
         "    listen 443 ssl http2;" \
         "    listen [::]:443 ssl http2;" \
+        "    # HTTP/3, over QUIC on UDP port 443. The socket's options are the host's" \
+        "    # one QUIC listener's (${QUIC_LISTENER_FILE}), never a site's." \
+        "    listen 443 quic;" \
+        "    listen [::]:443 quic;" \
+        "    http3 on;" \
         "" \
         "    server_name ${NAME};" \
         "" \
@@ -234,6 +245,11 @@ render_site() {
         "    ssl_certificate_key ${LETSENCRYPT}/live/${NAME}/privkey.pem;" \
         "    ssl_protocols TLSv1.2 TLSv1.3;" \
         "    ssl_prefer_server_ciphers off;" \
+        "" \
+        "    # A browser that reads it asks over HTTP/3 next, for a day. The folder" \
+        "    # served below has headers of its own, so it inherits none from here and" \
+        "    # says this again." \
+        "    add_header Alt-Svc '${ALT_SVC}' always;" \
         "" \
         "    access_log /var/log/nginx/${SITE}-access.log;" \
         "    error_log /var/log/nginx/${SITE}-error.log;" \
@@ -279,7 +295,8 @@ render_media_files() {
         "        add_header Cache-Control \"${MEDIA_CACHE_CONTROL}\";" \
         "        # A page of the site reads a picture's bytes to share it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
-        "        add_header X-Content-Type-Options \"nosniff\";"
+        "        add_header X-Content-Type-Options \"nosniff\";" \
+        "        add_header Alt-Svc '${ALT_SVC}' always;"
     render_timing
     render_no_listing
     printf '%s\n' \
@@ -317,7 +334,8 @@ render_static_files() {
         "        # A browser runs a page's module script, and draws with its font, from" \
         "        # another host only where that host lets it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
-        "        add_header X-Content-Type-Options \"nosniff\";"
+        "        add_header X-Content-Type-Options \"nosniff\";" \
+        "        add_header Alt-Svc '${ALT_SVC}' always;"
     render_timing
     render_no_listing
     printf '%s\n' \
@@ -726,4 +744,7 @@ main() {
     esac
 }
 
-main "$@"
+# Sourced, it defines the render and runs nothing.
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi

@@ -45,6 +45,7 @@ installer's logic:
 | `install-media-fetch-isolation` | the account each target's yt-dlp runs as, the sudo rule, and the nftables table that keeps them off this host's network (bootstrap-host.md, "Media fetch isolation"); its `--check` is a gate before the first change |
 | `install-nginx-brotli` | brotli for the host's Nginx: the modules the prepare action built, their load configuration and link, the http-level brotli configuration and the record of what `--apply` concluded (bootstrap-host.md, "Nginx brotli"). Brotli disabled for a stated reason passes its `--verify`, and the reason shows in this report; its `--check` is a gate before the first change, and its `--disable-unfit` runs before the Nginx sites are tested |
 | `install-trusted-proxies` | the proxy's addresses Nginx reads the visitor's own address from, for every site of the host — `/etc/nginx/conf.d/rateguru-trusted-proxies.conf`, from `infrastructure/config/trusted-proxies.json` — and the timer that refreshes them once a day (public-site.md, "The visitor's address behind a proxy"). Its `--check` is a gate before the first change; a refresh that could not take a list is a WARN of its own `--verify`, never a failure |
+| `install-quic-listener` | the host's one QUIC listener, `/etc/nginx/conf.d/rateguru-quic.conf`: the one server that gives UDP port 443 its socket options (`reuseport`) for every site that speaks HTTP/3 (host-nginx.md, "HTTP/3: the host's one QUIC listener"). Every site this repository renders — staging's vhost below among them — says a plain `listen 443 quic;`. Its `--check` is a gate before the first change: it refuses an Nginx built without HTTP/3, and another server of the host that gives UDP 443 `reuseport` or `default_server`; host run only, a target-scoped run never asks it |
 | `install-public-storage-access` | the narrow `user:www-data:--x` POSIX ACL on `shared` and `shared/storage` (active targets only) |
 | `install-file-host` (`--host media` / `--host static`) | the host names a target's pictures and video, and its built scripts, styles and fonts, are served from: the certificate and the Nginx site of each ([`file-hosts.md`](file-hosts.md)). One whose name does not lead to this host yet waits, which this report shows as a `WARN` with the reason |
 | `install-mail-capture` (+ `verify-mail-capture --read-only`) | Mailpit/Mailtrap Local end to end: users, state, units, pinned binaries, their Nginx vhosts — a shared-host-service, never per-target |
@@ -347,7 +348,9 @@ generalized in Phase 8.
 10. active-target Nginx (host run: first `install-nginx-brotli
     --disable-unfit`, which takes out a brotli the installed nginx would
     refuse, or a half-installed one, and installs nothing — so it can never
-    fail the `nginx -t` below; then install site + enabled symlink → `nginx -t` →
+    fail the `nginx -t` below; then `install-quic-listener` (verify → skip |
+    apply), so that the staging vhost's `listen 443 quic;` always meets the
+    one server that gives the socket `reuseport`; then install site + enabled symlink → `nginx -t` →
     reload if running/changed, enable+start on a clean host; unrelated
     sites, including the distro default, are never removed or disabled —
     a real conflict surfaces via `nginx -t` and is reported, not resolved
@@ -414,6 +417,32 @@ generalized in Phase 8.
     only — never databases, roles, passwords, `pg_hba.conf` or Redis
     auth/network changes
 16. the full `--verify` report as the authoritative close
+
+### HTTP/3 on staging
+
+The staging vhost's public server listens for QUIC beside TCP —
+`listen 443 quic;` and `listen [::]:443 quic;`, `http3 on;` — and says
+`Alt-Svc: h3=":443"; ma=86400` on every answer, the 401 of its password
+included (`always`). Nginx gives a level the `add_header` directives of the
+level above only when it has none of its own, so `location /build/assets/`
+and `location ^~ /storage/media/`, which set their own `Cache-Control`, say
+`Alt-Svc` again. Above the server nothing sets a header — Ubuntu's
+`nginx.conf` and the `conf.d` files of brotli, the trusted proxies and the
+QUIC listener set none — so the server's own drops none. The
+media and static hosts of `install-file-host` do the same
+([`file-hosts.md`](file-hosts.md)).
+
+The vhost gives its QUIC listener no socket option: `reuseport` is the host's
+one QUIC listener's (step 10, host-nginx.md). Without it the vhost still
+passes `nginx -t`, but every worker shares one UDP socket, so **Prepare
+Staging Host** converges the listener before it writes the vhost, and a
+target-scoped repair, which never touches the listener, writes the vhost
+beside the one Prepare left.
+
+A host on the vhost before HTTP/3 is drift for `--verify` (the installed file
+is not the committed one), and **Prepare Staging Host** takes it there: the
+listener first, then the vhost, one `nginx -t` and one reload for the sites,
+as for any change to the committed vhost.
 
 ## Transaction and failure safety
 

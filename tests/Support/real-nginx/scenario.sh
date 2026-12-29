@@ -51,8 +51,11 @@
 #     is a no-op; the renewal hook reloads Nginx for a renewed tits.guru, which
 #     is then served, and does nothing for mx1.tits.guru; GO LIVE is refused for
 #     a planned target; the public-active render passes nginx -t, answers the
-#     live updates' address itself, takes no upload body over 96 MB, and is
-#     told from an earlier one by its own word; a live site
+#     live updates' address itself, takes no upload body over 96 MB, tells a
+#     browser on every answer that it speaks HTTP/3, listens for QUIC beside
+#     staging and the host's one QUIC listener (which alone gives the socket
+#     reuseport, one for each worker), and is told from an earlier one by its
+#     own word; a live site
 #     serving an untrusted or an expired certificate, with the two registries
 #     disagreeing on its lifecycle, is closed by --deactivate all the same, and
 #     --verify still reports the certificate; a failed nginx -t or reload puts
@@ -80,7 +83,7 @@ expect() { if [[ "$2" == "$3" ]]; then pass "$1"; else fail "$1 — got \"$2\", 
 
 [[ "${EUID}" == 0 ]] || { echo "scenario.sh runs as root, in a network namespace of its own" >&2; exit 2; }
 [[ "${WORK}" =~ ^/[A-Za-z0-9/._-]+$ && -d "${WORK}" ]] || { echo "WORK must be an existing directory with a plain path: ${WORK}" >&2; exit 2; }
-for tool in nginx curl jq openssl ip mount flock; do
+for tool in nginx curl jq openssl ip ss pgrep mount flock; do
     command -v "${tool}" >/dev/null || { echo "scenario.sh needs ${tool}" >&2; exit 2; }
 done
 
@@ -149,6 +152,13 @@ for staging in rateguru-staging mailpit-staging mailtrap-local-staging; do
         "${CONFIG}/nginx/${staging}" >"/etc/nginx/sites-available/${staging}"
     ln -s "/etc/nginx/sites-available/${staging}" "/etc/nginx/sites-enabled/${staging}"
 done
+# The host's one QUIC listener, as install-quic-listener renders it: staging's
+# plain `listen 443 quic;` beside it, and the public site's once it is live.
+(
+    # shellcheck disable=SC1091
+    source "${SCRIPTS}/install-quic-listener"
+    render_listener
+) >/etc/nginx/conf.d/rateguru-quic.conf
 
 # A challenge Certbot is answering for the MX host: a token in the webroot.
 TOKEN="scenario-token-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
@@ -162,6 +172,17 @@ ln -s /etc/hostname /var/www/html/.well-known/acme-challenge/scenario-link-token
 nginx -t >/dev/null 2>&1 || { nginx -t; echo "the scenario's own configuration does not pass nginx -t" >&2; exit 2; }
 nginx
 MASTER="$(cat /run/nginx.pid)"
+
+# quic_sockets — the UDP sockets on port 443 Nginx holds, by local address:
+# with reuseport, one for each worker on each address.
+quic_sockets() {
+    ss -H -l -u -n 2>/dev/null | awk '$4 ~ /:443$/ { print $4 }' | sort | uniq -c | awk '{ print $2 " x" $1 }' | tr '\n' ' ' | sed 's/ *$//'
+}
+# Counted once the master has started every worker.
+sleep 1
+WORKERS="$(pgrep -c -P "${MASTER}" -x nginx || true)"
+expect "the host's one QUIC listener gives UDP 443 a socket for each of the ${WORKERS} workers, on both addresses" \
+    "$(quic_sockets)" "0.0.0.0:443 x${WORKERS} [::]:443 x${WORKERS}"
 
 # systemctl, for Nginx alone: it logs every request, reloads this Nginx, and
 # refuses anything else.
@@ -721,14 +742,31 @@ upload_over_limit() {
         -o /dev/null -w '%{http_code}' -X POST -H "Content-Length: $((97 * 1024 * 1024))" \
         "https://${PUBLIC_HOST}/livewire/upload-file" 2>/dev/null || true
 }
+# alt_svc ADDRESS PATH — what the answer to PATH tells a browser of HTTP/3.
+alt_svc() {
+    curl --silent --globoff --noproxy '*' --http1.1 --max-time 5 --insecure --resolve "${PUBLIC_HOST}:443:$1" \
+        -o /dev/null -D - "https://${PUBLIC_HOST}$2" 2>/dev/null | tr -d '\r' | awk -F': ' 'tolower($1) == "alt-svc" { print $2 }' || true
+}
 "${WORK}/bin/systemctl" reload nginx
 sleep 1
 for address in 127.0.0.1 '[::1]'; do
     expect "HTTPS: the current render answers the live updates' address itself on ${address}" "$(live_address "${address}")" 426
     expect "HTTPS: and passes a page's WebSocket on from ${address}" "$(live_address "${address}" -H 'Connection: Upgrade' -H 'Upgrade: websocket')" 502
-    expect "HTTPS: the current render answers its own word on ${address}" "$(render_word "${address}")" "proxy-upload-limit  200"
+    expect "HTTPS: the current render answers its own word on ${address}" "$(render_word "${address}")" "http3  200"
     expect "HTTPS: and refuses an upload body over 96 MB from its length on ${address}" "$(upload_over_limit "${address}")" 413
+    # Alt-Svc on every answer: a location with an add_header of its own says it again.
+    for path in / /build/assets/missing.css /storage/media/missing.avif /.well-known/rateguru-render; do
+        expect "HTTPS: ${path} on ${address} tells a browser it answers over HTTP/3" "$(alt_svc "${address}" "${path}")" 'h3=":443"; ma=86400'
+    done
 done
+# The site's QUIC listener shares the host's: reuseport is still the listener's alone.
+expect "HTTPS: the live site and staging listen for QUIC beside the host's one QUIC listener" \
+    "$(quic_sockets)" "0.0.0.0:443 x${WORKERS} [::]:443 x${WORKERS}"
+render_public_active no-http3
+"${WORK}/bin/systemctl" reload nginx
+sleep 1
+expect "HTTPS: the render before HTTP/3 answers the word of its own" "$(render_word 127.0.0.1)" "proxy-upload-limit  200"
+expect "HTTPS: and tells a browser nothing of HTTP/3" "$(alt_svc 127.0.0.1 /.well-known/rateguru-render)" ""
 render_public_active no-proxy-upload-limit
 "${WORK}/bin/systemctl" reload nginx
 sleep 1
