@@ -122,3 +122,16 @@ it('leaves of two audiences those who are of both, or says nobody can be', funct
     'paid of a campaign named by its tag, as a banner’s link is' => [['campaign' => 'tag:spring'], ['traffic' => 'paid'], ['traffic' => 'paid', 'campaign' => 'tag:spring']],
     'unpaid of a paid campaign' => [['traffic' => 'unpaid'], ['campaign' => 'paid:31'], null],
 ]);
+
+it('takes the clicks of one type of paid source for paid traffic, and lets no saved funnel be of them', function () {
+    $of = fn (?string $traffic): FunnelAudience => new FunnelAudience(traffic: $traffic);
+
+    expect($of('paid')->within($of('network'))?->traffic)->toBe('network')
+        ->and($of('placement')->within($of('paid'))?->traffic)->toBe('placement')
+        ->and($of(null)->within($of('network'))?->traffic)->toBe('network')
+        ->and($of('network')->within($of('placement')))->toBeNull()
+        ->and($of('unpaid')->within($of('network')))->toBeNull()
+        ->and($of('network')->within(new FunnelAudience(source: 'reddit:organic')))->toBeNull()
+        ->and($of('network')->isPaid())->toBeTrue()
+        ->and(fn () => FunnelAudience::fromArray(['traffic' => 'network']))->toThrow(InvalidFunnelException::class);
+});

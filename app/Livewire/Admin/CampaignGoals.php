@@ -283,7 +283,7 @@ final class CampaignGoals extends Component
 
             try {
                 $this->counts[$goal->id] = $goal->counts()->among(new FunnelAudience(
-                    traffic: FunnelAudience::PAID,
+                    traffic: TrafficSourceType::tryFrom((string) ($this->where['channel'] ?? ''))->value ?? FunnelAudience::PAID,
                     source: isset($this->where['source_id']) ? 'paid:'.(int) $this->where['source_id'] : null,
                     campaign: isset($this->where['campaign_id']) ? CampaignKey::paid((int) $this->where['campaign_id']) : null,
                     device: TrafficDevice::tryFrom((string) ($this->where['device'] ?? '')),

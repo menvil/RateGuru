@@ -116,8 +116,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         }
 
         $paid = [];
+        // The clicks of ad networks alone stay so; a funnel of unpaid traffic is asked about paid all the same.
+        $funnel = $funnel->among(new FunnelAudience(traffic: FunnelAudience::PAID)) ?? $funnel->withTraffic(FunnelAudience::PAID);
 
-        foreach ($this->grouped($funnel->withTraffic(FunnelAudience::PAID), $period, ['source_key', 'campaign_key'], PHP_INT_MAX) as ['values' => $values, 'figures' => $figures]) {
+        foreach ($this->grouped($funnel, $period, ['source_key', 'campaign_key'], PHP_INT_MAX) as ['values' => $values, 'figures' => $figures]) {
             $source = AnalyticsSource::paidSourceId((string) $values['source_key']);
 
             if ($source !== null) {
