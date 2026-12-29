@@ -121,21 +121,24 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * attempt they are counted by, the step it got to, the step their
      * furthest attempt whose time is over got to (0 of none), whether an
      * attempt of theirs still has time, and, of steps in order, the seconds
-     * to each from the one before it.
+     * to each from the one before it and the moment of the last — of steps
+     * in any order, that of the first.
      *
      * @param  list<string>  $of  the columns of the visit the attempt began on to read as well
-     * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth, settled, still_open, gap_2 …, and those columns
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons  only the people whose numbers are from the first to the second of any
+     * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth, settled, still_open, last_at, gap_2 …, and those columns
      */
-    public function people(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of = []): Builder
+    public function people(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of = [], ?array $persons = null): Builder
     {
         $steps = count($funnel->steps);
         $ordered = $funnel->order === FunnelOrder::InOrder;
-        $each = $ordered ? $this->inOrder($funnel, $period, $of) : $this->inAnyOrder($funnel, $period, $of);
-        $gaps = [];
+        $each = $ordered ? $this->inOrder($funnel, $period, $of, $persons) : $this->inAnyOrder($funnel, $period, $of, $persons);
+        $gaps = $last = [];
 
         for ($step = 2; $ordered && $step <= $steps; $step++) {
             $before = $step === 2 ? 'r.t' : 'r.x'.($step - 1);
             $gaps[] = ", CASE WHEN r.depth >= {$step} THEN r.x{$step} - {$before} END AS gap_{$step}";
+            $last[] = " WHEN {$step} THEN r.x{$step}";
         }
 
         $over = self::overBefore($funnel, $period);
@@ -148,6 +151,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
                 'ROW_NUMBER() OVER (PARTITION BY r.person_key ORDER BY r.depth DESC, r.t, r.id) AS best'
                     .", MAX(CASE WHEN {$since} <= ? THEN r.depth ELSE 0 END) OVER (PARTITION BY r.person_key) AS settled"
                     .", MAX(CASE WHEN {$since} > ? THEN 1 ELSE 0 END) OVER (PARTITION BY r.person_key) AS still_open"
+                    .', '.($last === [] ? 'r.t' : 'CASE r.depth'.implode('', $last).' ELSE r.t END').' AS last_at'
                     .implode('', $gaps),
                 [$over, $over],
             );
@@ -179,12 +183,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * step after it and how many of them came in time.
      *
      * @param  list<string>  $of
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons
      * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, x2 …, depth
      */
-    private function inOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of): Builder
+    private function inOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of, ?array $persons): Builder
     {
         $steps = count($funnel->steps);
-        $rows = $this->rows($funnel, $period, $of);
+        $rows = $this->rows($funnel, $period, $of, $persons);
         $attempt = self::partition($funnel);
         $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, $of));
         $is = self::is($funnel);
@@ -233,12 +238,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * it — the most of the attempts it is the first step of.
      *
      * @param  list<string>  $of
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons
      * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth
      */
-    private function inAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of): Builder
+    private function inAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of, ?array $persons): Builder
     {
         $steps = count($funnel->steps);
-        $rows = $this->rows($funnel, $period, $of);
+        $rows = $this->rows($funnel, $period, $of, $persons);
         $attempt = self::partition($funnel);
         $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, $of));
         $is = self::is($funnel);
@@ -276,9 +282,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * each of them (p1 …). Only what the funnel needs: every row is sorted.
      *
      * @param  list<string>  $of
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons
      * @return Builder<AnalyticsMoment>
      */
-    private function rows(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of): Builder
+    private function rows(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of, ?array $persons): Builder
     {
         [$from, $to] = self::reach($funnel, $period);
         [$enters, $enterBindings] = self::enters($funnel, $period);
@@ -310,6 +317,9 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             ->whereIn('m.step', self::momentsOf($funnel->steps))
             ->where('m.day', '<=', $to)
             ->where(fn (Builder $days): Builder => $days->where('m.day', '>=', $from)->when($everFrom !== [], fn (Builder $ever): Builder => $ever->orWhereIn('m.step', $everFrom)))
+            ->when($persons !== null, fn (Builder $query): Builder => $query->where(function (Builder $those) use ($persons): void {
+                array_map(fn (array $range): Builder => $those->orWhereBetween('m.person_key', $range), $persons);
+            }))
             ->when($funnel->window === FunnelWindow::Visit, fn (Builder $query): Builder => $query->whereNotNull('m.session_id'))
             ->select([
                 ...array_map(fn (string $column): string => 'm.'.$column, array_values(array_intersect($columns, ['session_id', 'subject', 'id', 'visit_id']))),
