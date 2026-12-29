@@ -31,7 +31,7 @@ final class SaveFunnelAction
     /**
      * @param  array<string, mixed>  $input  `name`, `definition` as FunnelDefinition::toArray() gives it, `is_goal`
      * @param  int|null  $funnelId  the funnel edited; none for a new one
-     * @param  int|null  $lockVersion  the edited funnel's version as its editor was drawn from
+     * @param  int|null  $lockVersion  the edited funnel's version as its editor was drawn from; without one it is refused as changed meanwhile
      *
      * @throws CannotManageTrafficException|ValidationException
      */
@@ -52,7 +52,7 @@ final class SaveFunnelAction
         return DB::transaction(function () use ($admin, $funnelId, $saved, $definition, $lockVersion): Funnel {
             $locked = $this->lockAdministrator($admin);
             $this->lockNames();
-            $funnel = $funnelId === null ? null : $this->lockFunnel($funnelId, $lockVersion);
+            $funnel = $funnelId === null ? null : $this->lockFunnel($funnelId, $lockVersion ?? 0);
 
             if ($this->isNamed($saved['name'], $funnelId)) {
                 throw ValidationException::withMessages(['name' => 'Another funnel has this name.']);

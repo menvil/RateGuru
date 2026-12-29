@@ -44,7 +44,7 @@ enum BuiltInGoal: string
             self::Completed => 'the player gets to the end of the game',
             self::Shared => 'the player shares the result',
             self::Replayed => 'the player plays again',
-            self::NextGame => 'the player starts the next game',
+            self::NextGame => 'the player goes on to the next game and starts a game',
             self::Feed => 'the player goes on to the feed',
             self::Page => 'the player goes on to the page the flow names',
             self::Email => 'the player leaves an email',

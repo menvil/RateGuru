@@ -98,7 +98,7 @@ return new class extends Migration
             'completed' => ['Game finished', 'visit', [$started, ['type' => 'game_finished']], []],
             'shared' => ['Result shared', 'visit', [$started, ['type' => 'after_result', 'did' => 'share']], []],
             'replayed' => ['Played again', 'visit', [$started, ['type' => 'after_result', 'did' => 'replay']], []],
-            // Gone on to it from the result, and started there: following the button alone starts nothing.
+            // Gone on to it from the result, and a game started after that: following the button alone starts nothing. Which game it was isn't told apart.
             'next_game' => ['Next game started', 'visit', [$started, ['type' => 'after_result', 'did' => 'next_game'], $started], []],
             'feed' => ['Went to the feed', 'visit', [$started, ['type' => 'after_result', 'did' => 'feed']], []],
             'page' => ['Went to the page', 'visit', [$started, ['type' => 'after_result', 'did' => 'page']], []],

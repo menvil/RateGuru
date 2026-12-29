@@ -156,7 +156,15 @@ it('saves a funnel as its editor holds it', function () {
         ->and($funnel->built_in)->toBeNull()
         ->and($funnel->created_by_user_id)->toBe($this->admin->id)
         ->and($funnel->lock_version)->toBe(1)
-        ->and(funnelHistory($funnel))->toBe(['created: 3 steps, within 1 day, a goal']);
+        ->and(funnelHistory($funnel))->toBe(['created: 3 steps, within 1 day, a goal'])
+        ->and(saveFunnel(['name' => '0'])->fresh()->name)->toBe('0');
+});
+
+it('refuses a change that doesn’t say which version it was made from', function () {
+    $funnel = saveFunnel();
+
+    expect(fn () => app(SaveFunnelAction::class)->handle($this->admin, $funnel->id, funnelInput(['name' => 'Another'])))->toThrow(fn (CannotManageTrafficException $refused) => expect($refused->isStale())->toBeTrue());
+    expect($funnel->fresh())->name->toBe($funnel->name)->lock_version->toBe(1);
 });
 
 it('says what is wrong by the field it is about, and saves nothing', function (array $with, string $field) {
@@ -174,6 +182,7 @@ it('says what is wrong by the field it is about, and saves nothing', function (a
     'the name of another in a script with two small letters for one capital' => [['name' => 'Ο ΔΡΌΜΟΣ'], 'name'],
     'the name of the site’s own' => [['name' => 'signed up'], 'name'],
     'a name that only looks another' => [['name' => "Signed\u{a0} up\u{200b}"], 'name'],
+    'a name with what nobody sees between two spaces' => [['name' => "Signed \u{200b} up"], 'name'],
     'a name written with other characters' => [['name' => "Cafe\u{301}"], 'name'],
     'a step nobody knows' => [['definition' => ['steps' => [['type' => 'landed'], ['type' => 'clicked']]]], 'steps.1'],
     'a round not said' => [['definition' => ['steps' => [['type' => 'landed'], ['type' => 'voted'], ['type' => 'round_reached']]]], 'steps.2'],

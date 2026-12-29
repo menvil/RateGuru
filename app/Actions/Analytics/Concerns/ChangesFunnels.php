@@ -67,9 +67,11 @@ trait ChangesFunnels
     /** A name as it is kept: whatever looks the same is the same — one space between words, no character nobody sees, each letter written one way. */
     private static function tidyName(string $name): string
     {
-        $tidy = trim((string) preg_replace(['/[\s\p{Z}]+/u', '/[\x00-\x1F\x7F\x{200B}\x{2060}\x{FEFF}]/u'], [' ', ''], $name));
+        // Spaces are made one before what nobody sees goes, as a tab and a line break are both, and again after it, as it may have stood between two.
+        $tidy = trim((string) preg_replace(['/[\s\p{Z}]+/u', '/[\x00-\x1F\x7F\x{200B}\x{2060}\x{FEFF}]/u', '/ {2,}/'], [' ', '', ' '], $name));
 
-        return (string) (Normalizer::normalize($tidy) ?: '');
+        // False of what is no text at all, which is no name.
+        return (string) Normalizer::normalize($tidy);
     }
 
     /** @param  array<string, mixed>  $changes */
