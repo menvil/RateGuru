@@ -809,6 +809,38 @@ production's planner settings, nothing kept from an earlier read: a period of
 in 3 to 19 — the most for six steps within one visit —, split by source in
 about the same; two to three times that on a machine busy with other work.
 
+**The people of a step** (`FunnelPeopleQuery`) are the same rows the figures
+are summed from (`FunnelQuery::people()`), so as many are listed as are
+counted. They are those who stopped after the step — did it, and not the next
+one in the time the funnel gave, now over — or everyone who got to it
+(`FunnelCrowd`). Whoever stopped once and has gone further since, by an attempt
+that still has time, is not among those who stopped, nor yet among the share
+that went on: the two add up to a little less than those whose time is over.
+
+- **Who they are** (`split()`): by source, device, country and kind of page
+  landed on, how many got to each step and how many went no further, in one
+  read for every step and both crowds, so moving between them reads nothing.
+- **Which people** (`crowd()`): the latest first, no more than 100,000 — of
+  each only the moment their attempt began with and when they did the last
+  step (in any order, the first one, which dates such an attempt), twelve
+  bytes, so the whole list is kept and any page of it is opened without
+  counting again. More than that says so; a source, a country, a device or a
+  day narrows it.
+- **A page** (`page()`) reads its 50 people alone: the ID their journey opens
+  by, the visit their attempt began on, when it began and when they did the last
+  step. A list is kept as long as the figures are: whoever has been forgotten
+  since, or whose moments a refresh wrote anew — a guest who turned out to be a
+  member — is left out of the page. A deleted account is counted and listed,
+  with neither its ID nor its browser's; one of the site's own is named, and
+  their journey opens by the browser's ID alone.
+- **One person** (`find()`), by the `visitor_…` or `user_…` ID, when they are
+  among them: the funnel counted for their numbers alone. A deleted account's
+  ID finds nobody.
+
+Of a million people, who they are takes as long as the figures, and so does the
+list; a page of it, the first or the last, a few hundredths of a second, and one
+person as long as a page.
+
 #### The figures kept, and read ahead
 
 What a tab slow to read shows, and what the filters offer, is kept once for

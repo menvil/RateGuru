@@ -70,7 +70,7 @@ final class NumberMembersAction
     /** The number of a member known by no browser of their own. */
     public static function ofAccount(int $userId): int
     {
-        return AnalyticsVisitRow::key('u:'.$userId);
+        return AnalyticsVisitRow::keyOfAccount($userId);
     }
 
     /**

@@ -276,6 +276,18 @@ final class AnalyticsVisitRow
         return $number[1];
     }
 
+    /** The number of a member known by no browser of their own: made of the account's id. */
+    public static function keyOfAccount(int $userId): int
+    {
+        return self::key('u:'.$userId);
+    }
+
+    /** The first 16 hex digits of the hash a browser's number was made of. */
+    public static function hashOfKey(int $key): string
+    {
+        return bin2hex(pack('J', $key));
+    }
+
     /**
      * Every column of a row, in order, as text: a flag 1 or 0, a number its
      * digits, a sum of money to its stored scale, a moment to the second.
