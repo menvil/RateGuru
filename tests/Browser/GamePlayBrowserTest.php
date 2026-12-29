@@ -273,7 +273,7 @@ it('emails a player the link to choose a password, and says so over the result t
     Notification::assertSentTo($user, ResetPassword::class);
     $page->assertNoJavaScriptErrors();
 })->with([
-    'a first one' => [null, 'provider', 'game-signin-set-password', 'We sent a link to set your password to returning@example.test.'],
+    'a first one' => [null, 'provider', 'game-signin-set-password', 'We sent a link to returning@example.test so you can set your password.'],
     'one forgotten' => ['a-long-enough-password', 'password', 'game-signin-forgot', 'returning@example.test'],
 ]);
 

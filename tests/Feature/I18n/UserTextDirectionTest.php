@@ -369,9 +369,9 @@ it('isolates what people wrote in a line of the site, escaping all of it', funct
     app()->setLocale('en');
 
     expect(IsolatedTranslation::line('ui.feed.no_results_description', ['search' => '<b>cats</b>?'])->toHtml())
-        ->toBe('No posts match &quot;<bdi>&lt;b&gt;cats&lt;/b&gt;?</bdi>&quot;. Try a different search.')
+        ->toBe('No posts match “<bdi>&lt;b&gt;cats&lt;/b&gt;?</bdi>”. Try a different search.')
         ->and(IsolatedTranslation::line('games.play.shares_detail', ['site' => 'Rate & Guru'], ['picked' => 60, 'other' => 40])->toHtml())
-        ->toBe('60% upvoted your pick on <bdi>Rate &amp; Guru</bdi>, against 40% for the other.');
+        ->toBe('On <bdi>Rate &amp; Guru</bdi>, 60% of voters upvoted your pick, and 40% upvoted the other one.');
 });
 
 it('puts a game\'s title and a result\'s name into an administrator\'s text each reading its own way, escaping all of it, and takes the direction from the administrator\'s own words', function () {

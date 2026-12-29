@@ -152,7 +152,7 @@ it('translates each form from the English one of its numbers shows that keeps ev
     'French' => ['ui.voting.votes_count', 'fr', [':count vote', ':count votes']],
     // Ukrainian's first form is for 1, 21, 31…: from what English says for 21, :count kept, not its "{1}" for exactly one.
     'Ukrainian, a condition for one' => ['ui.waiting_votes.title', 'uk', ['Your :count votes are not counted yet', 'Your :count votes are not counted yet', 'Your :count votes are not counted yet']],
-    'Ukrainian, two placeholders' => ['ui.waiting_votes.confirm_text', 'uk', array_fill(0, 3, 'When you signed up we sent a link to :email. Open it and your :count votes count.')],
+    'Ukrainian, two placeholders' => ['ui.waiting_votes.confirm_text', 'uk', array_fill(0, 3, 'When you signed up we sent a link to :email. Open it and your :count votes will be counted.')],
     // One form for every number.
     'Japanese' => ['ui.voting.votes_count', 'ja', [':count vote']],
     // Montenegrin counts as Serbian does.

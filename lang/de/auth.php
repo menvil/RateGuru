@@ -68,15 +68,15 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Bitte bestätigen Sie Ihr Passwort, um fortzufahren.',
+        'intro' => 'Geben Sie Ihr Passwort ein, um fortzufahren.',
         'action' => 'Bestätigen',
     ],
 
     'confirm_identity' => [
         'intro' => 'Bestätigen Sie zu Ihrer Sicherheit, dass Sie es sind: Melden Sie sich erneut mit einem Konto an, das mit Ihrem Profil verbunden ist.',
         'continue_with' => 'Weiter mit :provider',
-        'mismatch' => 'Mit Ihrem Profil ist ein anderes :provider-Konto verbunden.',
-        'no_method' => 'Ihr Konto hat kein Passwort und zurzeit keine andere Anmeldung, die funktioniert. Legen Sie zuerst ein Passwort fest – wir schicken Ihnen einen Link per E-Mail.',
+        'mismatch' => 'Dieses :provider-Konto ist nicht das mit Ihrem Profil verbundene.',
+        'no_method' => 'Ihr Konto hat kein Passwort, und andere Anmeldemöglichkeiten gibt es zurzeit nicht. Legen Sie zuerst ein Passwort über den Link fest, den wir Ihnen per E-Mail schicken.',
         'confirmed' => 'Bestätigt. Sie können jetzt fortfahren.',
     ],
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Ihre E-Mail-Adresse ist bestätigt.',
         'link_expired' => 'Dieser Bestätigungslink ist abgelaufen. Fordern Sie unten einen neuen an.',
         'throttled' => 'Sie können in :minutes Min. einen neuen Link anfordern.',
-        'notice_changed_address' => 'Bestätigen Sie Ihre neue E-Mail-Adresse :email, um Beiträge zu veröffentlichen, zu kommentieren, abzustimmen und anderen zu folgen. Wenn Sie keinen Link haben, fordern Sie einen neuen an.',
+        'notice_changed_address' => 'Bestätigen Sie Ihre neue E-Mail-Adresse :email, um Beiträge zu veröffentlichen, zu kommentieren, abzustimmen und anderen zu folgen. Falls die E-Mail nicht angekommen ist, fordern Sie einen neuen Link an.',
     ],
 
     'social' => [
@@ -97,7 +97,7 @@ return [
         'unavailable_notice' => 'Die Anmeldung mit :provider ist deaktiviert. Wenn Sie sich bisher mit :provider angemeldet haben, legen Sie ein Passwort für Ihr Konto fest – wir schicken Ihnen dafür einen Link per E-Mail.',
         'unavailable_set_password' => 'Passwort festlegen',
         'cancelled' => 'Die Anmeldung mit :provider wurde abgebrochen. Bitte versuchen Sie es erneut.',
-        'failed' => 'Die Anmeldung mit :provider hat nicht geklappt. Bitte versuchen Sie es erneut.',
+        'failed' => 'Die Anmeldung mit :provider ist fehlgeschlagen. Bitte versuchen Sie es erneut.',
         'expired' => 'Die Anmeldung mit :provider hat zu lange gedauert. Bitte beginnen Sie von vorn.',
         'email_missing' => 'Ihr :provider-Konto hat keine E-Mail-Adresse freigegeben und kann daher nicht zur Anmeldung verwendet werden.',
         'email_taken' => 'Die E-Mail-Adresse dieses :provider-Kontos gehört zu einem anderen :site-Konto. Melden Sie sich bei diesem Konto an, um :provider dort zu verbinden.',

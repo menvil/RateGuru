@@ -66,7 +66,7 @@ it('does not let guests vote on comments', function () {
     $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create();
 
     expect(fn () => app(VoteCommentAction::class)->handle(null, $comment, VoteType::Up))
-        ->toThrow(CannotVoteCommentException::class, 'Guests cannot vote on comments.');
+        ->toThrow(CannotVoteCommentException::class, 'Guests cannot vote.');
 });
 
 it('does not let users vote on their own comments', function () {
