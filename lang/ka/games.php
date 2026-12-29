@@ -6,7 +6,7 @@ return [
         'by_site' => 'თამაში საიტიდან :site',
         'pairs_meta' => ':count წყვილი · დაახლოებით ერთი წუთი',
         'pair_of' => 'წყვილი :current / :total',
-        'pick_option' => 'აირჩიეთ ვარიანტი :letter',
+        'pick_option' => 'ვარიანტის არჩევა: :letter',
         'you_picked' => 'თქვენ',
         'crowd_pick' => 'უმრავლესობის არჩევანი',
         'correct_answer' => 'სწორი პასუხი',

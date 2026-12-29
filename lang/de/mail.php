@@ -17,7 +17,7 @@ return [
     ],
 
     'reset' => [
-        'subject' => 'Passwort zurücksetzen',
+        'subject' => 'Setzen Sie Ihr Passwort zurück',
         'line' => 'Wir haben eine Anfrage erhalten, das Passwort Ihres Kontos zurückzusetzen.',
         'action' => 'Passwort zurücksetzen',
         'expire' => 'Der Link zum Zurücksetzen des Passworts ist :count Min. gültig.',

@@ -39,7 +39,7 @@ return [
         'done' => 'Končano. Največ eno obvestilo na dan; nastavitve lahko kadar koli spremenite v razdelku Obvestila.',
     ],
     'install' => [
-        'title' => 'Namesti aplikacijo',
+        'title' => 'Namestite aplikacijo',
         'body' => 'Novi dvoboji in objave na en dotik, celozaslonsko in brez brskalnika.',
         'ios_body' => 'Dodajte spletno mesto na začetni zaslon: odpre se z enim dotikom, čez cel zaslon, kot aplikacija.',
         'mac_body' => 'Dodajte spletno mesto v Dock: odpre se z enim klikom v svojem oknu.',

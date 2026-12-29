@@ -95,7 +95,7 @@ return [
         'close' => 'Închideți',
         'medal_title' => 'Medalie nouă!',
         'medals_title' => 'Medalii noi!',
-        'see_medals' => 'Medaliile mele',
+        'see_medals' => 'Vedeți medaliile',
     ],
     'settings' => [
         'show_level' => 'Afișați nivelul meu',

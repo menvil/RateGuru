@@ -94,7 +94,7 @@ return [
         'matched' => 'Sutapo',
         'missed' => 'Nesutapo',
         'rematches_left' => 'Liko :count revanšas|Liko :count revanšai|Liko :count revanšų',
-        'rematch_button' => 'Revanšas su naujomis poromis',
+        'rematch_button' => 'Žaisti revanšą su naujomis poromis',
         'save_title' => 'Išsaugokite pažangą',
         'save_text' => 'Be paskyros jūsų pergalės dings, kai išeisite.',
         'gate_eyebrow' => 'Kopėčių bosas',

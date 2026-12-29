@@ -17,7 +17,7 @@ return [
         'verdict_incorrect' => 'Kurang tepat.',
         'verdict_neutral' => 'Tidak ada poin di ronde ini.',
         'shares_detail' => 'Di :site, pilihan Anda mendapat :picked% suara positif, pilihan lainnya :other%.',
-        'continue' => 'Lanjut',
+        'continue' => 'Lanjutkan',
         'next_pair' => 'Pasangan berikutnya',
         'see_result' => 'Lihat hasil saya',
         'your_result' => 'Hasil Anda',
@@ -104,7 +104,7 @@ return [
         'gate_skip' => 'Nanti saja',
         'champion_title' => 'Anda mengalahkan bos!',
         'champion_text' => '{1} Anda mengalahkan :count lawan berturut-turut.|[2,*] Anda mengalahkan semua :count lawan berturut-turut.',
-        'continue' => 'Lanjut',
+        'continue' => 'Lanjutkan',
     ],
     'result' => [
         'og_title' => ':profile — :game',

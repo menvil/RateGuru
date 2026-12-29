@@ -42,7 +42,7 @@ return [
         'onward_post_button' => 'Avaliar',
         'onward_feed_title' => 'Continue avaliando',
         'onward_feed_text' => 'Vote em mais algumas publicações enquanto está aqui.',
-        'onward_feed_button' => 'Avalie mais no :site',
+        'onward_feed_button' => 'Avaliar mais no :site',
         'opens_by_itself' => 'Abertura automática em 3 segundos',
         'opens_new_tab' => 'Abre em uma nova aba',
         'log_in' => 'Entrar',
