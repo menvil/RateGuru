@@ -9269,8 +9269,19 @@ function waitForScriptDiagnosis(mixed $page): string
  */
 function submitAndWaitForNewPage(mixed $page, string $submit): mixed
 {
+    return clickAndWaitForNewPage($page, $submit);
+}
+
+/**
+ * Presses what loads another page — a plain link, a form's button — and waits
+ * until that page has loaded whole, its scripts run. Its styles come in the
+ * page itself, so it is on screen, buttons and all, before those buttons
+ * listen: a press as soon as the address has changed can be lost.
+ */
+function clickAndWaitForNewPage(mixed $page, string $selector): mixed
+{
     $page->script('window.__rgPageBeforeSubmit = true');
-    $page->click($submit);
+    $page->click($selector);
 
     waitForScript($page, 'window.__rgPageBeforeSubmit !== true && document.readyState === "complete"');
 

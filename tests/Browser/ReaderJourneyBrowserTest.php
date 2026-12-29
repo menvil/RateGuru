@@ -110,11 +110,12 @@ it('keeps a post a reader saved on their saved page until they let it go', funct
 
     actingAs(User::factory()->create());
 
-    visit(route('feed'))
+    $page = visit(route('feed'))
         ->click('@save-post-button')
         ->assertAttribute('@save-post-button', 'aria-pressed', 'true')
-        ->click('@header-user-menu-trigger')
-        ->click('@nav-saved-posts')
+        ->click('@header-user-menu-trigger');
+
+    clickAndWaitForNewPage($page, '@nav-saved-posts')
         ->assertPathIs(route('saved-posts.index', absolute: false))
         ->assertSeeIn('@post-card-title', 'Five-minute hummus')
         ->click('@save-post-button')
