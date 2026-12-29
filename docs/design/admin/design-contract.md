@@ -145,7 +145,7 @@ Sentence case everywhere; uppercase only in 11px overlines. No sizes outside the
 | Top bar | 62 |
 | Page gutter | 28 |
 | Card gap | 24 |
-| Detail panel | 448 (drawer, docked panel); 480 for long lists; 680 for a record's editor |
+| Detail panel | 448 (drawer, docked panel); 480 for long lists; 680 for a record's editor; 1120 for a list of several columns |
 | Controls | sm 32 · md 36 · input 40 · nav item 40 · badge 24 |
 | Rows | table 56–64 (60 default) · table header 40 · menu item 36 · detail row 36 |
 | Radii | 5 checkbox and locale chip · 6 badge · 8 item (menu items, chips, text actions, thumbnails) · 10 control · 12 popover · 16 card · full pill |
@@ -349,7 +349,9 @@ These are the current migration state, not changes to the target design:
   hint. Destructive items are red-950 after a separator. Menus flip up near the bottom and close on outside
   click, scroll and Escape. In production it is `x-admin.ui.row-menu` with `x-admin.ui.menu-item`: a menu button
   named for its row (“More actions for Dogs”) over a 264 menu fixed to the window, so a card that scrolls
-  sideways never clips it. Enter, Space or Down open it on the first item, Up on the last; Up, Down, Home and End
+  sideways never clips it. A toolbar's menu says its name on the button instead of the ellipsis (`text`, with an
+  `icon` before it), and never reaches past the window's left edge. A page drawn anew under an open menu leaves it
+  open. Enter, Space or Down open it on the first item, Up on the last; Up, Down, Home and End
   move; Escape closes it back to the button; a choice, Tab, a click outside, a scroll that moves its button or a
   resize close it. An item is a link or a button; an unavailable one keeps its place in the menu and in the
   keyboard order, marked `aria-disabled` as a menu's items are, so its reason is heard, and does nothing.
@@ -502,7 +504,7 @@ field, as a Mac's own menu is. Other browsers keep their own menu.
   says where the action is recorded (“Recorded in the moderation log as …”). Reversible, low-risk actions are never
   confirmed; they get a toast with Undo.
 - **Drawer (OVL-02):** 448 wide (480 for long lists, 680 for a whole record's editor in sections — a persona, a
-  person), full height on the right, drawer scrim; header 62 high with title 15/500, 12px subtitle and close;
+  person —, 1120 for a list of several columns, never closer than 64 to the screen's left edge but on a phone), full height on the right, drawer scrim; header 62 high with title 15/500, 12px subtitle and close;
   scrolling body split by hairlines; footer with actions on the right and destructive actions on the left. Escape
   or the scrim closes it. Reports docks the same 448 panel inside the layout. A confirmation asked from an
   editor's drawer opens over it, as the reference draws it, and closing the confirmation leaves the drawer open.
@@ -518,7 +520,9 @@ In production the confirmation dialog, the drawer and the toast stack are Blade 
   rendered; the screen decides when to draw them, usually from Livewire state, and they know nothing about what
   they confirm or list. Escape, the scrim, the close button and a Cancel that calls `dismiss()` hide them at once
   and dispatch a `dismiss` event for the screen to forget them (`x-on:dismiss="$wire.closeConfirmation()"`); an
-  action that replaces one overlay with another calls `hide()`. Both are `role="dialog"` with `aria-modal`, named by
+  action that replaces one overlay with another calls `hide()`. A drawer with `asks` only dispatches it, so its
+  screen can ask first when something typed would be lost — in the footer, where Cancel and Save were — and closes
+  the drawer itself. Both are `role="dialog"` with `aria-modal`, named by
   their title (the dialog also described by its body). While one is open, Alpine's focus trap (`x-trap`, already
   in the Livewire runtime) moves focus inside, keeps it there and returns it to the trigger on close; the rest of
   the page is hidden from assistive technology and does not scroll. When the trigger has left the page by then —
@@ -1662,11 +1666,11 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   chip with × (“Remove source filter”); “Counted by RateGuru” behind `shield-check`; “Figures read HH:MM UTC” with
   Refresh (ghost, `refresh-cw`) on a tab whose figures are kept. Then the tabs (NAV-03, `x-admin.ui.tabs`,
   scrolling sideways when they don't fit): Overview, Site engagement, Campaigns, Tracking links, Landings, Games,
-  Experiments, Retention, Geography, Journeys — only tabs that are built.
+  Experiments, Retention, Geography, Journeys, Funnels — only tabs that are built.
 - **State:** everything is in the address — the tab, `period` or `from` and `to`, `device`, `source`, `campaign`,
   and each tab's own (Overview `sort`; Site engagement `a` and `b`; Campaigns `csort`, `creative`, `link`, `segment`;
   Tracking links `q`, `edit`, `show`; Games `game` and the game's filters; Experiments `exp`; Retention `dim`;
-  Geography `gsort`, `open`; Journeys `who`) — and anything it can't read is the default. Only the rows of the
+  Geography `gsort`, `open`; Journeys `who`, and the funnel it was opened from; Funnels as below) — and anything it can't read is the default. Only the rows of the
   Campaigns tree opened or closed by hand stay with the page.
 - **Reading:** asking for the page reads no visit; the open tab alone is read once the page is in a browser
   (`wire:init`), with TBL-06 skeletons until then; figures of every tab but Journeys are kept per administrator for
@@ -1723,6 +1727,24 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   the open country's cities under it, share bars, Other countries and Location unknown last.
 - **Journeys:** the search (“Look up a visitor_… or user_… ID”), “Admins only · lookups are logged”, Examples; the
   journey's heading, the timeline (`x-admin.ui.timeline-item`) beside Attribution and Identity.
+  Opened from the people of a funnel's step: Back to the funnel over it all, with what became of them there.
+- **Funnels** (while `analytics.funnels.enabled` is on; last of the tabs; `only`, `funnel`, `split`, `with`,
+  `traffic`, `over`, `before`, `people` and `build` in the address): “Funnels and goals” with All or Goals, Start from a template
+  and New funnel (primary); each row its name — a goal's behind `target` — the steps as chips with an arrow between
+  them, the time they have, who enters, Entered, Converted with its share (“Too early” while everyone still has time)
+  and Change; Built-in goals and Archived fold. The editor is a drawer (OVL-02) that asks before it closes with
+  something changed. One funnel: Back; its name over chips saying how it counts; Compare with…, Edit, Duplicate and the
+  row menu; Entered, Got to the end (Reached the goal), Conversion and Still have time; Compare with the period before
+  (a pale bar under each step) and Breakdown. The steps are bars on one scale, the last one ink, those who still have
+  time hatched, the step most are lost from on the due colour's ground with a line saying how many; on a phone each
+  step's figures stand under its bar. Under them the breakdown — Best and Lowest marked where a share is shown — and
+  What each step costs. Two funnels stand side by side, or one over the other: ours filled, the other an outline.
+  Who stopped here (ghost, `users`) under a step opens its people in the widest drawer (OVL-02): Stopped after this
+  step or Got to the end, each with its count; a sentence with their share; Who they are on the segmented track, each
+  value a row to press — its bar, people, share, and how often it stops here, the highest on the due colour; The
+  people with the search by ID, a select each for Source, Device, Country, Landing and Day, and Clear; the rows fifty
+  a page with Open journey. On a phone the bars go, each person's lines stand under one another, and the drawer takes
+  the whole width.
 - **Elements:** what the kit has no component for is the screen's own, under `resources/views/filament/pages/analytics`
   and `…/experiments`, on `.rg-admin-analytics*` and `.rg-admin-experiments*` classes. The kit grew the icons the
   screens ask for (`flask-conical`, `user-round`, `user-check`, `chart-no-axes-column`, `link-2`, `radio`,

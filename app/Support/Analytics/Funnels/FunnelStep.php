@@ -86,9 +86,11 @@ final readonly class FunnelStep
             };
         }
 
-        // Once is what any step takes.
-        if (($refinement['times'] ?? null) === 1) {
-            unset($refinement['times']);
+        // Once is what any step takes, and the day after the first a return can be on.
+        foreach (['times', 'from_day'] as $name) {
+            if (($refinement[$name] ?? null) === 1) {
+                unset($refinement[$name]);
+            }
         }
 
         self::check($type, $refinement);
@@ -116,6 +118,19 @@ final readonly class FunnelStep
         $value = $this->refinement[$name] ?? null;
 
         return is_int($value) ? $value : null;
+    }
+
+    public function wordOf(string $name): ?string
+    {
+        $value = $this->refinement[$name] ?? null;
+
+        return is_string($value) ? $value : null;
+    }
+
+    /** Whether it is narrowed by a yes: to an answer to the rating question, or to a duel won. */
+    public function is(string $name): bool
+    {
+        return ($this->refinement[$name] ?? false) === true;
     }
 
     /** On how many different posts it has to be done before it counts. */
@@ -180,6 +195,12 @@ final readonly class FunnelStep
         return [['step' => $moments, ...$of, ...($detail === null ? [] : ['detail' => $detail])]];
     }
 
+    /** @return non-empty-list<string> the moments that can be the step as it is narrowed, each once */
+    public function moments(): array
+    {
+        return array_values(array_unique(array_merge(...array_column($this->conditions(), 'step'))));
+    }
+
     /** @param  array<string, int|string|bool>  $refinement */
     private static function check(FunnelStepType $type, array $refinement): void
     {
@@ -205,6 +226,10 @@ final readonly class FunnelStep
 
         if (isset($refinement['times'], $refinement['post'])) {
             throw new InvalidFunnelException('One post is voted on once: count the posts, or pick one.');
+        }
+
+        if (isset($refinement['times'], $refinement['rating'])) {
+            throw new InvalidFunnelException('Count the posts voted on, or an answer to the rating question.');
         }
 
         if (isset($refinement['times']) && $refinement['times'] > 100) {

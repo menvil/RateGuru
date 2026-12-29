@@ -61,7 +61,7 @@ it('draws the tab at every width, the tree scrolling inside its card, never the 
     // A campaign and its creative chosen by the address, as a tracking link opens them: the tree three levels deep.
     $page = visitAnalyticsCampaigns('/admin/analytics?tab=campaigns&campaign=paid:'.$this->campaign->id.'&creative=banner-1', $width);
 
-    expect($page->script("[...document.querySelectorAll('.rg-admin-analytics__tabs .rg-admin-tab')].map((tab) => tab.textContent.trim())"))->toBe(['Overview', 'Site engagement', 'Campaigns', 'Tracking links', 'Landings', 'Games', 'Experiments', 'Retention', 'Geography', 'Journeys'])
+    expect($page->script("[...document.querySelectorAll('.rg-admin-analytics__tabs .rg-admin-tab')].map((tab) => tab.textContent.trim())"))->toBe(['Overview', 'Site engagement', 'Campaigns', 'Tracking links', 'Landings', 'Games', 'Experiments', 'Retention', 'Geography', 'Journeys', 'Funnels'])
         ->and(campaignTreeNames($page))->toBe(['US popunder', '  banner-1', '    Trust Your Taste', '  banner-2'])
         ->and($page->script("[...document.querySelectorAll('[data-testid=\"analytics-paid-source\"] .rg-admin-analytics__paid-name')].map((name) => name.textContent.trim())"))->toBe(['ExoClick tests'])
         ->and($page->script(<<<'JS'

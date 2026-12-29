@@ -53,7 +53,7 @@ function retentionCohortsTitle(mixed $page): ?string
 it('draws the tab at every width, the cohorts and both tables scrolling inside their cards, never the page', function (int $width) {
     $page = visitAnalyticsRetention('/admin/analytics?tab=retention', $width);
 
-    expect($page->script("[...document.querySelectorAll('.rg-admin-analytics__tabs .rg-admin-tab')].map((tab) => tab.textContent.trim())"))->toBe(['Overview', 'Site engagement', 'Campaigns', 'Tracking links', 'Landings', 'Games', 'Experiments', 'Retention', 'Geography', 'Journeys'])
+    expect($page->script("[...document.querySelectorAll('.rg-admin-analytics__tabs .rg-admin-tab')].map((tab) => tab.textContent.trim())"))->toBe(['Overview', 'Site engagement', 'Campaigns', 'Tracking links', 'Landings', 'Games', 'Experiments', 'Retention', 'Geography', 'Journeys', 'Funnels'])
         ->and($page->script("[...document.querySelectorAll('[data-testid=\"analytics-retention-card\"] .rg-admin-analytics__kpi-label')].map((label) => label.textContent.trim())"))->toBe(['New users', 'Returning users', 'Day 1 retention', 'Day 7 retention', 'Day 30 retention'])
         ->and($page->script("[...document.querySelectorAll('[data-testid=\"analytics-retention-card\"] .rg-admin-analytics__kpi-value')].map((value) => value.textContent.trim()).slice(2)"))->toBe(['40%', '20%', '0%'])
         ->and(retentionCohortsTitle($page))->toBe('Registration cohorts · All new users')

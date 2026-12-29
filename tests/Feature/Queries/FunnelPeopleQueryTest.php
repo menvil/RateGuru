@@ -8,7 +8,6 @@ use App\Enums\FunnelWindow;
 use App\Enums\UserRole;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
-use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\TrafficVisit;
 use App\Models\User;
@@ -33,7 +32,7 @@ use Carbon\CarbonImmutable;
 
 beforeEach(function () {
     $this->travelTo(CarbonImmutable::parse('2026-11-30 12:00:00'));
-    AnalyticsRollupState::current()->forceFill(['filled_at' => now(), 'refreshed_at' => now(), 'moments_filled_at' => now(), 'moments_refreshed_at' => now()])->save();
+    readMoments();
 });
 
 /** Landed, opened a post, voted: the funnel every list here is of. */
@@ -47,21 +46,10 @@ function november(): AnalyticsPeriod
     return AnalyticsPeriod::read(null, '2026-11-01', '2026-11-30', CarbonImmutable::now(), 400, 93);
 }
 
-/**
- * A browser that landed at “day hour:minute” of November 2026 and did as many
- * of the funnel's other steps as told, a minute apart; whose it is told.
- */
+/** A browser that landed at “day hour:minute” of November 2026 and did as many of the funnel's other steps as told, a minute apart; whose it is told. */
 function lander(string $browser, string $at, int $steps = 1, array $visit = [], ?int $person = null): TrafficVisit
 {
-    $landed = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
-    $visit = analyticsVisit($browser, ['network_day' => $landed->toDateString(), 'arrived_at' => $landed, ...$visit]);
-
-    foreach (array_slice([AnalyticsStep::Arrived, AnalyticsStep::PostOpened, AnalyticsStep::GuestVoted], 0, $steps) as $minutes => $step) {
-        $moment = $landed->addMinutes($minutes);
-        AnalyticsMoment::query()->create(['person_key' => $person ?? browserKey($browser), 'step' => $step, 'subject' => $minutes === 0 ? 0 : 7, 'detail' => '', 'happened_at' => $moment->getTimestamp(), 'day' => $moment->toDateString(), 'visit_id' => $visit->id, 'session_id' => $visit->id]);
-    }
-
-    return $visit;
+    return cameAndDid($browser, $at, array_slice([AnalyticsStep::Arrived, AnalyticsStep::PostOpened, AnalyticsStep::GuestVoted], 0, $steps), 1, $visit, $person);
 }
 
 /** @return list<string|null> the IDs of a page of the list */
@@ -70,11 +58,6 @@ function crowdOf(FunnelCrowd $crowd, int $page = 1): array
     $people = app(FunnelPeopleQuery::class);
 
     return array_column($people->page($people->crowd(postFunnel(), november(), $crowd) ?? throw new RuntimeException('The moments are not read.'), $page), 'journey');
-}
-
-function visitorOf(string $browser): string
-{
-    return JourneyTimeline::visitorId(hash('sha256', $browser));
 }
 
 it('lists who stopped after a step, the latest first, and leaves out who may still go on', function () {
@@ -151,7 +134,7 @@ it('tells who the people of every step are, the numbers those of the funnel and 
                     expect($row['count'])->toBe($list(new FunnelCrowd($step, $stopped, ...$as[$dimension]((string) $value))));
                 }
 
-                expect(array_sum(array_column($rows, 'of')))->toBeLessThanOrEqual($stopped ? $figures->settled[$step - 1] : $figures->people[0]);
+                expect(array_sum(array_column($rows, 'of')))->toBeLessThanOrEqual($figures->settled[$stopped ? $step - 1 : 0]);
             }
         }
     }
@@ -169,9 +152,35 @@ it('gives of how many each number is: of who got to the step and had their time,
     fillAnalyticsRollup();
     $split = app(FunnelPeopleQuery::class)->split(postFunnel(), november());
 
-    expect($split->by('country', 1, true))->toBe(['DE' => ['count' => 1, 'of' => 3], 'US' => ['count' => 1, 'of' => 1]])
-        ->and($split->by('country', 2, true))->toBe(['DE' => ['count' => 1, 'of' => 2]])
-        ->and($split->by('country', 3, false))->toBe(['DE' => ['count' => 1, 'of' => 4]]);
+    expect($split->by('country', 1, true))->toBe(['DE' => ['count' => 1, 'over' => 1, 'of' => 3], 'US' => ['count' => 1, 'over' => 1, 'of' => 1]])
+        ->and($split->by('country', 2, true))->toBe(['DE' => ['count' => 1, 'over' => 1, 'of' => 2]])
+        ->and($split->by('country', 3, false))->toBe(['DE' => ['count' => 1, 'over' => 1, 'of' => 3]])
+        // Eve still has time: neither stopped nor counted in a share.
+        ->and($split->share(1, true))->toBe(['over' => 2, 'of' => 4])
+        ->and(array_map($split->stillHaveTime(...), [1, 2, 3]))->toBe([1, 0, 0]);
+});
+
+it('counts whoever came back as the funnel does: with time left, and in its share of those who didn’t go on', function () {
+    foreach (range(1, 10) as $person) {
+        lander('early-'.$person, '02 10:'.($person + 10), $person <= 4 ? 2 : 1);
+    }
+
+    // Five who had left came back today, two of them opening a post; one is new.
+    foreach (range(1, 5) as $person) {
+        lander('back-'.$person, '03 10:'.($person + 10));
+        lander('back-'.$person, '30 10:'.($person + 10), $person <= 2 ? 2 : 1);
+    }
+
+    lander('new', '30 11:00');
+    fillAnalyticsRollup();
+    $figures = app(FunnelQuery::class)->figures(postFunnel(), november());
+    $split = app(FunnelPeopleQuery::class)->split(postFunnel(), november());
+
+    expect($split->stillHaveTime(1))->toBe(4)->toBe($figures->waiting[1])
+        ->and($split->count(1, stopped: true))->toBe(6)->toBe(count(crowdOf(new FunnelCrowd(1))))
+        // Of fifteen whose time is over, four went on then.
+        ->and($split->share(1, true))->toBe(['over' => 11, 'of' => 15])->toBe(['over' => $figures->settled[0] - $figures->settled[1], 'of' => $figures->settled[0]])
+        ->and($split->count(1, false))->toBe($split->count(2, false) + $split->count(1, true) + $split->stillHaveTime(1));
 });
 
 it('shows a page at a time of a list kept, everyone on one page', function () {
@@ -290,8 +299,7 @@ function talkFunnel(FunnelOrder $order = FunnelOrder::InOrder): FunnelDefinition
 /** One of the steps of talkFunnel() done at “day hour:minute” of November 2026, on the visit given or on none. */
 function talked(int $person, AnalyticsStep $step, string $at, ?TrafficVisit $visit = null): void
 {
-    $moment = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
-    AnalyticsMoment::query()->create(['person_key' => $person, 'step' => $step, 'subject' => 7, 'detail' => '', 'happened_at' => $moment->getTimestamp(), 'day' => $moment->toDateString(), 'visit_id' => $visit?->id, 'session_id' => $visit?->id]);
+    moment($person, $step, $at, ['subject' => 7, 'visit_id' => $visit?->id, 'session_id' => $visit?->id]);
 }
 
 it('tells who began on no visit by another visit of theirs, and lists them as of no source, device or country known', function () {
@@ -316,7 +324,7 @@ it('tells who began on no visit by another visit of theirs, and lists them as of
         ->and($people[0])->toMatchArray(['visitor' => null, 'user' => null])
         ->and(array_column($people, 'visit'))->toBe([null, null, null])
         ->and(array_column($query->find(talkFunnel(), november(), $entered, JourneyTimeline::read('user_'.$cid->id)), 'journey'))->toBe(['user_'.$cid->id])
-        ->and($query->split(talkFunnel(), november())->by('device', 1, false))->toBe([$unknown => ['count' => 3, 'of' => 3]])
+        ->and($query->split(talkFunnel(), november())->by('device', 1, false))->toBe([$unknown => ['count' => 3, 'over' => 3, 'of' => 3]])
         ->and($query->crowd(talkFunnel(), november(), new FunnelCrowd(1, false, $unknown, $unknown, $unknown, 'other'))->count())->toBe(3)
         ->and($query->crowd(talkFunnel(), november(), new FunnelCrowd(1, false, device: 'mobile'))->count())->toBe(0);
 });
