@@ -2,6 +2,7 @@
 
 use App\Actions\Analytics\RecordUserActivityAction;
 use App\Actions\Analytics\RecordVisitPostAction;
+use App\Actions\Analytics\RefreshAnalyticsMomentsAction;
 use App\Actions\Traffic\OpenTrafficVisitAction;
 use App\Enums\AnalyticsStep;
 use App\Enums\GameEventType;
@@ -268,6 +269,24 @@ it('leaves the returns as written once the click’s posts are past their days',
     writeMoments();
 
     expect(returnsWritten())->toBe(['18 09:00'])->and(AnalyticsMoment::query()->where('step', AnalyticsStep::PostOpened)->exists())->toBeFalse();
+});
+
+it('keeps the returns of a click that comes to its posts’ last day while it is read', function () {
+    analyticsVisitPost(heldClick(), 7, ['first_at' => '2026-11-16 09:00:00']);
+    writeMoments();
+    $last = CarbonImmutable::parse('2026-11-15 10:00:00')->addDays((int) config('traffic.retention_days.visit_details'));
+
+    // Whichever time the clock is looked at is the first past it.
+    foreach (range(0, 12) as $nth) {
+        $looked = 0;
+        CarbonImmutable::setTestNow(function () use (&$looked, $nth, $last): CarbonImmutable {
+            return $looked++ < $nth ? $last : $last->addSecond();
+        });
+        app(RefreshAnalyticsMomentsAction::class)->ofVisits('2026-11-15');
+        CarbonImmutable::setTestNow($last);
+
+        expect(returnsWritten())->toBe(['16 09:00']);
+    }
 });
 
 it('ends with the click’s hold: a visit is recorded from then on', function () {

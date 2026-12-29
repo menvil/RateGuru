@@ -119,10 +119,12 @@ final class RefreshAnalyticsMomentsAction
 
         ['persons' => $persons, 'users' => $users] = $this->visitors->handle($visits, $last);
         $written = $this->moments->writtenOfVisits($ids);
-        $settled = self::settled($visits, $written);
+        // Told once, and after the posts are read: a click that comes to its last day meanwhile is one or the other throughout.
+        $past = array_filter($visits, self::pastItsPosts(...));
+        $settled = self::settled($past, $written);
         $later = $this->onLaterVisits($visits, $steps);
         // Whether a step counts as a return is known once those done on another visit are.
-        $came = self::returnsWritten($visits, $written) + $this->returns($visits, $steps, $stays, $later);
+        $came = self::returnsWritten($past, $written) + $this->returns(array_diff_key($visits, $past), $steps, $stays, $later);
         $rows = [];
 
         foreach ($visits as $id => $visit) {
@@ -156,8 +158,7 @@ final class RefreshAnalyticsMomentsAction
     private function returns(array $visits, array $steps, array $stays, array $later): array
     {
         $returns = fn (int $id, array $others = []): array => VisitSteps::returns($visits[$id], $steps[$id], $stays[$id] ?? [], self::silence(), $later[$id] ?? [], $others);
-        $worked = array_keys(array_filter($visits, fn (array $visit): bool => ! self::pastItsPosts($visit)));
-        $came = array_filter(array_combine($worked, array_map($returns, $worked)));
+        $came = array_filter(array_combine(array_keys($visits), array_map($returns, array_keys($visits))));
 
         if ($came === []) {
             return [];
@@ -410,16 +411,16 @@ final class RefreshAnalyticsMomentsAction
      * visit_details): with a post gone, a silence shows that was none. The
      * other steps stay where they were while it was there.
      *
-     * @param  array<int, array<string, mixed>>  $visits
+     * @param  array<int, array<string, mixed>>  $past  those clicks
      * @param  list<array<string, mixed>>  $written
      * @return array<string, array{0: string, 1: int|null}>
      */
-    private static function settled(array $visits, array $written): array
+    private static function settled(array $past, array $written): array
     {
         $settled = [];
 
         foreach ($written as $moment) {
-            if (self::pastItsPosts($visits[(int) $moment['visit_id']])) {
+            if (isset($past[(int) $moment['visit_id']])) {
                 $settled[self::stepOf((int) $moment['visit_id'], (string) $moment['step'], (int) $moment['subject'], (string) $moment['detail'], (int) $moment['happened_at'])]
                     = [(string) $moment['day'], $moment['session_id'] === null ? null : (int) $moment['session_id']];
             }
@@ -429,17 +430,17 @@ final class RefreshAnalyticsMomentsAction
     }
 
     /**
-     * The returns written of the paid clicks given whose posts may be past
-     * their days, by visit, none of one without: by what is left another
-     * would be told, or one no longer. Those of the rest are worked out.
+     * The returns written of the paid clicks whose posts may be past their
+     * days, by visit, none of one without: by what is left another would be
+     * told, or one no longer. Those of the rest are worked out.
      *
-     * @param  array<int, array<string, mixed>>  $visits
+     * @param  array<int, array<string, mixed>>  $past  those clicks
      * @param  list<array<string, mixed>>  $written
      * @return array<int, list<array{step: AnalyticsStep, at: int, subject: int, detail: string, version: int|null, by: int|null, own: bool, until: int}>>
      */
-    private static function returnsWritten(array $visits, array $written): array
+    private static function returnsWritten(array $past, array $written): array
     {
-        $returns = array_map(fn (): array => [], array_filter($visits, self::pastItsPosts(...)));
+        $returns = array_map(fn (): array => [], $past);
 
         foreach ($written as $moment) {
             if ($moment['step'] === AnalyticsStep::CameBack->value && isset($returns[(int) $moment['visit_id']])) {
