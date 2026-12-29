@@ -166,6 +166,17 @@ it('brings the site\'s new words to a Duel step still in its old ones, a plural 
         ->and(GameFlow::query()->findOrFail($step->flow_id)->lock_version)->toBe($lockVersion + 1);
 });
 
+it('brings a Duel text reworded twice to its last words, from the first and from the one between', function () {
+    // Hindi: the line before the review, and the one the review gave it before the way it addresses the reader was fixed.
+    $first = duelStepHolding([], ['rematch_button' => ['hi' => 'नए सेट पर रीमैच', 'ar' => 'أعد النزال بمواجهات جديدة']]);
+    $between = duelStepHolding([], ['rematch_button' => ['hi' => 'नई तस्वीरों के साथ रीमैच']]);
+
+    rewordedTextsMigration()->up();
+
+    expect($first->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => 'नई तस्वीरों के साथ रीमैच खेलें', 'ar' => 'إعادة النزال بمواجهات جديدة']])
+        ->and($between->fresh()->texts_translations)->toBe(['rematch_button' => ['hi' => 'नई तस्वीरों के साथ रीमैच खेलें']]);
+});
+
 it('calls no translation of a Duel text out of date for its reworded English', function () {
     $step = duelStepHolding(
         ['gate_title' => 'Save your run before {rival}'],
@@ -230,7 +241,8 @@ it('finds nothing more to do when it runs again', function () {
     ])->save();
     $step = duelStepHolding(['gate_title' => 'Save your run before {rival}'], ['gate_title' => ['fr' => 'Sauvegardez votre parcours avant d’affronter {rival}']]);
     recordTranslationMadeFrom("game_flow_steps:{$step->id}:gate_title", 'de', 'Before {rival}, save');
-    versionWithDuelTexts(['gate_title' => ['en' => 'Save your run before {rival}']]);
+    duelStepHolding([], ['rematch_button' => ['hi' => 'नए सेट पर रीमैच']]);
+    versionWithDuelTexts(['gate_title' => ['en' => 'Save your run before {rival}'], 'rematch_button' => ['en' => 'Rematch with new pairs', 'hi' => 'नई तस्वीरों के साथ रीमैच']]);
 
     rewordedTextsMigration()->up();
     $once = rowsTheRewordingReads();
