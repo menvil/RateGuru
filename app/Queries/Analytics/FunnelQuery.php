@@ -10,6 +10,7 @@ use App\Enums\FunnelStepType;
 use App\Enums\FunnelWindow;
 use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsVisit;
+use App\Models\TrafficVisitStay;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
@@ -180,22 +181,103 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      */
     public function recordedSince(FunnelDefinition $funnel): array
     {
-        $first = [];
+        return array_map(fn (FunnelStep $step): ?string => $this->firstDay($step->moments()), $funnel->steps);
+    }
 
-        foreach (array_unique(array_merge(...array_map(fn (FunnelStep $step): array => $step->moments(), $funnel->steps))) as $moment) {
+    /**
+     * The first day from which whoever did a step was seen to, whichever way
+     * it can be done. Before it some of those who got there read as if they
+     * hadn't: what is done with posts, a guest's vote among it, is kept for
+     * less long than a member's vote. And of a visit that holds its visitor's
+     * browser a return is seen whole only since the stays under a click are
+     * kept. Null while nothing was recorded of a step at all.
+     *
+     * @return array{any: string, held: string|null}|null of any visit, and of one that holds its browser, null being none yet
+     */
+    public function recordedWholeSince(FunnelDefinition $funnel, CarbonImmutable $now): ?array
+    {
+        $since = $this->recordedSince($funnel);
+
+        if (in_array(null, $since, true)) {
+            return null;
+        }
+
+        $guests = [AnalyticsStep::GuestVoted->value, AnalyticsStep::GuestRated->value];
+
+        foreach ($funnel->steps as $at => $step) {
+            if (self::isKeptWithPosts($step)) {
+                // Those kept alike tell the day, however seldom this one of them happens; with none left, any there were are gone by now.
+                $since[$at] = $this->firstDay(array_intersect($step->moments(), $guests) === [] ? AnalyticsStep::ofPosts() : $guests)
+                    ?? max($since[$at], $now->utc()->subDays((int) config('traffic.retention_days.visit_details'))->toDateString());
+            }
+        }
+
+        $any = max($since);
+
+        if (! in_array(FunnelStepType::CameBack, array_column($funnel->steps, 'type'), true)) {
+            return ['any' => $any, 'held' => $any];
+        }
+
+        $stays = TrafficVisitStay::query()->toBase()->min('began_at');
+
+        return ['any' => $any, 'held' => $stays === null ? null : max($any, substr((string) $stays, 0, 10))];
+    }
+
+    /** Whether a step can be one of what is done with posts, which is kept only for as long as the details of a visit are. */
+    public static function isKeptWithPosts(FunnelStep $step): bool
+    {
+        return array_intersect($step->moments(), AnalyticsStep::ofPosts()) !== [];
+    }
+
+    /**
+     * Whether two attempts of a person that ended at different moments can
+     * have counted one thing they did. Of steps in order, each once, they
+     * can't but for one of two kinds: whichever step they shared, they would
+     * have gone on alike from there. Nor does it matter that the last can be
+     * of the first's kind, as coming back is an arrival too: that the end of
+     * one begins the next is no sharing.
+     */
+    public static function canShare(FunnelDefinition $funnel): bool
+    {
+        if ($funnel->order === FunnelOrder::AnyOrder || array_any($funnel->steps, fn (FunnelStep $step): bool => $step->times() > 1)) {
+            return true;
+        }
+
+        $last = count($funnel->steps) - 1;
+
+        foreach ($funnel->steps as $at => $step) {
+            foreach (array_slice($funnel->steps, $at + 1, preserve_keys: true) as $later => $other) {
+                if (! ($at === 0 && $later === $last) && self::canBeBoth($step, $other)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Whether one moment can be both steps, as each is narrowed: two posts of their own can't. */
+    private static function canBeBoth(FunnelStep $one, FunnelStep $other): bool
+    {
+        return array_any($one->conditions(), fn (array $mine): bool => array_any($other->conditions(), fn (array $that): bool => array_all(
+            array_intersect_key($mine, $that),
+            fn (array $values, string $column): bool => array_intersect($values, $that[$column]) !== [],
+        )));
+    }
+
+    /** @param  list<string>  $moments  any one of them */
+    private function firstDay(array $moments): ?string
+    {
+        foreach ($moments as $moment) {
             if (! array_key_exists($moment, $this->firstDays)) {
                 $day = AnalyticsMoment::query()->where('step', $moment)->orderBy('day')->toBase()->value('day');
                 $this->firstDays[$moment] = $day === null ? null : substr((string) $day, 0, 10);
             }
-
-            $first[$moment] = $this->firstDays[$moment];
         }
 
-        return array_map(function (FunnelStep $step) use ($first): ?string {
-            $days = array_filter(array_map(fn (string $moment): ?string => $first[$moment], $step->moments()));
+        $days = array_filter(array_map(fn (string $moment): ?string => $this->firstDays[$moment], $moments));
 
-            return $days === [] ? null : min($days);
-        }, $funnel->steps);
+        return $days === [] ? null : min($days);
     }
 
     /**
@@ -239,6 +321,31 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             );
 
         return AnalyticsMoment::query()->fromSub($counted, 'c')->where('c.best', 1);
+    }
+
+    /**
+     * Every attempt that got to the end, a row each: the person, the visit of
+     * its first step, and the moments of the first and the last thing it
+     * counts. Of steps in any order there is one from each moment of any of
+     * them. Attempts can share what they count (canShare()): whoever tells
+     * them apart does it by those two moments. Null until the moments can be
+     * read.
+     *
+     * @return Builder<AnalyticsMoment>|null person_key, id, visit_id, began_at, done_at
+     */
+    public function finished(FunnelDefinition $funnel, AnalyticsPeriod $period): ?Builder
+    {
+        if (! $this->gate->readsMoments()) {
+            return null;
+        }
+
+        $steps = count($funnel->steps);
+        $ordered = $funnel->order === FunnelOrder::InOrder;
+
+        return AnalyticsMoment::query()
+            ->fromSub($ordered ? $this->inOrder($funnel, $period, [], null) : $this->finishedInAnyOrder($funnel, $period), 'r')
+            ->where('r.depth', $steps)
+            ->select(['r.person_key', 'r.id', 'r.visit_id', 'r.t as began_at', ($ordered ? 'r.x'.$steps : 'r.done_at').' as done_at']);
     }
 
     /** The people of each step, those of them whose time is over, and who may still get to it: sums over people() read as "a". */
@@ -325,10 +432,50 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      */
     private function inAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, array $of, ?array $persons): Builder
     {
-        $steps = count($funnel->steps);
-        $rows = $this->rows($funnel, $period, $of, $persons);
-        $attempt = self::partition($funnel);
         $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, $of));
+        $levels = [
+            ...self::fromEachMoment($funnel, $kept),
+            // Of the first step's own moment, the first of it from there on is itself: it is among the attempts it is the first step of.
+            [implode(', ', $kept).', MAX(q.reached) OVER (PARTITION BY '.self::partition($funnel).', q.x1) AS depth', []],
+        ];
+
+        return self::through($this->rows($funnel, $period, $of, $persons), $levels)->whereRaw(self::is($funnel)[1], [])
+            ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', ...self::last($funnel), ...$of, 'depth']));
+    }
+
+    /**
+     * Each moment of any step with how far the attempt beginning there got,
+     * the moment the last of all its steps was done, and the visit of its
+     * first step.
+     *
+     * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth, done_at
+     */
+    private function finishedInAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period): Builder
+    {
+        $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, []));
+        $done = self::latestOf(array_map(fn (int $step): string => "q.x{$step}", range(1, count($funnel->steps))));
+        $levels = [
+            ...self::fromEachMoment($funnel, $kept, ", {$done} AS done_at"),
+            ['q.person_key, q.id, q.t, q.reached AS depth, q.done_at, MAX(CASE WHEN '.self::is($funnel)[1].' AND q.t = q.x1 THEN q.visit_id END) OVER (PARTITION BY '.self::partition($funnel).', q.x1) AS visit_id', []],
+        ];
+
+        return self::through($this->rows($funnel, $period, [], null), $levels)
+            ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', 'depth', 'done_at']));
+    }
+
+    /**
+     * The levels that read, from each moment of any step on, when each step
+     * was done next (x1 …) and how many of them, from the first one on, were
+     * in time (reached).
+     *
+     * @param  list<string>  $kept
+     * @param  string  $more  read beside them
+     * @return non-empty-list<array{0: string, 1: list<int>}>
+     */
+    private static function fromEachMoment(FunnelDefinition $funnel, array $kept, string $more = ''): array
+    {
+        $steps = count($funnel->steps);
+        $attempt = self::partition($funnel);
         $is = self::is($funnel);
         $levels = $next = [];
 
@@ -346,16 +493,11 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             $all = [...$all, ...$bindings];
         }
 
-        $levels = [
+        return [
             ...$levels,
             [implode(', ', [...$kept, ...$next]), []],
-            [implode(', ', $kept).', q.x1, CASE '.implode(' ', $depth)." ELSE {$steps} END AS reached", $all],
-            // Of the first step's own moment, the first of it from there on is itself: it is among the attempts it is the first step of.
-            [implode(', ', $kept).", MAX(q.reached) OVER (PARTITION BY {$attempt}, q.x1) AS depth", []],
+            [implode(', ', $kept).', q.x1, CASE '.implode(' ', $depth)." ELSE {$steps} END AS reached{$more}", $all],
         ];
-
-        return self::through($rows, $levels)->whereRaw($is[1], [])
-            ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', ...self::last($funnel), ...$of, 'depth']));
     }
 
     /**
@@ -570,6 +712,24 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     private static function last(FunnelDefinition $funnel): array
     {
         return $funnel->window === FunnelWindow::Visit ? ['last_t'] : [];
+    }
+
+    /**
+     * The latest of several moments, none of them missing: no function for it
+     * goes by one name on every engine.
+     *
+     * @param  non-empty-list<string>  $moments
+     */
+    private static function latestOf(array $moments): string
+    {
+        $last = array_pop($moments);
+        $when = [];
+
+        foreach ($moments as $at => $moment) {
+            $when[] = 'WHEN '.implode(' AND ', array_map(fn (string $other): string => "{$moment} >= {$other}", [...array_slice($moments, $at + 1), $last]))." THEN {$moment}";
+        }
+
+        return $when === [] ? $last : 'CASE '.implode(' ', $when)." ELSE {$last} END";
     }
 
     /** The first second of the UTC day a moment is on. */
