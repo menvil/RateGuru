@@ -84,6 +84,15 @@ The reviewed boundaries are:
   `rb_and_cardinality`), each reason's of the masks holding its bit
   (`FILTER (WHERE (signup_refusals & ?) <> 0)`) — PostgreSQL with the
   roaringbitmap extension only.
+- `FunnelQuery` for Analytics → Funnels, which counts the people who took the
+  steps an administrator picked, one after another and in time, from the
+  moments of each step (`analytics_moments`): the next moment of every step
+  after each row by windows over a person's moments (`MIN(CASE WHEN … END) OVER
+  (…)`, by rows from the last step back to the second, by `RANGE` over the
+  first second of a day for coming back, `LAG` for votes on several posts), each
+  person's best attempt (`ROW_NUMBER()`), then the people of each step
+  (`SUM(CASE WHEN …)`) and the median seconds between two (`AVG` over the
+  middle ranks), a tie of a split settled by its values, the one without last.
 - `AnalyticsVisitsQuery` for Growth → Analytics, which counts people rather
   than visits: conditional `COUNT(DISTINCT CASE WHEN … THEN visitor_hash END)`
   and sums over a period's visits — in all, per dimension of the visit with

@@ -750,6 +750,63 @@ With one visit in five playing ten rounds and two duels: 7.3 moments a visit,
 nothing changed in about nine seconds next to five for the rows. The events of
 the games themselves take twice as much each and are kept as long.
 
+#### Counting a funnel
+
+A funnel is two to six steps, in order or in any order, the time a person has
+for all of them, and who enters (`FunnelDefinition`, saved as `toArray()` gives
+it). It is a question about moments the site already keeps, so one just made
+reads the past as well. `FunnelQuery` counts it; whatever can't be counted is
+refused as it is made (`InvalidFunnelException`, with the step it is about).
+
+- **Who enters**: whoever took the first step on a day of the period, on a
+  visit of the audience — paid or not, a source, a campaign, a device, a
+  country, where it landed, a browser never seen before (`FunnelAudience`).
+  What comes after counts on any visit, and may come after the period ends.
+- **Attempts**: every time a person took the first step is an attempt, followed
+  for the time the funnel gives, to the second. A person counts once, by the
+  attempt that got furthest, the earliest of several.
+- **In order**, a step counts at its first moment after the one before it,
+  never the same moment; steps of one second count in the funnel's order, one
+  that can be several of them for the earliest it is needed for. A step not
+  taken ends the attempt, whatever came later.
+- **In any order**, the first step counts wherever it is among the others, and
+  the steps from it on that were all done within the time of each other.
+- **Within one visit**, all of it is of one session (above), however long it
+  was; a moment of no session known is of none. It is over once nothing of the
+  funnel was done in it for as long as ends a session.
+- **Coming back** is a session begun on a later calendar day (UTC, whatever day
+  a paid click counts on) than the step before it (`from_day`, `to_day`: "the
+  next day" is 1 to 1), or a return while a paid click held the browser, in a
+  funnel in order alone. The first day they came back from `from_day` on is the
+  one looked at: past `to_day`, the attempt ends there.
+- **Votes on several posts** count at the last of them, each post once, at the
+  first vote on it ever kept, before the period or not — or, within one visit,
+  at the first in that visit — from the second step on, as an attempt begins at
+  one moment.
+- **What a share is taken of**: the attempts whose time is over
+  (`FunnelFigures::$settled`), told by the first step's moment in any order
+  too, whether all is done by then or not: counting whoever is done sooner
+  would make the share better than it is. Whoever may still get there is told
+  apart (`$open`), so a funnel of the last days doesn't look worse than it is.
+- **Time between steps** is the median, of steps in order alone.
+
+It is one pass of windows over the moments of the funnel's steps, read by their
+days and sorted by person once: the later a row, the later the next moment of
+every step after it, so the first of the rows ahead has the earliest of each,
+and each step is one pass from the last back to the second. What a figure is
+split by is read with the moments, never joined to the attempts afterwards, and
+the people of an audience are not looked up first: PostgreSQL guesses the
+number of either as a few and looks each up on its own, minutes instead of
+seconds. `FunnelQueryTest` counts journeys made up at random one person at a
+time as well, and the figures must be the same. Nothing is read until the
+moments are of every day (`AnalyticsRollupGate::readsMoments()`).
+
+Measured on 5.5 million moments of a million people over 90 days, with
+production's planner settings, nothing kept from an earlier read: a period of
+95,000 people in 0.1 to 3 seconds, of 400,000 in 1 to 8, of the whole million
+in 3 to 19 — the most for six steps within one visit —, split by source in
+about the same; two to three times that on a machine busy with other work.
+
 #### The figures kept, and read ahead
 
 What a tab slow to read shows, and what the filters offer, is kept once for
@@ -855,6 +912,10 @@ docs/architecture/http-and-database-boundaries.md and a behaviour test:
   opener and of each reason, from the rows; or, where the cells fit, the size
   of the intersections and unions of the period's sets (`rb_and`, `rb_or`,
   `rb_or_agg`, `rb_and_cardinality`);
+- `FunnelQuery` — a funnel an administrator built, counted from the moments of
+  each step: the next moment of every step after each row by windows, each
+  person's best attempt, then the people of each step and the median time
+  between two;
 - `AnalyticsContentQuery` — the posts the period's visits opened, and the
   accounts whose session opened each first;
 - `TrafficSegmentsQuery` — a paid source's segments, each click's segment

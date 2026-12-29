@@ -209,6 +209,13 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/RegistrationFunnelQueryTest.php, tests/Feature/Analytics/RegistrationFunnelCellsTest.php]
                 status: approved
             -
+                class: App\Queries\Analytics\FunnelQuery
+                methods: [selectRaw, whereRaw, orderByRaw]
+                reason: 'Analytics → Funnels counts the people who took the steps an administrator picked one after another and in time: the next moment of each step after every row by windows over a person''s moments, from the last step back to the second (MIN(CASE WHEN … END) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), RANGE … PRECEDING over the first second of a day for coming back, LAG for several posts), each person''s best attempt by ROW_NUMBER(), then the people of each step (SUM(CASE WHEN …)) and the median seconds between two (AVG over the middle ranks), a tie of a split settled by its values, none last (CASE WHEN … IS NULL) — in one read of millions of moments, never one person at a time; portable, every value bound, every column and every step''s place named by the query.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/FunnelQueryTest.php]
+                status: approved
+            -
                 class: App\Queries\Analytics\AnalyticsGameDaysQuery
                 methods: [selectRaw, groupByRaw]
                 reason: 'The sums of a game''s days are read from a network day''s rows of games'' visits that arrived on one UTC day, for RefreshAnalyticsGameDaysAction to insert: the level, the days and the keys as bound values and columns, the moment of a sign-up not confirmed as a CASE expression grouped by, the first arrival and every sum the very SQL TrafficReportQuery reads a game''s visits with; then those sums summed again with every country together — portable, every value bound and every column named by the query.'
