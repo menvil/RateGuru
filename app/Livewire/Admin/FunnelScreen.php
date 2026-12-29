@@ -58,9 +58,6 @@ final class FunnelScreen extends Component
     /** @var array<string, string> whose traffic both funnels compared are of, whichever their own is */
     public const array TRAFFIC = ['' => 'All', FunnelAudience::PAID => 'Paid', FunnelAudience::UNPAID => 'Unpaid'];
 
-    /** How long one request goes on reading figures, in seconds, before it shows them and asks for the next. */
-    private const float READING_SECONDS = 0.7;
-
     #[Locked]
     public int $funnelId = 0;
 
@@ -118,7 +115,7 @@ final class FunnelScreen extends Component
         abort_unless(GrowthAnalyticsPage::canAccess(), 403);
     }
 
-    /** The next of what is shown and not read yet, and what comes after it while it comes quickly. */
+    /** The next of what is shown and not read yet, on its own: none that takes long keeps back what is counted already. */
     public function readNext(): void
     {
         $this->asked++;
@@ -128,20 +125,18 @@ final class FunnelScreen extends Component
             return;
         }
 
-        $began = microtime(true);
+        $what = $this->unread($period)[0] ?? null;
 
-        foreach ($this->unread($period) as $what) {
-            try {
-                $this->read[$what] = $this->reading($what, $period, count: true) ?? false;
-            } catch (Throwable $failed) {
-                // One figure that can't be read leaves the others theirs.
-                report($failed);
-                $this->read[$what] = false;
-            }
+        if ($what === null) {
+            return;
+        }
 
-            if (microtime(true) - $began >= self::READING_SECONDS) {
-                return;
-            }
+        try {
+            $this->read[$what] = $this->reading($what, $period, count: true) ?? false;
+        } catch (Throwable $failed) {
+            // One figure that can't be read leaves the others theirs.
+            report($failed);
+            $this->read[$what] = false;
         }
     }
 
@@ -187,7 +182,11 @@ final class FunnelScreen extends Component
         $report = new FunnelReport($counts, $words, self::fewest());
         $now = $this->figures('now');
         $compares = ! $this->compared() ? null : $period->previous();
-        $since = $now === null ? [] : app(FunnelQuery::class)->recordedSince($counts);
+        $since = $now === null ? [] : rescue(fn (): array => app(FunnelQuery::class)->recordedSince($counts));
+        // Not known from when on each step was recorded, the period before can't be told from one it wasn't in.
+        $failedBefore = $compares !== null && ($since === null || ($this->read['before'] ?? null) === false);
+        $compares = $since === null ? null : $compares;
+        $since ??= [];
         $blind = $compares === null ? null : self::blind($since, $compares);
 
         return view('livewire.admin.funnel-screen', [
@@ -208,7 +207,7 @@ final class FunnelScreen extends Component
             'names' => $report->names(),
             'now' => $now,
             'failed' => ($this->read['now'] ?? null) === false,
-            'failedBefore' => $compares !== null && ($this->read['before'] ?? null) === false,
+            'failedBefore' => $failedBefore,
             'report' => $report,
             'earlier' => $compares === null ? null : $this->figures('before'),
             'blind' => $blind,

@@ -119,9 +119,10 @@ final readonly class FunnelReadings
     private function countSplit(FunnelDefinition $funnel, AnalyticsPeriod $period, AnalyticsDimension $by): array
     {
         $rows = [];
-
-        $values = $this->funnels->by($funnel, $period, $by, $this->most);
-        $more = count($values) === $this->most;
+        // Kinds of page are made of the pages themselves, a game's each: all of them are read, as many as the site has.
+        $most = $by === AnalyticsDimension::Landing ? PHP_INT_MAX : $this->most;
+        $values = $this->funnels->by($funnel, $period, $by, $most);
+        $more = count($values) === $most;
 
         foreach ($values as ['values' => $values, 'figures' => $figures]) {
             $value = array_values($values)[0] ?? null;
@@ -135,9 +136,9 @@ final readonly class FunnelReadings
         $others = array_slice($rows, self::VALUES);
         $rest = $others === [] ? null : self::together(array_column($others, 'figures'), $funnel);
 
-        // More values than are read: the others are all who entered but those shown.
+        // More values than are read: the others are all who entered but those shown — counted now, as the figures kept may be from before some of these came.
         if ($more) {
-            $all = $this->read($funnel, $period)['figures'] ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was split.');
+            $all = $this->funnels->figures($funnel, $period) ?? throw new RuntimeException('The steps of the visits stopped being read while a funnel was split.');
             $rest = $all->less(self::together(array_column(array_slice($rows, 0, self::VALUES), 'figures'), $funnel));
         }
 

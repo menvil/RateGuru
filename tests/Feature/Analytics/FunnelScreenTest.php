@@ -213,6 +213,25 @@ it('says so when what it is compared with can’t be counted', function () {
     readFunnelScreen($before->call('refreshFigures'))->assertDontSee('couldn’t be counted')->assertSee('was 5');
 });
 
+it('shows its figures, compared with nothing, where it can’t be told since when the steps were recorded', function () {
+    walkedIn('before', 5, 4, 1, '01');
+    walkedIn('nov', 10, 6, 5);
+    $funnel = keptFunnel('To an account');
+    readFunnelScreen(funnelScreen($funnel, ['before' => true]))->assertSee('was 5');
+    Exceptions::fake();
+    $failing = true;
+    DB::listen(function (QueryExecuted $query) use (&$failing): void {
+        throw_if($failing && str_contains($query->sql, 'analytics_moments') && str_contains($query->sql, 'order by "day"'), new RuntimeException('Too slow'));
+    });
+
+    $screen = funnelScreen($funnel, ['before' => true])->assertSee('The previous 7 days couldn’t be counted')->assertDontSee('was 5')->assertViewHas('notes', []);
+    expect(array_column($screen->viewData('steps'), 'people'))->toBe(['10', '6', '5']);
+    Exceptions::assertReportedCount(1);
+
+    $failing = false;
+    readFunnelScreen($screen->call('refreshFigures'))->assertSee('was 5');
+});
+
 it('asks for the figures again once they can be read, though the steps were being brought up to date meanwhile', function () {
     walkedIn('nov', 3, 2, 1);
     $screen = funnelScreen(keptFunnel('To an account'));
@@ -295,6 +314,46 @@ it('loses nobody of a split into more values than are read', function () {
 
     expect(array_map(fn (array $row): array => [$row['label'], $row['entered'], $row['steps'][1]['people']], $groups['rows']))->toBe([['Germany', '6', '1'], ['France', '4', '1'], ['All others', '5', '2']])
         ->and($groups['all']['entered'])->toBe('15');
+});
+
+it('counts those past the values read from everyone there is now, not from figures kept from before they came', function () {
+    app()->when(FunnelReadings::class)->needs('$most')->give(2);
+    walkedIn('de', 6, visit: ['country' => 'DE']);
+    fillAnalyticsRollup();
+    $funnel = keptFunnel('To an account');
+    readFunnelScreen(funnelScreen($funnel));
+
+    foreach (['fr' => 4, 'it' => 3, 'es' => 2] as $country => $people) {
+        walkedIn($country, $people, visit: ['country' => strtoupper($country)]);
+    }
+
+    fillAnalyticsRollup();
+
+    expect(array_column(readFunnelScreen(funnelScreen($funnel, ['split' => 'country']))->viewData('groups')['rows'], 'entered', 'label'))->toBe(['Germany' => '6', 'France' => '4', 'All others' => '5']);
+});
+
+it('reads every page of a kind, however many there are', function () {
+    app()->when(FunnelReadings::class)->needs('$most')->give(2);
+
+    foreach (range(1, 5) as $game) {
+        walkedIn('game-'.$game, 1, visit: ['landing_key' => 'games.play:3:'.$game]);
+    }
+
+    walkedIn('feed', 2, visit: ['landing_key' => 'feed']);
+    fillAnalyticsRollup();
+
+    expect(array_column(readFunnelScreen(funnelScreen(keptFunnel('To an account'), ['split' => 'landing']))->viewData('groups')['rows'], 'entered', 'label'))->toBe(['A game' => '5', 'Home feed' => '2']);
+});
+
+it('shows each figure as it is read, and asks for the next', function () {
+    walkedIn('before', 5, 4, 1, '01');
+    walkedIn('nov', 10, 6, 5);
+    fillAnalyticsRollup();
+    $screen = funnelScreen(keptFunnel('To an account'), ['before' => true, 'split' => 'device'])->assertViewHas('waiting', 3);
+
+    $screen->call('readNext')->assertViewHas('waiting', 2)->assertSeeInOrder(['Entered', '10'])->assertDontSee('was 5');
+    $screen->call('readNext')->assertViewHas('waiting', 1)->assertSee('was 5');
+    $screen->call('readNext')->assertViewHas('waiting', 0);
 });
 
 it('says how many of each group still have time, and of each funnel compared', function () {
