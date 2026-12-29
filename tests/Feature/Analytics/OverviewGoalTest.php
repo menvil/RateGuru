@@ -116,6 +116,18 @@ it('counts again of other days alone: not of another order, but once midnight mo
     expect($page->call('$refresh')->viewData('goals')['key'])->not->toBe($key);
 });
 
+it('counts those who came in the period chosen alone', function () {
+    cameAndDid('ann', '15 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened], visit: ['source_key' => 'reddit:organic']);
+    cameBySource('bob', 'reddit:organic', opened: true);
+    cameBySource('cat', 'reddit:organic');
+    fillAnalyticsRollup();
+    readMoments();
+    $goal = ['goal' => (string) $this->readers->id];
+
+    expect(goalColumn(overviewWith([...$goal, 'period' => 'custom', 'from' => '2026-11-12', 'to' => '2026-11-20']))['of reddit:organic'])->toBe('1 —')
+        ->and(goalColumn(overviewWith([...$goal, 'period' => '30d']))['of reddit:organic'])->toBe('2 66.7%');
+});
+
 it('leaves the table as it was until a goal is chosen, and keeps the one chosen in the address', function () {
     cameBySource('ann', 'reddit:organic', opened: true);
     fillAnalyticsRollup();
