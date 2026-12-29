@@ -644,7 +644,7 @@ it('lets the price of a goal deleted while it was typed be taken off', function 
     $page->call('savePrices')->assertHasErrors('goal_prices.'.$goal->id)->assertSee('A goal no longer there')
         ->call('removeGoalPrice', $goal->id)->assertDontSee('A goal no longer there')
         ->set('prices.account_price', '0.75')->call('savePrices')->assertHasNoErrors();
-    expect(TrafficPriceSet::current()->goalPrices())->toBe([]);
+    expect(TrafficPriceSet::current()->goalPrices())->toBe([])->and((string) TrafficPriceSet::current()->account_price)->toBe('0.7500');
 });
 
 it('gives goals prices on Value with the others, and takes them off', function () {
