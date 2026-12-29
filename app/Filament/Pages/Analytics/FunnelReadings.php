@@ -31,6 +31,7 @@ use RuntimeException;
  * @phpstan-import-type Kept from FunnelFigures
  * @phpstan-import-type Counts from FunnelSplit
  *
+ * @phpstan-type Sources array{sources: array<string, Kept>, rest: Kept, all: Kept}
  * @phpstan-type Split array{rows: list<array{value: string|null, figures: Kept}>, rest: Kept|null, others: int, more: bool}
  */
 final readonly class FunnelReadings
@@ -44,6 +45,8 @@ final readonly class FunnelReadings
     private const string FIGURES = 'funnel-figures';
 
     private const string SPLIT = 'funnel-split';
+
+    private const string SOURCES = 'funnel-sources';
 
     private const string SPEND = 'funnel-spend';
 
@@ -111,6 +114,30 @@ final readonly class FunnelReadings
         $read = $this->remember(self::SPLIT, [...self::state($funnel, $period), 'by' => $by->value], $since, fn (): array => $this->countSplit($funnel, $period, $by));
 
         return $read === null ? null : self::splitReading($read);
+    }
+
+    /**
+     * The figures of each source named — by `of ` and its key —, of the
+     * others together, and of all.
+     *
+     * @param  list<string>  $sources  as AnalyticsSource names them, an empty one for no source recorded
+     * @param  bool  $count  counted now unless they are kept; false asks for what is kept alone
+     * @return array{figures: Sources, readAt: CarbonImmutable}|null
+     */
+    public function sources(FunnelDefinition $funnel, AnalyticsPeriod $period, array $sources, bool $count, ?CarbonImmutable $since = null): ?array
+    {
+        sort($sources);
+        $state = [...self::state($funnel, $period), 'sources' => $sources];
+        $read = $count ? $this->remember(self::SOURCES, $state, $since, fn (): array => $this->countSources($funnel, $period, $sources)) : $this->kept(self::SOURCES, $state, $since);
+
+        if ($read === null) {
+            return null;
+        }
+
+        /** @var Sources $figures */
+        $figures = $read['data'];
+
+        return ['figures' => $figures, 'readAt' => $read['readAt']];
     }
 
     /** @return array{spend: string|null, estimated: string|null, readAt: CarbonImmutable}|null what is kept of what they cost (spend()) */
@@ -212,6 +239,32 @@ final readonly class FunnelReadings
             'rest' => $rest?->toArray(),
             'others' => count($others),
             'more' => $more,
+        ];
+    }
+
+    /**
+     * @param  list<string>  $sources
+     * @return Sources
+     */
+    private function countSources(FunnelDefinition $funnel, AnalyticsPeriod $period, array $sources): array
+    {
+        $values = $this->funnels->by($funnel, $period, AnalyticsDimension::Source, $this->most);
+        // More sources than are read: all who entered are counted by themselves.
+        $all = count($values) < $this->most ? self::together(array_column($values, 'figures'), $funnel) : $this->funnels->figures($funnel, $period) ?? throw self::stopped();
+        $named = array_fill_keys(array_map(fn (string $source): string => 'of '.$source, $sources), FunnelFigures::none(count($funnel->steps)));
+
+        foreach ($values as ['values' => $value, 'figures' => $figures]) {
+            $source = 'of '.$value['source_key'];
+
+            if (isset($named[$source])) {
+                $named[$source] = $figures;
+            }
+        }
+
+        return [
+            'sources' => array_map(fn (FunnelFigures $figures): array => $figures->toArray(), $named),
+            'rest' => $all->less(self::together(array_values($named), $funnel))->toArray(),
+            'all' => $all->toArray(),
         ];
     }
 

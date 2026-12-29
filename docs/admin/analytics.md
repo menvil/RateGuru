@@ -112,7 +112,8 @@ enters is part of each funnel.
 - **Acquisition funnel**: landing visitors, game starters, completers, reached
   the goal, saw the sign-up form, signed up, accounts confirmed, activated. Each
   step counts people, not attempts. **See an example journey** opens one of the
-  funnel's people on the Journeys tab.
+  funnel's people on the Journeys tab, **Open as a funnel** the same steps in
+  the builder (Funnels, below).
 - **Visitors per hour, day or week**: one day by the hour, up to 31 days by the
   day, longer periods by blocks of 7 days, on a scale of round values. The line
   above the bars names the busiest one with its count; point at a bar, tap it
@@ -133,7 +134,12 @@ enters is part of each funnel.
   against the rest. A source past the ten biggest takes the last place, the
   tenth moving into "Other referrals". A campaign named by its tag may come by
   any source, so none is lit for it.
-  **Sort** by visitors or a rate.
+  **Sort** by visitors or a rate. **Goal** adds a column with how many of each
+  source's people reached any goal of the Funnels tab, and the share of those
+  whose time for it is over: "Too early" while everyone still has time, "—" of
+  fewer than 30 people. It is counted after the table is drawn, which takes a
+  few seconds on a busy month, and kept for 10 minutes; under the table it says
+  when, with **Count again**.
   Campaigns and their creatives are on the **Campaigns** tab, narrowed to the
   same source.
 - **Referral performance**: share clicks on game results, results shared, the
@@ -183,7 +189,8 @@ Everyone who came to any page of the site, games or not:
   empty; the source, campaign and device filters narrow the people who landed.
   **Offer new guests sign-up when they vote** in Project settings lets you
   try which state of the dialog a guest's vote should open; the split by what
-  opened the dialog shows what came of it.
+  opened the dialog shows what came of it. **Open as a funnel** takes its steps
+  and the landing chosen to the builder (Funnels, below).
 
 A browser's post history is kept 90 days. A period reaching further back shows
 "—" for the post figures rather than part of them.
@@ -218,6 +225,8 @@ A browser's post history is kept 90 days. A period reaching further back shows
   **Unpaid**; spend that reached no visit in these days has a row of its own.
   The best creative by activation, among those with 500 visitors or more, is
   marked **Best activation rate**. A game row opens the game on the Games tab.
+  The funnel icon on a campaign builds a funnel of its people: landed, opened a
+  post, voted, signed up.
   **Sort** by visitors, either rate or cost per registration.
 
 ## Tracking links
@@ -371,6 +380,13 @@ many times, or on which later day. Then:
   only people never seen before, all by the visit the first step was on.
 
 What it counts for the last 7 days is under the form as you build it.
+
+A card or a campaign of another tab starts one too, with **Open as a funnel** or
+the funnel icon, of the source, campaign and device chosen there. The figures
+differ a little from the card's: a funnel takes its steps one after another
+within a week, a campaign's within a day, while the card counts whoever did each
+of them at any time of the period. Change what you like, then **Save**; until then
+nothing is kept.
 
 **One funnel**, opened by its name:
 

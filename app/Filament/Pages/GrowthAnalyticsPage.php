@@ -24,11 +24,13 @@ use App\Filament\Pages\Analytics\TrackingLinksTab;
 use App\Filament\Resources\Games\Analytics\ReadsGameAnalytics;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Filament\Support\ReportPeriodMemory;
+use App\Models\Funnel;
 use App\Models\TrafficSegment;
 use App\Models\User;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
 use App\Queries\Analytics\JourneyQuery;
 use App\Queries\Games\ComparisonPeriodsQuery;
+use App\Queries\Traffic\CampaignGoalsQuery;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
@@ -206,6 +208,10 @@ final class GrowthAnalyticsPage extends Page
     /** Site engagement: where the registration funnel's people landed (FunnelLanding::key()), or anywhere. */
     #[Url(except: '')]
     public mixed $landing = '';
+
+    /** Overview: the goal each source's people are counted reaching, by its ID; none while it is empty. */
+    #[Url(except: '')]
+    public mixed $goal = '';
 
     /** Overview: what its sources table is sorted by, one of SORTS. */
     #[Url(except: 'visitors')]
@@ -684,7 +690,40 @@ final class GrowthAnalyticsPage extends Page
             'deviceOptions' => [['value' => '', 'label' => 'All devices', 'trigger' => 'All'], ...array_map(fn (TrafficDevice $device): array => ['value' => $device->value, 'label' => $device->label()], TrafficDevice::cases())],
             'periodPicker' => $this->periodPicker($period),
             'data' => $read['data'],
+            'funnels' => isset(self::tabs()['funnels']),
+            'goals' => $state === 'ready' && $this->tab === 'overview' && ! ($read['data']['empty'] ?? true) ? $this->sourceGoals($period, $read['data']['sources']['rows']) : null,
             'readAt' => $read['readAt']?->format('H:i'),
+        ];
+    }
+
+    /**
+     * The goal of Overview's sources: what it is chosen from, and — with one
+     * chosen — what its column is given (SourceGoals). Read with every
+     * request, whatever the tab's figures are kept of.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array{options: list<array{value: string, label: string, trigger?: string}>, goal: Funnel|null, given: array<string, mixed>, key: string}|null
+     */
+    private function sourceGoals(AnalyticsPeriod $period, array $rows): ?array
+    {
+        if (! isset(self::tabs()['funnels'])) {
+            return null;
+        }
+
+        $goals = app(CampaignGoalsQuery::class);
+        $goal = $this->goal === '' ? null : $goals->find((int) $this->goal);
+        $given = [
+            'goal' => $goal->id ?? 0,
+            'period' => $period->isCustom() ? '' : $period->preset, 'from' => $period->isCustom() ? $period->fromDay : '', 'to' => $period->isCustom() ? $period->toDay : '',
+            'device' => (string) $this->device,
+            'sources' => array_values(array_unique(array_map(fn (array $row): string => (string) $row['key'], array_filter($rows, fn (array $row): bool => $row['key'] !== null || $row['group'] === 'Unattributed')))),
+        ];
+
+        return [
+            'options' => [['value' => '', 'label' => 'None'], ...array_map(fn (array $choice): array => ['value' => (string) $choice['id'], 'label' => $choice['name']], $goals->choices($goal === null ? [] : [$goal->id]))],
+            'goal' => $goal,
+            'given' => $given,
+            'key' => 'source-goals-'.md5((string) json_encode($given)),
         ];
     }
 
@@ -730,6 +769,9 @@ final class GrowthAnalyticsPage extends Page
                 $state[$property->getName()] = $property->getValue($this);
             }
         }
+
+        // The goal of Overview's sources is counted apart (SourceGoals), whatever the tab reads.
+        unset($state['goal']);
 
         // The source and campaign, and what choosing them clears, are nothing to a tab they don't apply to.
         if (in_array($this->tab, self::WITHOUT_SOURCE, true)) {
@@ -862,6 +904,7 @@ final class GrowthAnalyticsPage extends Page
         $this->source = AnalyticsSource::read($this->source) ?? '';
         $this->campaign = CampaignKey::read($this->campaign) ?? '';
         $this->sort = is_string($this->sort) && array_key_exists($this->sort, self::SORTS) ? $this->sort : 'visitors';
+        $this->goal = self::isId($this->goal) ? (string) $this->goal : '';
         $this->landing = FunnelLanding::fromKey(is_string($this->landing) ? $this->landing : null)->key();
         // The comparison is the Experiments tab's alone.
         $this->exp = $this->tab === 'experiments' && (is_int($this->exp) || is_string($this->exp)) && preg_match('/^[1-9]\d{0,17}$/', (string) $this->exp) === 1 ? (string) $this->exp : '';

@@ -194,6 +194,9 @@
     @php($registration = $data['registration'])
     <x-admin.ui.card title="Registration funnel" :description="$registration['note']" data-testid="analytics-registration-funnel">
         <x-slot:aside>
+            @if ($funnels)
+                <x-admin.ui.button size="sm" icon="filter" wire:click="openAsFunnel('registration')" data-testid="analytics-registration-as-funnel">Open as a funnel</x-admin.ui.button>
+            @endif
             <x-admin.ui.filter-dropdown label="Landing" id="rg-admin-analytics-landing" class="rg-admin-analytics__filter" :options="$registration['landing']['options']" :value="$registration['landing']['value']" wire:model.live="landing" wire:key="analytics-landing-{{ count($registration['landing']['options']) }}-{{ $registration['landing']['value'] }}" />
         </x-slot:aside>
         @if ($registration['ready'])
