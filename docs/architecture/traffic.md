@@ -305,13 +305,17 @@ settling and every report count by the worth above. It is there only while
   (`TrafficGoalSampleQuery`, `ChanceCalculator`). What a visit brought is read
   from the moments: every attempt at the goal that got to its end
   (`FunnelQuery::finished()`) counts for one visit, the last of the sample an
-  attempt ending then began on, and one that began before the attempt ending
-  last before it was over doesn't count, so nothing brought is counted twice. A
+  attempt ending then began on. Where two times a person got there can share
+  what they did — three votes, or steps in any order — only those that share
+  nothing count, walked in the order they ended
+  (`TrafficGoalSampleQuery::timesApart()`), so nothing brought is counted twice. A
   visit is asked only for a goal it had the whole time for, and only from the
   day every way to do each step of the goal was recorded and is still kept — a
-  guest's vote goes after 90 days, a member's stays
-  (`FunnelQuery::recordedWholeSince()`); of a goal with a step nobody took yet
-  there is no chance.
+  guest's vote goes after 90 days, a member's stays; a return under a paid click
+  is seen whole since the stays under it are kept
+  (`FunnelQuery::recordedWholeSince()`). Of a goal with a step nobody took yet
+  there is no chance, nor of one whose time limit outlasts what is kept of its
+  steps (`isOutOfReach()`), which the page says.
 - **When.** Nightly with the rest, and within five minutes of a change of the
   goals with a price or of what one of them counts
   (`traffic:work-out-worth --when-changed`); a new price alone moves no chance.

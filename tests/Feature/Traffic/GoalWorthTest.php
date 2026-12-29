@@ -28,6 +28,7 @@ use App\Models\TrafficSource;
 use App\Models\TrafficStepChance;
 use App\Models\TrafficStepValue;
 use App\Models\TrafficVisit;
+use App\Models\TrafficVisitStay;
 use App\Models\User;
 use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Traffic\GoalWorthQuery;
@@ -36,6 +37,7 @@ use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Traffic\Worth\Slice;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
@@ -154,44 +156,109 @@ it('asks of a visit only what it had the whole time for, and of no day before ev
 });
 
 it('asks a vote of no visit from before guests’ votes were recorded, or since they are gone', function () {
+    $since = fn (Funnel $goal, string $now = '2026-12-31 12:00'): ?array => app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::parse($now));
     // A member's vote is kept for long, a guest's for 90 days.
     cameAndDid('zoe', '01 09:00', [AnalyticsStep::Arrived]);
     moment(browserKey('zoe'), AnalyticsStep::PostVoted, CarbonImmutable::parse('2026-06-15 10:00:00'), ['subject' => 1]);
+    moment(browserKey('zoe'), AnalyticsStep::PostRated, CarbonImmutable::parse('2026-06-15 10:00:00'), ['subject' => 1]);
     paidVisit('ann', '02 10:00');
     paidVisit('bob', '10 10:00', [AnalyticsStep::GuestVoted]);
-    paidVisit('cat', '12 10:00');
+    paidVisit('cat', '12 10:00', [AnalyticsStep::GuestRated]);
     $goal = votersGoal();
 
     expect(app(FunnelQuery::class)->recordedSince($goal->counts()))->toBe(['2026-11-01', '2026-06-15'])
-        ->and(app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::now()))->toBe('2026-11-10')
-        ->and(sampled($goal))->toBe(['visits' => 2, 'brought' => 1, 'started' => [0, 0]]);
+        ->and($since($goal))->toBe(['any' => '2026-11-10', 'held' => '2026-11-10'])
+        // Kept since one day, both of them, though nobody rated until later.
+        ->and($since(Funnel::query()->where('built_in', BuiltInGoal::Rated)->sole())['any'])->toBe('2026-11-10')
+        ->and(sampled($goal))->toBe(['visits' => 2, 'brought' => 2, 'started' => [0, 0]]);
 
     // None of a guest's at all: any there were would be gone after 90 days.
-    AnalyticsMoment::query()->where('step', AnalyticsStep::GuestVoted)->delete();
+    AnalyticsMoment::query()->whereIn('step', [AnalyticsStep::GuestVoted, AnalyticsStep::GuestRated])->delete();
     app()->forgetScopedInstances();
-    expect(app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::now()))->toBe('2026-11-01')
-        ->and(app(FunnelQuery::class)->recordedWholeSince($goal->counts(), CarbonImmutable::parse('2027-02-20')))->toBe('2026-11-22');
+    expect($since($goal)['any'])->toBe('2026-11-01')->and($since($goal, '2027-02-20')['any'])->toBe('2026-11-22');
 });
 
-it('pays for nothing two attempts share', function () {
-    $any = keptFunnel('Read and voted', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], order: FunnelOrder::AnyOrder)->toArray()]);
-    $three = keptFunnel('Three votes', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])])->toArray()]);
-    // One vote for both posts opened; then, days later, both again.
-    paidVisit('ann', '03 10:00', [AnalyticsStep::PostOpened, AnalyticsStep::PostVoted]);
-    paidVisit('ann', '04 10:00', [AnalyticsStep::PostOpened]);
-    paidVisit('ann', '20 10:00', [AnalyticsStep::PostOpened, AnalyticsStep::PostVoted]);
-    expect(sampled($any))->toBe(['visits' => 3, 'brought' => 2, 'started' => [0, 0]]);
+it('asks a return of a paid click only since the stays under one are kept, and of any other visit as before', function () {
+    $goal = Funnel::query()->where('built_in', BuiltInGoal::ReturnedWeek)->sole();
+    $unpaid = ['holds_until' => null, 'channel' => TrafficChannel::Search, 'source_id' => null, 'click_hash' => null];
+    paidVisit('ann', '02 10:00', [AnalyticsStep::SignedUp], visit: $unpaid);
+    paidVisit('ann', '04 10:00', visit: [...$unpaid, 'known' => true]);
+    paidVisit('bob', '03 10:00');
+    $click = paidVisit('cat', '08 10:00');
+    paidVisit('dan', '09 10:00');
 
-    // Four votes over two visits are three once, not twice.
-    foreach ([['06 10:00', [1]], ['07 10:00', [2, 3, 4]]] as [$at, $posts]) {
-        $visit = paidVisit('bob', $at);
+    expect(sampled($goal))->toMatchArray(['visits' => 1, 'brought' => 1]);
 
-        foreach ($posts as $minute => $post) {
-            moment(browserKey('bob'), AnalyticsStep::PostVoted, CarbonImmutable::parse('2026-11-'.$at)->addMinutes($minute + 1), ['visit_id' => $visit->id, 'session_id' => $visit->id, 'subject' => $post]);
+    TrafficVisitStay::query()->create(['visit_id' => $click->id, 'began_at' => '2026-11-08 20:00:00', 'last_at' => '2026-11-08 20:01:00']);
+    expect(sampled($goal))->toMatchArray(['visits' => 3, 'brought' => 1]);
+});
+
+it('counts each time a person got there, but for what two of them share', function (FunnelOrder $order, array $steps, array $visits, int $times) {
+    $goal = keptFunnel('Any', attributes: ['is_goal' => true, 'definition' => funnelOf($steps, order: $order)->toArray()]);
+    // Every step recorded since before the first visit.
+    cameAndDid('zoe', '01 09:00', [AnalyticsStep::PostOpened, AnalyticsStep::GuestVoted, AnalyticsStep::Commented]);
+
+    foreach ($visits as $day => $did) {
+        $visit = paidVisit('ann', '0'.($day + 3).' 10:00');
+
+        foreach ($did as $minute => [$step, $post]) {
+            moment(browserKey('ann'), $step, CarbonImmutable::parse('2026-11-0'.($day + 3).' 10:01:00')->addMinutes($minute), ['visit_id' => $visit->id, 'session_id' => $visit->id, 'subject' => $post]);
         }
     }
 
-    expect(sampled($three)['brought'])->toBe(1);
+    expect(sampled($goal)['brought'])->toBe($times);
+})->with(function (): array {
+    $opened = fn (int $post): array => [AnalyticsStep::PostOpened, $post];
+    $voted = fn (int ...$posts): array => array_map(fn (int $post): array => [AnalyticsStep::PostVoted, $post], $posts);
+    $said = [AnalyticsStep::Commented, 1];
+    $started = [[AnalyticsStep::GameStarted, 1]];
+    $read = [FunnelStepType::PostOpened, FunnelStepType::Voted];
+    $three = [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])];
+
+    return [
+        'any order, both in each visit' => [FunnelOrder::AnyOrder, $read, [[$opened(1), ...$voted(1)], [$opened(2), ...$voted(2)]], 2],
+        'any order, one vote for two posts opened' => [FunnelOrder::AnyOrder, $read, [[$opened(1), ...$voted(1)], [$opened(2)]], 1],
+        'any order, the vote before the post' => [FunnelOrder::AnyOrder, $read, [$voted(1), [$opened(2)]], 1],
+        'any order, three posts and two votes' => [FunnelOrder::AnyOrder, $read, [[$opened(1), ...$voted(1)], [$opened(2)], [$opened(3), ...$voted(3)]], 2],
+        'in order, the next begun before the last was over' => [FunnelOrder::InOrder, [FunnelStepType::Landed, FunnelStepType::Voted, FunnelStepType::Commented], [$voted(1), [$said, ...$voted(2), $said]], 2],
+        'three votes, four over two visits' => [FunnelOrder::InOrder, $three, [$voted(1), $voted(2, 3, 4)], 1],
+        'three votes, six over three visits' => [FunnelOrder::InOrder, $three, [$voted(1), $voted(2, 3), $voted(4, 5, 6)], 2],
+        'three votes, one a visit' => [FunnelOrder::InOrder, $three, [$voted(1), $voted(2), $voted(3), $voted(4), $voted(5), $voted(6)], 2],
+        'a game after a game, three of them' => [FunnelOrder::InOrder, [FunnelStepType::GameStarted, FunnelStepType::GameStarted], [$started, $started, $started], 2],
+    ];
+});
+
+it('asks as much of the database however many visits there are', function () {
+    $goal = votersGoal()->counts();
+    paidVisit('ann', '05 10:00', [AnalyticsStep::PostVoted]);
+    $asked = function () use ($goal): int {
+        app()->forgetScopedInstances();
+        DB::enableQueryLog();
+        DB::flushQueryLog();
+        app(TrafficGoalSampleQuery::class)->rows($goal, CarbonImmutable::now());
+
+        return count(DB::getQueryLog());
+    };
+    $one = $asked();
+
+    foreach (range(1, 12) as $n) {
+        paidVisit('p'.$n, '06 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), [AnalyticsStep::PostVoted]);
+    }
+
+    expect($asked())->toBe($one)->and($one)->toBeLessThan(12);
+});
+
+it('says of a goal nothing could ever tell it of that its time is too long', function () {
+    paidVisit('ann', '05 10:00', [AnalyticsStep::PostVoted]);
+    $goal = keptFunnel('Votes within a quarter', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Voted], FunnelWindow::Quarter)->toArray()]);
+    priceGoals([$goal->id => '0.0004']);
+    $this->artisan('traffic:work-out-worth')->assertSuccessful();
+
+    Livewire::test(StepWorthComparison::class)->assertSee('“Votes within a quarter” can’t be counted: by the time a visit had all the time it gives');
+    // What a set of prices says it changed, to the last decimal it has.
+    expect(TrafficPriceSet::current()->summary)->toContain('“Votes within a quarter” $0.0004')
+        ->and(TrafficGoalSampleQuery::isOutOfReach(funnelOf([FunnelStepType::SignedUp, FunnelStepType::Confirmed], FunnelWindow::Quarter)))->toBeFalse()
+        ->and(TrafficGoalSampleQuery::isOutOfReach(funnelOf([FunnelStepType::FirstPost, FunnelStepType::Confirmed], FunnelWindow::Quarter)))->toBeTrue();
 });
 
 it('waits longer for a goal that begins with an account’s own step', function () {
@@ -211,7 +278,7 @@ it('says a goal is counted only once it is, and tries one that fails three times
     Exceptions::fake();
     $fails = true;
     DB::listen(function (QueryExecuted $query) use (&$fails): void {
-        throw_if($fails && str_contains($query->sql, 'done_before') && in_array('post_voted', $query->bindings, true), new RuntimeException('Too long.'));
+        throw_if($fails && str_contains($query->sql, 'brought_by') && in_array('post_voted', $query->bindings, true), new RuntimeException('Too long.'));
     });
     $this->artisan('traffic:work-out-worth')->assertSuccessful()->expectsOutputToContain('The chances of 3 goals worked out.');
 
@@ -235,6 +302,7 @@ it('pays the return bonus for a return within the week, as today’s worth does'
         $at = CarbonImmutable::parse('2026-11-05 10:00:00')->addMinutes($n);
         $visit = paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed], ['signup_at', 'account_at', 'returned_at']);
         moment(browserKey('p'.$n), AnalyticsStep::Arrived, $at->addDays(3), ['visit_id' => $visit->id, 'session_id' => $visit->id]);
+        TrafficVisitStay::query()->create(['visit_id' => $visit->id, 'began_at' => $at->addHours(2), 'last_at' => $at->addHours(2)]);
     }
 
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
@@ -329,7 +397,7 @@ it('keeps the price of a goal in a new set, carries it over every other save, an
 
     expect($first->fresh()->goalPrices())->toBe([])
         ->and($second->goalPrices())->toBe([$goal->id => '0.0500'])
-        ->and($second->summary)->toContain('“Voted within a week” $0.050')
+        ->and($second->summary)->toContain('“Voted within a week” $0.05')
         ->and(app(SaveTrafficPricesAction::class)->groups($this->admin, [['key' => 'all', 'name' => 'All', 'percent' => 100, 'countries' => []]], $second->id)->goalPrices())->toBe([$goal->id => '0.0500']);
 
     $third = TrafficPriceSet::current();
@@ -380,8 +448,11 @@ function fortyClicks(): void
             ...($n > 30 && $n <= 38 ? [AnalyticsStep::PostVoted] : []),
         ];
         $marks = [...($n <= 20 ? ['started_at'] : []), ...($n <= 10 ? ['signup_at', 'account_at'] : []), ...($n <= 4 ? ['post_published_at'] : [])];
-        paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $did, $marks);
+        $click = paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $did, $marks);
     }
+
+    // The stays under a click are kept by then: who came back would have been seen to.
+    TrafficVisitStay::query()->create(['visit_id' => $click->id, 'began_at' => '2026-11-05 20:00:00', 'last_at' => '2026-11-05 20:00:00']);
 }
 
 it('works out each step both ways: the same where the goals are the three it is made of', function () {

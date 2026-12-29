@@ -80,7 +80,7 @@
                 <li><x-admin.ui.icon name="user-plus" :size="12" /><strong>Account confirmed.</strong> Today’s counts an account for the visit whose source’s window it was signed up in; the goal, for the last visit within a week before it was confirmed.</li>
                 <li><x-admin.ui.icon name="newspaper" :size="12" /><strong>Published a post and Came back.</strong> Today’s takes one rate for every account, whatever its visitor did on the way; the goal counts how often those who got to that very step went on to it.</li>
                 <li><x-admin.ui.icon name="calendar" :size="12" /><strong>The visits themselves.</strong> A goal that gives 30 days is counted from visits at least 30 days old, and none is counted from days when part of it wasn’t recorded or isn’t kept any more, such as a guest’s vote after 90 days. So a goal can be from fewer visits than today’s, and older ones.</li>
-                <li><x-admin.ui.icon name="target" :size="12" /><strong>Any other goal.</strong> Today’s doesn’t count it at all, so its whole price is the difference.</li>
+                <li><x-admin.ui.icon name="target" :size="12" /><strong>Any other goal.</strong> Today’s doesn’t count it at all, so the chance of it times its price is all difference.</li>
             </ul>
         </details>
     @endif

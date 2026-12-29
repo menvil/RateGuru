@@ -6,15 +6,18 @@ use App\Actions\Traffic\WorkOutGoalChancesAction;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSourceType;
+use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Resources\Games\Pages\GameValue;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\TrafficChanceRun;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
 use App\Queries\Traffic\GameWorthQuery;
 use App\Queries\Traffic\GoalWorthQuery;
+use App\Queries\Traffic\TrafficGoalSampleQuery;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
@@ -146,7 +149,7 @@ final class StepWorthComparison extends Component
      */
     private function notes(array $read, bool $everything): array
     {
-        $waiting = $failed = $empty = $thin = [];
+        $waiting = $failed = $never = $empty = $thin = [];
 
         foreach ($read['goals'] as $at => $priced) {
             if (($read['run']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
@@ -158,7 +161,11 @@ final class StepWorthComparison extends Component
                     $waiting[] = $priced->goal->name;
                 }
             } elseif (! isset($read['counted'][$priced->goal->id])) {
-                $empty[] = $priced->goal->name;
+                if (self::isOutOfReach($priced->goal)) {
+                    $never[] = $priced->goal->name;
+                } else {
+                    $empty[] = $priced->goal->name;
+                }
             } elseif ($read['steps']['opened']['parts'][$at]['thin'] ?? true) {
                 $thin[] = $priced->goal->name;
             }
@@ -167,9 +174,19 @@ final class StepWorthComparison extends Component
         return array_values(array_filter([
             $waiting === [] ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change, and what is shown of '.(count($waiting) === 1 ? 'it' : 'them').' until then is from before.'],
             $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight.'],
+            $never === [] ? null : ['tone' => 'warning', 'text' => self::named($never).' can’t be counted: by the time a visit had all the time '.(count($never) === 1 ? 'it gives' : 'they give').', what tells it was reached isn’t kept any more. A shorter time limit in Analytics → Funnels solves it.'],
             $empty === [] ? null : ['tone' => 'info', 'text' => 'Nothing to count '.self::named($empty).' from yet: that takes visits two weeks old or more, from days when every step of it was recorded, with all the time it gives behind them.'],
             $thin === [] ? null : ['tone' => 'warning', 'text' => 'Fewer than 30 visits '.($everything ? 'brought ' : 'of this slice brought ').self::named($thin).($everything ? ': those chances can still move a lot.' : ': those chances lean on the level above, the source, then the game, then the whole site.')],
         ]));
+    }
+
+    private static function isOutOfReach(Funnel $goal): bool
+    {
+        try {
+            return TrafficGoalSampleQuery::isOutOfReach($goal->counts());
+        } catch (InvalidFunnelException) {
+            return false;
+        }
     }
 
     /** @param  non-empty-list<string>  $names */

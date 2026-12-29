@@ -9,6 +9,7 @@ use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
+use App\Models\TrafficVisitStay;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Artisan;
@@ -51,6 +52,8 @@ beforeEach(function () {
         }
     }
 
+    // The stays under a click are kept by then: who came back would have been seen to.
+    TrafficVisitStay::query()->create(['visit_id' => $visit->id, 'began_at' => $came->addHours(5), 'last_at' => $came->addHours(5)]);
     fillAnalyticsRollup();
     readMoments();
     priceGoals([$this->voters->id => '0.10']);

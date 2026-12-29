@@ -182,7 +182,7 @@ final class SaveTrafficPricesAction
 
         foreach ($now as $goalId => $price) {
             if (! isset($was[$goalId]) || ! TrafficMoney::of($was[$goalId])->isEqualTo(TrafficMoney::of($price))) {
-                $changes[] = '“'.($names[$goalId] ?? 'Goal #'.$goalId).'” '.TrafficMoney::brief($price);
+                $changes[] = '“'.($names[$goalId] ?? 'Goal #'.$goalId).'” '.TrafficMoney::exact($price);
             }
         }
 
