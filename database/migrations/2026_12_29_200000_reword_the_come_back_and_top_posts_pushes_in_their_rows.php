@@ -266,8 +266,12 @@ return new class extends Migration
 
                 DB::table('push_messages')->where('id', $row->id)->update($changes);
 
-                foreach ($oldEnglish as $field => $old) {
-                    self::forgetSourcesOf("push_messages:{$row->id}:{$field}", $reworded[$field]);
+                // A language reworded here is made from the new English, whether this changed the English or an
+                // administrator had already put it in those words: its record of an older English goes.
+                foreach ($fields as $field => $pairs) {
+                    if (in_array($changes[$field] ?? $row->{$field}, $pairs['en'], true)) {
+                        self::forgetSourcesOf("push_messages:{$row->id}:{$field}", $reworded[$field]);
+                    }
                 }
             });
         }

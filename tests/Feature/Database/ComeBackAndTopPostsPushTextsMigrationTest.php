@@ -115,6 +115,22 @@ it('leaves out of date every translation of the old English it did not reword, a
         ->toBe(['fr' => 'Our own title before', 'it' => 'New posts are waiting for you']);
 });
 
+it('counts a reworded language as made from the new English an administrator had already put in its words', function () {
+    $message = pushHolding(PushKind::ComeBack, [
+        'title' => 'Come back and vote',
+        'title_translations' => ['ru' => 'Вас ждут новые посты', 'it' => 'Un titolo tutto nostro'],
+    ]);
+    $unit = "push_messages:{$message->id}:title";
+    recordTranslationMadeFrom($unit, 'ru', 'New posts are waiting for you');
+    recordTranslationMadeFrom($unit, 'it', 'New posts are waiting for you');
+
+    comeBackAndTopPostsMigration()->up();
+
+    expect($message->fresh()->title_translations)->toBe(['ru' => 'Заходите голосовать', 'it' => 'Un titolo tutto nostro'])
+        ->and(ProjectTranslationSource::query()->where('unit_id', $unit)->pluck('reference', 'locale')->all())
+        ->toBe(['it' => 'New posts are waiting for you']);
+});
+
 it('changes nothing in the pushes as they are shipped now, however often it runs', function () {
     pushHolding(PushKind::TopOfDay, ['title' => 'Top 5 of the day']);
     comeBackAndTopPostsMigration()->up();
