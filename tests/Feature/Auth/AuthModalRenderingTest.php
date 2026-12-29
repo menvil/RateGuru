@@ -4,6 +4,7 @@ use App\Http\Requests\Auth\EmailSignInRequest;
 use App\Models\Post;
 use App\Models\SocialAccount;
 use App\Models\User;
+use Illuminate\Support\Js;
 use Laravel\Socialite\Facades\Socialite;
 
 /*
@@ -333,6 +334,28 @@ it('emails the link from the standalone pages too, and leads back to them with a
         ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)
         ->and($forgot->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'));
 });
+
+it('has one "Forgot your password?" on the email step, which reads the field as it is pressed', function (string $surface, string $path) {
+    $html = $this->get($path)->assertOk()->getContent();
+    $root = $surface === 'modal' ? authModalElement($html) : pageDocument($html)->documentElement;
+    $xpath = new DOMXPath($root->ownerDocument);
+    $step = './/*[@data-testid="'.$surface.'-email-first"]';
+    $controls = $xpath->query($step.'//form[@data-email-first-panel="email"]//*[self::button or self::a][normalize-space()="'.trans('auth.login.forgot_password').'"][not(ancestor::noscript)]', $root);
+
+    // One control whatever the field holds: the button that emails the link, shown once the script runs.
+    expect(array_map(fn (DOMElement $control): string => $control->getAttribute('data-testid'), iterator_to_array($controls)))
+        ->toBe([$surface.'-email-first-forgot-password'])
+        ->and($xpath->query($step.'//button[@type="submit"][@form="'.$surface.'-password-link"][@x-cloak][not(@x-show)][@data-testid="'.$surface.'-email-first-forgot-password"]', $root)->length)->toBe(1)
+        // What it does is decided by the field as it is pressed (forgotPassword): with no address, the form that asks for one.
+        ->and($xpath->evaluate('string('.$step.'//*[@data-testid="'.$surface.'-email-first-forgot-password"]/@*[name()="x-on:click"])', $root))->toBe('forgotPassword($event)')
+        ->and($xpath->evaluate('string('.$step.'/@x-data)', $root))->toContain('passwordRequestUrl: '.Js::from(route('password.request')))
+        // Without a script, on a page, the link to that form; the dialog has none, and switches to its own.
+        ->and($xpath->evaluate('string('.$step.'//noscript/a[@data-testid="page-email-first-forgot-password-page"]/@href)', $root))->toBe($surface === 'page' ? route('password.request') : '');
+})->with([
+    'the dialog' => ['modal', '/'],
+    'the login page' => ['page', '/login'],
+    'the register page' => ['page', '/register'],
+]);
 
 it('brings a reset link refused from the email step back on that step, under the field, and not on the password step', function (string $path) {
     $this->from($path)

@@ -15,13 +15,16 @@ answers at the host — this server's Nginx, or a CDN that asks it — can chang
 without a page changing.
 
 - **Pages.** `BuiltFiles` gives Vite's tags the address as each is made. A page
-  opens the connection first, and asks for its styles without cookies, as a
-  browser asks another host for a module script and a font in any case: all of
-  them share one connection.
+  opens the connection first; a browser asks another host for a module script
+  and a font without cookies in any case, so all of them share one connection.
+- **Styles** are not loaded from there at all: the site's (`app.css`) and a
+  game's (`game.css`) are written into the page itself
+  ([performance.md](performance.md), "Styles in the page"). The fonts they name
+  from the build's root, `url(/build/assets/…)`, are named at this address
+  instead, where the stylesheet was linked from before.
 - **Scripts loaded later** are named by where the script that loads them came
   from (`vite.config.js`, `renderBuiltUrl`), so nothing is loaded twice, from
-  two hosts. A style names its fonts from its own host's root, which is the same
-  one.
+  two hosts.
 - **What stays on the site:** the administration's own styles, so an address
   that has stopped answering can be taken out there; icons, the manifest and
   the service worker, which a browser wants from the site; and everything else

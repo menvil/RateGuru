@@ -16,7 +16,7 @@
     @section('own-share-meta', '1')
     {{-- Drawn as the game's own steps are (resources/css/game.css). --}}
     @pushOnce('page-styles', 'game-styles')
-        @vite('resources/css/game.css')
+        @inlineStyles('resources/css/game.css')
     @endPushOnce
 
     @push('meta')
