@@ -188,6 +188,7 @@ use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\JourneyTimeline;
+use App\Support\Assets\InlineStyles;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
@@ -247,6 +248,8 @@ use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -9166,8 +9169,10 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
  */
 function pageWiderThanScreen(mixed $page): string
 {
-    // A page a form's redirect has just brought in is in the DOM before its stylesheets arrive, and a browser paints it
-    // only once they have: measured from then, as a visitor first sees it, not with half its styles.
+    // A page a form's redirect has just brought in is measured once it has loaded, as a visitor first sees it, not
+    // with half its styles. The site's own are in the page (App\Support\Assets\InlineStyles); a stylesheet it still
+    // links (the administration's, or any through Vite's dev server) arrives after the DOM, and a browser paints the
+    // page only once it has.
     waitForScript($page, "document.readyState === 'complete' && [...document.querySelectorAll('link[rel=\"stylesheet\"]')].every(link => link.sheet)", true, 10.0);
 
     $wider = (string) $page->script(<<<'JS'
@@ -10677,6 +10682,59 @@ function throughViteDevServer(Closure $test): mixed
     } finally {
         unlink($hotFile);
     }
+}
+
+/**
+ * A release's build in a public/ of the test's own, with Vite put back to read it: $files by path under public/
+ * ('build/assets/app-1.css' => 'body{}'), and a manifest naming each entry's file under build/
+ * ('resources/css/app.css' => 'assets/app-1.css'). The stylesheets a page writes in (App\Support\Assets\InlineStyles)
+ * are compiled into a scratch directory, not the checkout's bootstrap/cache.
+ *
+ * @param  array<string, string>  $entries
+ * @param  array<string, string>  $files
+ * @return array{public: string, compiled: string} the public directory, and where the stylesheets are compiled
+ */
+function useBuiltFiles(array $entries, array $files): array
+{
+    $public = makeScratchDir('built-files', ['', '/build/assets']);
+
+    foreach ($files as $path => $contents) {
+        file_put_contents("{$public}/{$path}", $contents);
+    }
+
+    $manifest = [];
+
+    foreach ($entries as $entry => $file) {
+        $manifest[$entry] = ['file' => $file, 'src' => $entry, 'isEntry' => true];
+    }
+
+    file_put_contents($public.'/build/manifest.json', json_encode($manifest));
+
+    $compiled = makeScratchDir('inline-styles');
+    app()->usePublicPath($public);
+    app()->instance(InlineStyles::class, new InlineStyles($compiled));
+    test()->withVite();
+
+    return ['public' => $public, 'compiled' => $compiled];
+}
+
+/**
+ * The stylesheets the head of a page's $html writes in, in order, without
+ * Livewire's own rules; and the ones it links, by address.
+ *
+ * @return array{styles: list<string>, sheets: list<string>}
+ */
+function pageStylesIn(string $html): array
+{
+    $head = HTMLDocument::createFromString($html)->head;
+
+    return [
+        'styles' => array_values(array_filter(
+            array_map(fn (Element $style): string => $style->textContent, iterator_to_array($head?->querySelectorAll('style') ?? [])),
+            fn (string $css): bool => ! str_contains($css, '[wire\:'),
+        )),
+        'sheets' => array_map(fn (Element $link): string => (string) $link->getAttribute('href'), iterator_to_array($head?->querySelectorAll('link[rel="stylesheet"]') ?? [])),
+    ];
 }
 
 /**

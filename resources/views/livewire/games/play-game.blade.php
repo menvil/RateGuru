@@ -13,7 +13,7 @@
     {{-- The game's own styles (resources/css/game.css) and the rounds and headlines of the steps
          (resources/js/games.js), which no other page has. --}}
     @pushOnce('page-styles', 'game-styles')
-        @vite('resources/css/game.css')
+        @inlineStyles('resources/css/game.css')
     @endPushOnce
     @push('page-scripts')
         @vite('resources/js/games.js')
