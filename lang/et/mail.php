@@ -4,7 +4,7 @@ return [
     'greeting' => 'Tere, :name!',
     'salutation' => 'Parimate soovidega, :app',
     'fallback_greeting' => 'Tere!',
-    'error_greeting' => 'Oih!',
+    'error_greeting' => 'Midagi läks valesti.',
     'rights_reserved' => 'Kõik õigused kaitstud.',
     'action_fallback' => 'Kui nupp „:action“ ei tööta, kopeerige see link oma brauserisse:',
 
@@ -18,7 +18,7 @@ return [
 
     'reset' => [
         'subject' => 'Lähtestage oma parool',
-        'line' => 'Saime taotluse lähtestada teie konto parool.',
+        'line' => 'Saime taotluse teie konto parooli lähtestamiseks.',
         'action' => 'Lähtesta parool',
         'expire' => 'See parooli lähtestamise link aegub :count minuti pärast.',
         'ignore' => 'Kui see polnud teie, ei pea te midagi tegema.',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Teie preemia saidilt :site on valmis',
-        'line' => 'Hästi tehtud: te tegite ära :challenge. Siin on teie preemia:',
+        'line' => 'Suurepärane! Läbisite väljakutse „:challenge“. Siin on teie preemia:',
         'action' => 'Vaata preemiat',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider ühendati teie kontoga',
             'line' => 'Teie :site kontoga ühendati :provider konto. Nüüd saab sellega sisse logida.',
-            'not_you' => 'Kui see polnud teie, avage kohe oma profiil ja katkestage ühendus.',
+            'not_you' => 'Kui see polnud teie, avage kohe oma profiil ja katkestage ühendus selle kontoga.',
         ],
         'disconnected' => [
             'subject' => ':provider ühendus teie kontoga katkestati',

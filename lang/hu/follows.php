@@ -5,7 +5,7 @@ return [
     'following' => 'Követve',
     'unfollow' => 'Követés megszüntetése',
     'followers' => 'Követők',
-    'following_count' => 'Követettek',
+    'following_count' => 'Követések',
     'login_required' => 'Jelentkezzen be, hogy szerzőket követhessen.',
     'cannot_follow_self' => 'Saját magát nem követheti.',
     'cannot_follow_author' => 'Ez a szerző nem követhető.',

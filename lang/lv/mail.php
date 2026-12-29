@@ -4,9 +4,9 @@ return [
     'greeting' => 'Sveiki, :name!',
     'salutation' => 'Ar cieņu, :app',
     'fallback_greeting' => 'Sveiki!',
-    'error_greeting' => 'Ak vai!',
+    'error_greeting' => 'Kaut kas nogāja greizi.',
     'rights_reserved' => 'Visas tiesības aizsargātas.',
-    'action_fallback' => 'Ja poga „:action” nedarbojas, nokopējiet šo saiti pārlūkprogrammā:',
+    'action_fallback' => 'Ja poga „:action” nedarbojas, nokopējiet saiti un ielīmējiet to pārlūkprogrammas adreses joslā:',
 
     'verify' => [
         'subject' => 'Apstipriniet savu e-pasta adresi',
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Jauna ziņa no saziņas formas: :subject',
+        'subject' => 'Jauna ziņa no vietnes: :subject',
         'heading' => 'Jauna ziņa no saziņas formas',
         'name' => 'Vārds',
         'email' => 'E-pasts',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Jūsu laimests no :site ir gatavs',
-        'line' => 'Labi padarīts: jūs izpildījāt „:challenge”. Lūk, jūsu laimests:',
+        'line' => 'Lieliski! Jūs izpildījāt izaicinājumu „:challenge”. Lūk, jūsu laimests:',
         'action' => 'Skatīt laimestu',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider konts ir savienots ar jūsu kontu',
             'line' => 'Ar jūsu :site kontu tika savienots :provider konts. Tagad to var izmantot, lai pieteiktos.',
-            'not_you' => 'Ja tas nebijāt jūs, nekavējoties atveriet savu profilu un atvienojiet to.',
+            'not_you' => 'Ja tas nebijāt jūs, atveriet savu profilu un nekavējoties atvienojiet šo kontu.',
         ],
         'disconnected' => [
             'subject' => ':provider konts ir atvienots no jūsu konta',

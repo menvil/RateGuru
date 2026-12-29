@@ -21,7 +21,7 @@ return [
         'provider_blocked' => 'See teenusepakkuja blokeeris päringu.',
         'feature_disabled' => 'Lingi kaudu lisamine on praegu välja lülitatud.',
         'fetch_failed' => 'Faili ei õnnestunud sellelt lingilt alla laadida. Proovige uuesti.',
-        'site_refusing' => 'Sait ei luba seda faili praegu automaatselt alla laadida. Laadige see ise alla ja lisage siis oma seadmest.',
+        'site_refusing' => 'Sait ei luba seda faili automaatselt alla laadida. Laadige see ise alla ja lisage siis oma seadmest.',
     ],
 
     'manual_upload_hint' => 'Laadige pilt alla ja laadige see käsitsi üles.',

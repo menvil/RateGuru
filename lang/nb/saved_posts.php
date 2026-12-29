@@ -10,7 +10,7 @@ return [
     'empty_title' => 'Ingen lagrede innlegg ennå',
     'empty_description' => 'Innlegg du lagrer, vises her.',
     'login_required' => 'Logg inn for å lagre innlegg.',
-    'feature_disabled' => 'Funksjonen for lagrede innlegg er deaktivert.',
+    'feature_disabled' => 'Funksjonen for lagrede innlegg er slått av.',
     'post_unavailable' => 'Dette innlegget er ikke tilgjengelig.',
     'no_connection' => 'Ingen tilkobling. Prøv igjen.',
 ];

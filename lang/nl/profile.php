@@ -26,7 +26,7 @@ return [
     'public_posts' => 'Berichten',
     'stats' => 'Statistieken',
     'score' => 'Punten',
-    'comments' => ':count reacties',
+    'comments' => 'Reacties: :count',
     'post_image' => 'Afbeelding bij bericht',
     'username_url_hint' => 'De URL van uw openbare profiel is /u/:username.',
     'error_generic' => 'Er is iets misgegaan bij het bijwerken van uw profiel.',
@@ -35,7 +35,7 @@ return [
         'title' => 'Profielgegevens',
         'description' => 'Werk de profielgegevens en het e-mailadres van uw account bij.',
         'email_unverified' => 'Uw e-mailadres is nog niet bevestigd.',
-        'email_changed_meanwhile' => 'Uw e-mailadres is gewijzigd in een ander tabblad of een andere sessie. Laad de pagina opnieuw om het te zien voordat u opslaat.',
+        'email_changed_meanwhile' => 'Uw e-mailadres is gewijzigd in een ander tabblad of een andere sessie. Laad de pagina opnieuw om het nieuwe adres te zien voordat u opslaat.',
         'resend_verification' => 'Bevestigingsmail opnieuw versturen.',
         'verification_sent' => 'Er is een nieuwe bevestigingslink naar uw e-mailadres verzonden.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Account verwijderen',
-        'description' => 'Uw profiel wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Wilt u dat ook uw berichten en reacties verdwijnen, verwijder die dan eerst.',
+        'description' => 'Uw account wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Wilt u dat ook uw berichten en reacties verdwijnen, verwijder die dan eerst.',
         'action' => 'Account verwijderen',
         'confirm_title' => 'Uw account verwijderen?',
-        'confirm_with_password' => 'Uw profiel wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Voer ter bevestiging uw wachtwoord in.',
-        'confirm_with_email' => 'Uw profiel wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Uw account heeft geen wachtwoord, dus typ ter bevestiging uw e-mailadres (:email).',
+        'confirm_with_password' => 'Uw account wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Voer ter bevestiging uw wachtwoord in.',
+        'confirm_with_email' => 'Uw account wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Uw account heeft geen wachtwoord, dus typ ter bevestiging uw e-mailadres (:email).',
         'email_mismatch' => 'Dit is niet het e-mailadres van uw account.',
     ],
 

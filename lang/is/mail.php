@@ -4,7 +4,7 @@ return [
     'greeting' => 'Halló, :name!',
     'salutation' => 'Kveðja, :app',
     'fallback_greeting' => 'Halló!',
-    'error_greeting' => 'Úbbs!',
+    'error_greeting' => 'Eitthvað fór úrskeiðis.',
     'rights_reserved' => 'Allur réttur áskilinn.',
     'action_fallback' => 'Ef hnappurinn „:action“ virkar ekki skaltu afrita þennan tengil í vafrann þinn:',
 
@@ -20,13 +20,13 @@ return [
         'subject' => 'Endurstilltu lykilorðið þitt',
         'line' => 'Okkur barst beiðni um að endurstilla lykilorðið fyrir aðganginn þinn.',
         'action' => 'Endurstilla lykilorð',
-        'expire' => 'Þessi tengill til að endurstilla lykilorð rennur út eftir :count mínútur.',
+        'expire' => 'Þessi tengill til að endurstilla lykilorð rennur út eftir :count mín.',
         'ignore' => 'Ef þetta varst ekki þú þarftu ekki að gera neitt.',
     ],
 
     'contact' => [
         'subject' => 'Ný skilaboð af vefnum: :subject',
-        'heading' => 'Ný skilaboð af vefnum',
+        'heading' => 'Ný skilaboð af síðunni „Hafa samband“',
         'name' => 'Nafn',
         'email' => 'Netfang',
         'message_subject' => 'Efni',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Vinningurinn þinn frá :site er tilbúinn',
-        'line' => 'Vel gert: þú laukst :challenge. Hér er vinningurinn þinn:',
+        'line' => 'Vel gert! Þú laukst áskoruninni „:challenge“. Hér er vinningurinn þinn:',
         'action' => 'Skoða vinninginn',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider var tengt við aðganginn þinn',
             'line' => 'Aðgangur hjá :provider var tengdur við aðganginn þinn á :site. Nú er hægt að nota hann til innskráningar.',
-            'not_you' => 'Ef þetta varst ekki þú skaltu opna prófílinn þinn og aftengja hann strax.',
+            'not_you' => 'Ef þetta varst ekki þú skaltu opna prófílinn þinn og aftengja þennan aðgang strax.',
         ],
         'disconnected' => [
             'subject' => ':provider var aftengt frá aðganginum þínum',

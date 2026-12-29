@@ -49,7 +49,7 @@ return [
 
         'signs_in_with' => 'Tällä sähköpostiosoitteella kirjaudutaan :provider-tilillä.',
 
-        'failed' => 'Sähköpostia ei voitu tarkistaa. Yritä uudelleen.',
+        'failed' => 'Tätä sähköpostiosoitetta ei voitu tarkistaa. Yritä uudelleen.',
 
         'too_many' => 'Liian monta yritystä. Odota hetki ja yritä uudelleen.',
 
@@ -73,8 +73,8 @@ return [
     ],
 
     'confirm_identity' => [
-        'intro' => 'Turvallisuutesi vuoksi vahvista, että kyse on sinusta: kirjaudu uudelleen sisään profiiliisi yhdistetyllä tilillä.',
-        'continue_with' => 'Jatka palvelulla :provider',
+        'intro' => 'Turvallisuutesi vuoksi vahvista, että kyseessä olet sinä: kirjaudu uudelleen sisään profiiliisi yhdistetyllä tilillä.',
+        'continue_with' => 'Jatka :provider-tilillä',
         'mismatch' => 'Tämä :provider-tili ei ole se, joka on yhdistetty profiiliisi.',
         'no_method' => 'Tililläsi ei ole salasanaa eikä muuta kirjautumistapaa, joka toimisi juuri nyt. Aseta ensin salasana – lähetämme sinulle linkin sähköpostitse.',
         'confirmed' => 'Vahvistettu. Voit nyt jatkaa.',
@@ -87,11 +87,11 @@ return [
         'confirmed' => 'Sähköpostiosoitteesi on vahvistettu.',
         'link_expired' => 'Tämä vahvistuslinkki on vanhentunut. Pyydä uusi alta.',
         'throttled' => 'Voit pyytää uuden linkin :minutes min kuluttua.',
-        'notice_changed_address' => 'Vahvista uusi sähköpostiosoitteesi :email, niin voit julkaista, kommentoida, äänestää ja seurata muita. Jos sinulla ei ole linkkiä, pyydä uusi.',
+        'notice_changed_address' => 'Vahvista uusi sähköpostiosoitteesi :email, niin voit julkaista, kommentoida, äänestää ja seurata muita. Jos viesti ei ole tullut perille, pyydä uusi linkki.',
     ],
 
     'social' => [
-        'continue_with' => 'Jatka palvelulla :provider',
+        'continue_with' => 'Jatka :provider-tilillä',
         'age_terms' => 'Jatkamalla vahvistat, että olet vähintään 18-vuotias ja hyväksyt :terms ja :privacy.',
         'unavailable' => 'Kirjautuminen :provider-tilillä ei ole tällä hetkellä käytettävissä.',
         'unavailable_notice' => 'Kirjautuminen :provider-tilillä on poistettu käytöstä. Jos olet aiemmin kirjautunut :provider-tilillä, aseta tilillesi salasana – lähetämme sinulle linkin sähköpostitse.',
@@ -101,7 +101,7 @@ return [
         'expired' => 'Kirjautuminen :provider-tilillä kesti liian kauan. Aloita alusta.',
         'email_missing' => ':provider-tilisi ei jakanut sähköpostiosoitetta, joten sillä ei voi kirjautua.',
         'email_taken' => 'Tämän :provider-tilin sähköpostiosoite kuuluu toiseen :site-tiliin. Kirjaudu siihen tiliin ja yhdistä :provider-tili siellä.',
-        'link_expired' => 'Tilin yhdistämisistunto vanheni tai muuttui. Aloita tilin yhdistäminen uudelleen.',
+        'link_expired' => 'Tilin yhdistämisistunto vanhentui tai muuttui. Aloita tilin yhdistäminen uudelleen.',
         'already_signed_in' => 'Olet jo kirjautunut sisään. Jos haluat kirjautua myös :provider-tilillä, yhdistä se kohdassa ”Yhdistetyt tilit”.',
         'already_linked' => 'Tämä :provider-tili on jo yhdistetty toiseen tiliin.',
         'provider_already_linked' => 'Tilisi on jo yhdistetty toiseen :provider-tiliin.',

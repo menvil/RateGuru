@@ -9,7 +9,7 @@ return [
         'description' => ':site 上的 SFW 帖子：不含露骨的照片和视频。',
     ],
     'post' => [
-        'description' => ':title — 在 :site 上查看并评价这篇帖子。',
+        'description' => ':title——在 :site 上查看并评价这篇帖子。',
     ],
     'profile' => [
         'title' => ':name（@:username）',

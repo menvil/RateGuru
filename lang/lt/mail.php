@@ -4,9 +4,9 @@ return [
     'greeting' => 'Sveiki, :name!',
     'salutation' => 'Pagarbiai, :app',
     'fallback_greeting' => 'Sveiki!',
-    'error_greeting' => 'Oi!',
+    'error_greeting' => 'Kažkas nepavyko.',
     'rights_reserved' => 'Visos teisės saugomos.',
-    'action_fallback' => 'Jei mygtukas „:action“ neveikia, nukopijuokite šią nuorodą į naršyklę:',
+    'action_fallback' => 'Jei mygtukas „:action“ neveikia, nukopijuokite šią nuorodą ir įklijuokite ją į naršyklės adreso juostą:',
 
     'verify' => [
         'subject' => 'Patvirtinkite savo el. pašto adresą',
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nauja žinutė per kontaktų formą: :subject',
+        'subject' => 'Nauja žinutė iš svetainės: :subject',
         'heading' => 'Nauja žinutė per kontaktų formą',
         'name' => 'Vardas',
         'email' => 'El. paštas',
@@ -35,13 +35,13 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Jūsų laimėjimas iš :site paruoštas',
-        'line' => 'Puiku: įvykdėte :challenge. Štai jūsų laimėjimas:',
+        'line' => 'Puiku! Įvykdėte iššūkį „:challenge“. Štai jūsų laimėjimas:',
         'action' => 'Peržiūrėti laimėjimą',
     ],
     'email_changed' => [
         'subject' => 'Jūsų el. pašto adresas svetainėje :site pakeistas',
         'line' => 'Jūsų :site paskyros el. pašto adresas pakeistas į :email.',
-        'not_you' => 'Jei tai buvote ne jūs, prisijunkite ir nedelsdami jį pakeiskite atgal. Jei negalite prisijungti, parašykite mums: :contact',
+        'not_you' => 'Jei tai buvote ne jūs, prisijunkite ir nedelsiant grąžinkite ankstesnį adresą. Jei negalite prisijungti, parašykite mums: :contact',
         'action' => 'Atidaryti profilį',
     ],
 
@@ -50,12 +50,12 @@ return [
         'action' => 'Peržiūrėti susietas paskyras',
         'connected' => [
             'subject' => ':provider paskyra susieta su jūsų paskyra',
-            'line' => 'Prie jūsų :site paskyros susieta :provider paskyra. Dabar ją galima naudoti prisijungimui.',
-            'not_you' => 'Jei tai buvote ne jūs, atidarykite savo profilį ir nedelsdami ją atsiekite.',
+            'line' => 'Su jūsų :site paskyra susieta :provider paskyra. Dabar per ją galima prisijungti.',
+            'not_you' => 'Jei tai buvote ne jūs, atidarykite savo profilį ir nedelsiant atsiekite šią paskyrą.',
         ],
         'disconnected' => [
             'subject' => ':provider paskyra atsieta nuo jūsų paskyros',
-            'line' => ':provider paskyra atsieta nuo jūsų :site paskyros. Jos nebegalima naudoti prisijungimui.',
+            'line' => ':provider paskyra atsieta nuo jūsų :site paskyros. Per ją nebegalima prisijungti.',
             'not_you' => 'Jei tai buvote ne jūs, prisijunkite ir patikrinkite savo susietas paskyras bei slaptažodį.',
         ],
     ],

@@ -10,7 +10,7 @@ return [
         'string' => 'Pole :attribute nesmí být delší než :max znaků.',
     ],
     'min' => [
-        'string' => 'Pole :attribute musí obsahovat alespoň :min znaků.',
+        'string' => 'Minimální počet znaků v poli :attribute je :min.',
     ],
     'in' => 'Zvolená hodnota pole :attribute je neplatná.',
     'unique' => 'Hodnota pole :attribute je již obsazená.',
@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'o mně',
+        'bio' => '„O mně“',
         'categoryId' => 'kategorie',
         'current_password' => 'aktuální heslo',
         'description' => 'popis',

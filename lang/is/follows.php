@@ -2,7 +2,7 @@
 
 return [
     'follow' => 'Fylgja',
-    'following' => 'Fylgist með',
+    'following' => 'Þú fylgir',
     'unfollow' => 'Hætta að fylgja',
     'followers' => 'Fylgjendur',
     'following_count' => 'Fylgist með',
