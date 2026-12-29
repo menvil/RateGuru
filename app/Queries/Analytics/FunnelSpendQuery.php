@@ -2,11 +2,11 @@
 
 namespace App\Queries\Analytics;
 
+use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Models\AnalyticsVisit;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Traffic\Money\TrafficMoney;
-use Illuminate\Database\Eloquent\Builder;
 
 /**
  * What the paid clicks of who enters a funnel cost in a period: every click
@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
  * counts spend. What a network reported that no click took is no person's,
  * and left out. Reads only.
  */
-final class FunnelSpendQuery
+final class FunnelSpendQuery implements RawSqlPersistenceBoundary
 {
     /** @return array{spend: string, estimated: string}|null how much, and how much of it is an estimate; null unless everyone who enters was paid for */
     public function of(FunnelAudience $audience, AnalyticsPeriod $period): ?array
@@ -23,14 +23,14 @@ final class FunnelSpendQuery
             return null;
         }
 
-        $clicks = fn (): Builder => $audience->narrow(AnalyticsVisit::query()->from('analytics_visits as v'), 'v')
+        // Both in one statement: a click whose estimate is settled meanwhile is in the whole once.
+        $sums = $audience->narrow(AnalyticsVisit::query()->from('analytics_visits as v'), 'v')
             ->whereBetween('v.network_day', [$period->fromDay, $period->toDay])
-            ->whereNotNull('v.source_id');
+            ->whereNotNull('v.source_id')
+            ->toBase()
+            ->selectRaw('SUM(v.spend) AS spend, SUM(CASE WHEN v.spend_estimated = ? THEN v.spend END) AS estimated', [true])
+            ->first();
 
-        // Each click in one of the two sums alone, so an estimate that changes between them is never more than the whole.
-        $known = TrafficMoney::of($clicks()->where('v.spend_estimated', false)->sum('v.spend'));
-        $estimated = TrafficMoney::of($clicks()->where('v.spend_estimated', true)->sum('v.spend'));
-
-        return ['spend' => TrafficMoney::stored($known->plus($estimated)), 'estimated' => TrafficMoney::stored($estimated)];
+        return ['spend' => TrafficMoney::stored(TrafficMoney::of($sums->spend ?? 0)), 'estimated' => TrafficMoney::stored(TrafficMoney::of($sums->estimated ?? 0))];
     }
 }

@@ -117,9 +117,9 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * The first day anything each step is read from was recorded on, whoever
-     * did it and whatever the step is narrowed to: before it nobody can have
-     * got there. Null of a step nothing was recorded of yet.
+     * The first day anything that can be each step was recorded on, whoever
+     * did it and in whatever post or game: before it nobody can have got
+     * there. Null of a step nothing was recorded of yet.
      *
      * @return non-empty-list<string|null> by step
      */
@@ -127,13 +127,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     {
         $first = [];
 
-        foreach (self::momentsOf($funnel->steps) as $moment) {
+        foreach (array_unique(array_merge(...array_map(fn (FunnelStep $step): array => $step->moments(), $funnel->steps))) as $moment) {
             $day = AnalyticsMoment::query()->where('step', $moment)->orderBy('day')->toBase()->value('day');
             $first[$moment] = $day === null ? null : substr((string) $day, 0, 10);
         }
 
         return array_map(function (FunnelStep $step) use ($first): ?string {
-            $days = array_filter(array_map(fn (AnalyticsStep $moment): ?string => $first[$moment->value], $step->type->moments()));
+            $days = array_filter(array_map(fn (string $moment): ?string => $first[$moment], $step->moments()));
 
             return $days === [] ? null : min($days);
         }, $funnel->steps);

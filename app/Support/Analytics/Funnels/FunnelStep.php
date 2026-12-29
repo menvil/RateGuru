@@ -195,6 +195,12 @@ final readonly class FunnelStep
         return [['step' => $moments, ...$of, ...($detail === null ? [] : ['detail' => $detail])]];
     }
 
+    /** @return non-empty-list<string> the moments that can be the step as it is narrowed, each once */
+    public function moments(): array
+    {
+        return array_values(array_unique(array_merge(...array_column($this->conditions(), 'step'))));
+    }
+
     /** @param  array<string, int|string|bool>  $refinement */
     private static function check(FunnelStepType $type, array $refinement): void
     {

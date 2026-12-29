@@ -58,9 +58,15 @@
         place() {
             const box = this.$refs.trigger.getBoundingClientRect()
             const menu = this.$refs.menu
+            const [under, over] = [window.innerHeight - 8 - box.bottom - 6, box.top - 6 - 8]
+            menu.style.maxHeight = ''
             const height = menu.offsetHeight
-            const below = box.bottom + 6 + height <= window.innerHeight - 8 || box.top - 6 - height < 8
+            const below = height <= under || (height > over && under >= over)
+            const room = Math.floor(below ? under : over)
 
+            // Fits neither way: as high as there is room for on the roomier side, and scrolls.
+            menu.style.maxHeight = height > room ? `${room}px` : ''
+            menu.style.overflowY = height > room ? 'auto' : ''
             menu.style.top = below ? `${Math.round(box.bottom + 6)}px` : 'auto'
             menu.style.bottom = below ? 'auto' : `${Math.round(window.innerHeight - box.top + 6)}px`
             menu.style.right = `${Math.max(8, Math.min(Math.round(window.innerWidth - box.right), window.innerWidth - 8 - menu.offsetWidth))}px`

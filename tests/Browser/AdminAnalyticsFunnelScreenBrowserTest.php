@@ -136,6 +136,30 @@ it('sets the funnel beside another, side by side and one over the other', functi
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);
 
+it('keeps every funnel to compare with within reach in a low window', function () {
+    foreach (range(1, 12) as $more) {
+        keptFunnel('Another '.$more);
+    }
+
+    $page = visitAdminEditor("/admin/analytics?tab=funnels&period=7d&funnel={$this->funnel->id}", height: 600);
+    waitForFunnel($page);
+    // Its button in the middle of the window: less room than the menu needs both above and below.
+    $page->script("(() => { const button = document.querySelector('#rg-admin-funnel-with'); button.scrollIntoView({ block: 'center' }) })()");
+    $page->click('@funnel-with');
+    waitForScript($page, "document.activeElement.getAttribute('role')", 'menuitem');
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const menu = document.activeElement.closest('.rg-admin-row-menu__menu')
+            const box = menu.getBoundingClientRect()
+            const last = [...menu.querySelectorAll('[role=menuitem]')].at(-1)
+            menu.scrollTop = menu.scrollHeight
+
+            return [box.top >= 0, box.bottom <= window.innerHeight, menu.scrollHeight > menu.clientHeight, last.getBoundingClientRect().bottom <= window.innerHeight]
+        })()
+    JS))->toBe([true, true, true, true]);
+});
+
 it('shows what is asked for next, though the count of what was before is still on its way, and keeps the focus on what asked', function () {
     $page = visitFunnel($this->funnel->id);
     countSlowly($page);

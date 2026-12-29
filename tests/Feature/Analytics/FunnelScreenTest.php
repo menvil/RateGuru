@@ -15,6 +15,8 @@ use App\Models\Funnel;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficSource;
 use App\Models\User;
+use App\Queries\Analytics\FunnelQuery;
+use App\Support\Analytics\Funnels\FunnelStep;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -179,6 +181,17 @@ it('says from when on a step was recorded, and compares nothing that was not', f
     $medal = readFunnelScreen(funnelScreen(keptFunnel('To a medal', [FunnelStepType::Landed, FunnelStepType::MedalEarned])));
     expect($medal->viewData('notes')[0]['text'])->toBe('“Earned a medal: any”: nothing like it was recorded yet, so nobody can have got there.');
 });
+
+it('tells from when on a step was recorded by what can be that step as it is narrowed', function (FunnelStep $step, AnalyticsStep $other, AnalyticsStep $itself) {
+    moment(browserKey('early'), $other, '01 10:00', ['subject' => 3]);
+    moment(browserKey('late'), $itself, '12 10:00', ['subject' => 3]);
+
+    expect(app(FunnelQuery::class)->recordedSince(funnelOf([FunnelStepType::Landed, $step])))->toBe([null, '2026-11-12'])
+        ->and(app(FunnelQuery::class)->recordedSince(funnelOf([FunnelStepType::Landed, $step->type])))->toBe([null, '2026-11-01']);
+})->with([
+    'played again, not left' => [FunnelStep::of(FunnelStepType::AfterResult, ['did' => 'replay']), AnalyticsStep::GameLeft, AnalyticsStep::GameReplayed],
+    'answered on a post, not voted' => [FunnelStep::of(FunnelStepType::Voted, ['post' => 3, 'rating' => true]), AnalyticsStep::PostVoted, AnalyticsStep::PostRated],
+]);
 
 it('compares nothing with a period before recorded only in part', function () {
     walkedIn('before', 5, 4, 1, '04');
