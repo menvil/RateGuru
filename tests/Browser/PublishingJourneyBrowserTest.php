@@ -124,7 +124,7 @@ it('lets an author delete a post from its card and bring it back from recently d
         ->assertPathIs(route('posts.recently-deleted', absolute: false))
         ->assertSeeIn('@recently-deleted-item', 'A post worth keeping')
         ->click("@restore-post-{$post->id}")
-        ->assertSeeIn('@recently-deleted-status', '"A post worth keeping" has been restored.')
+        ->assertSeeIn('@recently-deleted-status', 'The post “A post worth keeping” has been restored.')
         ->assertMissing('@recently-deleted-item');
 
     expect($post->fresh()->status)->toBe(PostStatus::Published);

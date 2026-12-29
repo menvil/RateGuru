@@ -62,7 +62,7 @@ it('renders a moderator-hidden parent as a removed-by-moderator tombstone', func
 
     // A member, who is offered Reply wherever there is one.
     Livewire::actingAs(User::factory()->create())->test(CommentsSection::class, ['postId' => $post->id])
-        ->assertSee('[comment removed by moderator]')
+        ->assertSee('[comment hidden by a moderator]')
         ->assertSee('Reply that must survive')
         ->assertDontSee('Sensitive original body')
         ->assertDontSee('Parent Author')
@@ -88,7 +88,7 @@ it('renders nothing at all for removed leaves', function (string $kind) {
     Livewire::test(CommentsSection::class, ['postId' => $post->id])
         ->assertDontSee('Leaf body to disappear')
         ->assertDontSee('[comment deleted]')
-        ->assertDontSee('[comment removed by moderator]');
+        ->assertDontSee('[comment hidden by a moderator]');
 })->with(['deleted', 'hidden']);
 
 it('counts renderable roots so a tombstone-only thread still paginates', function () {

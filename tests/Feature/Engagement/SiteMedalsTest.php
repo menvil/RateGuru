@@ -190,7 +190,7 @@ it('shows the medals a member is closest to on their journey', function () {
 
     // 12 votes: Silver at 50 is next for The Voter.
     Livewire::actingAs($this->member)->test(GuruJourneyPage::class)
-        ->assertSee('Your next achievements')
+        ->assertSee('Your next medals')
         ->assertSee('The Voter · Silver')
         ->assertSee('12 of 50');
 });

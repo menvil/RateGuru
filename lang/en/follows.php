@@ -10,7 +10,7 @@ return [
     'cannot_follow_self' => 'You cannot follow yourself.',
     'cannot_follow_author' => 'This author cannot be followed.',
     'cannot_follow' => 'You cannot follow authors right now.',
-    'feature_disabled' => 'Follow feature is disabled.',
+    'feature_disabled' => 'The follow feature is turned off.',
     'notifications' => [
         'followed_author_posted' => ':author published a new post: :title',
     ],

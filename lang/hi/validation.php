@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'accepted' => ':attribute फ़ील्ड स्वीकार करना ज़रूरी है।',
+    'accepted' => '“:attribute” पर टिक करना ज़रूरी है।',
     'required' => ':attribute फ़ील्ड ज़रूरी है।',
     'string' => ':attribute फ़ील्ड टेक्स्ट होना चाहिए।',
     'max' => [

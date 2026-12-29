@@ -4,7 +4,7 @@ return [
     'greeting' => 'नमस्ते, :name!',
     'salutation' => 'शुभकामनाओं सहित, :app',
     'fallback_greeting' => 'नमस्ते!',
-    'error_greeting' => 'उफ़!',
+    'error_greeting' => 'कुछ गड़बड़ हो गई।',
     'rights_reserved' => 'सर्वाधिकार सुरक्षित।',
     'action_fallback' => 'अगर “:action” बटन काम न करे, तो यह लिंक कॉपी करके अपने ब्राउज़र में खोलें:',
 
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => ':site से आपका प्राइज़ तैयार है',
-        'line' => 'शाबाश: आपने :challenge पूरा किया। यह रहा आपका प्राइज़:',
+        'line' => '“:challenge” चैलेंज पूरा करने पर बधाई। आपका प्राइज़ यह है:',
         'action' => 'अपना प्राइज़ देखें',
     ],
     'email_changed' => [

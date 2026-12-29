@@ -4,9 +4,9 @@ return [
     'greeting' => 'Hallo :name!',
     'salutation' => 'Viele Grüße, :app',
     'fallback_greeting' => 'Hallo!',
-    'error_greeting' => 'Ups!',
+    'error_greeting' => 'Etwas ist schiefgelaufen.',
     'rights_reserved' => 'Alle Rechte vorbehalten.',
-    'action_fallback' => 'Falls der Button „:action“ nicht funktioniert, kopieren Sie diesen Link in Ihren Browser:',
+    'action_fallback' => 'Falls der Button „:action“ nicht funktioniert, kopieren Sie den folgenden Link und fügen Sie ihn in die Adresszeile Ihres Browsers ein:',
 
     'verify' => [
         'subject' => 'Bestätigen Sie Ihre E-Mail-Adresse',
@@ -17,10 +17,10 @@ return [
     ],
 
     'reset' => [
-        'subject' => 'Setzen Sie Ihr Passwort zurück',
+        'subject' => 'Passwort zurücksetzen',
         'line' => 'Wir haben eine Anfrage erhalten, das Passwort Ihres Kontos zurückzusetzen.',
         'action' => 'Passwort zurücksetzen',
-        'expire' => 'Dieser Link zum Zurücksetzen des Passworts läuft in :count Minuten ab.',
+        'expire' => 'Der Link zum Zurücksetzen des Passworts ist :count Min. gültig.',
         'ignore' => 'Falls Sie das nicht waren, müssen Sie nichts tun.',
     ],
 
@@ -34,8 +34,8 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Ihr Preis von :site ist bereit',
-        'line' => 'Gut gemacht: Sie haben :challenge geschafft. Hier ist Ihr Preis:',
+        'subject' => 'Ihr Preis von :site steht bereit',
+        'line' => 'Gut gemacht! Sie haben die Challenge „:challenge“ geschafft. Hier ist Ihr Preis:',
         'action' => 'Preis ansehen',
     ],
     'email_changed' => [
@@ -47,7 +47,7 @@ return [
 
     'social' => [
         'account' => ':provider-Konto: :email',
-        'action' => 'Verbundene Konten prüfen',
+        'action' => 'Verbundene Konten ansehen',
         'connected' => [
             'subject' => ':provider wurde mit Ihrem Konto verbunden',
             'line' => 'Ein :provider-Konto wurde mit Ihrem :site-Konto verbunden. Es kann jetzt zur Anmeldung verwendet werden.',
@@ -63,6 +63,6 @@ return [
         'subject' => 'Legen Sie Ihr Passwort fest',
         'line' => 'Sie haben darum gebeten, ein Passwort für Ihr Konto festzulegen. Sobald es festgelegt ist, können Sie sich auch mit Ihrer E-Mail-Adresse und Ihrem Passwort anmelden.',
         'action' => 'Passwort festlegen',
-        'expire' => 'Dieser Link läuft in :count Minuten ab.',
+        'expire' => 'Dieser Link ist :count Min. gültig.',
     ],
 ];

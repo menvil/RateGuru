@@ -39,7 +39,7 @@ it('shows a member a challenge to join, its prize and the prizes left, and joins
 
     expect(EngagementChallengeEntry::query()->sole()->joined_at)->toBeNull();
 
-    $page->call('joinChallenge', 'us-welcome', true)->assertDispatched('toast', message: 'You joined the challenge. Do its tasks in time.');
+    $page->call('joinChallenge', 'us-welcome', true)->assertDispatched('toast', message: 'You joined the challenge. Finish its tasks in time.');
 
     expect(EngagementChallengeEntry::query()->sole())->joined_at->not->toBeNull()->consented_at->not->toBeNull();
 
@@ -101,7 +101,7 @@ it('tells a member why they could not join a challenge deleted while their page 
     $page = Livewire::actingAs($this->member)->test(GuruJourneyPage::class);
     $challenge->delete();
 
-    $page->call('joinChallenge', 'us-welcome', true)->assertDispatched('toast', message: 'This challenge takes no new members now.');
+    $page->call('joinChallenge', 'us-welcome', true)->assertDispatched('toast', message: 'This challenge is not taking new members right now.');
 });
 
 it('says time is up once a member’s last moments were looked at, and lets a challenge they did leave the journey after two weeks', function () {

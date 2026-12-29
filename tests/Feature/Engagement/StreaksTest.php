@@ -248,7 +248,7 @@ it('names in the reminder what a day counts for, by the rules as they were that 
 
     app()->setLocale('ru');
 
-    expect(NotificationMessage::for($notice))->toContain('хотя бы одно из этого: проголосуйте, напишите комментарий.');
+    expect(NotificationMessage::for($notice))->toContain('хотя бы одно: проголосуйте, напишите комментарий.');
 });
 
 it('names what a day counts for now in a reminder written before reminders named it', function () {

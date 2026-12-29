@@ -153,7 +153,7 @@ it('lists the waiting votes above the sign-in with the taste match', function ()
         ->assertSee('67%')
         ->assertSee('You agreed with most people on 2 of 3 votes.')
         ->assertSee('Golden hour')
-        ->assertSee('Kept for 7 days.');
+        ->assertSee('These votes are kept for 7 days.');
 });
 
 it('keeps the waiting votes above a sign-up the dialog comes back with, refused', function () {
@@ -196,6 +196,6 @@ it('tells an unconfirmed account its votes count once its email is confirmed', f
     makeWaitingVote(WaitingVoter::ownerOfAccount($account->id), Post::factory()->published()->create(), ['user_id' => $account->id]);
 
     $this->actingAs($account)->get(route('feed'))
-        ->assertSee('and to count your votes', false)
-        ->assertSee('1 vote waits for your email');
+        ->assertSee('and to have your votes counted', false)
+        ->assertSee('1 vote waits for you to confirm your email');
 });

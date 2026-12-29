@@ -127,7 +127,7 @@ it('shows error when hiding non published post', function () {
         ->test(InlinePostModeration::class, ['postId' => $post->id])
         ->call('hide')
         ->assertNotDispatched('post-moderated')
-        ->assertSet('error', 'The post has changed, so this can no longer be done. Reload the page.');
+        ->assertSet('error', 'The post’s status has changed, so this can no longer be done. Reload the page.');
 
     expect($post->fresh()->status)->toBe(PostStatus::Pending);
 });
