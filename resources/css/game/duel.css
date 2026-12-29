@@ -1,0 +1,133 @@
+@layer components {
+    /*
+     * A Duel's screens: one column up to 480 wide, as every step's card. A fight fills the screen as the game's
+     * round does, its score above the pair.
+     */
+    .rg-game__duel {
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+        width: 100%;
+        max-width: 480px;
+    }
+
+    .rg-game__duel--fight {
+        gap: 8px;
+        max-width: 880px;
+        height: 100%;
+    }
+
+    @media (min-width: 1024px) {
+        .rg-game--fit .rg-game__duel--fight {
+            max-width: none;
+        }
+    }
+
+    /* Under the score the round takes what is left, not the whole height. */
+    .rg-game--fit .rg-game__duel--fight > .rg-game__round {
+        flex: 1 1 0;
+        height: auto;
+        min-height: 0;
+    }
+
+    .rg-game__duel-head {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .rg-game__duel-head--center {
+        align-items: center;
+        text-align: center;
+    }
+
+    /*
+     * The Duel's own sizes, the same at every width: its column stays 480 wide on a desktop too, where a step's
+     * title grows with the screen. A rival's @name in a title then stays the size of the words around it.
+     */
+    .rg-game__duel .rg-game__title {
+        font-size: 34px;
+        line-height: 1.04;
+    }
+
+    .rg-game__duel .rg-game__title--sm,
+    .rg-game__duel-challenge .rg-game__title--sm {
+        font-size: 27px;
+    }
+
+    /* A fight's verdict: one large word over the score. */
+    .rg-game__duel .rg-game__title--verdict {
+        font-size: 46px;
+        line-height: 1;
+    }
+
+    .rg-game__duel[data-duel-phase="lost"] .rg-game__title--verdict {
+        font-size: 42px;
+    }
+
+    /* Over a fight: both players and the score in a card of its own, as wide as a step's column on a desktop. */
+    .rg-game__duel-vs {
+        display: grid;
+        flex: none;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        max-width: 480px;
+        margin-inline: auto;
+        padding: 10px 12px;
+        border: 1px solid var(--rg-border);
+        border-radius: 14px;
+        background: var(--rg-card);
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--rg-text);
+    }
+
+    .rg-game__duel-side {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .rg-game__duel-side--end {
+        justify-content: flex-end;
+    }
+
+    .rg-game__duel-score {
+        font-size: 50px;
+        font-weight: 800;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.03em;
+        color: var(--rg-text);
+        white-space: nowrap;
+    }
+
+    .rg-game__duel-score--small {
+        font-size: 25px;
+        letter-spacing: 0;
+    }
+
+    /* A fight's end: the score between the two players, in a card with the pairs under it. */
+    .rg-game__duel-result {
+        gap: 14px;
+        padding: 16px;
+        border: 1px solid var(--rg-border);
+        border-radius: 18px;
+        background: var(--rg-card);
+    }
+
+    .rg-game__duel-board {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px;
+        text-align: center;
+    }
+
+    .rg-game__duel-board > .rg-game__duel-side {
+        flex-direction: column;
+    }
+}

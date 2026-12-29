@@ -4,7 +4,7 @@ return [
     'greeting' => 'Pozdravljeni, :name!',
     'salutation' => 'Lep pozdrav, :app',
     'fallback_greeting' => 'Pozdravljeni!',
-    'error_greeting' => 'Ups!',
+    'error_greeting' => 'Nekaj je šlo narobe.',
     'rights_reserved' => 'Vse pravice pridržane.',
     'action_fallback' => 'Če gumb „:action“ ne deluje, kopirajte to povezavo in jo prilepite v naslovno vrstico brskalnika:',
 
@@ -25,7 +25,7 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Novo sporočilo s kontaktnega obrazca: :subject',
+        'subject' => 'Novo sporočilo s spletnega mesta: :subject',
         'heading' => 'Novo sporočilo s kontaktnega obrazca',
         'name' => 'Ime',
         'email' => 'E-pošta',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Vaš dobitek s :site je pripravljen',
-        'line' => 'Odlično: opravili ste :challenge. Tukaj je vaš dobitek:',
+        'line' => 'Odlično! Opravili ste izziv „:challenge“. Tukaj je vaš dobitek:',
         'action' => 'Prikaži dobitek',
     ],
     'email_changed' => [

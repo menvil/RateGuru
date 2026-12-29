@@ -1186,14 +1186,32 @@ jobs:
         with:
           persist-credentials: false
 
+      # As a host has it: Ubuntu's package first, for the layout every site
+      # relies on, then install-host-nginx's own switch to nginx.org's stable
+      # release at or above the minimum — resolved the way a preparation
+      # resolves it, for this runner's Ubuntu release. The configuration it is
+      # given is host-nginx.json with this runner's suite; its other settings,
+      # the minimum and the pinned keys among them, are the committed ones.
       - name: Install Nginx, its service stopped
         shell: bash
         run: |
           set -Eeuo pipefail
           sudo apt-get update -qq
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nginx
+          sudo systemctl start nginx
+
+          suite="$(. /etc/os-release && printf '%s' "${VERSION_CODENAME}")"
+          work="$(mktemp -d)"
+          jq --arg suite "${suite}" '.repository.suite = $suite' infrastructure/config/host-nginx.json > "${work}/host-nginx.json"
+          infrastructure/scripts/nginx-org-release --resolve --config "${work}/host-nginx.json" --output "${work}/release.json"
+          sudo env RATEGURU_ALLOW_TEST_OVERRIDES=true \
+            RATEGURU_HOSTNGINX_CONFIG="${work}/host-nginx.json" \
+            RATEGURU_HOSTNGINX_RELEASE="${work}/release.json" \
+            infrastructure/scripts/install-host-nginx --apply
+
           sudo systemctl stop nginx >/dev/null 2>&1 || true
           nginx -v
+          nginx -V 2>&1 | grep -q -- --with-http_v3_module
 
       - name: Run the scenario in a network and mount namespace of its own
         shell: bash

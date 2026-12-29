@@ -125,7 +125,7 @@ trait CastsPostVotes
 
         // A new vote, not one taken back, counts on the browser's visit as a member's does.
         if ($waits) {
-            app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now());
+            app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now(), rating: false);
         }
 
         $this->dispatch('post-voted', postId: $postId);

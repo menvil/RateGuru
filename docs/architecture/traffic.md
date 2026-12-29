@@ -95,8 +95,12 @@ pages without a game sharing it, so a session leaves at most one such visit
 begins a new session, and with it a new one); a game
 reached from the feed is a visit inside the site, entered by the feed. While a
 paid click holds the browser, such a page records
-nothing and leaves the click as it was — it neither opens it nor keeps it from
-settling. Channels are found as before. A signed-in member of staff or Persona leaves no unpaid
+no visit and leaves the click as it was — it neither opens it nor keeps it from
+settling. That the visitor was there is kept beside the click
+(`traffic_visit_stays`, `RecordHeldBrowserStayAction`): a row a stay, from the
+first page or post opened to the last thing done — a page, a post opened over
+one, a vote, a share — with no silence of `analytics.session_minutes` between.
+So is the ad's own address opened again. Only Analytics reads it. Channels are found as before. A signed-in member of staff or Persona leaves no unpaid
 visit, while paid clicks are recorded for everyone: the owner
 checks the networks' links. The page's path, route and referrer host travel in
 the arrival token, since the call that hands it back is made from another

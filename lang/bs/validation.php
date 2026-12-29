@@ -28,7 +28,7 @@ return [
     'mimes' => 'Polje :attribute mora biti datoteka tipa: :values.',
     'not_regex' => 'Format polja :attribute nije ispravan.',
     'regex' => 'Format polja :attribute nije ispravan.',
-    'uploaded' => 'Otpremanje polja :attribute nije uspjelo.',
+    'uploaded' => 'Otpremanje datoteke u polju :attribute nije uspjelo.',
     'url' => 'Polje :attribute mora biti ispravan link.',
 
     // The field names public forms submit, so a message reads as a sentence
@@ -48,7 +48,7 @@ return [
         'profile_website_url' => 'web-stranica',
         'reason' => 'razlog',
         'sourceUrl' => 'link na izvor',
-        'subject' => 'naslov',
+        'subject' => 'tema',
         'tagIds' => 'tagovi',
         'title' => 'naslov',
         'url' => 'link',

@@ -16,7 +16,7 @@ return [
         'description' => ':siteでの:name（@:username）の投稿。',
     ],
     'pages' => [
-        'about' => ':siteとは何か、どのように動くか。',
+        'about' => ':siteの概要と仕組み。',
         'contact' => ':siteチームへの連絡方法。',
         'cookies' => ':siteが使用するCookieとブラウザストレージ。',
         'copyright' => 'あなたの著作権を侵害する:siteのコンテンツを通報する方法。',

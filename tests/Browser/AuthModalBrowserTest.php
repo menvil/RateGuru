@@ -183,7 +183,7 @@ it('names the provider an account without a password signs in with, and emails t
     $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
 
     continueWithEmail($page, 'social.only@rateguru.test', 'provider')
-        ->assertSeeIn('[data-testid="modal-email-first-provider"]', 'This email logs in with Google.')
+        ->assertSeeIn('[data-testid="modal-email-first-provider"]', 'For this email, log in with Google.')
         ->assertMissing('[data-testid="auth-modal-login-form"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]');
 
@@ -193,7 +193,7 @@ it('names the provider an account without a password signs in with, and emails t
 
     pressAndStayOnThePage($page, '[data-testid="modal-email-first-set-password"]', RESET_LINK_SENT)
         ->assertSeeIn('[data-testid="auth-modal-title-forgot-password"]', 'Set a password')
-        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@rateguru.test.')
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to social.only@rateguru.test so you can set your password.')
         ->assertMissing('[data-testid="auth-modal-forgot-password-form"]');
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
     waitForScript($page, 'document.activeElement.getAttribute("role")', 'status');
@@ -321,7 +321,7 @@ it('sends the link with the page itself when its own request gets no answer, sti
     $page->script('() => { window.fetch = () => Promise.reject(new TypeError("Failed to fetch")); return true; }');
 
     submitAndWaitForNewPage($page, '[data-testid="modal-email-first-set-password"]')
-        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@rateguru.test.');
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to social.only@rateguru.test so you can set your password.');
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });
 

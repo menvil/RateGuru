@@ -4,9 +4,9 @@ return [
     'greeting' => 'Üdvözöljük, :name!',
     'salutation' => 'Üdvözlettel: :app',
     'fallback_greeting' => 'Üdvözöljük!',
-    'error_greeting' => 'Hoppá!',
+    'error_greeting' => 'Valami hiba történt.',
     'rights_reserved' => 'Minden jog fenntartva.',
-    'action_fallback' => 'Ha a(z) „:action” gomb nem működik, másolja ezt a linket a böngészőjébe:',
+    'action_fallback' => 'Ha nem működik a gomb („:action”), másolja ezt a linket a böngészőjébe:',
 
     'verify' => [
         'subject' => 'Erősítse meg az e-mail-címét',
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Új kapcsolatfelvételi üzenet: :subject',
-        'heading' => 'Új kapcsolatfelvételi üzenet',
+        'subject' => 'Új üzenet az oldalról: :subject',
+        'heading' => 'Új üzenet a kapcsolatfelvételi űrlapról',
         'name' => 'Név',
         'email' => 'E-mail-cím',
         'message_subject' => 'Tárgy',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Elkészült az Ön nyereménye – :site',
-        'line' => 'Szép munka: teljesítette a(z) :challenge kihívást. Itt a nyereménye:',
+        'line' => 'Szép munka! Teljesítette a kihívást: „:challenge”. Itt a nyereménye:',
         'action' => 'Nyeremény megtekintése',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider-fiók kapcsolódott a fiókjához',
             'line' => 'Egy :provider-fiókot kapcsoltak a :site-fiókjához. Mostantól bejelentkezésre is használható.',
-            'not_you' => 'Ha nem Ön volt, nyissa meg a profilját, és azonnal bontsa a kapcsolatot.',
+            'not_you' => 'Ha nem Ön volt, nyissa meg a profilját, és azonnal válassza le ezt a fiókot.',
         ],
         'disconnected' => [
             'subject' => ':provider-fiók leválasztva a fiókjáról',

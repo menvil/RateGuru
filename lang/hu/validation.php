@@ -28,7 +28,7 @@ return [
     'mimes' => 'A(z) :attribute mezőnek a következő típusú fájlnak kell lennie: :values.',
     'not_regex' => 'A(z) :attribute mező formátuma érvénytelen.',
     'regex' => 'A(z) :attribute mező formátuma érvénytelen.',
-    'uploaded' => 'A(z) :attribute mező feltöltése nem sikerült.',
+    'uploaded' => 'A(z) :attribute feltöltése nem sikerült.',
     'url' => 'A(z) :attribute mezőben érvényes linknek kell szerepelnie.',
 
     // The field names public forms submit, so a message reads as a sentence

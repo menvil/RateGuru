@@ -22,7 +22,7 @@ function publicDesignSystemPatterns(): array
         'a public x-ui component' => '/<x-ui[.:]|x-ui::/',
         'a public --rg-* token' => '/--rg-(?!admin-)[a-z0-9]/',
         // Filament's own theme sits at vendor/filament/filament/resources/css/theme.css.
-        'the public theme stylesheet' => '/(?:(?<!filament\/)resources\/css\/|[\'"](?:\.\.\/)+)(?:theme|app)\.css/',
+        'the public theme stylesheet' => '/(?:(?<!filament\/)resources\/css\/|[\'"](?:\.\.\/)+)(?:(?:theme|app|game)\.css|(?:site|game)\/[\w-]+\.css)/',
     ];
 }
 
@@ -50,6 +50,39 @@ function adminDesignSystemFiles(): iterable
         ->name(['*.blade.php', '*.css']);
 }
 
+/**
+ * The public stylesheets an administration stylesheet at $path (under
+ * resources/) imports, each resolved against its own folder and named by its
+ * path under resources/: whatever folder a public file sits in, or however
+ * deep the importing one does.
+ *
+ * @param  list<string>  $public  the public stylesheets, as publicStylesheets() names them
+ * @return list<string>
+ */
+function publicStylesheetsImported(string $path, string $source, array $public): array
+{
+    preg_match_all('/@import\s+(?:url\(\s*)?[\'"]([^\'"]+)[\'"]/', $source, $imports);
+    $found = [];
+
+    foreach ($imports[1] as $target) {
+        $parts = [];
+
+        foreach (explode('/', dirname($path).'/'.$target) as $part) {
+            if ($part === '..') {
+                array_pop($parts);
+            } elseif ($part !== '' && $part !== '.') {
+                $parts[] = $part;
+            }
+        }
+
+        if (in_array($resolved = implode('/', $parts), $public, true)) {
+            $found[] = $resolved;
+        }
+    }
+
+    return $found;
+}
+
 it('finds the files it guards', function () {
     $files = collect(adminDesignSystemFiles())->map(fn (SplFileInfo $file): string => $file->getFilename());
 
@@ -66,6 +99,23 @@ it('keeps Admin v2 off the public components, tokens and stylesheets', function 
     }
 
     expect($problems)->toBe([]);
+});
+
+it('imports no public stylesheet into the administration\'s, wherever either sits', function () {
+    $problems = [];
+
+    foreach (array_diff(stylesheets(), publicStylesheets()) as $path) {
+        foreach (publicStylesheetsImported($path, (string) file_get_contents(resource_path($path)), publicStylesheets()) as $public) {
+            $problems[] = "resources/{$path} imports resources/{$public}";
+        }
+    }
+
+    expect($problems)->toBe([])
+        // A public file in a folder of its own, from an administration stylesheet one folder deeper; the administration's own and Filament's are not.
+        ->and(publicStylesheetsImported('css/filament/admin/kit/table.css', "@import '../../../profile/card.css';", ['css/profile/card.css']))->toBe(['css/profile/card.css'])
+        ->and(publicStylesheetsImported('css/filament/admin/kit/table.css', "@import url('../../../game/versus/round.css');", ['css/game/versus/round.css']))->toBe(['css/game/versus/round.css'])
+        ->and(publicStylesheetsImported('css/filament/admin/kit/table.css', "@import '../tokens.css';", ['css/profile/card.css']))->toBe([])
+        ->and(publicStylesheetsImported('css/filament/admin/theme.css', "@import '../../../../vendor/filament/filament/resources/css/theme.css';", publicStylesheets()))->toBe([]);
 });
 
 it('draws reusable admin components and the shell in Admin v2 tokens, not Tailwind palette colours', function () {
@@ -86,7 +136,7 @@ it('keeps the public design system off Admin v2', function () {
     $public = Finder::create()->files()
         ->in(resource_path('views/components/ui'))
         ->name('*.blade.php')
-        ->append([new SplFileInfo(resource_path('css/app.css')), new SplFileInfo(resource_path('css/theme.css'))]);
+        ->append(array_map(fn (string $sheet): SplFileInfo => new SplFileInfo(resource_path($sheet)), publicStylesheets()));
 
     foreach ($public as $file) {
         $source = (string) file_get_contents($file->getPathname());
@@ -109,6 +159,9 @@ it('recognises what it guards against, and nothing more', function () {
         ->and(publicDesignSystemUses("@import 'resources/css/app.css';"))->toBe(['the public theme stylesheet'])
         ->and(publicDesignSystemUses("@import '../../theme.css';"))->toBe(['the public theme stylesheet'])
         ->and(publicDesignSystemUses("@import '../../app.css';"))->toBe(['the public theme stylesheet'])
+        ->and(publicDesignSystemUses("@import '../../game.css';"))->toBe(['the public theme stylesheet'])
+        ->and(publicDesignSystemUses("@import 'resources/css/site/sheet.css';"))->toBe(['the public theme stylesheet'])
+        ->and(publicDesignSystemUses("@import '../../game/versus.css';"))->toBe(['the public theme stylesheet'])
         ->and(publicDesignSystemUses('color: var(--rg-admin-text-strong); <x-admin.ui.button />'))->toBe([])
         ->and(publicDesignSystemUses("@import '../../../../vendor/filament/filament/resources/css/theme.css';"))->toBe([])
         ->and(publicDesignSystemUses("@import './tokens.css';"))->toBe([]);

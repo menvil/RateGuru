@@ -468,7 +468,7 @@ it('activates no production target, provisions nothing and changes no DNS', func
     foreach (operationalFiles() as $path) {
         $source = File::get($path);
 
-        foreach (['cloudflare', 'route53', 'dns_record', 'certbot --force-renewal'] as $forbidden) {
+        foreach (operationalFileForbiddenWords($path) as $forbidden) {
             expect($source)->not->toContain($forbidden);
         }
     }

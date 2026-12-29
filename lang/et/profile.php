@@ -14,7 +14,7 @@ return [
     'followers' => 'Jälgijad',
     'following' => 'Jälgitavad',
     'no_posts' => 'Avaldatud postitusi veel pole',
-    'processing_videos' => 'Töötlemisel videod',
+    'processing_videos' => 'Töödeldavad videod',
     'processing_video' => 'Töötlemisel',
     'no_posts_description' => 'See kasutaja pole veel ühtegi postitust avaldanud.',
     'no_activity' => 'Tegevust veel pole',
@@ -35,7 +35,7 @@ return [
         'title' => 'Profiili teave',
         'description' => 'Uuendage oma konto profiiliteavet ja e-posti aadressi.',
         'email_unverified' => 'Teie e-posti aadress pole veel kinnitatud.',
-        'email_changed_meanwhile' => 'Teie e-posti aadressi muudeti teisel vahekaardil või seansis. Laadige leht uuesti, et seda enne salvestamist näha.',
+        'email_changed_meanwhile' => 'Teie e-posti aadressi muudeti teisel vahekaardil või seansis. Laadige leht uuesti, et enne salvestamist uut aadressi näha.',
         'resend_verification' => 'Saada kinnituskiri uuesti.',
         'verification_sent' => 'Teie e-posti aadressile saadeti uus kinnituslink.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Kustuta konto',
-        'description' => 'Teie profiil kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Kui soovite eemaldada ka postitused ja kommentaarid, kustutage need enne.',
+        'description' => 'Teie konto kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Kui soovite eemaldada ka postitused ja kommentaarid, kustutage need enne.',
         'action' => 'Kustuta konto',
         'confirm_title' => 'Kas kustutada teie konto?',
-        'confirm_with_password' => 'Teie profiil kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Kinnitamiseks sisestage oma parool.',
-        'confirm_with_email' => 'Teie profiil kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Teie kontol pole parooli, seega sisestage kinnitamiseks oma e-posti aadress (:email).',
+        'confirm_with_password' => 'Teie konto kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Kinnitamiseks sisestage oma parool.',
+        'confirm_with_email' => 'Teie konto kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Teie kontol pole parooli, seega sisestage kinnitamiseks oma e-posti aadress (:email).',
         'email_mismatch' => 'See pole teie konto e-posti aadress.',
     ],
 

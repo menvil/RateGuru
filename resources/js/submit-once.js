@@ -1,6 +1,7 @@
 // A form marked data-submit-once takes no second press while its first is on its way: the browser follows the answer to
 // the last one, so a double click on "Email me a link" would show the answer to the second request and never the one
-// that says the link was sent. The form is aria-busy meanwhile, and its button dimmed (app.css).
+// that says the link was sent. The form is aria-busy meanwhile, and its button dimmed
+// (resources/css/site/submit-once.css).
 //
 // A form this page's own scripts answer (preventDefault) keeps its own count of presses and is left alone — unless they
 // come after this one and let the form go themselves, once they have the answer (password-link.js).

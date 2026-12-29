@@ -10,7 +10,7 @@ return [
     'empty_title' => 'Wala pang naka-save na post',
     'empty_description' => 'Lalabas dito ang mga post na sine-save mo.',
     'login_required' => 'Mag-log in para mag-save ng mga post.',
-    'feature_disabled' => 'Naka-disable ang feature na mga naka-save na post.',
+    'feature_disabled' => 'Naka-off ang feature ng mga naka-save na post.',
     'post_unavailable' => 'Hindi available ang post na ito.',
     'no_connection' => 'Walang koneksyon. Subukan ulit.',
 ];

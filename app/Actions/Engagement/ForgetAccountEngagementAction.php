@@ -2,6 +2,7 @@
 
 namespace App\Actions\Engagement;
 
+use App\Actions\Analytics\ForgetMemberMomentsAction;
 use App\Models\EngagementBoardOvertake;
 use App\Models\EngagementBoardPlace;
 use App\Models\EngagementBoardScore;
@@ -18,7 +19,7 @@ use App\Models\User;
 /**
  * What an account gathered for Engagement, gone (docs/architecture/engagement.md):
  * its facts — and with them their XP — its XP and level, the medals it was
- * given, its streak, its quests, its challenges, its places on the
+ * given, its streak — and the moments Analytics keeps of both —, its quests, its challenges, its places on the
  * leaderboards, and its titles. For an account deleted, never confirmed, or
  * taken back by the owner of its address from whoever created it. Called
  * inside the caller's transaction, with the account locked: what gives a
@@ -30,6 +31,7 @@ final class ForgetAccountEngagementAction
     public function handle(int $userId): void
     {
         EngagementFact::query()->where('user_id', $userId)->delete();
+        app(ForgetMemberMomentsAction::class)->forgetEngagement($userId);
         EngagementProfile::query()->where('user_id', $userId)->delete();
         EngagementMedalAward::query()->where('user_id', $userId)->delete();
         EngagementStreak::query()->where('user_id', $userId)->delete();

@@ -24,7 +24,7 @@ return [
     'login' => [
         'title' => 'Bejelentkezés',
         'action' => 'Bejelentkezés',
-        'remember' => 'Emlékezzen rám',
+        'remember' => 'Maradjak bejelentkezve',
         'forgot_password' => 'Elfelejtette a jelszavát?',
     ],
 
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Módosítás',
 
-        'signs_in_with' => 'Ehhez az e-mail-címhez :provider-fiókos bejelentkezés tartozik.',
+        'signs_in_with' => 'Ezzel az e-mail-címmel :provider-fiókkal lehet bejelentkezni.',
 
         'failed' => 'Nem sikerült ellenőrizni ezt az e-mail-címet. Próbálja újra.',
 
@@ -74,7 +74,7 @@ return [
 
     'confirm_identity' => [
         'intro' => 'A biztonsága érdekében erősítse meg, hogy Ön az: jelentkezzen be újra egy, a profiljához kapcsolt fiókkal.',
-        'continue_with' => 'Folytatás ezzel: :provider',
+        'continue_with' => 'Folytatás :provider-fiókkal',
         'mismatch' => 'A profiljához egy másik :provider-fiók van kapcsolva.',
         'no_method' => 'A fiókjának nincs jelszava, és most más működő bejelentkezési módja sincs. Először állítson be jelszót – küldünk egy linket e-mailben.',
         'confirmed' => 'Megerősítve. Most már folytathatja.',
@@ -87,11 +87,11 @@ return [
         'confirmed' => 'Az e-mail-címe megerősítve.',
         'link_expired' => 'Ez a megerősítő link lejárt. Alább kérhet újat.',
         'throttled' => 'Új linket :minutes perc múlva kérhet.',
-        'notice_changed_address' => 'Erősítse meg az új e-mail-címét (:email), hogy bejegyzéseket tehessen közzé, hozzászólhasson, szavazhasson és követhessen másokat. Ha nincs linkje, kérjen újat.',
+        'notice_changed_address' => 'Erősítse meg az új e-mail-címét (:email), hogy bejegyzéseket tehessen közzé, hozzászólhasson, szavazhasson és követhessen másokat. Ha nem érkezett meg az e-mail, kérjen új linket.',
     ],
 
     'social' => [
-        'continue_with' => 'Folytatás ezzel: :provider',
+        'continue_with' => 'Folytatás :provider-fiókkal',
         'age_terms' => 'A folytatással megerősíti, hogy elmúlt 18 éves, és elfogadja a :terms és az :privacy.',
         'unavailable' => 'A bejelentkezés :provider-fiókkal jelenleg nem érhető el.',
         'unavailable_notice' => 'A bejelentkezés :provider-fiókkal ki van kapcsolva. Ha eddig :provider-fiókkal jelentkezett be, állítson be jelszót a fiókjához – e-mailben küldünk hozzá egy linket.',

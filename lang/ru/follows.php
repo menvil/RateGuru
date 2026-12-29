@@ -12,6 +12,6 @@ return [
     'cannot_follow' => 'Сейчас вы не можете подписываться на авторов.',
     'feature_disabled' => 'Функция подписок отключена.',
     'notifications' => [
-        'followed_author_posted' => 'Новый пост от :author: :title',
+        'followed_author_posted' => 'Новый пост от пользователя :author: :title',
     ],
 ];

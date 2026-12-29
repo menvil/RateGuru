@@ -3,7 +3,7 @@
 return [
     'failed' => 'E-mail ou senha incorretos.',
     'password' => 'Senha incorreta.',
-    'throttle' => 'Muitas tentativas. Tente novamente em :seconds segundos.',
+    'throttle' => 'Muitas tentativas. Tente novamente em :seconds s.',
     'username_unavailable' => 'Não foi possível criar um nome de usuário exclusivo. Tente um nome diferente.',
     'session_ended' => 'Sua sessão foi encerrada porque os dados de acesso desta conta foram alterados. Entre novamente.',
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Seu endereço de e-mail foi confirmado.',
         'link_expired' => 'Este link de confirmação expirou. Solicite um novo abaixo.',
         'throttled' => 'Você poderá solicitar um novo link em :minutes min.',
-        'notice_changed_address' => 'Confirme seu novo endereço de e-mail, :email, para publicar, comentar, votar e seguir outras pessoas. Se você não tiver um link, solicite um novo.',
+        'notice_changed_address' => 'Confirme seu novo endereço de e-mail, :email, para publicar, comentar, votar e seguir outras pessoas. Se o e-mail não chegou, solicite um novo link.',
     ],
 
     'social' => [
@@ -107,6 +107,6 @@ return [
         'provider_already_linked' => 'Sua conta já está conectada a outra conta do :provider.',
         'pending_link' => 'Este endereço de e-mail já tem uma conta. Entre da mesma forma que antes — com sua senha ou com outra conta social — e sua conta do :provider será conectada automaticamente.',
         'password_removed' => 'Seu e-mail foi confirmado pelo :provider. Uma senha que havia sido definida para este endereço de e-mail foi removida — você pode definir uma nova no seu perfil.',
-        'address_unconfirmed' => 'Verifique primeiro seu endereço de e-mail e depois conecte :provider.',
+        'address_unconfirmed' => 'Confirme primeiro seu endereço de e-mail e depois conecte o :provider.',
     ],
 ];

@@ -51,7 +51,7 @@ final class UploadRefusals
     {
         return [
             "{$field}.mimetypes" => __('ui.upload.error_video_type', ['types' => self::types((array) config('uploads.videos.mimetypes'))]),
-            "{$field}.max" => __('ui.upload.error_video_too_large', ['megabytes' => self::megabytes((int) config('uploads.videos.max_kilobytes'))]),
+            "{$field}.max" => __('ui.upload.error_video_too_large', ['megabytes' => self::megabytes((int) config('uploads.videos.max_upload_kilobytes'))]),
         ];
     }
 

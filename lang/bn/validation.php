@@ -6,7 +6,7 @@ return [
     'string' => ':attribute অবশ্যই টেক্সট হতে হবে।',
     'max' => [
         'array' => ':attribute :maxটির বেশি বেছে নেওয়া যাবে না।',
-        'file' => ':attribute :max KB-এর চেয়ে বড় হতে পারবে না।',
+        'file' => ':attribute সর্বোচ্চ :max KB হতে পারে।',
         'string' => ':attribute :max অক্ষরের বেশি হতে পারবে না।',
     ],
     'min' => [

@@ -157,6 +157,8 @@ it('measures an arriving page in the browser: on screen, used, and what the head
     $visit = TrafficVisit::query()->sole();
 
     expect($visit->detail->presence)->toHaveKeys(['visible_at_start', 'to_load_ms', 'to_input_ms', 'input_kind', 'graphics', 'platform', 'screen_width', 'window_width', 'time_zone', 'ttfb_ms', 'fcp_ms', 'lcp_ms', 'lcp_element'])
+        // What the first byte was made of, the server's part read from its own Server-Timing; plain HTTP here, so no encryption.
+        ->and($visit->detail->presence)->toHaveKeys(['nav_dns_ms', 'nav_connect_ms', 'nav_wait_ms', 'server_ms', 'nav_protocol'])->not->toHaveKey('nav_tls_ms')
         ->and($visit->detail->presence['input_kind'])->toBe('key')
         ->and($visit->detail->presence)->inp_ms->toBeGreaterThanOrEqual(120)->inp_kind->toBe('key')->inp_target->toStartWith('body')
         // Playwright's Chromium says it is driven: WebDriver, or BotD naming it.

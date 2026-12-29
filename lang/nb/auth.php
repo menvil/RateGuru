@@ -3,7 +3,7 @@
 return [
     'failed' => 'Feil e-postadresse eller passord.',
     'password' => 'Feil passord.',
-    'throttle' => 'For mange forsøk. Prøv igjen om :seconds sekunder.',
+    'throttle' => 'For mange forsøk. Prøv igjen om :seconds sek.',
     'username_unavailable' => 'Kunne ikke opprette et unikt brukernavn. Prøv et annet navn.',
     'session_ended' => 'Du ble logget ut fordi innloggingsopplysningene for denne kontoen er endret. Logg inn på nytt.',
 
@@ -76,7 +76,7 @@ return [
         'intro' => 'Av hensyn til sikkerheten din må du bekrefte at det er deg: logg inn på nytt med en konto som er koblet til profilen din.',
         'continue_with' => 'Fortsett med :provider',
         'mismatch' => 'Den :provider-kontoen er ikke den som er koblet til profilen din.',
-        'no_method' => 'Kontoen din har verken passord eller en annen innloggingsmåte som virker akkurat nå. Opprett et passord først – vi sender deg en lenke på e-post.',
+        'no_method' => 'Kontoen din har verken passord eller en annen innloggingsmåte som virker akkurat nå. Angi et passord først – vi sender deg en lenke på e-post.',
         'confirmed' => 'Bekreftet. Du kan fortsette nå.',
     ],
 
@@ -87,7 +87,7 @@ return [
         'confirmed' => 'E-postadressen din er bekreftet.',
         'link_expired' => 'Denne bekreftelseslenken er utløpt. Be om en ny nedenfor.',
         'throttled' => 'Du kan be om en ny lenke om :minutes min.',
-        'notice_changed_address' => 'Bekreft den nye e-postadressen din, :email, for å kunne publisere, kommentere, stemme og følge andre. Har du ingen lenke, kan du be om en ny.',
+        'notice_changed_address' => 'Bekreft den nye e-postadressen din, :email, for å kunne publisere, kommentere, stemme og følge andre. Hvis e-posten ikke har kommet, kan du be om en ny lenke.',
     ],
 
     'social' => [

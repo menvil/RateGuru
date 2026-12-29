@@ -269,6 +269,36 @@ function prepWriteChildStubs(string $scratch): void
         echo "recovery material staged for staging-main from offsite backup (stub)"
         STUB);
 
+    // The host's Nginx: converged unless a test says otherwise, so the
+    // orders below are the other slices' alone; its own place is tested
+    // where it is made to need an apply.
+    prepWriteStub($scratch.'/bin/host-nginx', <<<'STUB'
+        #!/bin/bash
+        printf 'host-nginx %s\n' "$*" >> "${STUB_LOG}/children.log"
+        case "$*" in
+            *--apply*)
+                printf 'host-nginx %s\n' "$*" >> "${STUB_LOG}/mutations.log"
+                if [[ -e "${STUB_TOGGLES}/host-nginx-apply-fail" ]]; then
+                    echo "ERROR: host-nginx simulated apply failure"
+                    exit 1
+                fi
+                rm -f "${STUB_TOGGLES}/host-nginx-not-converged"
+                echo "HOST_NGINX nginx.org 1.30.9-1~jammy"
+                exit 0
+                ;;
+            *)
+                if [[ -e "${STUB_TOGGLES}/host-nginx-not-converged" ]]; then
+                    echo "SUMMARY: pass=19 fail=1 drift=0 warn=0"
+                    echo "HOST_NGINX not converged"
+                    exit 1
+                fi
+                echo "SUMMARY: pass=20 fail=0 drift=0 warn=0"
+                echo "HOST_NGINX nginx.org 1.30.9-1~jammy"
+                exit 0
+                ;;
+        esac
+        STUB);
+
     foreach (['runtime', 'bootstrap', 'database', 'live-updates'] as $child) {
         prepWriteStub($scratch.'/bin/'.$child, <<<'STUB'
             #!/bin/bash
@@ -374,6 +404,7 @@ function prepFixture(string $scratch, array $options = []): array
         'RATEGURU_PREPAREHOST_SOURCE_REGISTRY' => $options['registry']
             ?? prepRegistryFixture($scratch),
         'RATEGURU_PREPAREHOST_RUNTIME_INSTALLER_BIN' => $scratch.'/bin/runtime',
+        'RATEGURU_PREPAREHOST_HOST_NGINX_INSTALLER_BIN' => $scratch.'/bin/host-nginx',
         'RATEGURU_PREPAREHOST_PREREQUISITES_INSTALLER_BIN' => $scratch.'/bin/prerequisites',
         'RATEGURU_PREPAREHOST_BOOTSTRAP_HOST_BIN' => $scratch.'/bin/bootstrap',
         'RATEGURU_PREPAREHOST_DATABASE_INSTALLER_BIN' => $scratch.'/bin/database',
@@ -627,7 +658,7 @@ it('reuses bootstrap-host rather than duplicating its slices', function () {
     $source = prepSource();
 
     // The bootstrap pipeline is invoked, not reimplemented. The children
-    // prepare-host resolves are exactly the four it declares — bootstrap-host
+    // prepare-host resolves are exactly the ones it declares — bootstrap-host
     // among them — and never 5.3's, 5.4's or the preflight's own installers,
     // which stay bootstrap-host's to sequence. (The header prose names them to
     // explain the ordering; only the resolved binaries are asserted here.)
@@ -635,6 +666,7 @@ it('reuses bootstrap-host rather than duplicating its slices', function () {
 
     expect($matches[2])->toBe([
         'install-bootstrap-runtime',
+        'install-host-nginx',
         'install-target-prerequisites',
         'bootstrap-host',
         'install-target-database',
@@ -714,10 +746,10 @@ it('passes --target only to the target-aware children, never to the host-global 
         prepRun(['--apply', '--target', 'staging-main'], prepFixture($scratch));
 
         foreach (prepLog($scratch, 'children') as $call) {
-            if (preg_match('/^(bootstrap|runtime|live-updates) /', $call) === 1) {
+            if (preg_match('/^(bootstrap|runtime|host-nginx|live-updates) /', $call) === 1) {
                 // Host-global children take no target: a host is
-                // bootstrapped once, runs one live-updates service, and can
-                // carry several targets.
+                // bootstrapped once, runs one Nginx and one live-updates
+                // service, and can carry several targets.
                 expect($call)->not->toContain('--target');
 
                 continue;
@@ -845,6 +877,37 @@ it('surfaces conflicting material on a prepared host instead of skipping past it
     }
 });
 
+it('converges the host\'s Nginx after the base runtime and before any slice that writes a site', function () {
+    $scratch = prepScratchDir();
+
+    try {
+        $env = prepFixture($scratch);
+        touch($scratch.'/toggles/host-nginx-not-converged');
+
+        [$exit, $output] = prepRun(['--apply', '--target', 'staging-main'], $env);
+
+        $order = array_map(static fn (string $line): string => strtok($line, ' '), prepLog($scratch, 'mutations'));
+
+        expect($exit)->toBe(0, $output)
+            ->and(array_slice($order, 0, 3))->toBe(['runtime', 'host-nginx', 'prerequisites-host'])
+            ->and(prepLog($scratch, 'mutations'))->toContain('host-nginx --apply');
+
+        // Its failure stops the preparation before any site is written.
+        prepCleanup($scratch);
+        $scratch = prepScratchDir();
+        $env = prepFixture($scratch);
+        touch($scratch.'/toggles/host-nginx-not-converged');
+        touch($scratch.'/toggles/host-nginx-apply-fail');
+
+        [$exit] = prepRun(['--apply', '--target', 'staging-main'], $env);
+
+        expect($exit)->not->toBe(0)
+            ->and(array_map(static fn (string $line): string => strtok($line, ' '), prepLog($scratch, 'mutations')))->toBe(['runtime', 'host-nginx']);
+    } finally {
+        prepCleanup($scratch);
+    }
+});
+
 it('is idempotent: a second run on a prepared host mutates nothing at all', function () {
     $scratch = prepScratchDir();
 
@@ -863,7 +926,9 @@ it('is idempotent: a second run on a prepared host mutates nothing at all', func
         expect($secondExit)->toBe(0);
         expect(prepLog($scratch, 'mutations'))->toBe([],
             'a second prepare run must reinstall nothing');
-        expect(substr_count($secondOutput, 'SKIP — already satisfied'))->toBe(6);
+        // Every slice, the host's Nginx among them, which the first run found
+        // converged already.
+        expect(substr_count($secondOutput, 'SKIP — already satisfied'))->toBe(7);
         expect($secondOutput)->toContain('TARGET PREPARED: YES');
     } finally {
         prepCleanup($scratch);
@@ -1436,6 +1501,29 @@ function prepRecoveryArguments(string $scratch): array
 {
     return ['--apply', '--target', 'staging-main', '--material-dir', prepSeedDir($scratch), '--recovery-backup', '20260115-023000'];
 }
+
+it('converges the host\'s Nginx on a replacement host too, after the backup\'s material and before anything writes a site', function () {
+    $scratch = prepScratchDir();
+
+    try {
+        $env = prepFixture($scratch);
+        touch($scratch.'/toggles/host-nginx-not-converged');
+
+        [$exit, $output] = prepRun(prepRecoveryArguments($scratch), $env);
+
+        $order = array_map(static fn (string $line): string => explode(' ', $line)[0], prepLog($scratch, 'mutations'));
+        $children = prepLog($scratch, 'children');
+        $fetch = array_key_first(array_filter($children, static fn (string $line): bool => str_starts_with($line, 'fetch ')));
+        $nginx = array_key_first(array_filter($children, static fn (string $line): bool => $line === 'host-nginx --apply'));
+
+        // A recovered host meets the same minimum as any other.
+        expect($exit)->toBe(0, $output)
+            ->and($order)->toBe(['runtime', 'host-nginx', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database'])
+            ->and($nginx)->toBeGreaterThan($fetch);
+    } finally {
+        prepCleanup($scratch);
+    }
+});
 
 it('prepares a replacement host in the only order that can succeed: runtime, material from the backup, host material, bootstrap, the hold, target material, database', function () {
     $scratch = prepScratchDir();

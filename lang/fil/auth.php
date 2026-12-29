@@ -51,7 +51,7 @@ return [
 
         'failed' => 'Hindi namin ma-check ang email na ito. Subukan ulit.',
 
-        'too_many' => 'Masyadong maraming subok. Maghintay ng isang minuto at subukan ulit.',
+        'too_many' => 'Masyadong maraming pagtatangka. Maghintay ng isang minuto at subukan ulit.',
 
     ],
 
@@ -86,8 +86,8 @@ return [
         'resend' => 'Ipadala ulit ang email',
         'confirmed' => 'Nakumpirma na ang iyong email address.',
         'link_expired' => 'Nag-expire na ang confirmation link na ito. Humiling ng bago sa ibaba.',
-        'throttled' => 'Maaari kang humiling ng bagong link pagkalipas ng :minutes min.',
-        'notice_changed_address' => 'Kumpirmahin ang bago mong email address, :email, para makapag-post, makapag-comment, makaboto, at makasunod sa iba. Kung wala kang link, humiling ng bago.',
+        'throttled' => 'Maaari kang humiling ng bagong link pagkalipas ng :minutes minuto.',
+        'notice_changed_address' => 'Kumpirmahin ang bago mong email address, :email, para makapag-post, makapagkomento, makaboto, at masundan ang iba. Kung hindi dumating ang email, humiling ng bagong link.',
     ],
 
     'social' => [

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Users;
 
+use App\Actions\Analytics\ForgetMemberMomentsAction;
 use App\Actions\Analytics\MarkAnalyticsDayAction;
 use App\Actions\Analytics\MarkAnalyticsGameCellsAction;
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
@@ -37,6 +38,7 @@ use App\Models\WaitingVote;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Services\Comments\CommentPhysicalDeletionService;
 use App\Services\Posts\PostGraphDeletionService;
+use App\Support\Analytics\VisitSteps;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -163,8 +165,11 @@ final class PurgeUnconfirmedAccountAction
         // up on keeps its sign-up, as one that never confirmed. Its votes
         // that waited for the confirmation never counted either, and what it
         // gathered for Engagement goes with it.
-        AccountAttribution::query()->where('user_id', $id)->delete();
+        // The moments of what it did go between the two: found by the number its attribution keeps, and what its
+        // visits recorded given to whoever they are without it.
         AccountBrowser::query()->where('user_id', $id)->delete();
+        app(ForgetMemberMomentsAction::class)->erase($id);
+        AccountAttribution::query()->where('user_id', $id)->delete();
         UserActivityDay::query()->where('user_id', $id)->delete();
         WaitingVote::query()->where('user_id', $id)->delete();
         // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
@@ -347,14 +352,15 @@ final class PurgeUnconfirmedAccountAction
                 ->orWhereIn('assignment_id', $assignments));
         $this->gameCells->removing(GameAttempt::query()->whereIn('id', $attempts)->toBase()->pluck('started_at'));
         $this->gameCells->removingEvents($events);
-        // The days of the visits these attempts were started on, or whose attempts' share clicks go: Analytics counts
-        // both on each visit's row, and reads those days again once they are gone.
+        // The days of the visits these attempts were started on, or whose attempts' events go: Analytics counts the
+        // attempts and the shares on each visit's row, and each step of a play as a moment, and reads those days again
+        // once they are gone.
         $days = TrafficVisit::query()
             ->whereIn('id', GameAttempt::query()
                 ->whereNotNull('traffic_visit_id')
                 ->where(fn ($attempt) => $attempt
                     ->whereIn('id', $attempts)
-                    ->orWhereIn('id', (clone $events)->where('type', GameEventType::ShareClicked->value)->select('attempt_id')))
+                    ->orWhereIn('id', (clone $events)->whereIn('type', VisitSteps::playEvents())->select('attempt_id')))
                 ->select('traffic_visit_id'))
             ->distinct()
             ->pluck('network_day');

@@ -5,12 +5,12 @@ return [
     'password' => 'Nesprávné heslo.',
     'throttle' => 'Příliš mnoho pokusů. Zkuste to prosím znovu za :seconds s.',
     'username_unavailable' => 'Nepodařilo se vytvořit jedinečné uživatelské jméno. Zkuste prosím jiné jméno.',
-    'session_ended' => 'Byli jste odhlášeni, protože se změnily přihlašovací údaje tohoto účtu. Přihlaste se prosím znovu.',
+    'session_ended' => 'Přihlašovací údaje k tomuto účtu se změnily, proto je potřeba se znovu přihlásit.',
 
     'prompts' => [
         'no_account' => 'Nemáte účet?',
         'have_account' => 'Už máte účet?',
-        'remembered_password' => 'Vzpomněli jste si na heslo?',
+        'remembered_password' => 'Vybavilo se vám heslo?',
     ],
 
     'fields' => [
@@ -87,22 +87,22 @@ return [
         'confirmed' => 'Vaše e-mailová adresa je potvrzená.',
         'link_expired' => 'Platnost tohoto potvrzovacího odkazu vypršela. Níže si vyžádejte nový.',
         'throttled' => 'Nový odkaz si můžete vyžádat za :minutes min.',
-        'notice_changed_address' => 'Potvrďte svou novou e-mailovou adresu :email, abyste mohli přidávat příspěvky, komentovat, hlasovat a sledovat ostatní. Pokud odkaz nemáte, vyžádejte si nový.',
+        'notice_changed_address' => 'Potvrďte svou novou e-mailovou adresu :email a budete moci přidávat příspěvky, komentovat, hlasovat a sledovat ostatní. Pokud e-mail nedorazil, vyžádejte si nový odkaz.',
     ],
 
     'social' => [
         'continue_with' => 'Pokračovat přes :provider',
         'age_terms' => 'Pokračováním potvrzujete, že je vám 18 nebo více let a že přijímáte :terms a :privacy.',
         'unavailable' => 'Přihlášení přes :provider je momentálně nedostupné.',
-        'unavailable_notice' => 'Přihlášení přes :provider je vypnuté. Pokud jste se přihlašovali přes :provider, nastavte si pro svůj účet heslo – pošleme vám odkaz e-mailem.',
+        'unavailable_notice' => 'Přihlášení přes :provider je vypnuté. Pokud se přes :provider přihlašujete, nastavte si pro svůj účet heslo – pošleme vám odkaz e-mailem.',
         'unavailable_set_password' => 'Nastavit heslo',
         'cancelled' => 'Přihlášení přes :provider bylo zrušeno. Zkuste to prosím znovu.',
         'failed' => 'Přihlášení přes :provider se nezdařilo. Zkuste to prosím znovu.',
         'expired' => 'Přihlášení přes :provider trvalo příliš dlouho. Začněte prosím znovu.',
         'email_missing' => 'Váš účet :provider nesdílí e-mailovou adresu, takže ho nelze použít k přihlášení.',
         'email_taken' => 'E-mailová adresa tohoto účtu :provider patří jinému účtu na :site. Přihlaste se k němu a propojte :provider tam.',
-        'link_expired' => 'Propojování účtu vypršelo nebo se změnilo. Začněte prosím znovu.',
-        'already_signed_in' => 'Už jste přihlášeni. Pokud se chcete přihlašovat také přes :provider, propojte ho v sekci Propojené účty.',
+        'link_expired' => 'Relace propojení účtu vypršela nebo se změnila. Spusťte prosím propojení znovu.',
+        'already_signed_in' => 'Už jste ve svém účtu. Pokud se chcete přihlašovat také přes :provider, propojte ho v sekci Propojené účty.',
         'already_linked' => 'Tento účet :provider je už propojený s jiným účtem.',
         'provider_already_linked' => 'Váš účet je už propojený s jiným účtem :provider.',
         'pending_link' => 'K této e-mailové adrese už existuje účet. Přihlaste se stejně jako dříve – heslem nebo jiným účtem sociální sítě – a váš účet :provider se propojí automaticky.',

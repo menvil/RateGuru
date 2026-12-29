@@ -4,7 +4,7 @@ return [
     'greeting' => 'Halo, :name!',
     'salutation' => 'Salam hangat, :app',
     'fallback_greeting' => 'Halo!',
-    'error_greeting' => 'Waduh!',
+    'error_greeting' => 'Terjadi kesalahan.',
     'rights_reserved' => 'Hak cipta dilindungi undang-undang.',
     'action_fallback' => 'Jika tombol “:action” tidak berfungsi, salin tautan ini dan tempel di bilah alamat browser Anda:',
 
@@ -26,7 +26,7 @@ return [
 
     'contact' => [
         'subject' => 'Pesan baru dari situs: :subject',
-        'heading' => 'Pesan baru dari situs',
+        'heading' => 'Pesan baru dari formulir kontak',
         'name' => 'Nama',
         'email' => 'Email',
         'message_subject' => 'Subjek',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Hadiah utama Anda dari :site sudah siap',
-        'line' => 'Kerja bagus: Anda menyelesaikan :challenge. Ini hadiah Anda:',
+        'line' => 'Hebat! Anda telah menyelesaikan tantangan “:challenge”. Ini hadiah Anda:',
         'action' => 'Lihat hadiah Anda',
     ],
     'email_changed' => [
@@ -50,12 +50,12 @@ return [
         'action' => 'Tinjau akun terhubung',
         'connected' => [
             'subject' => ':provider telah terhubung ke akun Anda',
-            'line' => 'Sebuah akun :provider telah terhubung ke akun :site Anda. Sekarang akun itu bisa dipakai untuk masuk.',
-            'not_you' => 'Jika ini bukan Anda, buka profil Anda dan segera putuskan sambungannya.',
+            'line' => 'Akun :provider telah terhubung ke akun :site Anda. Sekarang Anda bisa masuk dengan akun :provider.',
+            'not_you' => 'Jika ini bukan Anda, buka profil Anda dan segera putuskan sambungan akun tersebut.',
         ],
         'disconnected' => [
-            'subject' => ':provider telah diputuskan dari akun Anda',
-            'line' => 'Sebuah akun :provider telah diputuskan dari akun :site Anda. Akun itu tidak bisa lagi dipakai untuk masuk.',
+            'subject' => 'Sambungan :provider ke akun Anda telah diputuskan',
+            'line' => 'Sambungan akun :provider ke akun :site Anda telah diputuskan. Anda tidak bisa lagi masuk dengan akun :provider.',
             'not_you' => 'Jika ini bukan Anda, masuk lalu periksa akun terhubung dan kata sandi Anda.',
         ],
     ],

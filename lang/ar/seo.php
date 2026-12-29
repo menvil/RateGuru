@@ -12,8 +12,8 @@ return [
         'description' => ':title — شاهد هذا المنشور وقيّمه على :site.',
     ],
     'profile' => [
-        'title' => ':name (@:username)',
-        'description' => 'منشورات :name (@:username) على :site.',
+        'title' => ":name (\u{200E}@:username)",
+        'description' => "منشورات :name (\u{200E}@:username) على :site.",
     ],
     'pages' => [
         'about' => 'ما هو :site وكيف يعمل.',

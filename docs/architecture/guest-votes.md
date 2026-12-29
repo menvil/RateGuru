@@ -112,7 +112,8 @@ none.
 
 - A waiting vote counts on the visit of the browser it was cast from as a
   member's vote does (`RecordUserActivityAction::waitingVoteQuietly`): the
-  visit's votes, its row of the post, the day read again. Counting it later
+  visit's votes, its row of the post — with the moment it was cast, which
+  outlives the waiting vote —, the day read again. Counting it later
   records the member's day without counting it on a visit a second time.
 - The dialog opened from the bar or by itself is opened by
   `AuthTrigger::WaitingVotes`, "The votes waiting for an account", in the

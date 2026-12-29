@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $visitor_hash
  * @property GameEventType $type
  * @property string|null $step_type
+ * @property string|null $step_key
  * @property int|null $round_index
  * @property string|null $provider
  * @property CarbonImmutable $occurred_at

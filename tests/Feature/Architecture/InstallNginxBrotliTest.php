@@ -1295,17 +1295,22 @@ function nginxBrotliBuildScript(): string
     return base_path('.github/actions/prepare-rateguru-host/build-nginx-brotli');
 }
 
-it('pins every input of the build: the image by digest, the source by SHA-256, both commits in full', function () {
+it('pins every input of the build but the nginx release, which the preparation resolves: the image by digest, both commits in full', function () {
     $config = json_decode((string) file_get_contents(base_path('infrastructure/config/nginx-brotli.json')), true);
 
     expect($config['schema_version'])->toBe(1)
         ->and($config['build_image'])->toMatch('/^ubuntu:22\.04@sha256:[0-9a-f]{64}$/')
         ->and($config['build_platform'])->toBe('linux/amd64')
-        ->and($config['nginx']['version'])->toBe('1.18.0')
-        ->and($config['nginx']['source_url'])->toBe('https://nginx.org/download/nginx-1.18.0.tar.gz')
-        ->and($config['nginx']['source_sha256'])->toBe('4c373e7ab5bf91d34a4f11a0c9496561061ba5eee6020db272a17a7228d35f99')
+        ->and($config)->not->toHaveKey('nginx')
         ->and($config['ngx_brotli']['commit'])->toMatch('/^[0-9a-f]{40}$/')
         ->and($config['brotli']['commit'])->toMatch('/^[0-9a-f]{40}$/');
+
+    // The release's package and its source come from nginx.org through apt,
+    // which verifies both against the committed signing key.
+    $recipe = executableSourceLines((string) file_get_contents(nginxBrotliBuildScript()));
+    expect($recipe)->toContain('apt_bounded install -y -qq --no-install-recommends "nginx=${NGINX_PACKAGE}" "${BUILD_PACKAGES[@]}" >/dev/null \\')
+        ->toContain('apt_bounded source --download-only -qq "nginx=${NGINX_PACKAGE}" >/dev/null')
+        ->toContain('nginx_org_key_matches_pins "${key}" || fail');
 
     // The recipe stays beside the action that runs it, outside the bundle a
     // host receives; what it writes is never committed.
@@ -1332,10 +1337,14 @@ it('pins every input of the build: the image by digest, the source by SHA-256, b
         ->toContain('$8 ~ /^Brotli/');
 });
 
-/** A scratch directory with stand-ins for the build's tools, each logging how it was called. */
+/** A scratch directory with stand-ins for the build's tools, each logging how it was called, and the release a preparation resolved. */
 function nginxBrotliBuildScratch(array $stubs): string
 {
     $scratch = makeScratchDir('nginx-brotli-build', ['', '/bin', '/out']);
+    file_put_contents($scratch.'/release.json', json_encode([
+        'schema_version' => 1, 'branch' => 'stable', 'minimum_version' => '1.30.9', 'suite' => 'jammy', 'architecture' => 'amd64',
+        'package_version' => '1.30.9-1~jammy', 'upstream_version' => '1.30.9', 'index_date' => 'Thu, 10 Dec 2026 20:56:27 UTC',
+    ]));
 
     foreach ($stubs as $name => $body) {
         file_put_contents($scratch.'/bin/'.$name, "#!/bin/bash\necho \"{$name} \$*\" >> '{$scratch}/calls.log'\n".$body."\n");
@@ -1369,8 +1378,7 @@ it('refuses a build configuration that pins nothing, before any container runs',
 })->with([
     'an image by tag' => [['build_image' => 'ubuntu:22.04'], 'build_image must be ubuntu:22.04 pinned by digest'],
     'another release' => [['build_image' => 'ubuntu:24.04@sha256:'.str_repeat('a', 64)], 'build_image must be ubuntu:22.04 pinned by digest'],
-    'a source without its SHA-256' => [['nginx' => ['source_sha256' => 'latest']], 'nginx.source_sha256 is not a SHA-256'],
-    'a source of another version' => [['nginx' => ['source_url' => 'https://nginx.org/download/nginx-1.20.0.tar.gz']], 'must be nginx.org\'s tarball of nginx 1.18.0'],
+    'an nginx source of its own' => [['nginx' => ['version' => '1.30.9']], 'pins an nginx source: the release comes from the preparation\'s resolution'],
     'a branch for a commit' => [['ngx_brotli' => ['commit' => 'master']], 'ngx_brotli.commit must be a full commit hash'],
 ]);
 
@@ -1379,7 +1387,7 @@ it('stops a build that does not finish in time, removes its named container, and
     $scratch = nginxBrotliBuildScratch(['docker' => '[[ "$1" == run ]] && exec sleep 60; exit 0']);
 
     try {
-        $process = new Process([nginxBrotliBuildScript(), '--output', $scratch.'/built'], null, [
+        $process = new Process([nginxBrotliBuildScript(), '--nginx-release', $scratch.'/release.json', '--output', $scratch.'/built'], null, [
             'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
             'RATEGURU_BROTLIBUILD_DOCKER_BIN' => $scratch.'/bin/docker',
             'RATEGURU_BROTLIBUILD_TIMEOUT_SECONDS' => '2',
@@ -1405,7 +1413,7 @@ it('removes its container and writes nothing when it is itself stopped', functio
     $scratch = nginxBrotliBuildScratch(['docker' => '[[ "$1" == run ]] && exec sleep 60; exit 0']);
 
     try {
-        $process = new Process([nginxBrotliBuildScript(), '--output', $scratch.'/built'], null, [
+        $process = new Process([nginxBrotliBuildScript(), '--nginx-release', $scratch.'/release.json', '--output', $scratch.'/built'], null, [
             'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
             'RATEGURU_BROTLIBUILD_DOCKER_BIN' => $scratch.'/bin/docker',
             'PATH' => getenv('PATH'),
@@ -1431,7 +1439,7 @@ it('removes its container and writes nothing when it is itself stopped', functio
     }
 });
 
-it('refuses to build for a release nginx of another version, or one not configured --with-compat, before fetching anything', function (string $nginxV, string $nginxBigV, string $finding) {
+it('refuses to build for a package that is not the release it claims, or one not configured --with-compat, before fetching any source', function (string $nginxV, string $nginxBigV, string $finding) {
     $scratch = nginxBrotliBuildScratch([
         'apt-get' => '',
         'curl' => 'exit 1',
@@ -1440,9 +1448,13 @@ it('refuses to build for a release nginx of another version, or one not configur
     ]);
 
     try {
-        $process = new Process([nginxBrotliBuildScript(), '--in-container', '--config', base_path('infrastructure/config/nginx-brotli.json'), '--output', $scratch.'/out', '--owner', '1000:1000'], null, [
+        $process = new Process([nginxBrotliBuildScript(), '--in-container', '--config', base_path('infrastructure/config/nginx-brotli.json'), '--output', $scratch.'/out', '--owner', '1000:1000', '--nginx-package', '1.30.9-1~jammy', '--nginx-repository', 'https://nginx.org/packages/ubuntu', '--nginx-suite', 'jammy'], null, [
             'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
             'RATEGURU_BROTLIBUILD_EUID' => '0',
+            'RATEGURU_BROTLIBUILD_CONTAINER_KEY' => base_path('infrastructure/config/nginx-org/signing-key.asc'),
+            'RATEGURU_BROTLIBUILD_CONTAINER_KEYRING' => $scratch.'/keyrings/rateguru-nginx-org.gpg',
+            'RATEGURU_BROTLIBUILD_CONTAINER_SOURCES' => $scratch.'/rateguru-nginx-org.sources',
+            'GNUPGHOME' => $scratch,
             'RATEGURU_BROTLIBUILD_APT_GET_BIN' => $scratch.'/bin/apt-get',
             'RATEGURU_BROTLIBUILD_NGINX_BIN' => $scratch.'/bin/nginx',
             'RATEGURU_BROTLIBUILD_CURL_BIN' => $scratch.'/bin/curl',
@@ -1456,10 +1468,13 @@ it('refuses to build for a release nginx of another version, or one not configur
 
         expect($process->getExitCode())->not->toBe(0)
             ->and($process->getErrorOutput())->toContain($finding)
-            // The release's nginx was installed to be read, every download
-            // bounded — and nothing was fetched or built.
-            ->and($calls)->toContain('install -y -qq --no-install-recommends nginx ')
+            // The release's package was installed to be read, from nginx.org's
+            // repository signed by the committed key, every download bounded
+            // — and no source was fetched, nothing built.
+            ->and($calls)->toContain('install -y -qq --no-install-recommends nginx=1.30.9-1~jammy ')
             ->and($calls)->toContain('-o Acquire::http::Timeout=30')
+            ->and((string) file_get_contents($scratch.'/rateguru-nginx-org.sources'))->toContain("URIs: https://nginx.org/packages/ubuntu\nSuites: jammy\n")
+            ->and($calls)->not->toContain(' source ')
             ->and($calls)->not->toMatch('/^(curl|git) /m')
             ->and(file_exists($scratch.'/work'))->toBeFalse()
             ->and(glob($scratch.'/out/*'))->toBe([]);
@@ -1467,6 +1482,6 @@ it('refuses to build for a release nginx of another version, or one not configur
         removeScratchDir($scratch);
     }
 })->with([
-    'another version' => ['nginx version: nginx/1.20.1 (Ubuntu)', 'configure arguments: --with-compat', 'Ubuntu 22.04\'s nginx package is now nginx 1.20.1'],
-    'no --with-compat' => ['nginx version: nginx/1.18.0 (Ubuntu)', 'configure arguments: --prefix=/usr/share/nginx', 'is no longer configured --with-compat'],
+    'another version' => ['nginx version: nginx/1.30.10', 'configure arguments: --with-compat', 'nginx.org\'s package nginx 1.30.9-1~jammy runs nginx 1.30.10'],
+    'no --with-compat' => ['nginx version: nginx/1.30.9', 'configure arguments: --prefix=/etc/nginx', 'is not configured --with-compat'],
 ]);

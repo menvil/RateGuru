@@ -237,6 +237,23 @@ it('refuses a report whose facts are too long, and records nothing for a browser
     expect(TrafficVisit::query()->sole()->seen_at)->toBeNull();
 });
 
+it('keeps what the first byte was made of whole beside it, from the earliest report that has one, and only words and numbers the page may send', function () {
+    [$arrival] = landing('tag-first-byte');
+    $parts = fn (): array => array_intersect_key(TrafficVisit::query()->sole()->detail->presence, array_flip(['ttfb_ms', 'nav_dns_ms', 'nav_connect_ms', 'nav_tls_ms', 'nav_wait_ms', 'server_ms', 'nav_protocol']));
+
+    // A part past an hour is an hour; a protocol the page cannot name is left out.
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '400', 'ndns' => '40', 'ncon' => '450', 'ntls' => '220', 'nwait' => '9999999', 'nsrv' => '180', 'nproto' => 'spdy']);
+
+    $first = ['ttfb_ms' => 400, 'nav_dns_ms' => 40, 'nav_connect_ms' => 450, 'nav_tls_ms' => 220, 'nav_wait_ms' => 3_600_000, 'server_ms' => 180];
+    expect($parts())->toBe($first);
+
+    // A later page of the visit, slower, and one a move brought in, with no first byte: neither changes any of it.
+    reportPresence($arrival, ['vis0' => '1', 'ttfb' => '1600', 'ndns' => '0', 'ncon' => '0', 'ntls' => '0', 'nwait' => '1500', 'nsrv' => '900', 'nproto' => 'h2']);
+    reportPresence($arrival, ['vis0' => '1', 'fcp' => '300']);
+
+    expect($parts())->toBe($first);
+});
+
 it('keeps how fast the page came, each largest paint and slowest response whole from the report that has the larger, whatever order they came in', function () {
     [$arrival] = landing('tag-speed');
     $speed = fn (): array => array_intersect_key(TrafficVisit::query()->sole()->detail->presence, array_flip(['ttfb_ms', 'fcp_ms', 'lcp_ms', 'lcp_element', 'lcp_from', 'lcp_load_start_ms', 'lcp_load_end_ms', 'lcp_connect_ms', 'lcp_wait_ms', 'lcp_cache', 'inp_ms', 'inp_wait_ms', 'inp_run_ms', 'inp_draw_ms', 'inp_target', 'inp_kind']));

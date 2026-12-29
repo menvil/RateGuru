@@ -4,7 +4,7 @@ return [
     'greeting' => 'مرحبًا :name!',
     'salutation' => 'مع خالص التحيات، :app',
     'fallback_greeting' => 'مرحبًا!',
-    'error_greeting' => 'عذرًا!',
+    'error_greeting' => 'حدث خطأ ما.',
     'rights_reserved' => 'جميع الحقوق محفوظة.',
     'action_fallback' => 'إذا لم يعمل زر «:action»، فانسخ هذا الرابط إلى متصفحك:',
 
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'جائزتك من :site جاهزة',
-        'line' => 'أحسنت: أنجزت :challenge. إليك جائزتك:',
+        'line' => 'أحسنت! أكملت التحدي «:challenge». إليك جائزتك:',
         'action' => 'عرض جائزتك',
     ],
     'email_changed' => [

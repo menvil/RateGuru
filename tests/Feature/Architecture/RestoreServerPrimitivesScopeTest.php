@@ -309,7 +309,7 @@ it('activates no production target and changes no DNS', function () {
     foreach (operationalFiles() as $path) {
         $source = File::get($path);
 
-        foreach (['cloudflare', 'route53', 'dns_record', 'certbot --force-renewal'] as $forbidden) {
+        foreach (operationalFileForbiddenWords($path) as $forbidden) {
             expect($source)->not->toContain($forbidden);
         }
     }

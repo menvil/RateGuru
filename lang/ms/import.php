@@ -21,7 +21,7 @@ return [
         'provider_blocked' => 'Penyedia ini telah menyekat permintaan.',
         'feature_disabled' => 'Import daripada pautan dimatikan buat masa ini.',
         'fetch_failed' => 'Tidak dapat mengambil fail daripada pautan ini. Sila cuba lagi.',
-        'site_refusing' => 'Laman itu tidak membenarkan fail ini diambil secara automatik sekarang. Muat turun sendiri fail itu, kemudian muat naik dari peranti anda.',
+        'site_refusing' => 'Laman itu tidak membenarkan fail ini diambil secara automatik. Muat turun sendiri fail itu, kemudian muat naik dari peranti anda.',
     ],
 
     'manual_upload_hint' => 'Muat turun imej itu dan muat naiknya secara manual.',

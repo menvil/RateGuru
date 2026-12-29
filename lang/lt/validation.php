@@ -1,13 +1,13 @@
 <?php
 
 return [
-    'accepted' => 'Laukas „:attribute“ turi būti priimtas.',
+    'accepted' => 'Pažymėkite langelį „:attribute“.',
     'required' => 'Laukas „:attribute“ yra privalomas.',
     'string' => 'Laukas „:attribute“ turi būti tekstas.',
     'max' => [
         'array' => 'Lauke „:attribute“ pasirinkite ne daugiau kaip :max.',
         'file' => 'Lauko „:attribute“ failas negali būti didesnis nei :max KB.',
-        'string' => 'Laukas „:attribute“ negali būti ilgesnis nei :max simbolių.',
+        'string' => 'Simbolių skaičius lauke „:attribute“ negali viršyti :max.',
     ],
     'min' => [
         'string' => 'Laukas „:attribute“ turi būti sudarytas bent iš :min simbolių.',
@@ -28,7 +28,7 @@ return [
     'mimes' => 'Laukas „:attribute“ turi būti šio tipo failas: :values.',
     'not_regex' => 'Lauko „:attribute“ formatas netinkamas.',
     'regex' => 'Lauko „:attribute“ formatas netinkamas.',
-    'uploaded' => 'Lauko „:attribute“ įkelti nepavyko.',
+    'uploaded' => 'Nepavyko įkelti failo į lauką „:attribute“.',
     'url' => 'Lauke „:attribute“ turi būti teisinga nuoroda.',
 
     // The field names public forms submit, so a message reads as a sentence

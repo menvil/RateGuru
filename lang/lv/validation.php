@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'accepted' => 'Laukam „:attribute” jābūt pieņemtam.',
+    'accepted' => 'Jāatzīmē „:attribute”.',
     'required' => 'Lauks „:attribute” ir obligāts.',
     'string' => 'Laukam „:attribute” jābūt tekstam.',
     'max' => [
@@ -12,7 +12,7 @@ return [
     'min' => [
         'string' => 'Laukā „:attribute” jābūt vismaz :min rakstzīmēm.',
     ],
-    'in' => 'Izvēlētā lauka „:attribute” vērtība nav derīga.',
+    'in' => 'Laukā „:attribute” izvēlēta nederīga vērtība.',
     'unique' => 'Lauka „:attribute” vērtība jau ir aizņemta.',
     'email' => 'Laukā „:attribute” jābūt derīgai e-pasta adresei.',
     'confirmed' => 'Lauka „:attribute” apstiprinājums nesakrīt.',
@@ -20,8 +20,8 @@ return [
     'boolean' => 'Lauka „:attribute” vērtībai jābūt „jā” vai „nē”.',
     'current_password' => 'Parole nav pareiza.',
     'dimensions' => 'Lauka „:attribute” attēlam ir nederīgi izmēri.',
-    'enum' => 'Izvēlētā lauka „:attribute” vērtība nav derīga.',
-    'exists' => 'Izvēlētā lauka „:attribute” vērtība nav derīga.',
+    'enum' => 'Laukā „:attribute” izvēlēta nederīga vērtība.',
+    'exists' => 'Laukā „:attribute” izvēlēta nederīga vērtība.',
     'image' => 'Laukā „:attribute” jābūt attēlam.',
     'integer' => 'Laukam „:attribute” jābūt veselam skaitlim.',
     'lowercase' => 'Laukā „:attribute” jābūt tikai mazajiem burtiem.',

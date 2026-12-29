@@ -91,7 +91,7 @@ it('ranks by one rule on the page, at a close and in the push: a member with no 
 
     $bob->forceFill(['status' => UserStatus::Banned])->save();
 
-    Livewire::test(BoardPage::class, ['board' => 'weekly-points'])->assertDontSee('Winner: @'.$bob->username);
+    Livewire::test(BoardPage::class, ['board' => 'weekly-points'])->assertDontSee('First place: @'.$bob->username);
 });
 
 it('tells a viewer further down their own place under the first ones', function () {
@@ -112,7 +112,7 @@ it('lists the winners of the periods closed before', function () {
 
     // Players: everyone it placed — as a running period's are counted, the Personas filling it too.
     Livewire::test(BoardPage::class, ['board' => 'weekly-points'])
-        ->assertSee('Winner: @'.$winner->username)
+        ->assertSee('First place: @'.$winner->username)
         ->assertSee('Players: 1');
 });
 
@@ -263,5 +263,5 @@ it('shows the boards to members in a list with their place', function () {
     allowEngagementOnSite();
     [, $bob] = boardScores($this->board, [30, 20]);
 
-    Livewire::actingAs($bob)->test(BoardsPage::class)->assertSee('Your place: 2')->assertSee('Players: 2');
+    Livewire::actingAs($bob)->test(BoardsPage::class)->assertSee('Your rank: 2')->assertSee('Players: 2');
 });

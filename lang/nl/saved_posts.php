@@ -3,7 +3,7 @@
 return [
     'save' => 'Opslaan',
     'saved' => 'Opgeslagen',
-    'unsave' => 'Niet meer opslaan',
+    'unsave' => 'Uit opgeslagen verwijderen',
     'save_post' => 'Bericht opslaan',
     'saved_posts' => 'Opgeslagen berichten',
     'page_title' => 'Opgeslagen berichten',

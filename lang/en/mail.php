@@ -4,9 +4,9 @@ return [
     'greeting' => 'Hello, :name!',
     'salutation' => 'Regards, :app',
     'fallback_greeting' => 'Hello!',
-    'error_greeting' => 'Whoops!',
+    'error_greeting' => 'Something went wrong.',
     'rights_reserved' => 'All rights reserved.',
-    'action_fallback' => 'If the ":action" button does not work, copy this link into your browser:',
+    'action_fallback' => 'If the “:action” button does not work, copy this link into your browser:',
 
     'verify' => [
         'subject' => 'Confirm your email address',
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'New contact message: :subject',
-        'heading' => 'New contact message',
+        'subject' => 'New message from the site: :subject',
+        'heading' => 'New message from the contact form',
         'name' => 'Name',
         'email' => 'Email',
         'message_subject' => 'Subject',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Your prize from :site is ready',
-        'line' => 'Well done: you did :challenge. Here is your prize:',
+        'line' => 'Well done! You completed the challenge “:challenge”. Here is your prize:',
         'action' => 'See your prize',
     ],
     'email_changed' => [
@@ -51,7 +51,7 @@ return [
         'connected' => [
             'subject' => ':provider was connected to your account',
             'line' => 'A :provider account was connected to your :site account. It can now be used to log in.',
-            'not_you' => 'If this was not you, open your profile and disconnect it right away.',
+            'not_you' => 'If this was not you, open your profile and disconnect that account right away.',
         ],
         'disconnected' => [
             'subject' => ':provider was disconnected from your account',

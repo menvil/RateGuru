@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'follow' => 'Urmărește',
-    'following' => 'Urmăriți',
-    'unfollow' => 'Nu mai urmări',
+    'follow' => 'Urmăriți',
+    'following' => 'Urmăriți deja',
+    'unfollow' => 'Nu mai urmăriți',
     'followers' => 'Urmăritori',
-    'following_count' => 'Urmăriți',
+    'following_count' => 'Urmăriri',
     'login_required' => 'Autentificați-vă pentru a urmări autori.',
     'cannot_follow_self' => 'Nu vă puteți urmări propriul cont.',
     'cannot_follow_author' => 'Acest autor nu poate fi urmărit.',

@@ -87,7 +87,7 @@ return [
         'confirmed' => 'Vaš e-poštni naslov je potrjen.',
         'link_expired' => 'Ta povezava za potrditev je potekla. Spodaj zahtevajte novo.',
         'throttled' => 'Novo povezavo lahko zahtevate čez :minutes min.',
-        'notice_changed_address' => 'Potrdite svoj novi e-poštni naslov :email, da boste lahko objavljali, komentirali, glasovali in sledili drugim. Če nimate povezave, zahtevajte novo.',
+        'notice_changed_address' => 'Potrdite svoj novi e-poštni naslov :email, da boste lahko objavljali, komentirali, glasovali in sledili drugim. Če e-pošta ni prispela, zahtevajte novo povezavo.',
     ],
 
     'social' => [
@@ -101,11 +101,11 @@ return [
         'expired' => 'Prijava s storitvijo :provider je trajala predolgo. Začnite znova.',
         'email_missing' => 'Vaš račun :provider ni delil e-poštnega naslova, zato ga ni mogoče uporabiti za prijavo.',
         'email_taken' => 'E-poštni naslov tega računa :provider pripada drugemu računu na :site. Prijavite se vanj in tam povežite storitev :provider.',
-        'link_expired' => 'Povezovanje računa je poteklo ali se je spremenilo. Začnite znova.',
+        'link_expired' => 'Seja za povezavo računa je potekla ali se je spremenila. Povezovanje začnite znova.',
         'already_signed_in' => 'Ste že prijavljeni. Če se želite prijavljati tudi s storitvijo :provider, jo povežite v razdelku Povezani računi.',
         'already_linked' => 'Ta račun :provider je že povezan z drugim računom.',
         'provider_already_linked' => 'Vaš račun je že povezan z drugim računom :provider.',
-        'pending_link' => 'Za ta e-poštni naslov račun že obstaja. Prijavite se tako kot prej – z geslom ali z drugim družbenim računom – in vaš račun :provider bo samodejno povezan.',
+        'pending_link' => 'Za ta e-poštni naslov račun že obstaja. Prijavite se tako kot prej – z geslom ali prek drugega družbenega omrežja – in vaš račun :provider bo samodejno povezan.',
         'password_removed' => 'Vaš e-poštni naslov je potrjen prek storitve :provider. Geslo, ki je bilo nastavljeno za ta e-poštni naslov, je bilo odstranjeno – novo lahko nastavite v svojem profilu.',
         'address_unconfirmed' => 'Najprej potrdite svoj e-poštni naslov, nato povežite :provider.',
     ],

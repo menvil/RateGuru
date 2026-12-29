@@ -1,12 +1,12 @@
 <?php
 
 return [
-    'from_url' => 'Importă dintr-un link',
+    'from_url' => 'Importați dintr-un link',
     'paste_url' => 'Lipiți un link…',
-    'import' => 'Importă',
+    'import' => 'Importați',
     'preview' => 'Previzualizare',
-    'use_this' => 'Folosește aceasta',
-    'cancel' => 'Anulează',
+    'use_this' => 'Folosiți',
+    'cancel' => 'Anulați',
     'loading' => 'Se încarcă…',
 
     'unsupported_reason_download_and_upload' => 'Fișierul de la acest link nu poate fi descărcat automat. Descărcați imaginea și încărcați-o manual.',

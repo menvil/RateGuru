@@ -26,7 +26,7 @@ return [
     'public_posts' => 'Julkaisut',
     'stats' => 'Tilastot',
     'score' => 'Pisteet',
-    'comments' => ':count kommenttia',
+    'comments' => 'Kommentit: :count',
     'post_image' => 'Julkaisun kuva',
     'username_url_hint' => 'Julkisen profiilisi URL-osoite on /u/:username.',
     'error_generic' => 'Profiilin päivittämisessä tapahtui virhe.',
@@ -35,7 +35,7 @@ return [
         'title' => 'Profiilin tiedot',
         'description' => 'Päivitä tilisi profiilitiedot ja sähköpostiosoite.',
         'email_unverified' => 'Sähköpostiosoitettasi ei ole vielä vahvistettu.',
-        'email_changed_meanwhile' => 'Sähköpostiosoitteesi vaihdettiin toisessa välilehdessä tai istunnossa. Lataa sivu uudelleen nähdäksesi sen ennen tallentamista.',
+        'email_changed_meanwhile' => 'Sähköpostiosoitteesi vaihdettiin toisessa välilehdessä tai istunnossa. Lataa sivu uudelleen, niin näet uuden osoitteen ennen tallentamista.',
         'resend_verification' => 'Lähetä vahvistusviesti uudelleen.',
         'verification_sent' => 'Uusi vahvistuslinkki on lähetetty sähköpostiosoitteeseesi.',
     ],
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Poista tili',
-        'description' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Jos haluat poistaa myös julkaisut ja kommentit, poista ne ensin.',
+        'description' => 'Tilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Jos haluat poistaa myös julkaisut ja kommentit, poista ne ensin.',
         'action' => 'Poista tili',
         'confirm_title' => 'Poistetaanko tilisi?',
-        'confirm_with_password' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Vahvista antamalla salasanasi.',
-        'confirm_with_email' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
+        'confirm_with_password' => 'Tilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Vahvista antamalla salasanasi.',
+        'confirm_with_email' => 'Tilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
         'email_mismatch' => 'Tämä ei ole tilisi sähköpostiosoite.',
     ],
 

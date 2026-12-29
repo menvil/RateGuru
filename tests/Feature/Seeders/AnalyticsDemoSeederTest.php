@@ -16,6 +16,7 @@ use App\Models\TrafficVisit;
 use App\Models\TrafficVisitPost;
 use App\Models\UserActivityDay;
 use App\Support\Games\Play\GameVisitor;
+use Carbon\CarbonImmutable;
 use Database\Seeders\AnalyticsDemoSeeder;
 use Database\Seeders\GamesDemoSeeder;
 use Illuminate\Support\Facades\Storage;
@@ -37,6 +38,8 @@ class ShortAnalyticsDemoSeeder extends AnalyticsDemoSeeder
  * only once.
  */
 beforeEach(function () {
+    // The seeder draws the same people for the same day: on a day of its own, whether any of so few is activated is no matter of luck.
+    $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00'));
     Storage::fake('public');
     demoGameWithMembers(40);
     $this->game = Game::query()->where('slug', GamesDemoSeeder::SLUG)->sole();

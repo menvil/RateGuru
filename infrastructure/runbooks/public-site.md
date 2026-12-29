@@ -564,12 +564,17 @@ rule there, a `location ~ \.avif$` with an empty `types` block and
 `Cache-Control` of the media location still reaches it (a level with its own
 `add_header` would inherit none), and since the first nested location that
 matches wins, a hidden `.avif` still meets the dotfile rule. The staging vhost
-carries the same location. The last is the address of the
+carries the same location. The next was the address of the
 [live updates](live-updates.md): the render before it (`no-live-updates`) hands
 `/live/app/` to the application, which knows no such page, so the pages ask the
-site from time to time instead of being told. Nothing brings the live file
-there but the refresh: `--apply` is for a planned target, and `--activate`
-refuses a site that is already open.
+site from time to time instead of being told. The last is the upload limit
+under Cloudflare's proxy: the render before it (`no-proxy-upload-limit`) lets
+the upload endpoint take 128 MB, while the proxy refuses any request over
+100 MB, so the current one takes 96 MB — a 95 MB video, as the application
+allows (`uploads.videos.max_upload_kilobytes`), and its multipart envelope. The
+staging vhost carries the same limit. Nothing brings the live file there but
+the refresh: `--apply` is for a planned target, and `--activate` refuses a site
+that is already open.
 
 The script keeps every earlier `public-active` render a live site may still
 hold, byte for byte, by name (`EARLIER_PUBLIC_ACTIVE_RENDERS`). A file that is
@@ -590,17 +595,22 @@ site after it), and any failure puts the earlier render back. With the current
 render already in place it is a no-op.
 
 A change to `public-active` — GO LIVE's too — is also proved by one answer
-only the current render gives: a plain request to `/live/app/which-render` is
-`426`. Nginx answers it itself, before anything is passed on, so it says
-nothing of Reverb and does not need it; under an earlier render the application
-answers, and it has no such page. A reload the Nginx master did not take
-therefore fails, and the earlier render is put back.
+only the current render gives: a plain request to
+`/.well-known/rateguru-render` is `200` with the render's own word
+(`RENDER_PROOF_BODY`, `proxy-upload-limit` today) and a new line. Nginx answers
+it itself, from no file and no application, with `Cache-Control: no-store`;
+under an earlier render the application answers, and it has no such page. A
+reload the Nginx master did not take therefore fails, and the earlier render is
+put back. Neither of the last render's changes could prove itself: a body over
+96 MB is refused only once it is sent, and the visitor's address from the
+proxy is the same as before for a request that does not come through it.
 
 `--refresh` asks the same before anything changes, because both renders of a
 live site are `public-active` and nothing else tells them apart. A site that
-answers `426` already, though its file holds an earlier render, or that does
-not answer, is refused. Those answers are the run's baseline: a return after a
-failed refresh must find the same, otherwise it says CRITICAL.
+answers with the current word already, though its file holds an earlier
+render, or that does not answer, is refused. Those answers are the run's
+baseline: a return after a failed refresh must find the same, otherwise it
+says CRITICAL.
 
 When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a
@@ -611,9 +621,93 @@ no live site ever held needs none: the render with post media but without
 compression or the build file cache was never written to a live site.
 
 The proof has to tell the current render from every earlier one. The next
-change gives a render whose `/live/app/` answers as today's does, so it needs a
-request of its own (`RENDER_PROOF_PATH`), one that only the new render answers
-that way.
+change to the render gives it a word of its own in `RENDER_PROOF_BODY`, so the
+render it replaces answers the same address otherwise.
+
+## The visitor's address behind a proxy
+
+For a request that comes through Cloudflare's proxy, Nginx reads the visitor's
+own address from the proxy's header, `CF-Connecting-IP` — and only for a
+request from one of the proxy's own address ranges. A request from anywhere
+else keeps the address it came from: a site the proxy is not in front of, and
+a visitor or a bot who reaches the server directly, are read as before, and a
+header such a request sends is ignored. Every address the application reads
+(`$request->ip()`: the country, datacenters, limits, the security log) and
+every access log follow it, with no change to the application, and nothing in
+`app/` reads an address header itself (`VisitorAddressSourceTest`).
+
+It is one file for every site of the host, in Nginx's `http` block, owned by
+`install-trusted-proxies`, which **Prepare** runs through
+`install-bootstrap-services` once the sites have converged:
+
+- `/etc/nginx/conf.d/rateguru-trusted-proxies.conf` — `real_ip_header` and one
+  `set_real_ip_from` per range, written from the seed in
+  `infrastructure/config/trusted-proxies.json` the first time;
+- `rateguru-trusted-proxies.timer` — once a day, at a random time between
+  06:00 and 09:00, clear of the night's backups (which hold the host while they
+  run), it runs `/usr/local/sbin/rateguru-refresh-trusted-proxies`,
+  which fetches the proxy's published lists (`cloudflare.com/ips-v4` and
+  `ips-v6`) holding nothing, and takes a new list only when every source
+  answers at least one range, every line is a range no wider than the
+  provider's widest (`min_prefix`: `/12` for IPv4, `/24` for IPv6), and
+  neither family lost more than half of its own ranges at once. The ranges are
+  kept sorted, so the same list in another order is no change. Only then does
+  it take the host's infrastructure lock, exclusively and never waiting, to
+  compare, write, run `nginx -t` and reload; anything else keeps the list it
+  had. A file Nginx never took — a run stopped between writing it and the
+  reload — is tested and reloaded by the next run, even with its list
+  current;
+- `/var/lib/rateguru-trusted-proxies/state.json` — what the last run found:
+  `checked_at`, `changed_at`, `source_ok`, `last_error`, `skipped` (another
+  operation held the host; the refresh never waits), the ranges by family,
+  the `added` and `removed` of the last change, and `applied_sha`, the SHA-256
+  of the file Nginx last took. It is read and written under a lock of its own,
+  so two runs that overlap never write back an older change. **Verify** reports it; it is
+  kept for the admin dashboard to read as well, which is planned — nothing in
+  the application reads it yet.
+
+**Verify** fails on a file that is not what `--apply` leaves, a timer that is
+not running, or a host without a program the refresh runs. A refresh that could
+not take the list, none for seven days, or none in the seven days since it was
+installed (`installed_at` in `settings.json`), is a WARN: the list the file
+holds still works. Direct access to the server is
+never closed — a list that fell behind then reads the visitors of a new range
+of the proxy's by the proxy's address (a wrong country, a shared limit) rather
+than shutting them out.
+
+**Another proxy.** The provider, its header, the widest range it is taken to
+publish for each family and its sources are
+`infrastructure/config/trusted-proxies.json`, with the ranges of the day as
+the seed. A move to another CDN is a change there and a **Prepare**: the file
+names another header and other ranges, and no site's file changes.
+
+**Turning the proxy on.** Nothing above changes how the site answers while
+`tits.guru` points straight at the host. To put its pages behind the proxy:
+
+1. The host holds the list (**Verify** passes `trusted-proxies`), and the live
+   site the current render (**Refresh tits.guru public site**).
+2. In Cloudflare, a Cache Rule for `http.host eq "tits.guru"` with **Bypass
+   cache**: the pages already say `no-store` and set cookies, and the rule
+   keeps any wider setting from ever caching one. Cloudflare applies every
+   Cache Rule that matches a request, and where two set the same thing the
+   **last** in the list wins — so this rule goes last, below every rule that
+   could also match `tits.guru` (one for `*.tits.guru` or the whole zone),
+   or each of those excludes it with `and http.host ne "tits.guru"`. The
+   order is the list under **Caching → Cache Rules**, top to bottom, and a
+   rule is moved by dragging it. To check it, ask a page with a GET (a HEAD
+   says less):
+   `curl -s -o /dev/null -D - https://tits.guru/ | grep -i cf-cache-status`
+   answers `BYPASS` or `DYNAMIC`, never `HIT`. The zone's SSL/TLS mode is
+   **Full (strict)**, so the proxy checks the host's own certificate.
+3. The record of `tits.guru` in DNS to the orange cloud (proxied). The mail
+   records (`mx1`, `mta1`) stay grey.
+4. Watch the site and its speed counter. A request to a page through the proxy
+   carries `cf-ray`; the admin's visits show visitors' own addresses.
+
+**Turning it off** is the record back to the grey cloud (DNS only): within
+minutes visitors reach the host directly, and every address reads as before.
+The host's own certificate stays valid and renewed throughout, so nothing else
+has to change on the way back.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open
@@ -748,6 +842,10 @@ Next:
   - the live updates' address answering `426` itself under the current render
     and passing a WebSocket on, and an earlier render handing it to the
     application;
+  - the current render answering its own word at
+    `/.well-known/rateguru-render` and refusing an upload body over 96 MB from
+    its length alone, and the render before it handing the word's address to
+    the application;
   - a failed reload or `nginx -t` putting the previous state back;
   - `--rollback` to the exact `http-acme-ready`, keeping the certificate;
   - the same `tls-ready` and back with IPv6 disabled.

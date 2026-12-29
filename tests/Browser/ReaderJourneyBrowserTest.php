@@ -101,7 +101,7 @@ it('follows an author from their post, shows only them in the following feed, an
         ->assertSeeIn('@notification-unread-count', '1');
 
     openNotificationBell($page)
-        ->assertSeeIn('@notification-item', 'Chef Ana posted Ana’s churros');
+        ->assertSeeIn('@notification-item', 'Chef Ana posted “Ana’s churros”');
 });
 
 it('keeps a post a reader saved on their saved page until they let it go', function () {

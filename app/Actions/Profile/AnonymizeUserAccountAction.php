@@ -2,6 +2,7 @@
 
 namespace App\Actions\Profile;
 
+use App\Actions\Analytics\ForgetMemberMomentsAction;
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Languages\MarkAuthorPostsLanguageStaleAction;
@@ -160,8 +161,9 @@ final class AnonymizeUserAccountAction
             // keep it, so the counts stay and the way back from the browser
             // goes. What the account was credited to stays, as the anonymous
             // count it already is, without the browser.
-            $this->forgetBrowsers->execute((int) $locked->id);
+            $renamed = $this->forgetBrowsers->execute((int) $locked->id);
             AccountBrowser::query()->where('user_id', $locked->id)->delete();
+            app(ForgetMemberMomentsAction::class)->anonymize((int) $locked->id, $renamed);
             AccountAttribution::query()->where('user_id', $locked->id)->update(['visitor_hash' => null]);
             // Votes still waiting for the account never counted, and name the browser they were cast in.
             WaitingVote::query()->where('user_id', $locked->id)->delete();

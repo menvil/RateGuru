@@ -7,6 +7,7 @@
 # order:
 #
 #   5.2  install-bootstrap-runtime                  base packages
+#        install-host-nginx                         the host's Nginx, from nginx.org
 #   7.2  install-target-prerequisites --scope host  Nginx-referenced material
 #   5.x  bootstrap-host                             the whole bootstrap pipeline
 #   7.2  install-target-prerequisites --scope target  identity-scoped material
@@ -249,6 +250,7 @@ EFFECTIVE_UID="$(gated_default RATEGURU_PREPAREHOST_EUID "${EUID}")"
 
 # The authoritative children, in the only valid dependency order.
 RUNTIME_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_RUNTIME_INSTALLER_BIN "${SCRIPT_DIR}/install-bootstrap-runtime")"
+HOST_NGINX_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_HOST_NGINX_INSTALLER_BIN "${SCRIPT_DIR}/install-host-nginx")"
 PREREQUISITES_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_PREREQUISITES_INSTALLER_BIN "${SCRIPT_DIR}/install-target-prerequisites")"
 BOOTSTRAP_HOST_BIN="$(gated_default RATEGURU_PREPAREHOST_BOOTSTRAP_HOST_BIN "${SCRIPT_DIR}/bootstrap-host")"
 DATABASE_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_DATABASE_INSTALLER_BIN "${SCRIPT_DIR}/install-target-database")"
@@ -385,7 +387,7 @@ USAGE
 
 # --- Slice table --------------------------------------------------------------
 
-SLICE_IDS=(runtime host-prerequisites bootstrap target-prerequisites database live-updates)
+SLICE_IDS=(runtime host-nginx host-prerequisites bootstrap target-prerequisites database live-updates)
 
 # The runtime slice is the only host-global, target-agnostic one, and the only
 # one allowed to run before the target lifecycle gate — see
@@ -395,6 +397,7 @@ TARGET_AGNOSTIC_SLICE=runtime
 slice_label() {
     case "$1" in
         runtime)              printf 'base runtime packages\n' ;;
+        host-nginx)           printf "the host's Nginx: nginx.org's stable branch at the release this bundle resolved, in Ubuntu's layout\n" ;;
         host-prerequisites)
             if recovery_mode; then
                 printf 'Nginx-referenced external material and the DKIM signing key, from the backup (required before 5.4)\n'
@@ -413,6 +416,7 @@ slice_label() {
 slice_bin() {
     case "$1" in
         runtime)              printf '%s\n' "${RUNTIME_INSTALLER_BIN}" ;;
+        host-nginx)           printf '%s\n' "${HOST_NGINX_INSTALLER_BIN}" ;;
         host-prerequisites)   printf '%s\n' "${PREREQUISITES_INSTALLER_BIN}" ;;
         bootstrap)            printf '%s\n' "${BOOTSTRAP_HOST_BIN}" ;;
         target-prerequisites) printf '%s\n' "${PREREQUISITES_INSTALLER_BIN}" ;;
@@ -464,7 +468,7 @@ slice_args() {
     local slice_id="$1" mode="$2" scope=""
 
     case "${slice_id}" in
-        runtime|live-updates)
+        runtime|host-nginx|live-updates)
             printf '%s\n' "--${mode}"
             ;;
         bootstrap)
@@ -506,6 +510,7 @@ slice_args() {
 slice_duration_note() {
     case "$1" in
         runtime)   printf ' (installs base packages on a clean host — this may take a while)' ;;
+        host-nginx) printf ' (switches or upgrades Nginx, restarting it once — every site answers again within seconds)' ;;
         bootstrap) printf ' (runs the whole 5.2/5.3/5.4 pipeline and its preflight — this takes a while)' ;;
         *)         printf '' ;;
     esac
@@ -1311,6 +1316,9 @@ run_recovery_slices() {
 
     stage_recovery_material
 
+    # Before any site is written; it installs no mail.
+    converge_slice host-nginx
+
     converge_slice host-prerequisites
     converge_slice bootstrap
 
@@ -1561,9 +1569,11 @@ main() {
     parse_args "$@"
 
     # A site works without the live-updates service, so a recovery neither
-    # installs it nor asks for it: the next ordinary preparation does.
+    # installs it nor asks for it: the next ordinary preparation does. The
+    # host's Nginx it does: a recovered host meets the same minimum, and the
+    # sites the bootstrap writes rely on its layout.
     if recovery_mode; then
-        SLICE_IDS=(runtime host-prerequisites bootstrap target-prerequisites database)
+        SLICE_IDS=(runtime host-nginx host-prerequisites bootstrap target-prerequisites database)
     fi
 
     require_root

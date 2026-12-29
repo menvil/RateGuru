@@ -53,7 +53,7 @@ it('serves AVIF post media as image/avif, which the host\'s mime.types lacks, wi
     expect(strpos($media, "        location ~ /\\. {\n"))->toBeLessThan(strpos($media, "        location ~ \\.avif\$ {\n"));
 });
 
-it('takes a 100 MB video, with room for the multipart envelope, at the upload endpoint alone', function () {
+it('takes the largest video upload, with room for the multipart envelope, at the upload endpoint alone', function () {
     // Every other request keeps the smaller limit, on both servers.
     expect(substr_count(stagingVhost(), "    client_max_body_size 64m;\n"))->toBe(2);
 
@@ -62,10 +62,17 @@ it('takes a 100 MB video, with room for the multipart envelope, at the upload en
     // The limit that counts is the one of the location that reads the body,
     // so the endpoint is handed to the front controller right there.
     expect($upload[1])
-        ->toContain("        client_max_body_size 128m;\n")
+        ->toContain("        client_max_body_size 96m;\n")
         ->toContain('fastcgi_pass unix:/run/php/rateguru-staging.sock;')
         ->toContain('fastcgi_param SCRIPT_FILENAME $realpath_root/index.php;')
         ->toContain('fastcgi_param HTTPS on;');
+
+    // It holds a browser's largest video (which itself fits one request through Cloudflare's proxy) and its
+    // envelope, with a megabyte to spare and no more.
+    preg_match('/client_max_body_size (\d+)m;/', $upload[1], $limit);
+    expect((int) ($limit[1] ?? 0) * 1024 * 1024)
+        ->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes') * 1024 + 64 * 1024)
+        ->toBeLessThanOrEqual(((int) config('uploads.videos.max_upload_kilobytes') + 1024) * 1024);
 
     // The URL Livewire really serves uploads at matches it.
     expect(preg_match('#^/livewire(-[0-9a-f]+)?/upload-file$#', parse_url(route('livewire.upload-file'), PHP_URL_PATH)))->toBe(1);
@@ -76,5 +83,5 @@ it('takes a 100 MB video, with room for the multipart envelope, at the upload en
         ->toContain("php_admin_value[upload_max_filesize] = 128M\n")
         ->toContain("php_admin_value[post_max_size] = 128M\n");
 
-    expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_kilobytes'));
+    expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes'));
 });
