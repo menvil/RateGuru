@@ -3,7 +3,9 @@
 namespace App\Support\Analytics\Funnels;
 
 use App\Enums\TrafficDevice;
+use App\Enums\TrafficSourceType;
 use App\Exceptions\Analytics\InvalidFunnelException;
+use App\Models\TrafficSource;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\LandingRoute;
@@ -15,7 +17,11 @@ use Illuminate\Database\Eloquent\Model;
  * unpaid traffic, one source, one campaign, a device, a country, where the
  * session landed, and whether the browser was new. What comes after is
  * counted whatever visit it was done on. As it is saved (toArray(),
- * fromArray()) and as a narrowing of Analytics' own rows (narrow()). Pure.
+ * fromArray()) and as a narrowing of Analytics' own rows (narrow()).
+ *
+ * Traffic sources narrows paid traffic further, to the clicks of ad networks
+ * or those of banners and links: a type of source (TrafficSourceType) as the
+ * traffic, which no saved funnel has.
  */
 final readonly class FunnelAudience
 {
@@ -105,10 +111,10 @@ final readonly class FunnelAudience
     /** Whether everyone who enters came by a paid click, so what they cost is known. */
     public function isPaid(): bool
     {
-        return $this->traffic === self::PAID || ($this->traffic !== self::UNPAID && (
-            ($this->source !== null && AnalyticsSource::paidSourceId($this->source) !== null)
-            || ($this->campaign !== null && CampaignKey::paidCampaignId($this->campaign) !== null)
-        ));
+        return $this->traffic === null
+            ? ($this->source !== null && AnalyticsSource::paidSourceId($this->source) !== null)
+                || ($this->campaign !== null && CampaignKey::paidCampaignId($this->campaign) !== null)
+            : $this->traffic !== self::UNPAID;
     }
 
     /** The same people, of paid or unpaid traffic alone, or of both. */
@@ -125,6 +131,13 @@ final readonly class FunnelAudience
         foreach (['traffic', 'source', 'campaign', 'device', 'country', 'landing', 'landingId'] as $narrowed) {
             [$these, $those] = [$this->{$narrowed}, $others->{$narrowed}];
 
+            // The clicks of one type of source are paid traffic: they are of both.
+            if ($these === self::PAID && self::isOfOneType($those)) {
+                $these = $those;
+            } elseif ($those === self::PAID && self::isOfOneType($these)) {
+                $those = $these;
+            }
+
             if ($these !== null && $those !== null && $these !== $those) {
                 return null;
             }
@@ -137,10 +150,15 @@ final readonly class FunnelAudience
 
         // A campaign named by its tag may be of either: a banner's link carries one too.
         return match ($audience->traffic) {
-            self::PAID => $audience->source !== null && ! $paidSource,
+            null => false,
             self::UNPAID => $paidSource || ($audience->campaign !== null && CampaignKey::paidCampaignId($audience->campaign) !== null),
-            default => false,
+            default => $audience->source !== null && ! $paidSource,
         } ? null : $audience;
+    }
+
+    private static function isOfOneType(mixed $traffic): bool
+    {
+        return is_string($traffic) && TrafficSourceType::tryFrom($traffic) !== null;
     }
 
     /**
@@ -158,7 +176,8 @@ final readonly class FunnelAudience
         match ($this->traffic) {
             self::PAID => $visits->where("{$of}.source_key", 'like', 'paid:%'),
             self::UNPAID => $visits->where(fn (Builder $unpaid) => $unpaid->whereNull("{$of}.source_key")->orWhere("{$of}.source_key", 'not like', 'paid:%')),
-            default => $visits,
+            null => $visits,
+            default => $visits->whereIn("{$of}.source_key", TrafficSource::query()->where('type', $this->traffic)->pluck('id')->map(fn (int $id): string => AnalyticsSource::paid($id))->all()),
         };
 
         foreach (['source_key' => $this->source, 'campaign_key' => $this->campaign, 'device' => $this->device?->value, 'country' => $this->country] as $column => $value) {
