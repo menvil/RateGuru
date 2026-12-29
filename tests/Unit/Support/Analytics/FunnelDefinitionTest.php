@@ -56,6 +56,7 @@ it('says what is wrong with a funnel that can’t be counted, and with which ste
         'a step that is no step' => [savedFunnel([$landed, 'voted']), 'Pick what the step is', 1],
         'no order' => [savedFunnel([$landed, $landed], ['order' => null]), 'in order', null],
         'no time' => [savedFunnel([$landed, $landed], ['window' => '2_days']), 'how long', null],
+        'an audience that is none' => [savedFunnel([$landed, $landed], ['audience' => 'paid']), 'Who enters', null],
         'posts counted first' => [savedFunnel([['type' => 'voted', 'times' => 2], $landed]), 'from the second step', 0],
         'back at first' => [savedFunnel([['type' => 'came_back'], $landed]), 'after one', 0],
         'back in any order' => [savedFunnel([$landed, ['type' => 'came_back']], ['order' => 'any_order']), 'after one', 1],

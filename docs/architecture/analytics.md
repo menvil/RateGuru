@@ -771,9 +771,11 @@ refused as it is made (`InvalidFunnelException`, with the step it is about).
   taken ends the attempt, whatever came later.
 - **In any order**, the first step counts wherever it is among the others, and
   the steps from it on that were all done within the time of each other.
-- **Within one visit**, all of it is of one session (above), however long it
-  was; a moment of no session known is of none. It is over once nothing of the
-  funnel was done in it for as long as ends a session.
+- **Within one visit**, all of it is of one session (above), read to the end of
+  the second day after the period: one that goes on longer without the pause
+  that ends a session is no person's. A moment of no session known is of none.
+  It is over once nothing of the funnel was done in it for as long as ends a
+  session.
 - **Coming back** is a session begun on a later calendar day (UTC, whatever day
   a paid click counts on) than the step before it (`from_day`, `to_day`: "the
   next day" is 1 to 1), or a return while a paid click held the browser, in a

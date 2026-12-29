@@ -48,7 +48,7 @@ function funnelPeriod(string $from = '2026-11-01', string $to = '2026-11-10'): A
     return AnalyticsPeriod::read(null, $from, $to, CarbonImmutable::now(), 400, 93);
 }
 
-function funnelFigures(FunnelDefinition $funnel, ?AnalyticsPeriod $period = null): FunnelFigures
+function countFunnel(FunnelDefinition $funnel, ?AnalyticsPeriod $period = null): FunnelFigures
 {
     return app(FunnelQuery::class)->figures($funnel, $period ?? funnelPeriod()) ?? throw new RuntimeException('The moments are not read.');
 }
@@ -69,7 +69,7 @@ it('counts each person once, by the attempt that got furthest', function () {
     moment(4, AnalyticsStep::Arrived, '11 10:00');
     moment(4, AnalyticsStep::PostOpened, '11 10:00');
 
-    $figures = funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], FunnelWindow::Day));
+    $figures = countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], FunnelWindow::Day));
 
     expect($figures->people)->toBe([3, 2, 1])->and($figures->settled)->toBe([3, 2, 1])->and($figures->open)->toBe(0)
         ->and($figures->seconds)->toBe([null, 150, 240]);
@@ -81,8 +81,8 @@ it('counts a step within the time a funnel gives from its first, to the second',
     moment(2, AnalyticsStep::Arrived, '02 10:00');
     moment(2, AnalyticsStep::SignedUp, '03 10:01');
 
-    expect(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp], FunnelWindow::Day))->people)->toBe([2, 1])
-        ->and(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp], FunnelWindow::Week))->people)->toBe([2, 2]);
+    expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp], FunnelWindow::Day))->people)->toBe([2, 1])
+        ->and(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp], FunnelWindow::Week))->people)->toBe([2, 2]);
 });
 
 it('keeps those who may still get there out of the share, and says how many they are', function () {
@@ -96,7 +96,7 @@ it('keeps those who may still get there out of the share, and says how many they
     moment(4, AnalyticsStep::Arrived, '18 10:00');
     moment(4, AnalyticsStep::Arrived, '30 10:00');
 
-    $figures = funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]), funnelPeriod('2026-11-18', '2026-11-30'));
+    $figures = countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]), funnelPeriod('2026-11-18', '2026-11-30'));
 
     expect($figures->people)->toBe([4, 2])->and($figures->settled)->toBe([2, 1])->and($figures->open)->toBe(2)
         ->and($figures->reached(1))->toBe(0.5)->and($figures->reached(1, 30))->toBeNull();
@@ -107,15 +107,15 @@ it('takes another moment for a step the same as the one before it', function () 
     moment(2, AnalyticsStep::PostOpened, '02 10:00', ['subject' => 7]);
     moment(2, AnalyticsStep::PostOpened, '02 10:00', ['subject' => 8]);
 
-    expect(funnelFigures(funnelOf([FunnelStepType::PostOpened, FunnelStepType::PostOpened]))->people)->toBe([2, 1])
-        ->and(funnelFigures(funnelOf([FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::PostOpened, ['post' => 8])]))->people)->toBe([2, 1]);
+    expect(countFunnel(funnelOf([FunnelStepType::PostOpened, FunnelStepType::PostOpened]))->people)->toBe([2, 1])
+        ->and(countFunnel(funnelOf([FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::PostOpened, ['post' => 8])]))->people)->toBe([2, 1]);
 });
 
 it('takes the steps of one second in the order of the funnel', function () {
     moment(1, AnalyticsStep::GameStarted, '02 10:00', ['subject' => 3]);
     moment(1, AnalyticsStep::GameSeen, '02 10:00', ['subject' => 3]);
 
-    expect(funnelFigures(funnelOf([FunnelStepType::GameSeen, FunnelStepType::GameStarted]))->people)->toBe([1, 1]);
+    expect(countFunnel(funnelOf([FunnelStepType::GameSeen, FunnelStepType::GameStarted]))->people)->toBe([1, 1]);
 });
 
 it('counts coming back by the days after the step before it', function (array $refinement, array $back) {
@@ -150,8 +150,8 @@ it('takes no later attempt at a step for the one a return came too late after', 
 
     $nextDay = FunnelStep::of(FunnelStepType::CameBack, ['from_day' => 1, 'to_day' => 1]);
 
-    expect(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, $nextDay]), funnelPeriod('2026-11-02', '2026-11-02'))->people)->toBe([1, 1, 0])
-        ->and(funnelFigures(funnelOf([FunnelStepType::SignedUp, FunnelStepType::CameBack, $nextDay]))->people)->toBe([1, 1, 0]);
+    expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, $nextDay]), funnelPeriod('2026-11-02', '2026-11-02'))->people)->toBe([1, 1, 0])
+        ->and(countFunnel(funnelOf([FunnelStepType::SignedUp, FunnelStepType::CameBack, $nextDay]))->people)->toBe([1, 1, 0]);
 });
 
 it('counts a return no visit was recorded of, and not a visit the session only went on with', function () {
@@ -170,7 +170,7 @@ it('counts a return no visit was recorded of, and not a visit the session only w
     $back = app(FunnelQuery::class)->people(funnelOf([FunnelStepType::SignedUp, FunnelStepType::CameBack]), funnelPeriod());
 
     expect($back->where('c.depth', 2)->orderBy('c.person_key')->pluck('person_key')->all())->toBe([1, 3])
-        ->and(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]))->people)->toBe([2, 0]);
+        ->and(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]))->people)->toBe([2, 0]);
 });
 
 it('tells another day by the clock, whatever day a paid click counts on', function () {
@@ -180,7 +180,7 @@ it('tells another day by the clock, whatever day a paid click counts on', functi
     moment(2, AnalyticsStep::Arrived, '03 01:00', ['day' => '2026-11-02']);
     moment(2, AnalyticsStep::Arrived, '04 01:00', ['day' => '2026-11-03']);
 
-    expect(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::CameBack]))->people)->toBe([2, 1]);
+    expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::CameBack]))->people)->toBe([2, 1]);
 });
 
 it('goes on from the day they came back', function () {
@@ -191,7 +191,7 @@ it('goes on from the day they came back', function () {
     moment(2, AnalyticsStep::Arrived, '03 10:00');
     moment(2, AnalyticsStep::PostVoted, '03 11:00');
 
-    expect(funnelFigures(funnelOf([FunnelStepType::SignedUp, FunnelStepType::CameBack, FunnelStepType::Voted]))->people)->toBe([2, 2, 1]);
+    expect(countFunnel(funnelOf([FunnelStepType::SignedUp, FunnelStepType::CameBack, FunnelStepType::Voted]))->people)->toBe([2, 2, 1]);
 });
 
 it('counts votes on several posts at the last of them, each post once', function () {
@@ -207,10 +207,10 @@ it('counts votes on several posts at the last of them, each post once', function
     moment(2, AnalyticsStep::Commented, '02 10:04');
     $three = FunnelStep::of(FunnelStepType::Voted, ['times' => 3]);
 
-    $figures = funnelFigures(funnelOf([FunnelStepType::Landed, $three, FunnelStepType::Commented]));
+    $figures = countFunnel(funnelOf([FunnelStepType::Landed, $three, FunnelStepType::Commented]));
 
     expect($figures->people)->toBe([3, 1, 1])->and($figures->seconds)->toBe([null, 180, 60])
-        ->and(funnelFigures(funnelOf([FunnelStepType::Landed, $three, FunnelStepType::Commented], order: FunnelOrder::AnyOrder))->people)->toBe([3, 1, 1]);
+        ->and(countFunnel(funnelOf([FunnelStepType::Landed, $three, FunnelStepType::Commented], order: FunnelOrder::AnyOrder))->people)->toBe([3, 1, 1]);
 });
 
 it('counts a post voted on before the period at that vote, whatever period is asked for', function () {
@@ -221,7 +221,7 @@ it('counts a post voted on before the period at that vote, whatever period is as
         moment(1, AnalyticsStep::PostVoted, "05 10:0{$minute}", ['subject' => $post]);
     }
 
-    $of = fn (int $times, string $from): array => funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => $times])], FunnelWindow::Day), funnelPeriod($from, '2026-11-05'))->people;
+    $of = fn (int $times, string $from): array => countFunnel(funnelOf([FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => $times])], FunnelWindow::Day), funnelPeriod($from, '2026-11-05'))->people;
 
     expect($of(3, '2026-11-01'))->toBe([1, 0])->and($of(3, '2026-11-05'))->toBe([1, 0])->and($of(2, '2026-11-05'))->toBe([1, 1]);
 });
@@ -239,7 +239,7 @@ it('counts steps in any order done within the time of each other', function () {
     moment(3, AnalyticsStep::Arrived, '02 10:00');
     moment(3, AnalyticsStep::Commented, '02 10:05');
 
-    $figures = funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted, FunnelStepType::Commented], FunnelWindow::Day, FunnelOrder::AnyOrder));
+    $figures = countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted, FunnelStepType::Commented], FunnelWindow::Day, FunnelOrder::AnyOrder));
 
     expect($figures->people)->toBe([3, 2, 1])->and($figures->seconds)->toBe([null, null, null]);
 });
@@ -253,7 +253,7 @@ it('counts one visit by its session, however long it is', function () {
     moment(3, AnalyticsStep::GuestVoted, '02 10:05');
 
     foreach (FunnelOrder::cases() as $order) {
-        expect(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted], FunnelWindow::Visit, $order))->people)->toBe([2, 1]);
+        expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted], FunnelWindow::Visit, $order))->people)->toBe([2, 1]);
     }
 });
 
@@ -264,7 +264,7 @@ it('takes a visit for over once nothing was done in it for as long as ends a ses
     }
 
     foreach (FunnelOrder::cases() as $order) {
-        $figures = funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], FunnelWindow::Visit, $order), funnelPeriod('2026-11-30', '2026-11-30'));
+        $figures = countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], FunnelWindow::Visit, $order), funnelPeriod('2026-11-30', '2026-11-30'));
 
         expect($figures->people)->toBe([2, 2, 0])->and($figures->settled)->toBe([1, 1, 0])->and($figures->open)->toBe(1);
     }
@@ -277,7 +277,7 @@ it('gives a moment of one second to the step fewer others can be', function (arr
         moment(1, AnalyticsStep::PostOpened, '02 10:01', ['subject' => $post]);
     }
 
-    expect(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::PostOpened, ['post' => 8])]))->people)->toBe([1, 1, 1]);
+    expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::PostOpened, ['post' => 8])]))->people)->toBe([1, 1, 1]);
 })->with(['recorded one way' => [[7, 8]], 'and the other' => [[8, 7]]]);
 
 it('narrows a step to what it is saved with', function (FunnelStepType $type, array $refinement, array $moment, array $other) {
@@ -288,7 +288,7 @@ it('narrows a step to what it is saved with', function (FunnelStepType $type, ar
     moment(2, AnalyticsStep::SignedUp, '02 10:00');
     moment(2, $otherStep, '02 10:05', $otherAttributes);
 
-    expect(funnelFigures(funnelOf([FunnelStepType::SignedUp, FunnelStep::of($type, $refinement)]))->people)->toBe([2, 1]);
+    expect(countFunnel(funnelOf([FunnelStepType::SignedUp, FunnelStep::of($type, $refinement)]))->people)->toBe([2, 1]);
 })->with([
     'a post' => [FunnelStepType::PostOpened, ['post' => 7], [AnalyticsStep::PostOpened, ['subject' => 7]], [AnalyticsStep::PostOpened, ['subject' => 8]]],
     'a rating' => [FunnelStepType::Voted, ['rating' => true], [AnalyticsStep::GuestRated, ['subject' => 7]], [AnalyticsStep::PostVoted, ['subject' => 7]]],
@@ -312,6 +312,8 @@ it('lets in those whose first step was on a visit of the audience, whatever visi
         3 => analyticsVisit('cid', ['network_day' => '2026-11-02', 'source_key' => 'direct', 'landing_key' => 'games.play:3:11']),
         4 => analyticsVisit('dan', ['network_day' => '2026-11-02', 'source_key' => 'direct', 'landing_key' => 'games.play:30:11']),
         5 => analyticsVisit('eve', ['network_day' => '2026-11-02', 'source_key' => 'direct', 'landing_key' => 'profile.show']),
+        // A click on a game nobody has any more: its page, of no game.
+        6 => analyticsVisit('fay', ['network_day' => '2026-11-02', 'source_key' => 'direct', 'landing_key' => 'games.play']),
     ];
     fillAnalyticsRollup();
     AnalyticsVisit::query()->whereKey($visits[2]->id)->update(['known' => true]);
@@ -325,19 +327,19 @@ it('lets in those whose first step was on a visit of the audience, whatever visi
 
     expect($people->where('c.depth', 2)->orderBy('c.person_key')->pluck('person_key')->all())->toBe($in);
 })->with([
-    'everyone' => [[], [1, 2, 3, 4, 5]],
+    'everyone' => [[], [1, 2, 3, 4, 5, 6]],
     'paid' => [['traffic' => 'paid'], [2]],
-    'unpaid' => [['traffic' => 'unpaid'], [1, 3, 4, 5]],
+    'unpaid' => [['traffic' => 'unpaid'], [1, 3, 4, 5, 6]],
     'a source' => [['source' => 'google:organic'], [1]],
     'a campaign' => [['campaign' => 'paid:31'], [2]],
     'a device' => [['device' => 'desktop'], [2]],
     'a country' => [['country' => 'DE'], [1]],
-    'new people' => [['new_only' => true], [1, 3, 4, 5]],
+    'new people' => [['new_only' => true], [1, 3, 4, 5, 6]],
     'landed on the feed' => [['landing' => 'feed'], [1]],
     'landed on a post' => [['landing' => 'post', 'landing_id' => 7], [2]],
     'landed on another post' => [['landing' => 'post', 'landing_id' => 8], []],
     'landed on a game' => [['landing' => 'game', 'landing_id' => 3], [3]],
-    'landed on any game' => [['landing' => 'game'], [3, 4]],
+    'landed on any game' => [['landing' => 'game'], [3, 4, 6]],
     'landed elsewhere' => [['landing' => 'other'], [5]],
     'several at once' => [['traffic' => 'unpaid', 'country' => 'DE'], [1]],
 ]);
@@ -376,7 +378,7 @@ it('settles a tie of a split by its values, the one without last', function () {
 });
 
 it('is nothing until the moments are of every day, and none of a period nobody came in', function () {
-    expect(funnelFigures(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted])))->people->toBe([0, 0]);
+    expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted])))->people->toBe([0, 0]);
 
     AnalyticsRollupState::query()->update(['moments_filled_at' => null]);
     app()->forgetScopedInstances();
@@ -557,6 +559,6 @@ it('gives the figures of a count made one person at a time, over journeys made u
             $period = AnalyticsPeriod::read('today', null, null, CarbonImmutable::now(), 400, 93)->previous() ?? $period;
         }
 
-        expect((array) funnelFigures($funnel, $period))->toBe((array) countedByHand($funnel, $period, $journeys), json_encode($funnel->toArray()).' to '.$period->toDay.($period->arrivedBefore === null ? '' : ' stopped'));
+        expect((array) countFunnel($funnel, $period))->toBe((array) countedByHand($funnel, $period, $journeys), json_encode($funnel->toArray()).' to '.$period->toDay.($period->arrivedBefore === null ? '' : ' stopped'));
     }
 })->with(range(1, 12));

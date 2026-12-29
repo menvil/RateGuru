@@ -174,7 +174,8 @@ final readonly class FunnelAudience
 
     /**
      * Each of a game's pages is kept with the game, and with its version once
-     * that is known; of any game, or of the one given.
+     * that is known — with neither, of a click on a game there is no more;
+     * of any game, or of the one given.
      *
      * @template TModel of Model
      *
@@ -185,7 +186,7 @@ final readonly class FunnelAudience
     {
         foreach (LandingRoute::gamePages() as $page) {
             $game === null
-                ? $rows->orWhere($key, 'like', $page.':%')
+                ? $rows->orWhere($key, $page)->orWhere($key, 'like', $page.':%')
                 : $rows->orWhere($key, LandingRoute::key($page, $game, null))->orWhere($key, 'like', LandingRoute::key($page, $game, null).':%');
         }
 

@@ -88,11 +88,13 @@ final readonly class FunnelDefinition
             throw new InvalidFunnelException('A funnel has '.self::FEWEST_STEPS.' to '.self::MOST_STEPS.' steps.');
         }
 
+        $audience = $saved['audience'] ?? [];
+
         return new self(
             $steps,
             (is_string($saved['order'] ?? null) ? FunnelOrder::tryFrom($saved['order']) : null) ?? throw new InvalidFunnelException('Say whether the steps are in order.'),
             (is_string($saved['window'] ?? null) ? FunnelWindow::tryFrom($saved['window']) : null) ?? throw new InvalidFunnelException('Say how long a person has.'),
-            FunnelAudience::fromArray(is_array($saved['audience'] ?? null) ? $saved['audience'] : []),
+            is_array($audience) ? FunnelAudience::fromArray($audience) : throw new InvalidFunnelException('Who enters is narrowed to something it can’t be.'),
         );
     }
 
