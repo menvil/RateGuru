@@ -28,7 +28,7 @@ enum PushKind: string
             self::Rematch => 'Rematch',
             self::VotesWaiting => 'Votes waiting',
             self::ComeBack => 'Come back',
-            self::TopOfDay => 'Top of the day',
+            self::TopOfDay => 'Top posts',
         };
     }
 
@@ -42,7 +42,7 @@ enum PushKind: string
             self::Rematch => 'The day after a lost fight, while the rival has rematches left.',
             self::VotesWaiting => 'To a guest whose votes still wait for an account, a day after the last one.',
             self::ComeBack => 'To someone not seen for 3 days, and once more at 7.',
-            self::TopOfDay => 'The posts people voted on most that day.',
+            self::TopOfDay => 'Every day it is switched on: the top-rated posts, of all time.',
         };
     }
 

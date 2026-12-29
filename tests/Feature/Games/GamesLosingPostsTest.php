@@ -187,7 +187,7 @@ it('says so before hiding on the site itself, and hides when asked again', funct
 
     $page = Livewire::test(InlinePostModeration::class, ['postId' => $post->id, 'variant' => $variant])
         ->call('hide')
-        ->assertSee(__('ui.moderation.hide_stops_games', ['games' => $draft['game']->title]))
+        ->assertSee(trans_choice('ui.moderation.hide_stops_games', 1, ['games' => $draft['game']->title]))
         ->assertNotDispatched('post-moderated');
     expect($post->fresh()->status)->toBe(PostStatus::Published);
 
@@ -225,7 +225,31 @@ it('takes back what the last try said before it warns', function () {
         ->set('reason', 'spam')
         ->call('hide')
         ->assertSet('error', null)
-        ->assertSet('stopsGames', $draft['game']->title);
+        ->assertSet('stopsGames', [$draft['game']->title]);
+});
+
+it('names the one game hiding the post would stop, and every game when it would stop several', function () {
+    $first = publishableGameDraft(1);
+    liveGame($first);
+    $post = postInPair($first, 1);
+    $this->actingAs(User::factory()->moderator()->create());
+
+    Livewire::test(InlinePostModeration::class, ['postId' => $post->id])
+        ->call('hide')
+        ->assertSee('This post is in the game “'.$first['game']->title.'”. While the post is hidden, it can’t be played.');
+
+    $second = publishableGameDraft(1);
+    $second['set']->rounds()->orderBy('position')->firstOrFail()->options()->orderBy('position')->firstOrFail()->update(['post_id' => $post->id]);
+    liveGame($second);
+
+    Livewire::test(InlinePostModeration::class, ['postId' => $post->id])
+        ->call('hide')
+        ->assertSet('stopsGames', fn (array $titles): bool => count($titles) === 2)
+        ->assertSee('This post is in these games: ')
+        ->assertSee($first['game']->title)
+        ->assertSee($second['game']->title)
+        ->assertSee('While the post is hidden, they can’t be played.');
+    expect($post->fresh()->status)->toBe(PostStatus::Published);
 });
 
 it('marks a stopped game in the list and in its editor, with the pair to replace', function () {

@@ -10,15 +10,15 @@ return [
 
     'verify' => [
         'subject' => 'Confirm your email address',
-        'line' => 'Please confirm your email address to finish setting up your account.',
+        'line' => 'Please confirm that this is your email address.',
         'action' => 'Confirm email address',
         'expires' => 'An account that is not confirmed within :days days of signing up is deleted.',
-        'ignore' => 'If you did not create an account, you do not need to do anything.',
+        'ignore' => 'If it was not you, you do not need to do anything.',
     ],
 
     'reset' => [
         'subject' => 'Reset your password',
-        'line' => 'We received a request to reset the password of your account.',
+        'line' => 'We received a request to reset your account password.',
         'action' => 'Reset password',
         'expire' => 'This password reset link will expire in :count minutes.',
         'ignore' => 'If it was not you, you do not need to do anything.',

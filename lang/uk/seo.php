@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Дописи SFW',
-        'description' => 'Дописи SFW на :site: без відвертих фото й відео.',
+        'description' => 'Дописи SFW на :site: без відвертої оголеності й сексу.',
     ],
     'post' => [
         'description' => ':title — перегляньте й оцініть цей допис на :site.',

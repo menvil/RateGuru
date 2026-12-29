@@ -37,7 +37,7 @@ row per kind (`PushKind::messages()`, listed in priority order):
 3. rematch;
 4. votes waiting;
 5. come back;
-6. top of the day, which is off until an administrator switches it on.
+6. top posts (the feed's Top, of all time), which is off until an administrator switches it on.
 
 A row holds a title of up to 60 characters and a text of up to 160, in
 English, with the translations beside them. Placeholders in braces are filled
@@ -489,7 +489,7 @@ person's push for the day.
     Each evening counts once, however many of the person's devices it went
     to: pushes due within twelve hours of each other are one evening's.
     Seen means on any of their devices, or — a member — in their account.
-  - **Top of the day** — every day it is switched on, which it isn't by
+  - **Top posts** — every day it is switched on, which it isn't by
     default.
 - **Fan-out.** The chosen kind is queued for each device that wants it, in
   that device's language.
