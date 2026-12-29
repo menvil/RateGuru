@@ -1,0 +1,10 @@
+infrastructure/runbooks/host-nginx.md
+  s_b888557d4d545d::t_7d6e1f86db9b85 228-230
+  s_b888557d4d545d::t_37bfd02a493fdf 216-227,231-234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "49de2927febfc961415b6c48584391a54c8e6197",
+  "prompts": {}
+}
