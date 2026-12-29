@@ -18,7 +18,7 @@ return [
         'username' => 'Корисничко име',
         'email' => 'Е-пошта',
         'password' => 'Лозинка',
-        'password_confirmation' => 'Потврдете ја лозинката',
+        'password_confirmation' => 'Потврди ја лозинката',
     ],
 
     'login' => [

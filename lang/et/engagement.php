@@ -91,11 +91,11 @@ return [
     'moment' => [
         'title' => 'Uus tase!',
         'body' => 'Olete nüüd tasemel :level · :name.',
-        'see_journey' => 'Vaata minu teekonda',
+        'see_journey' => 'Vaata oma teekonda',
         'close' => 'Sulge',
         'medal_title' => 'Uus medal!',
         'medals_title' => 'Uued medalid!',
-        'see_medals' => 'Vaata minu medaleid',
+        'see_medals' => 'Vaata oma medaleid',
     ],
     'settings' => [
         'show_level' => 'Näita minu taset',

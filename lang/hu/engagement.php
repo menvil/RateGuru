@@ -108,7 +108,7 @@ return [
         'days' => 'Napok a teljesítésre csatlakozás után: :count',
         'open_for' => 'Még :time nyitva',
         'time_left' => 'Hátralévő idő: :time',
-        'join' => 'Csatlakozom',
+        'join' => 'Csatlakozás',
         'rules' => 'Szabályok',
         'accept' => 'Elmúltam 18 éves, és elfogadom a szabályokat.',
         'close' => 'Bezárás',

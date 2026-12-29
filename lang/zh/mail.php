@@ -42,7 +42,7 @@ return [
         'subject' => '您在 :site 的电子邮箱地址已更改',
         'line' => '您的 :site 账号的电子邮箱地址已更改为 :email。',
         'not_you' => '如果这不是您本人的操作，请登录并立即改回。如果无法登录，请联系我们：:contact',
-        'action' => '打开您的个人资料',
+        'action' => '打开个人资料',
     ],
 
     'social' => [

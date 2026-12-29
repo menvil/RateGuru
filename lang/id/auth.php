@@ -43,7 +43,7 @@ return [
 
     'email_first' => [
 
-        'continue' => 'Lanjut',
+        'continue' => 'Lanjutkan',
 
         'change' => 'Ubah',
 
