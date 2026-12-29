@@ -77,11 +77,9 @@ final class AuthenticateUserAction
 
         $seconds = RateLimiter::availableIn($throttleKey);
 
+        // The form the number asks for: "1 second", never "1 seconds".
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+            'email' => trans_choice('auth.throttle', $seconds, ['seconds' => $seconds]),
         ]);
     }
 

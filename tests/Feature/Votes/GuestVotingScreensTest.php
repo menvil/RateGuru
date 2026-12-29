@@ -151,7 +151,7 @@ it('lists the waiting votes above the sign-in with the taste match', function ()
         ->test(WaitingVotesSummary::class)
         ->assertSee('Your 3 votes are not counted yet')
         ->assertSee('67%')
-        ->assertSee('You agreed with most people on 2 of 3 votes.')
+        ->assertSee('Your pick was the most popular, or tied for it, on 2 of 3 votes.')
         ->assertSee('Golden hour')
         ->assertSee('These votes are kept for 7 days.');
 });

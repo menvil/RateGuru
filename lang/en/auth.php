@@ -3,7 +3,7 @@
 return [
     'failed' => 'Wrong email or password.',
     'password' => 'Wrong password.',
-    'throttle' => 'Too many attempts. Please try again in :seconds seconds.',
+    'throttle' => 'Too many attempts. Please try again in :seconds second.|Too many attempts. Please try again in :seconds seconds.',
     'username_unavailable' => 'Unable to create a unique username. Please try a different name.',
     'session_ended' => 'You were logged out because the login details of this account changed. Please log in again.',
 
@@ -75,7 +75,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Thanks for signing up! Open the link we sent to your email address to confirm it. If the email has not arrived, we can send another.',
+        'intro' => 'Open the link we sent to your email address to confirm it. If the email has not arrived, we can send another.',
         'link_sent' => 'A new confirmation link has been sent to your current email address.',
         'resend' => 'Send the email again',
         'confirmed' => 'Your email address is confirmed.',

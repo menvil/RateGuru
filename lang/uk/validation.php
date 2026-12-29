@@ -24,7 +24,7 @@ return [
     'exists' => 'Вибране значення поля «:attribute» недійсне.',
     'image' => 'Файл у полі «:attribute» має бути зображенням.',
     'integer' => 'Поле «:attribute» має бути цілим числом.',
-    'lowercase' => 'У полі «:attribute» мають бути лише малі літери.',
+    'lowercase' => 'У полі «:attribute» не має бути великих літер.',
     'mimes' => 'Файл у полі «:attribute» має бути одного з типів: :values.',
     'not_regex' => 'Поле «:attribute» має неправильний формат.',
     'regex' => 'Поле «:attribute» має неправильний формат.',

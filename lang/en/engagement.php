@@ -12,7 +12,7 @@ return [
     'quest_completed' => 'Quest done: the reward is yours.',
     'challenge_completed' => 'Challenge done: the reward is yours.',
     'challenge_completed_review' => 'Challenge done: your prize is being checked.',
-    'challenge_completed_missed' => 'Challenge done: the prizes ran out, but the reward is yours.',
+    'challenge_completed_missed' => 'Challenge done: the prizes ran out, but you still get the reward for finishing.',
     'challenge_prize_given' => 'Your challenge prize is ready.',
     'challenge_prize_refused' => 'Your challenge prize was not awarded.',
     'title_unlocked' => 'You unlocked a new title. Choose it in My Guru Journey to show it next to your name.',
@@ -123,7 +123,7 @@ return [
         'prize_review' => 'Your prize is being checked.',
         'prize_approved' => 'Your prize is ready.',
         'prize_rejected' => 'Your prize was not awarded.',
-        'prize_missed' => 'The prizes ran out before you finished, but the reward is yours.',
+        'prize_missed' => 'The prizes ran out before you finished, but you still get the reward for finishing.',
         'your_code' => 'Your code:',
         'copy' => 'Copy',
         'copied' => 'Copied',
@@ -157,7 +157,7 @@ return [
     // The leaderboards' pages.
     'boards' => [
         'title' => 'Leaderboards',
-        'description' => 'Who leads the games this week, this month and of all time.',
+        'description' => 'Who leads the games in each period.',
         'none' => 'No leaderboard is running right now.',
         'all_games' => 'All games',
         'period_week' => 'This week',

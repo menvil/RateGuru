@@ -14,8 +14,9 @@
             class="rg-tap inline-flex cursor-pointer items-center gap-1.5 bg-transparent p-0 text-[12.5px] font-medium text-rg-accent transition hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:fill-current"
             data-testid="save-post-button"
             aria-pressed="true"
-            aria-label="{{ __('saved_posts.saved') }}"
-            title="{{ __('saved_posts.saved') }}"
+            {{-- One toggle, named as when it is not pressed: a screen reader tells the state itself, and the title says what another press does. --}}
+            aria-label="{{ __('saved_posts.save') }}"
+            title="{{ __('saved_posts.unsave') }}"
         >
             <x-ui.icon name="bookmark" class="size-4" />
             {{ __('saved_posts.saved') }}

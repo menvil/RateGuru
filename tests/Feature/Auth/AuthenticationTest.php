@@ -137,6 +137,21 @@ test('a persona is locked out after the same number of attempts as anyone', func
     expect(session('errors')->first('email'))->toStartWith(Str::before(trans('auth.throttle'), ':seconds'));
 });
 
+test('a lockout says how long it lasts in the form its number asks for', function (int $seconds, string $said) {
+    $this->freezeTime();
+    $key = AuthenticateUserAction::throttleKeyFor('ada@example.com', '127.0.0.1');
+
+    foreach (range(1, 5) as $attempt) {
+        RateLimiter::hit($key, $seconds);
+    }
+
+    $this->post('/login', ['email' => 'ada@example.com', 'password' => 'wrong-password'])
+        ->assertSessionHasErrors(['email' => $said]);
+})->with([
+    'the last second' => [1, 'Too many attempts. Please try again in 1 second.'],
+    'half a minute' => [30, 'Too many attempts. Please try again in 30 seconds.'],
+]);
+
 test('a sign-in attempt is counted before the password is checked, so parallel attempts share the limit', function () {
     $user = User::factory()->create(['email' => 'ada@example.com']);
     $key = AuthenticateUserAction::throttleKeyFor('ada@example.com', '127.0.0.1');

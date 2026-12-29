@@ -31,7 +31,10 @@
                 <div class="rg-game__duel-head">
                     <p class="rg-game__eyebrow">{{ trans_choice('games.duel.ladder_eyebrow', $count, ['count' => $count]) }}</p>
                     <h1 class="rg-game__title" {{ $texts['ladder_title']->dir() }}>{{ $texts['ladder_title'] }}</h1>
-                    <p class="rg-game__lead">{{ __('games.duel.ladder_text') }}</p>
+                    {{-- It speaks of fights after fights and a boss at the end: a ladder of one rival has neither. --}}
+                    @if ($count > 1)
+                        <p class="rg-game__lead" data-testid="game-duel-ladder-text">{{ __('games.duel.ladder_text') }}</p>
+                    @endif
                 </div>
                 <ol class="rg-game__ladder" aria-label="{{ trans_choice('games.duel.ladder_eyebrow', $count, ['count' => $count]) }}">
                     @foreach ($duel['rivals'] as $rival)

@@ -164,7 +164,21 @@ it('tells the author to wait while earlier videos are still processing', functio
         ->set('title', 'One more clip')
         ->set('video', fakeVideoUpload())
         ->call('submit')
-        ->assertSet('submitError', __('ui.upload.error_videos_processing', ['count' => 2]));
+        ->assertSet('submitError', 'Up to 2 of your videos can be processed at a time. Please try again once one of them is ready.');
+});
+
+it('speaks of a single video while only one may be processed at a time', function () {
+    config(['uploads.videos.max_processing_per_author' => 1]);
+    $author = User::factory()->create();
+    MediaAsset::factory()->create(['owner_user_id' => $author->id, 'media_type' => MediaType::Video, 'status' => MediaStatus::Processing]);
+    bindRecordingMediaToolRunner([acceptableFfprobeResult()]);
+
+    Livewire::actingAs($author)
+        ->test(UploadPostForm::class)
+        ->set('title', 'One more clip')
+        ->set('video', fakeVideoUpload())
+        ->call('submit')
+        ->assertSet('submitError', 'Only 1 of your videos can be processed at a time. Please try again once it is ready.');
 });
 
 it('renders a dropzone that takes pictures and videos, sends each to its own field and checks a clip\'s length first', function () {

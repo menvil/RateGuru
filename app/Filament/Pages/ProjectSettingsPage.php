@@ -74,7 +74,7 @@ final class ProjectSettingsPage extends Page
     public const GUEST_VOTE_SWITCHES = [
         'enabled' => ['Guests can vote', 'A guest votes and rates without an account, and sees the results at once. Their votes wait on the server for an account, kept by their browser, and count when they sign up or sign in; an account that has not confirmed its email votes the same way until it does. Waiting votes never change a post’s counts. Off, a guest’s vote asks them to sign in, as before.'],
         'mark_waiting' => ['Mark a waiting vote with +1', 'A dashed +1 or −1 beside the post’s score while the visitor’s vote on it waits. A waiting rating answer is always marked “not counted yet”.'],
-        'taste_match' => ['Show the taste match', 'Above the sign-in, how often the waiting votes agree with most voters — “You agreed with most people on 2 of 3 votes” — from the third vote on.'],
+        'taste_match' => ['Show the taste match', 'Above the sign-in, how often the waiting votes agree with most voters — “Your pick was the most popular, or tied for it, on 2 of 3 votes” — from the third vote on.'],
     ];
 
     /** When the sign-in dialog opens by itself for a guest's waiting votes. */

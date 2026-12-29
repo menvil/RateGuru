@@ -6,7 +6,9 @@ namespace App\Support\Votes;
  * How often somebody's waiting votes agree with most voters
  * (docs/architecture/guest-votes.md): a vote agrees when nothing else on the
  * post, or in the question, has more votes than what it chose — a tie agrees.
- * Read from the counts as they are now, the voter's own vote not among them.
+ * Read from the counts as they are now, the voter's own vote not among them:
+ * a vote where nobody else has voted yet has nothing to agree with, and is
+ * left out of both numbers.
  */
 final readonly class TasteMatch
 {
@@ -28,17 +30,24 @@ final readonly class TasteMatch
     public static function of(array $votes): self
     {
         $agreed = 0;
+        $compared = 0;
 
         foreach ($votes as $vote) {
+            // Shares of votes are kept to a few places: a tie read from them still agrees, and a sum read from them
+            // is nobody's vote below that.
+            if (array_sum($vote['counts']) < 1e-9) {
+                continue;
+            }
+
+            $compared++;
             $mine = (float) ($vote['counts'][$vote['chosen']] ?? 0);
 
-            // Shares of votes are kept to a few places: a tie read from them still agrees.
-            if ($vote['counts'] === [] || $mine >= max($vote['counts']) - 1e-9) {
+            if ($mine >= max($vote['counts']) - 1e-9) {
                 $agreed++;
             }
         }
 
-        return new self($agreed, count($votes));
+        return new self($agreed, $compared);
     }
 
     public function known(): bool

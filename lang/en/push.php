@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Want to know when there’s a new duel?', 'body' => 'And when a rival is ready for a rematch. One notification a day at most, never pictures.'],
         'feed' => ['title' => 'Want us to tell you when there’s something new?', 'body' => 'New duels, rematches, and your votes that are still waiting to be counted. One notification a day at most, never pictures.'],
         'any' => ['title' => 'Turn on notifications?', 'body' => 'New duels, rematches, and your votes that are still waiting to be counted. One notification a day at most.'],
-        'ios' => ['title' => 'Get new duels on your iPhone', 'body' => 'On iPhone and iPad, notifications come from the site added to your Home Screen. Adding it takes ten seconds.'],
+        'ios' => ['title' => 'Get new duels on your iPhone', 'body' => 'On iPhone and iPad, notifications come from the site added to your Home Screen.'],
         'notify' => 'Notify me',
         'not_now' => 'Not now',
         'how' => 'Show me how',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Rematches', 'description' => 'When a rival you lost to is ready for a rematch.'],
         'votes_waiting' => ['title' => 'Votes not counted yet', 'description' => 'When your votes are still waiting to be counted.'],
         'come_back' => ['title' => 'What’s new', 'description' => 'When you haven’t been here for a few days.'],
-        'top_of_day' => ['title' => 'Top of the day', 'description' => 'The posts people voted on most that day.'],
+        'top_of_day' => ['title' => 'Top posts', 'description' => 'The top-rated posts on the site.'],
     ],
 ];

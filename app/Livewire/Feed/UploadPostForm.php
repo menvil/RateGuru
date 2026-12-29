@@ -417,7 +417,9 @@ final class UploadPostForm extends Component
                 $this->submitError = __('ui.upload.error_invalid_image');
             } catch (CannotCreatePostException $e) {
                 if ($e->isWaitingForVideos()) {
-                    $this->submitError = __('ui.upload.error_videos_processing', ['count' => (int) config('uploads.videos.max_processing_per_author')]);
+                    // Of the limit, which is what refused the post: the author may have more videos processing than it.
+                    $limit = (int) config('uploads.videos.max_processing_per_author');
+                    $this->submitError = trans_choice('ui.upload.error_videos_processing', $limit, ['count' => $limit]);
                 } else {
                     report($e);
                     $this->submitError = __('ui.upload.error_generic');

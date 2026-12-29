@@ -15,7 +15,23 @@ test('email verification screen can be rendered', function () {
 
     $response = $this->actingAs($user)->get('/verify-email');
 
-    $response->assertStatus(200);
+    // An address changed on an existing account is confirmed here too: no thanks for a sign-up.
+    $response->assertStatus(200)->assertDontSee('Thanks for signing up');
+});
+
+test('the confirmation mail reads true to a new account and to an address changed on an existing one', function () {
+    $new = User::factory()->unverified()->create();
+    $changed = User::factory()->create();
+    $changed->forceFill(['email' => 'changed@example.com', 'email_verified_at' => null])->save();
+
+    foreach ([$new, $changed] as $user) {
+        $body = renderedMail(new VerifyEmail, $user)['body'];
+
+        expect($body)->toContain('Please confirm that this is your email address.')
+            ->and($body)->toContain('If it was not you, you do not need to do anything.')
+            ->and($body)->not->toContain('setting up your account')
+            ->and($body)->not->toContain('create an account');
+    }
 });
 
 test('email can be verified', function () {

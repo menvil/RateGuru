@@ -24,7 +24,7 @@ return [
     'exists' => 'The selected :attribute is invalid.',
     'image' => 'The :attribute field must be an image.',
     'integer' => 'The :attribute field must be an integer.',
-    'lowercase' => 'The :attribute field must be lowercase.',
+    'lowercase' => 'The :attribute field can’t contain capital letters.',
     'mimes' => 'The :attribute field must be a file of type: :values.',
     'not_regex' => 'The :attribute field format is invalid.',
     'regex' => 'The :attribute field format is invalid.',

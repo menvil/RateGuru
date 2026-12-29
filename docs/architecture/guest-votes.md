@@ -104,7 +104,8 @@ none.
   — when Settings keeps it on — the taste match: how often the waiting votes
   agree with most voters, from the third vote on (`TasteMatch`: a vote agrees
   when nothing on the post, or in the question, has more votes than its choice;
-  a tie agrees).
+  a tie agrees, and the text says so — "the most popular, or tied for it". A
+  vote nobody else has voted beside yet is not counted either way).
 - On a phone, upright or on its side, the sign-in dialog comes up from the
   bottom as a sheet, whatever opened it (`docs/dev/auth-modal.md`).
 
