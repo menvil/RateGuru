@@ -759,9 +759,9 @@ it('reads a tab in a bounded number of queries, however many sources, campaigns 
     expect($one->viewData('data')['kpis'][0]['value'])->toBe('3');
 
     // The shell's filters and hints, the tiles now and before, the chart and its markers, the sources
-    // table with everyone else's row, Referral, Data notes and the Tracking card: never one per row.
-    expect($few)->toBeLessThanOrEqual(24)
-        ->and($many)->toBeLessThanOrEqual(24)
-        ->and($narrowed)->toBeLessThanOrEqual(24)
+    // table with everyone else's row and the goals offered over it, Referral, Data notes and the Tracking card: never one per row.
+    expect($few)->toBeLessThanOrEqual(25)
+        ->and($many)->toBeLessThanOrEqual(25)
+        ->and($narrowed)->toBeLessThanOrEqual(25)
         ->and($many - $few)->toBeLessThanOrEqual(3);
 });

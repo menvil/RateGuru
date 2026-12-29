@@ -102,30 +102,27 @@ final readonly class CampaignGoalReadings
     /** @return array<string, Clicks> */
     private function countClicks(TrafficReportFilter $filter): array
     {
-        $rows = $unshared = [];
+        $rows = [];
+        // A day's bill can be of a campaign nobody came by that day, and a price agreed up front is paid on such days too.
+        $waiting = $this->spend->waiting($filter);
 
         foreach ($this->reports->byCampaign($filter) as $campaignId => $figures) {
-            $rows['c'.$campaignId] = ['visits' => $figures->visits, 'spend' => TrafficMoney::stored($figures->spend)];
-        }
-
-        // A price agreed up front is paid on days nobody came too.
-        foreach ($this->spend->unallocated($filter->fromDay, $filter->toDay) as $day) {
-            $unshared[$day['source_id']] = ($unshared[$day['source_id']] ?? TrafficMoney::of(null))->plus(TrafficMoney::of($day['amount']));
+            $rows['c'.$campaignId] = ['visits' => $figures->visits, 'spend' => $figures->spend];
         }
 
         foreach ($this->reports->level($filter, TrafficDimension::Source) as ['keys' => $keys, 'figures' => $figures]) {
             if ($keys['source_id'] !== null) {
-                $source = (int) $keys['source_id'];
-                $rows['s'.$source] = ['visits' => $figures->visits, 'spend' => TrafficMoney::stored(TrafficMoney::of($figures->spend)->plus($unshared[$source] ?? TrafficMoney::of(null)))];
-                unset($unshared[$source]);
+                $rows['s'.$keys['source_id']] = ['visits' => $figures->visits, 'spend' => $figures->spend];
             }
         }
 
-        foreach ($unshared as $source => $spend) {
-            $rows['s'.$source] = ['visits' => 0, 'spend' => TrafficMoney::stored($spend)];
+        foreach (['c' => $waiting['campaigns'], 's' => $waiting['sources']] as $of => $spends) {
+            foreach ($spends as $id => $spend) {
+                $rows[$of.$id] = ['visits' => $rows[$of.$id]['visits'] ?? 0, 'spend' => (string) TrafficMoney::of($rows[$of.$id]['spend'] ?? null)->plus(TrafficMoney::of($spend))];
+            }
         }
 
-        return $rows;
+        return array_map(fn (array $row): array => [...$row, 'spend' => TrafficMoney::stored($row['spend'])], $rows);
     }
 
     /**

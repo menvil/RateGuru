@@ -246,6 +246,9 @@
                                 @if ($row['best'])
                                     <x-admin.ui.badge tone="success" class="rg-admin-analytics__campaign-best">Best activation rate</x-admin.ui.badge>
                                 @endif
+                                @if ($funnels && $row['kind'] === 'campaign')
+                                    <x-admin.ui.icon-button icon="filter" size="sm" variant="ghost" :label="'Funnel for '.$row['name']" class="rg-admin-analytics__campaign-funnel" wire:click.stop="openAsFunnel('campaign', {{ Js::from($row['toggle']['campaign']) }})" />
+                                @endif
                             </div>
                             <div class="rg-admin-table__cell rg-admin-analytics__campaign-source" role="cell">
                                 <span>{{ $row['source']['text'] }}</span>
