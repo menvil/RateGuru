@@ -118,6 +118,20 @@ it('counts how many of each campaign’s and banner’s people reached a goal, a
         ->and([$rows['US popunder']['visits'], $rows['US popunder']['spend']])->toBe(['2', '$2.00']);
 });
 
+it('counts whoever came by both for the ad network once the page is narrowed to it, and for the banner once to those', function () {
+    $banner = TrafficSource::factory()->placement()->create(['name' => 'Forum banner']);
+    // Reached it by the banner first, then again by the campaign.
+    cameByAd('ann', $banner, '05 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened]);
+    cameByAd('ann', $this->one, '15 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened]);
+    fillAnalyticsRollup();
+    readMoments();
+    $reached = fn (array $where): array => array_map(fn (array $row): string => $row['cells'][0]['reached'], goalRows(goalsRead(['goal' => (string) $this->readers->id, 'where' => $where])));
+
+    expect($reached([]))->toEqual(['US popunder' => '0', 'Forum banner' => '1'])
+        ->and($reached(['channel' => 'network']))->toBe(['US popunder' => '1'])
+        ->and($reached(['channel' => 'placement']))->toBe(['Forum banner' => '1']);
+});
+
 it('counts a banner whole, whichever campaigns its links are tagged with', function () {
     $banner = TrafficSource::factory()->placement()->create(['name' => 'Forum banner']);
     cameByAd('ann', $banner, '07 10:00', [AnalyticsStep::Arrived, AnalyticsStep::PostOpened], ['campaign_key' => 'tag:spring']);
