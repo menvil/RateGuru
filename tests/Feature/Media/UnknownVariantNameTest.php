@@ -82,7 +82,8 @@ it('presents an avatar and a medal from the squares it knows', function () {
     $medal = MediaAsset::factory()->create(['kind' => 'medal']);
     variantNamedLater($medal, 'medal_384', 384);
 
-    expect(app(AvatarUrlResolver::class)->responsive($user->fresh()->load('avatarAsset.variants'))->srcset)->toContain('128w')->not->toContain('512')
+    // The unknown square's own file name: the known one's is random and may hold any digits.
+    expect(app(AvatarUrlResolver::class)->responsive($user->fresh()->load('avatarAsset.variants'))->srcset)->toContain('128w')->not->toContain('avatar_512')
         ->and(app(MedalArtPresenter::class)->url($medal->load('variants')))->toBe(Storage::disk('public')->url($medal->path))
         ->and(app(MedalArtPresenter::class)->avifUrl($medal))->toBeNull();
 });
