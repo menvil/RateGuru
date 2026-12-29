@@ -841,6 +841,27 @@ Of a million people, who they are takes as long as the figures, and so does the
 list; a page of it, the first or the last, a few hundredths of a second, and one
 person as long as a page.
 
+#### Saved funnels and goals
+
+A funnel is saved under a name no other has (`funnels`, `SaveFunnelAction`):
+what it counts, as `FunnelDefinition` stores it, and whether it is a goal — a
+goal is a funnel marked as one, its last step what is reached. At most 200.
+
+- **The site's own goals** (`BuiltInGoal`, 17 rows the migration writes) are of
+  the whole site, from any arrival, or of a game, from its start. Nobody
+  changes, archives or deletes them; one is copied to make another. What one
+  counts changes with a migration alone.
+- **Deleting** only marks a funnel, so Undo (`RestoreFunnelAction`) brings it
+  back as it was; not while another has taken its name. **Archiving** takes it
+  off wherever funnels and goals are picked, its figures still read, until
+  `UnarchiveFunnelAction` offers it again.
+- **A name** is compared as it looks: in any case, with one space between
+  words. Whatever takes one, or adds a funnel, waits its turn on one row of the
+  site's own goals, so two administrators never save the same name at once.
+- **Changes** are made at the version the editor was drawn from
+  (`lock_version`), on the administrator's locked row, and each is a line of
+  the funnel's history (`funnel_events`).
+
 #### The figures kept, and read ahead
 
 What a tab slow to read shows, and what the filters offer, is kept once for
