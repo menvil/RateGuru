@@ -105,6 +105,12 @@ final class LandingRoute
         return self::PAGES[self::parts($key)['route']][1] ?? 'Other page';
     }
 
+    /** Whether a landing is a game's own page. */
+    public static function opensGame(string $key): bool
+    {
+        return self::parts($key)['route'] === self::PLAY;
+    }
+
     /** Whether a landing is one of a game's pages: the game itself or a result shared from it. */
     public static function showsGame(string $key): bool
     {

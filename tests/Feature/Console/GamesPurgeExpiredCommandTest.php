@@ -148,7 +148,7 @@ it('runs every day without overlapping', function () {
         ->and($events->first()->withoutOverlapping)->toBeTrue();
 });
 
-it('marks the days of the visits whose attempts’ share clicks go, as Analytics keeps them on each visit’s row', function () {
+it('marks the days of the visits whose attempts’ steps go, as Analytics keeps the shares on each visit’s row and each step as a moment', function () {
     $visit = TrafficVisit::factory()->create(['arrived_at' => now()->subDays(402), 'network_day' => now()->subDays(402)->toDateString()]);
     $other = TrafficVisit::factory()->create(['arrived_at' => now()->subDays(30), 'network_day' => now()->subDays(30)->toDateString()]);
     $event = fn (TrafficVisit $on, GameEventType $type, int $daysAgo) => (new GameEvent)->forceFill([
@@ -157,11 +157,13 @@ it('marks the days of the visits whose attempts’ share clicks go, as Analytics
         'type' => $type, 'occurred_at' => now()->subDays($daysAgo),
     ])->save();
     $event($visit, GameEventType::ShareClicked, 401);
-    // Another kind of event going, and a share click staying, mark nothing.
-    $event($other, GameEventType::ResultViewed, 401);
+    $played = TrafficVisit::factory()->create(['arrived_at' => now()->subDays(403), 'network_day' => now()->subDays(403)->toDateString()]);
+    $event($played, GameEventType::RoundAnswered, 401);
+    // An event that is no step going, and a share click staying, mark nothing.
+    $event($other, GameEventType::View, 401);
     $event($other, GameEventType::ShareClicked, 30);
 
     $this->artisan('games:purge-expired')->assertSuccessful();
 
-    expect(AnalyticsDirtyDay::query()->pluck('day')->all())->toBe([substr((string) $visit->network_day, 0, 10)]);
+    expect(AnalyticsDirtyDay::query()->orderByDesc('day')->pluck('day')->all())->toBe([substr((string) $visit->network_day, 0, 10), substr((string) $played->network_day, 0, 10)]);
 });

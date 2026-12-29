@@ -12,6 +12,7 @@ use App\Models\GameAttempt;
 use App\Models\GameEmailCapture;
 use App\Models\GameEvent;
 use App\Models\TrafficVisit;
+use App\Support\Analytics\VisitSteps;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Console\Command;
@@ -68,11 +69,11 @@ final class GamesPurgeExpiredCommand extends Command
         }
 
         $now = CarbonImmutable::now('UTC');
-        // The days of the visits whose attempts' share clicks go: Analytics keeps them on each visit's row.
-        $shareDays = TrafficVisit::query()
+        // The days of the visits whose attempts' events go: Analytics keeps the shares on each visit's row, and each step of a play as a moment.
+        $playDays = TrafficVisit::query()
             ->whereIn('id', GameAttempt::query()
                 ->whereNotNull('traffic_visit_id')
-                ->whereIn('id', GameEvent::query()->where('type', GameEventType::ShareClicked->value)->where('occurred_at', '<', $now->subDays($events))->select('attempt_id'))
+                ->whereIn('id', GameEvent::query()->whereIn('type', VisitSteps::playEvents())->where('occurred_at', '<', $now->subDays($events))->select('attempt_id'))
                 ->select('traffic_visit_id'))
             ->distinct()
             ->pluck('network_day')
@@ -88,7 +89,7 @@ final class GamesPurgeExpiredCommand extends Command
             GameAssignment::query()->whereIn('id', GameAttempt::query()->select('assignment_id')->whereIn('id', GameEmailCapture::query()->select('attempt_id')->whereKey($ids))),
         ));
 
-        foreach ($shareDays as $day) {
+        foreach ($playDays as $day) {
             app(MarkAnalyticsDayAction::class)->handle($day, $now);
         }
 

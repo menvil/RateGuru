@@ -1,11 +1,13 @@
 <?php
 
+use App\Actions\Analytics\RefreshAnalyticsMomentsAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Enums\GameAudience;
 use App\Enums\GameEventType;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
 use App\Models\AnalyticsGamePid;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsVisit;
@@ -74,10 +76,11 @@ function rowsNamingBrowser(string $hash): array
         'traffic_visits' => TrafficVisit::query()->where('visitor_hash', $hash)->count(),
         'analytics_visits' => AnalyticsVisit::query()->where('visitor_hash', $hash)->orWhere('visitor_key', $key)->count(),
         'analytics_pids' => AnalyticsPid::query()->whereKey($key)->count(),
+        'analytics_moments' => AnalyticsMoment::query()->where('person_key', $key)->count(),
         'analytics_people' => AnalyticsPerson::query()->whereKey($key)->count(),
         'analytics_game_pids' => AnalyticsGamePid::query()->whereKey($hash)->count(),
         'account_browsers' => AccountBrowser::query()->where('visitor_hash', $hash)->count(),
-        'account_attributions' => AccountAttribution::query()->where('visitor_hash', $hash)->count(),
+        'account_attributions' => AccountAttribution::query()->where('visitor_hash', $hash)->orWhere('person_key', $key)->count(),
         'push_subscriptions' => PushSubscription::query()->where('visitor_hash', $hash)->count(),
     ]);
 }
@@ -95,6 +98,8 @@ it('gives a deleted account\'s browser a new hash everywhere, the same one in ev
     AccountAttribution::factory()->confirmed()->create(['user_id' => $member->id, 'visitor_hash' => $hash]);
     AnalyticsGamePid::query()->insert([['visitor_hash' => $hash, 'pid' => 7], ['visitor_hash' => $other, 'pid' => 8]]);
     fillAnalyticsRollup();
+    app(RefreshAnalyticsMomentsAction::class)->handle('2026-11-15');
+    expect(rowsNamingBrowser($hash))->toHaveKey('analytics_moments');
     // The browser's guest subscription, not the account's: kept, without the browser.
     $guestDevice = PushSubscription::factory()->create(['visitor_hash' => $hash]);
     PushSubscription::factory()->create(['visitor_hash' => $other]);

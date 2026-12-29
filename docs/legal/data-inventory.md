@@ -159,7 +159,10 @@ one, the line says so.
   `data-testid` of the element it was on (never its text). Nothing stored in
   the browser. To tell people from bots, and to see how fast the site is for
   its visitors.
-- **Other tracking tables**: posts a browser opened (90 days); postbacks
+- **Other tracking tables**: posts a browser opened, and when a guest's vote
+  on each was cast (90 days); the times a visitor who came by an ad was
+  on the site while the ad's click held their browser, each from when to when
+  (with the visit, 400 days); postbacks
   (90 days); account attribution and account browsers (no purge; the hash
   emptied, the browsers deleted, with the account); member activity days
   (400 days, members only); Analytics' own copies (`docs/architecture/analytics.md`,
@@ -189,7 +192,8 @@ one, the line says so.
   whom (`engagement_board_scores`, `engagement_board_places`, `engagement_board_overtakes`), the titles they
   hold and the one they show (`engagement_title_holders`, `users.shown_title_id`) — as do the medals it was
   given (`engagement_medal_awards`, with who gave or took one back by hand and
-  why). An account's are kept
+  why). When each medal was given and each day of a streak was counted is copied for
+  Analytics (`analytics_moments`, 400 days) and goes with them. An account's are kept
   while the account is, and deleted when it is deleted or purged unconfirmed;
   a guest browser's go when the browser's hash is replaced.
 - **Postbacks to ad networks** (`app/Support/Traffic/Postbacks/PostbackTemplate.php`;

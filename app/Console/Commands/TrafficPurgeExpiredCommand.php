@@ -3,12 +3,14 @@
 namespace App\Console\Commands;
 
 use App\Actions\Analytics\MarkAnalyticsDayAction;
+use App\Enums\AnalyticsStep;
 use App\Models\AnalyticsCell;
 use App\Models\AnalyticsCellAccount;
 use App\Models\AnalyticsFirstPostCell;
 use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsGameDay;
 use App\Models\AnalyticsLandingPostCell;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsPostCell;
@@ -33,9 +35,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Deletes what the tracker recorded once it is past its retention
  * (config/traffic.php): visits after traffic.retention_days.visits (400) with
- * their conversions and Analytics' own rows of them — each browser's first
- * day moved on to the earliest of its visits left, or gone with the last of
- * them — and the cells of each day's people, posts, first posts, registration
+ * their conversions and Analytics' own rows of them, the moments of each step
+ * among them — each browser's first day moved on to the earliest of its
+ * visits left, or gone with the last of them —, the moments of what members
+ * did that long ago, and the cells of each day's people, posts, first posts, registration
  * steps and posts landed on and the sums of
  * its games' visits once every visit of their day is gone — a day the cutoff
  * runs through is marked for analytics:refresh-visits to write again from the
@@ -104,12 +107,17 @@ final class TrafficPurgeExpiredCommand extends Command
         $deleted = [
             'click details' => $this->purge(TrafficVisitDetail::query()->where('created_at', '<', $now->subDays($days['visit_details'])), $chunk, 'visit_id'),
             'posts of visits' => $this->purge(TrafficVisitPost::query()->where('first_at', '<', $now->subDays($days['visit_details'])), $chunk, 'visit_id', self::postDays(...), $now),
+            // Their moments go once their visits' days, marked just above, are read again; whatever that left behind goes here,
+            // two days on: a moment counts on the network day of a visit it was done on, or on its own UTC day.
+            'moments of posts' => $this->purge(AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofPosts())->where('day', '<', $now->subDays($days['visit_details'] + 2)->format('Y-m-d')), $chunk),
             // The post a session landed on goes as the posts it opened do; the visit stays, its day read again.
             'landing posts of visits' => $this->forgetLandingPosts($now->subDays($days['visit_details']), $chunk, $now),
             'postbacks' => $this->purge(TrafficPostback::query()->where('created_at', '<', $now->subDays($days['postbacks'])), $chunk),
             'visits' => $this->purge(TrafficVisit::query()->where('arrived_at', '<', $now->subDays($days['visits'])), $chunk),
             // Analytics' own row of a visit goes with it; a browser's first day moves on once visits that old are gone.
             'first days of browsers' => $this->purgeFirstDays($now->subDays($days['visits'])->format('Y-m-d'), $chunk),
+            // The moments of what a visit recorded go with it; a member's own steps, done on no visit kept, by their day.
+            'moments of members' => $this->purge(AnalyticsMoment::query()->whereIn('step', AnalyticsStep::ofMembers())->where('day', '<', $now->subDays($days['visits'])->format('Y-m-d')), $chunk),
             // The cells of a day go with its visits; a browser's number once no row of Analytics names it — never the
             // highest, which the next number counts on from: a number given again would make two browsers one person.
             'cells of people' => $this->purge(AnalyticsCell::query()->where('network_day', '<=', $lastGone), $chunk),
@@ -175,7 +183,8 @@ final class TrafficPurgeExpiredCommand extends Command
      * those of the visits whose posts they are, as Analytics keeps what each
      * visit did with posts, and of the visits credited with an account in the
      * sessions of those that opened them, each keeping the post its session
-     * opened first.
+     * opened first. And those a vote waiting for an account was cast on: with
+     * the guest's gone, the member's own is the one that says it.
      *
      * @param  Builder<TrafficVisitPost>  $batch
      * @return list<string>
@@ -189,7 +198,10 @@ final class TrafficPurgeExpiredCommand extends Command
             ->distinct()
             ->pluck('network_day');
 
-        return $visits->merge($credited)->map(fn (mixed $day): string => substr((string) $day, 0, 10))->values()->all();
+        $cast = (clone $batch)->where(fn (Builder $votes): Builder => $votes->whereNotNull('waiting_vote_at')->orWhereNotNull('waiting_rating_at'))->toBase()
+            ->get(['waiting_vote_at', 'waiting_rating_at'])->flatMap(fn (object $votes): array => array_filter([$votes->waiting_vote_at, $votes->waiting_rating_at]));
+
+        return $visits->merge($credited)->merge($cast)->map(fn (mixed $day): string => substr((string) $day, 0, 10))->unique()->values()->all();
     }
 
     /**

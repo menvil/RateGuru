@@ -102,8 +102,11 @@ still read what playing and the accounts record.
 
 The posts a browser opens and shares are counted on the visit it is on
 (`RecordVisitPostAction`, `traffic_visit_posts`): one row a visit and post with
-the times it was opened, the moment it was first shared, and whether it was
-voted on or commented on there. A browser's post history is kept 90 days from
+the times it was opened, the moment it was first shared, whether it was
+voted on or commented on there, and the moments a guest's vote and rating
+answer that wait for an account were first cast on it (`waiting_vote_at`,
+`waiting_rating_at`; the waiting vote itself is deleted once it counts or its
+days are over). A browser's post history is kept 90 days from
 its first row — the same as a click's path and referrer — so a period reaching
 further back shows no post figure at all rather than a part of one ("Post views
 are kept for 90 days"). Each new vote, comment or reply and post also counts on
@@ -608,6 +611,145 @@ comparison started; a segment needs 100 new visitors before its rate is shown
 and its source ten accounts before it gets a verdict; a creative needs 500
 visitors before it can be named a campaign's best.
 
+#### The moments of each step
+
+The rows and the cells say whether a person took a step on a day, never in what
+order or how long after another. `analytics_moments` keeps that: one narrow row
+for each step a person took (`AnalyticsStep`) — who, which step, on what (a
+post, a game, a medal), which kind of it (what opened the sign-in dialog, which
+round of a game), the second it happened, the day it counts on, the visit it is
+counted with, the session it was done in, and of a game's step the version. The
+same step on the same thing, in the same second and on the same visit, is one
+row. It is worked out from what was recorded, wherever that is kept, and is
+written again when written wrong or lost — but for the session of a paid
+click's steps once the posts that showed it going on are past their days
+(below). No tab reads it yet.
+
+- **Steps of a visit** (`VisitSteps`): that it arrived, once its page ran and
+  unless a crawler made it — as a visitor is counted everywhere —, and whether
+  from a notification (`push:` and its kind) or in the installed app (`app`);
+  each registration step; each post opened (since its first view) or shared; a
+  guest's vote or rating answer that waits for an account, kept since the
+  deploy that began to record its moment.
+- **Coming back while a paid click holds the browser.** No visit is recorded of
+  it, so the click has a step of its own (`came_back`) on each later UTC day
+  the visitor came back on after a silence as long as ends a session: at the
+  beginning of a stay kept beside it (`traffic_visit_stays`,
+  `RecordHeldBrowserStayAction`, "Capture" in docs/architecture/traffic.md),
+  or — before those were kept, and in a play gone on with in a tab left open —
+  at the first thing the click recorded. What is done in its play on another
+  visit, or a goal reached by confirming the account, is none, and a silence of
+  the click's is none while the browser was busy with another click of its or
+  with the play of another visit. Once the click's
+  posts are past the days they are kept, its returns stay as written.
+  Everywhere else a later visit is the return.
+- **Steps of a game**, of the visit the play began on
+  (`game_attempts.traffic_visit_id`), each from its event: the game seen, a
+  play started, each round answered (its number, from 1), the play finished,
+  its result seen, any other step of the flow come to, an email left, the
+  goal reached (which), the result shared (where to), played again, left for
+  the feed, a post, a page or the next game — a play with no result yet left
+  (`game_quit`) told from one that had one (`game_left`) —, a duel started and
+  finished (the
+  rival's place, and `won` or `lost`) and the ladder finished. A step of the
+  flow is told by its key (`game_events.step_key`), or by its type where the
+  key was not recorded yet (`type:email_capture`). A game is seen as its own
+  page opens; one a paid click or a shared result came before, as it is
+  played. A play no visit was recorded of has none, as its visitor is none of
+  Analytics'.
+- **Steps of a member** (`AnalyticsMomentsQuery::members()`), by the UTC day
+  they were done on: signed up, confirmed, activated, published a first post
+  and first came back, from the account's attribution; each vote, rating
+  answer, comment and published post, from the votes, answers, comments and
+  posts themselves — the first three on the days the member's activity names,
+  a post when its author ever had a day of it — so a Persona or a member of
+  staff has none, nor does a vote or a comment from before those days were
+  recorded. A vote taken back is none once its day is read again; a comment
+  deleted since still is. A guest's vote counted once they signed up keeps
+  the moment the guest cast it, and is a member's step of that day only when
+  the member voted that day — and none beside the guest's own of that day on
+  the same post, unless cast after they signed in or confirmed the new account:
+  it is one vote. Once the
+  guest's is past the days a visit's posts are kept, the member's says it. A
+  guest who signs in to an account they had, in a session of its own, was
+  another person by the number that session has, and the vote is a step of
+  each. Each medal, with its tier, at the moment it was
+  given — but for one taken back, or given for what came before the medal was
+  switched on, whose moment says nothing —, and each day of a streak, by how
+  many in a row it made, those a freeze kept counted, at the moment it was
+  counted. A guest's days counted as they sign up have moments of days gone by
+  that nothing marks: the nightly reading of the last 60 days writes those.
+
+**One person.** Until an account is known, the person is the browser, by the
+number the rows know it by. A member has one number
+(`account_attributions.person_key`, given the first time it is asked for and
+kept, `NumberMembersAction`): that of the browser they signed up in, so what
+it did before is theirs, or one of their own when another account signed up
+in that browser first; a member no sign-up is recorded of has one made of
+their id. A visit is a member's when its browser had signed up or signed in
+with their account by the time the visit's session was last seen
+(`IdentifyVisitorsAction`) — so the whole visit a member signs in on, on any
+device, and every later one, but not what a guest did on that device before.
+Of two accounts on one browser, the one linked to it last by then: a browser
+keeps the first sign-in of each, so the first of two people to come back to
+it is taken for the second.
+
+**One session.** What an unpaid visit recorded was done in its session, and
+counts on its network day — but for a sign-in, which goes on a visit up to a
+day old, and one more than `analytics.session_minutes` (30) after that visit
+was last seen has no session. A paid click keeps what its browser does for days
+while no other visit of it is recorded: what came after a silence that long,
+and all after it, has no session either — its visitor's stays, kept since the
+deploy that began to, count as no silence. Of no session known, a step counts on
+its own UTC day. Once a click's posts are past the days they are kept, its
+other steps stay as they were written: with a post gone, a silence would show
+that was none. A member's step was recorded without a visit, so it is put on
+the session their other moments then were in, on whatever device, the latest of
+several, while no such silence lies between — a visit the site records itself
+is seen again on every page, which counts as no silence, as do the stays kept
+beside a paid click —, looked for from the start of the day before; after one it has no session, and is counted with the
+paid click that held their browser then, or with none. What is done in a play
+gone on with after the visit it began on ended — a duel a week later — is
+counted with that visit, as Analytics counts a share of it, but in the session,
+and on the day, of the visit its browser — or, signed in, any browser of the
+member's — was then on, found the same way (`ofPlaysGoneOnWith()`: nothing
+marks the older day). It says nothing of whose the visit is: that stays by what
+was done in its own session. What the account itself reached is counted with
+the visit it is credited to, as everywhere, or with none.
+
+`RefreshAnalyticsMomentsAction` writes them on the days
+`analytics:refresh-visits` reads, after the rows and once those count as
+brought up to date: a failure is reported, and nothing a tab reads waits on
+it. A day is worked out whole and compared with what is written, and only the
+difference is written, so a day read again writes nothing. Until every day has
+them, the days without are filled, the earliest first, from the first
+visit's (`moments_through`, `moments_filled_at`): after a failure from the day
+that failed, and from the first again when a release that writes none ran in
+between (a code-only rollback, `moments_refreshed_at`), since it took the
+marks of the days that changed with it, or one that knows other steps
+(`moments_of`): a new step is filled from what was recorded before it. A day read again by itself takes the
+members of the days beside it along once anything of its visits changed.
+
+When an account goes (`ForgetMemberMomentsAction`), what its visits recorded
+is given to whoever each visit is without it — the browser's new number, or
+the other account of a shared one. What the account did goes with one never
+confirmed; of a deleted one it stays under a number no browser leads to, but
+for its medals and its streak, which go as the rest of its Engagement does, and
+names only visits left under that same number and the one the account stays
+credited to. An account can go while its day is read: what is written is
+written with the accounts it is of held, and only if they are still what they
+were when read — else the day is read again. One deleted during a code-only
+rollback, by a release that knows no numbers, gets the number of its id
+before the days are written again (`NumberMembersAction::forgetNumbersOfDeleted()`).
+
+Measured on a day of 50,000 visits and 1,500 members who voted 30,000 times:
+3.3 moments a visit, 200 bytes each with the indexes; a day read again with
+nothing changed takes a little over half as long as its rows, which come first.
+With one visit in five playing ten rounds and two duels: 7.3 moments a visit,
+77 MB a day, written the first time in about a minute, and read again with
+nothing changed in about nine seconds next to five for the rows. The events of
+the games themselves take twice as much each and are kept as long.
+
 #### The figures kept, and read ahead
 
 What a tab slow to read shows, and what the filters offer, is kept once for
@@ -925,12 +1067,15 @@ action. A moderator sees neither.
 | What | Kept |
 | --- | --- |
 | Visits, with their session's keys and tags and their counts of votes, comments and posts | 400 days (`traffic:purge-expired`) |
-| The posts a visit opened and shared (`traffic_visit_posts`) | 90 days from the first |
+| The posts a visit opened and shared, and when a guest's vote on each was cast (`traffic_visit_posts`) | 90 days from the first |
+| The times the visitor of a paid click was on the site while it held their browser (`traffic_visit_stays`) | as long as the click's visit |
 | Members' activity days (`user_activity_days`) | 400 days; an unconfirmed account's go with it |
 | Segments, a deleted one only marked | for ever |
 | Tracking links, never deleted | for ever |
 | Hidden periods | for ever, as every period |
 | Analytics' own rows of the visits (`analytics_visits`) | as long as their visit |
+| The moment of each step (`analytics_moments`) | as long as the visit it is counted with, and 400 days from its own when on none; of a post opened, shared or voted on as a guest, 90 days, as the row it is read from; what an account never confirmed did goes with it |
+| The number Analytics knows a member by (`account_attributions.person_key`) | as the attribution; another once the account is deleted, which leads to no browser |
 | Each browser's first day (`analytics_people`) | 400 days from that day, as the visits; then moved on to the earliest day of its visits left, and gone with the last of them (`traffic:purge-expired`) |
 | The cells of each day's people, their accounts and each post's people (`analytics_cells`, `analytics_cell_accounts`, `analytics_post_cells`) | until every visit of the day is gone (`traffic:purge-expired`); a day the cutoff runs through is written again from the visits left |
 | A browser's number (`analytics_pids`) | until no row of Analytics names it, but the highest, which the next number counts on from |
