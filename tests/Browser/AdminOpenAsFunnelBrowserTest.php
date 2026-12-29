@@ -52,14 +52,8 @@ it('counts the goal chosen into a column of its own, kept in the address, and ta
     $page = visitAdminEditor('/admin/analytics?period=30d', $width);
     $heads = "document.querySelectorAll('.rg-admin-analytics__sources [role=columnheader]').length";
     waitForScript($page, $heads, 8);
-    $choose = function (string $goal) use ($page): void {
-        $page->click('#rg-admin-analytics-goal');
-        $item = "[...document.querySelectorAll('#rg-admin-analytics-goal-menu [role=menuitemradio]')].find((item) => item.checkVisibility() && item.textContent.trim() === ".json_encode($goal).')';
-        waitForScript($page, $item.' !== undefined');
-        $page->script($item.'.click()');
-    };
 
-    $choose('Opened a post');
+    chooseFromFilter($page, '#rg-admin-analytics-goal', 'Opened a post');
     waitForScript($page, $heads, 9);
     waitForScript($page, "document.querySelector('[data-testid=\"source-goals-read-at\"]') !== null && document.querySelector('.rg-admin-source-goals__skeleton') === null", true, 15.0);
 
@@ -68,7 +62,7 @@ it('counts the goal chosen into a column of its own, kept in the address, and ta
         ->and($page->script('document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
 
     // Drawn anew for another device, the column is read again, of its people.
-    $choose('None');
+    chooseFromFilter($page, '#rg-admin-analytics-goal', 'None');
     waitForScript($page, $heads, 8);
     expect($page->script("document.querySelector('[data-testid=\"source-goals\"]')"))->toBeNull()
         ->and($page->script('new URLSearchParams(location.search).has("goal")'))->toBeFalse();

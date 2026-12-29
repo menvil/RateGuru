@@ -328,15 +328,15 @@ it('brings a closed visit’s last crumb of worth to nothing', function () {
 });
 
 it('works the worth out again only when the country groups changed', function () {
-    $this->artisan('traffic:work-out-worth --when-groups-changed')->assertSuccessful();
+    $this->artisan('traffic:work-out-worth --when-changed')->assertSuccessful();
     expect(TrafficChanceRun::query()->count())->toBe(0);
 
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
-    $this->artisan('traffic:work-out-worth --when-groups-changed')->assertSuccessful();
+    $this->artisan('traffic:work-out-worth --when-changed')->assertSuccessful();
     expect(TrafficChanceRun::query()->count())->toBe(1);
 
     app(SaveTrafficPricesAction::class)->groups($this->admin, [['key' => 'all', 'name' => 'All', 'percent' => 100, 'countries' => []]], TrafficPriceSet::current()->id);
-    $this->artisan('traffic:work-out-worth --when-groups-changed')->assertSuccessful();
+    $this->artisan('traffic:work-out-worth --when-changed')->assertSuccessful();
     expect(TrafficChanceRun::query()->count())->toBe(2);
 });
 
