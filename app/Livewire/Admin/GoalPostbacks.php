@@ -79,18 +79,14 @@ final class GoalPostbacks extends Component
 
     public function render(): View
     {
-        $goal = Funnel::query()->where('is_goal', true)->find($this->goalId);
-
-        if ($goal === null) {
-            return view('livewire.admin.goal-postbacks', ['state' => 'none']);
-        }
-
-        if (! $this->ready) {
-            return view('livewire.admin.goal-postbacks', ['state' => 'reading']);
-        }
-
         try {
-            return view('livewire.admin.goal-postbacks', ['state' => 'read', ...$this->read($goal)]);
+            $goal = Funnel::query()->where('is_goal', true)->find($this->goalId);
+
+            return view('livewire.admin.goal-postbacks', match (true) {
+                $goal === null => ['state' => 'none'],
+                ! $this->ready => ['state' => 'reading'],
+                default => ['state' => 'read', ...$this->read($goal)],
+            });
         } catch (Throwable $failure) {
             report($failure);
 
@@ -131,6 +127,7 @@ final class GoalPostbacks extends Component
     private function rows(Funnel $goal, array $rules, array $outcomes): array
     {
         $tally = GoalPostbackTally::of($rules, $outcomes);
+        $steps = array_any($rules, fn (TrafficPostbackRule $rule): bool => $rule->goal_step !== null) ? self::steps($goal) : [];
         $rows = array_map(fn (TrafficPostbackRule $rule): array => [
             'key' => (string) $rule->id,
             ...$tally->ofRule($rule->id),
@@ -141,7 +138,7 @@ final class GoalPostbacks extends Component
                 $rule->source?->status !== TrafficSourceStatus::Active => 'the source is '.lcfirst((string) $rule->source?->status->label()),
                 default => 'on since '.$rule->told_since?->utc()->format('j M, H:i'),
             },
-            'when' => $this->when($goal, $rule),
+            'when' => $rule->goal_step === null ? 'Once it is reached' : 'At step '.$rule->goal_step.(isset($steps[$rule->goal_step]) ? ' · '.$steps[$rule->goal_step] : ''),
             'code' => $rule->goal_code,
             'takes' => self::takes($goal, $rule),
             'href' => self::editor($rule->source_id, $goal->id, $rule->campaign_id),
@@ -156,21 +153,18 @@ final class GoalPostbacks extends Component
         return $rows;
     }
 
-    /** At which of the goal's steps the network is told. */
-    private function when(Funnel $goal, TrafficPostbackRule $rule): string
+    /** @return array<int, string> the goal's steps in words, by their place from 1; none of a goal that can't be counted */
+    private static function steps(Funnel $goal): array
     {
-        if ($rule->goal_step === null) {
-            return 'Once it is reached';
-        }
-
         try {
             $counts = $goal->counts();
-            $step = $counts->steps[$rule->goal_step - 1] ?? null;
         } catch (InvalidFunnelException) {
-            $step = null;
+            return [];
         }
 
-        return 'At step '.$rule->goal_step.($step === null ? '' : ' · '.(new FunnelWords(app(FunnelNamesQuery::class)->of([$counts])))->line($step));
+        $words = new FunnelWords(app(FunnelNamesQuery::class)->of([$counts]));
+
+        return array_combine(range(1, count($counts->steps)), array_map($words->line(...), $counts->steps));
     }
 
     /** How long after a click its network can be told of it. */

@@ -16,6 +16,7 @@ use App\Models\TrafficCampaign;
 use App\Models\TrafficPostbackRule;
 use App\Models\TrafficSource;
 use App\Models\User;
+use App\Support\Analytics\Funnels\FunnelStep;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -151,6 +152,45 @@ it('waits for the screen to be in a browser, and says when it couldn’t be read
 
     DB::listen(fn (QueryExecuted $query) => throw_if(str_contains($query->sql, 'long_ago'), new RuntimeException('Too long.')));
     Livewire::test(GoalPostbacks::class, $given)->call('load')->assertOk()->assertSee('couldn’t be read');
+});
+
+it('says it couldn’t be read when the goal itself can’t be', function () {
+    $card = Livewire::test(GoalPostbacks::class, ['goalId' => $this->voters->id, 'period' => '30d', 'from' => '', 'to' => '']);
+    DB::listen(fn (QueryExecuted $query) => throw_if(str_contains($query->sql, '"is_goal"') || str_contains($query->sql, '`is_goal`'), new RuntimeException('Not now.')));
+
+    $card->call('load')->assertOk()->assertSee('couldn’t be read');
+});
+
+it('is for administrators alone, on its own too, and for as long as they are', function () {
+    $given = ['goalId' => $this->voters->id, 'period' => '30d', 'from' => '', 'to' => ''];
+    $card = Livewire::test(GoalPostbacks::class, $given);
+    $this->actingAs(User::factory()->moderator()->create());
+
+    $card->call('load')->assertForbidden();
+    Livewire::test(GoalPostbacks::class, $given)->assertForbidden();
+});
+
+it('reads the names in the goal’s steps once, however many postbacks are at a step', function () {
+    $goal = keptFunnel('Played, then voted', [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::GameStarted, ['game' => $this->game->id]), FunnelStepType::Voted], ['is_goal' => true]);
+    $names = 0;
+    DB::listen(function (QueryExecuted $query) use (&$names): void {
+        $names += (int) preg_match('/from ["`]games["`]/', $query->sql);
+    });
+    $draw = function () use ($goal, &$names): int {
+        app()->forgetScopedInstances();
+        $names = 0;
+        postbacksOf($goal)->assertSee('At step 2 · Started a game: '.$this->game->title);
+
+        return $names;
+    };
+    tellsOf($goal, ['goal_step' => 2]);
+    $ofOne = $draw();
+
+    foreach (range(1, 3) as $n) {
+        tellsOf($goal, ['goal_step' => 2, 'campaign_id' => TrafficCampaign::factory()->create(['source_id' => $this->source->id])->id]);
+    }
+
+    expect($ofOne)->toBeGreaterThan(0)->and($draw())->toBe($ofOne);
 });
 
 it('lists the latest clicks that got there, how long after the click and what the network was told', function () {
