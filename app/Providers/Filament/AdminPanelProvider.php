@@ -19,8 +19,10 @@ use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
+use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Games\Pages\EditGameContent;
@@ -70,6 +72,17 @@ class AdminPanelProvider extends PanelProvider
 {
     /** The admin's own scripts, Vite's entry: every admin page loads them. */
     public const SCRIPTS = 'resources/js/admin/admin.js';
+
+    /**
+     * A screen's own script, Vite's entry, by the page that loads it beside
+     * the admin's: a component no other screen draws.
+     *
+     * @var array<class-string, string>
+     */
+    public const PAGE_SCRIPTS = [
+        TranslationCenterPage::class => 'resources/js/admin/pages/translation-center.js',
+        SiteTextsPage::class => 'resources/js/admin/pages/site-texts.js',
+    ];
 
     public function panel(Panel $panel): Panel
     {
@@ -270,10 +283,13 @@ class AdminPanelProvider extends PanelProvider
             )
             // Every page: the admin's own scripts, built by Vite as the theme is — the Alpine components the
             // pages draw with, registered before Alpine starts, and the lock that keeps the page still under its
-            // dialogs and drawers (resources/js/admin/admin.js).
+            // dialogs and drawers (resources/js/admin/admin.js) — and the page's own where it has one.
             ->renderHook(
                 PanelsRenderHook::SCRIPTS_AFTER,
-                fn (): Htmlable => app(Vite::class)(self::SCRIPTS),
+                fn (array $scopes): Htmlable => app(Vite::class)([
+                    self::SCRIPTS,
+                    ...array_values(array_intersect_key(self::PAGE_SCRIPTS, array_flip($scopes))),
+                ]),
             )
             ->navigationGroups(AdminNavigationGroup::all())
             // Admin v2 is light only; a dark page inside a light shell, with

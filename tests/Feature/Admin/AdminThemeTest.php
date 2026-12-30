@@ -1,5 +1,7 @@
 <?php
 
+use App\Filament\Pages\SiteTextsPage;
+use App\Filament\Pages\TranslationCenterPage;
 use App\Models\User;
 use App\Providers\Filament\AdminPanelProvider;
 
@@ -106,6 +108,30 @@ it('loads the admin\'s own scripts on every admin page through Vite', function (
 
     expect(substr_count($html, '<script type="module" src="http://vite.test/'.AdminPanelProvider::SCRIPTS.'"'))->toBe(1)
         ->and($html)->not->toContain("Alpine.data('rgAdminDateTimeField'");
+});
+
+it('loads a screen\'s own script on that screen alone, beside the admin\'s', function () {
+    $admin = User::factory()->admin()->create();
+    $scripts = fn (string $url): array => throughViteDevServer(function () use ($admin, $url): array {
+        preg_match_all('#<script type="module" src="http://vite\.test/(resources/js/admin/[^"]+)"#', $this->actingAs($admin)->get($url)->assertOk()->getContent(), $found);
+
+        return $found[1];
+    });
+
+    expect($scripts('/admin'))->toBe([AdminPanelProvider::SCRIPTS])
+        ->and($scripts(TranslationCenterPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[TranslationCenterPage::class]])
+        ->and($scripts(SiteTextsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[SiteTextsPage::class]]);
+
+    // Each is built, and registers the component its screen's x-data names.
+    $config = (string) file_get_contents(base_path('vite.config.js'));
+
+    foreach ([TranslationCenterPage::class => ['translation-center', 'rgAdminTranslationCenter'], SiteTextsPage::class => ['site-texts', 'rgAdminSiteTexts']] as $page => [$view, $component]) {
+        $entry = AdminPanelProvider::PAGE_SCRIPTS[$page];
+
+        expect($config)->toContain("'{$entry}'")
+            ->and((string) file_get_contents(base_path($entry)))->toContain("Alpine.data('{$component}', ")
+            ->and((string) file_get_contents(resource_path("views/filament/pages/{$view}.blade.php")))->toContain("x-data=\"{$component}(");
+    }
 });
 
 it('registers in the admin\'s scripts the components the kit\'s fields name', function () {
