@@ -1,0 +1,25 @@
+resources/js/admin/toast-stack.js
+  s_b888557d4d545d::t_44a576be45dd0b 1-97
+resources/js/admin/admin.js
+  s_b888557d4d545d::t_92723d761f5962 12,20
+tests/Feature/ViewComponents/AdminUiComponentsTest.php
+  s_b888557d4d545d::t_1e29c3a89ede73 402,408-411,413,422-425
+resources/views/components/admin/ui/toast-stack.blade.php
+  s_b888557d4d545d::t_92723d761f5962 32-35,41
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ec8b6b7636259b9a3e9b1d432bc171f2ff933686",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
