@@ -3,7 +3,6 @@
 use App\Enums\GameFlowGoal;
 use App\Enums\TrafficEvent;
 use App\Enums\TrafficPostbackStatus;
-use App\Enums\TrafficStepValueMode;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Resources\Games\GameResource;
 use App\Filament\Resources\Games\Pages\GameValue;
@@ -80,62 +79,28 @@ it('counts a new visitor’s worth on the tab at the share of the country groups
     Livewire::test(GameValue::class, ['record' => $game->id])->assertViewHas('header', $badge('$0.050'));
 });
 
-it('sets a step’s value by hand in place, and goes back to the worked-out value', function () {
+it('shows a value set by hand beside the worked-out one, and leads to where it is set', function () {
     $game = $this->draft['game'];
+    TrafficStepValue::factory()->create(['game_id' => $game->id, 'step' => 'started', 'value' => '0.0300']);
 
     Livewire::test(GameValue::class, ['record' => $game->id])
-        ->call('editStep', 'started')
-        ->assertSet('editing', 'started')
-        ->assertSee('One worth for every source, device and country of '.$game->title.'.')
-        ->set('editValue', '$0.03')
-        ->call('saveValue')
-        ->assertDispatched('rg-admin-toast', message: 'Game started set to $0.0300 by hand. Postbacks and fresh traffic use it from now on; finished periods keep their real outcomes.')
-        ->assertSet('editing', null)
         ->assertSee('Set by hand')
-        ->assertSee('worked out $0.0000');
-
-    $value = TrafficStepValue::query()->sole();
-
-    expect($value->value)->toBe('0.0300')->and($value->mode)->toBe(TrafficStepValueMode::Always);
-
-    Livewire::test(GameValue::class, ['record' => $game->id])
-        ->call('editStep', 'started')
-        ->assertSet('editValue', '0.03')
-        ->call('clearValue')
-        ->assertDispatched('rg-admin-toast', message: 'Game started is worked out again: $0.0000 here.');
-
-    expect(TrafficStepValue::query()->count())->toBe(0);
+        ->assertSee('$0.030')
+        ->assertSee('worked out $0.0000')
+        ->assertSeeHtml('href="'.e(TrafficSourcesPage::getUrl(['tab' => 'value', 'hand' => $game->id.'.started'])).'"');
 });
 
-it('refuses a value by hand that is not a plain amount, rather than reading it as another one', function (string $typed) {
-    TrafficStepValue::factory()->create(['game_id' => $this->draft['game']->id, 'step' => 'started', 'value' => '0.0200']);
-
-    Livewire::test(GameValue::class, ['record' => $this->draft['game']->id])
-        ->call('editStep', 'started')
-        ->set('editValue', $typed)
-        ->call('saveValue')
-        ->assertDispatched('rg-admin-toast', tone: 'error')
-        ->assertSet('editing', 'started');
-
-    expect(TrafficStepValue::query()->sole()->value)->toBe('0.0200');
-})->with(['a negative amount' => '-0.03', 'scientific notation' => '1e2', 'a decimal comma' => '1,5']);
-
-it('never opens the account or a sign-in for setting by hand, and links both to the prices of the whole site', function () {
-    Livewire::test(GameValue::class, ['record' => $this->draft['game']->id])
-        ->call('editStep', 'account')
-        ->assertSet('editing', null)
-        ->call('editStep', 'login')
-        ->assertSet('editing', null)
-        ->assertDontSeeHtml('data-testid="game-value-edit-account"')
-        ->assertDontSeeHtml('data-testid="game-value-edit-login"');
-
+it('leads from the account and a sign-in to the prices of the whole site, not to a value set by hand', function () {
     $prices = e(TrafficSourcesPage::getUrl(['tab' => 'value']));
 
     $this->get(GameResource::getUrl('value', ['record' => $this->draft['game']]))
         ->assertOk()
         ->assertSeeHtmlInOrder(['data-testid="game-value-account"', 'href="'.$prices.'"', 'Set for the whole site', 'data-testid="game-value-login"', 'href="'.$prices.'"', 'Set for the whole site'])
         // A step settable here has no such link.
-        ->assertDontSeeHtml('data-testid="game-value-site-started"');
+        ->assertDontSeeHtml('data-testid="game-value-site-started"')
+        ->assertSeeHtml('data-testid="game-value-by-hand-started"')
+        ->assertDontSeeHtml('data-testid="game-value-by-hand-account"')
+        ->assertDontSeeHtml('data-testid="game-value-by-hand-login"');
 });
 
 it('shows what a sign-in to an existing account is worth, at the price of the whole site and the country group’s share', function () {

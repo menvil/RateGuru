@@ -25,6 +25,6 @@
         @unless ($worthWorkedOut)
             Not worked out yet: the chances need visits two weeks old or more.
         @endunless
-        Worked out from the traffic: {{ $worthByGoals ? 'for each goal with a price, the chance that a visitor who gets here reaches it times that price, added up' : 'the chance that a visitor who gets here ends up a confirmed account, times what an account brings' }}. Every source counted; the Value tab splits it by source and country group and lets you set a step by hand. Changing it needs no new version.
+        Worked out from the traffic: {{ $worthByGoals ? 'for each goal with a price, the chance that a visitor who gets here reaches it times that price, added up' : 'the chance that a visitor who gets here ends up a confirmed account, times what an account brings' }}. Every source counted; the Value tab splits it by source and country group. A step can be set by hand on Traffic sources → Value. Changing it needs no new version.
     </p>
 </section>

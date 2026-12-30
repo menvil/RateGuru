@@ -27,6 +27,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -59,6 +60,10 @@ final class StepWorthComparison extends Component
     {
         abort_unless(TrafficSourcesPage::canAccess() && config('analytics.funnels.enabled'), 403);
     }
+
+    /** A step was set by hand beside it, or taken off: the table says so of its row. */
+    #[On('step-value-set')]
+    public function redraw(): void {}
 
     public function render(GoalWorthQuery $worth, GameWorthQuery $games): View
     {

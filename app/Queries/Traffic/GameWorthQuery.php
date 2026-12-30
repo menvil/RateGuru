@@ -6,7 +6,6 @@ use App\Enums\TrafficStepValueMode;
 use App\Enums\TrafficValueBasis;
 use App\Models\Game;
 use App\Models\GameContentSet;
-use App\Models\GameVersion;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficStepChance;
 use App\Support\Traffic\Worth\GoalWorth;
@@ -36,15 +35,29 @@ final class GameWorthQuery
     /** How many rounds a game's steps are laid out for: its longest version, else its first content set. */
     public function rounds(Game $game): int
     {
-        $published = (int) GameVersion::query()->where('game_id', $game->id)->max('round_count');
+        return $this->roundsOf([(int) $game->id])[(int) $game->id];
+    }
 
-        if ($published > 0) {
-            return $published;
+    /**
+     * The same of several games, all of them read at once.
+     *
+     * @param  list<int>  $gameIds
+     * @return array<int, int> by game, each of those given
+     */
+    public function roundsOf(array $gameIds): array
+    {
+        if ($gameIds === []) {
+            return [];
         }
 
-        $set = GameContentSet::query()->where('game_id', $game->id)->whereNull('archived_at')->orderBy('position')->orderBy('id')->first();
+        $rounds = Game::query()->whereKey($gameIds)->withMax('versions', 'round_count')->get('id')
+            ->mapWithKeys(fn (Game $game): array => [(int) $game->id => (int) $game->getAttribute('versions_max_round_count')])->filter();
+        $unpublished = array_values(array_diff($gameIds, $rounds->keys()->all()));
+        $sets = $unpublished === [] ? [] : GameContentSet::query()->whereIn('game_id', $unpublished)->whereNull('archived_at')
+            ->withCount('rounds')->orderBy('position')->orderBy('id')->get()
+            ->unique('game_id')->mapWithKeys(fn (GameContentSet $set): array => [(int) $set->game_id => (int) $set->getAttribute('rounds_count')])->all();
 
-        return max(1, $set === null ? 0 : $set->rounds()->count());
+        return array_map(fn (int $count): int => max(1, $count), $rounds->all() + $sets + array_fill_keys($gameIds, 0));
     }
 
     /** What a new visitor who opens the game is worth, every source, device and country; null before any working-out. */

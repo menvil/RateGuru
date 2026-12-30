@@ -211,6 +211,8 @@
             @livewire('admin.step-worth-comparison', ['prices' => $goals['set']], key('step-worth-'.$goals['set']))
         @endif
 
+        @livewire('admin.step-values-by-hand', ['open' => $hand], key('step-values-by-hand'))
+
         <section class="rg-admin-games__value-card" data-testid="traffic-value-who">
             <header class="rg-admin-games__value-card-head">
                 <h3 class="rg-admin-games__value-card-title">Who counts <span class="rg-admin-games__value-tag">New visitors only</span></h3>
@@ -313,7 +315,7 @@
                 <li><x-admin.ui.icon name="layers" :size="12" />Per game, source, device and country group: a finisher from one network and from a channel post are worth different amounts.</li>
                 <li><x-admin.ui.icon name="merge" :size="12" />A slice with fewer than 30 accounts leans on the level above it: the source, then the game, then the whole site. The more accounts it has, the more it stands on its own.</li>
                 <li><x-admin.ui.icon name="refresh-cw" :size="12" />Worked out again every night{{ $run !== null ? ', last '.$run['at']?->diffForHumans().' from '.number_format($run['visits']).' visits' : '' }}. Reports value visits still inside their window at these chances until their real outcome arrives.</li>
-                <li><x-admin.ui.icon name="pencil" :size="12" />A step set by hand on a game’s Value tab wins over the worked-out worth, always or only while there is too little data.</li>
+                <li><x-admin.ui.icon name="pencil" :size="12" />A step set by hand, under Values set by hand, wins over the worked-out worth, always or only while there is too little data.</li>
             </ul>
         </section>
 

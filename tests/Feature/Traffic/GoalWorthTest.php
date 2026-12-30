@@ -347,6 +347,17 @@ it('lists a step with a worth set by hand, though neither way finds it any', fun
     expect($rows['shared']['byHand'])->toBe('$0.0500')->and($rows['shared']['byAccounts'])->toBe('$0');
 });
 
+it('shows a worth set by hand at once where the value is set beside it', function () {
+    fortyClicks();
+    $this->artisan('traffic:work-out-worth')->assertSuccessful();
+    $table = Livewire::test(StepWorthComparison::class)->set('of', (string) $this->game->id)->assertDontSee('by hand');
+
+    TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.7770']);
+    app()->forgetScopedInstances();
+
+    $table->dispatch('step-value-set')->assertSee('by hand $0.777');
+});
+
 it('works out the chances of every goal with a price at night, beside those of an account', function () {
     $goal = votersGoal();
     priceGoals([$goal->id => '0.10']);

@@ -9,6 +9,7 @@ use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
+use App\Models\TrafficStepValue;
 use App\Models\TrafficVisitStay;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -21,7 +22,8 @@ use function Pest\Laravel\actingAs;
  * the three the site's prices name and saved with them, and each step's worth
  * by the goals beside today's, narrowed to a game and a device — at desktop
  * and phone width, the table wider than its card only inside it; and the worth
- * switched to count by them, and back.
+ * switched to count by them, and back; and a step set by hand, from the pencil
+ * of the game's Value tab to the list and off it.
  */
 beforeEach(function () {
     config()->set('analytics.funnels.enabled', true);
@@ -114,4 +116,35 @@ it('counts by goals once asked, and by accounts again', function (int $width) {
     waitForScript($page, "document.querySelector('#rg-admin-traffic-counting')?.checkVisibility() ?? false", true, 10.0);
     $page->click('#rg-admin-traffic-counting .rg-admin-button--primary');
     eventually(fn () => expect(TrafficPriceSet::current()->by_goals)->toBeFalse());
+})->with([1440, 390]);
+
+it('sets a step by hand from the game’s Value tab, and takes it off', function (int $width) {
+    $game = Game::query()->firstOrFail();
+    $page = visitAdminEditor('/admin/games/'.$game->id.'/value', $width);
+    waitForScript($page, "document.querySelector('[data-testid=\"game-value-by-hand-started\"]') !== null", true, 15.0);
+    clickAndWaitForNewPage($page, '[data-testid="game-value-by-hand-started"]');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"values-by-hand-form\"]')?.checkVisibility() ?? false", true, 15.0);
+    waitForScript($page, "(() => { const at = document.querySelector('[data-testid=\"values-by-hand\"]').getBoundingClientRect(); return at.top >= 60 && at.top < innerHeight; })()", true, 10.0);
+    waitForScript($page, "document.activeElement?.getAttribute('aria-label') === 'Game'", true, 10.0);
+    $page->fill('[data-testid="values-by-hand-form"] input[aria-label="Worth in dollars"]', '0.12');
+    $page->fill('[data-testid="values-by-hand-form"] input[aria-label="Note"]', 'Until the new network settles');
+    $page->screenshot(filename: "hand-form-{$width}");
+    $page->click('[data-testid="values-by-hand-form"] button[type="submit"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"value-by-hand\"]')?.textContent.includes('\$0.120') ?? false", true, 10.0);
+    waitForScript($page, "! location.search.includes('hand=')", true, 10.0);
+    waitForScript($page, "document.activeElement?.dataset.testid === 'values-by-hand-add'", true, 10.0);
+
+    // Changed from its line: the form takes the focus, and the address opens that one.
+    $page->click('[data-testid="value-by-hand"] button[aria-label^="Change"]');
+    waitForScript($page, "document.activeElement?.getAttribute('aria-label') === 'Worth in dollars'", true, 10.0);
+    waitForScript($page, "location.search.includes('hand={$game->id}.started')", true, 10.0);
+    $page->click('[data-testid="values-by-hand-form"] .rg-admin-by-hand__actions button[type="button"]');
+    waitForScript($page, "document.activeElement?.dataset.testid === 'values-by-hand-add'", true, 10.0);
+    expect($page->script('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))->toBeTrue();
+    $page->screenshot(filename: "hand-list-{$width}");
+
+    $page->click('[data-testid="value-by-hand"] button[aria-label^="Take off"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"value-by-hand\"]') === null", true, 10.0);
+    expect(TrafficStepValue::query()->count())->toBe(0);
 })->with([1440, 390]);

@@ -252,10 +252,11 @@ the visitor already had is an outcome priced on its own: the sign-in price
 times the group's share is what the visit is worth so far, and nothing more is
 expected of it; it never enters the chances and is never told to a network, the
 visitor being a known one. Other known visitors are worth nothing; a value set
-by hand on a game's Value tab counts always or while the data is thin — never
-for the account or a sign-in, which are priced on Traffic sources → Value: for
-the whole site, an account also per paid source. Prices
-and country groups are immutable sets: every visit keeps the set it arrived
+by hand (`traffic_step_values`, Traffic sources → Value → Values set by hand,
+`StepValuesByHand`; a game's Value tab shows it and leads there with
+`?hand=<game>.<step>`) counts always or while the data is thin — never for the
+account or a sign-in, which are priced above it: for the whole site, an account
+also per paid source. Prices and country groups are immutable sets: every visit keeps the set it arrived
 under, so a price change never recounts the past.
 
 A paid source — an ad network or a banner or link — can have an account price
