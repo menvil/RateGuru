@@ -1109,8 +1109,36 @@ describe('translation center', () => {
             await screen.saveAll();
 
             expect([screen.units.a.stored, screen.units.d.value, screen.units.d.persisted]).toEqual(['Alpha by someone', '', false]);
+            expect([screen.units.a.bulkIssue, screen.units.d.bulkIssue]).toEqual(['Saved meanwhile', 'English changed']);
             expect(toastsOf(dispatch)).toEqual([{ message: '0 translations saved · 1 to generate again · 1 skipped', tone: 'info' }]);
             expect(screen.announcement).toBe('0 translations saved, 1 to generate again, 1 skipped');
+        });
+
+        it('keeps saying why a row was skipped once the batch it answers with is applied, a translation saved meanwhile included', async () => {
+            const screen = withSuggestions();
+            const meanwhile = 'This translation was saved by someone else meanwhile.';
+            wire.saveAllGenerated.mockResolvedValueOnce({
+                saved: true,
+                count: 1,
+                skipped: 1,
+                results: [
+                    { unit: 'a', outcome: 'already_translated', value: 'Alpha by someone', message: meanwhile },
+                    { unit: 'd', outcome: 'saved', value: 'Delta :name', message: null },
+                ],
+                generation: generationOf({
+                    version: 2,
+                    counts: { total: 2, pending: 0, ready: 0, failed: 0, skipped: 1, saved: 1, discarded: 0 },
+                    items: [
+                        { unit: 'a', status: 'skipped', fingerprint: 'f-a', issue: 'already_translated', message: meanwhile },
+                        { unit: 'd', status: 'saved', fingerprint: 'f-d' },
+                    ],
+                }),
+            });
+
+            await screen.saveAll();
+
+            expect([screen.units.a.stored, screen.state('a'), screen.units.a.bulkIssue]).toEqual(['Alpha by someone', 'saved', meanwhile]);
+            expect([screen.units.d.stored, screen.units.d.bulkIssue]).toEqual(['Delta :name', null]);
         });
 
         it('says why nothing was saved', async () => {

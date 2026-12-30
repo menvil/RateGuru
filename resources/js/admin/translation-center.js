@@ -914,13 +914,17 @@ export const translationCenter = (config) => ({
             } else if (unit.persisted) {
                 this.reset(item.unit)
             }
-
-            if (item.outcome !== 'saved') {
-                unit.bulkIssue = item.message ?? null
-            }
         }
 
         this.applyGeneration(result.generation)
+
+        // Why each row was skipped, said once the batch is applied: applying it clears every row's reason and gives
+        // one back only to a row still missing or outdated, never to one someone else translated meanwhile.
+        for (const item of result.results) {
+            if (item.outcome !== 'saved' && this.units[item.unit]) {
+                this.units[item.unit].bulkIssue = item.message ?? null
+            }
+        }
     },
     // Lets one background suggestion go on the server — or, with no unit, every ready one.
     async discardGenerated(batch, unit) {
