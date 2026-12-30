@@ -69,14 +69,11 @@
                 x-on:click="answerPressed($event, {{ $cardQuestion }})"
             @endif
         >
+            {{-- Each answer on as few lines as it reads well on: a page carries this markup for every one. --}}
             @foreach($options as $option)
                 @php($label = $option->translatedLabel())
-                <button
-                    type="button" value="{{ $option->id }}" class="{{ $buttonClass }}" aria-pressed="false" data-state="idle"
-                    data-testid="{{ $testIdPrefix }}-{{ $option->id }}" title="{{ $label }}"
-                    @if($answersOnWire) wire:click="vote({{ $option->id }})" wire:target="vote" wire:loading.attr="disabled" @endif
-                    @disabled($disabled)
-                ><span {{ \App\Support\Locale\WrittenText::dir($label) }} class="truncate">{{ $label }}</span></button>
+                <button type="button" value="{{ $option->id }}" class="{{ $buttonClass }}" aria-pressed="false" data-state="idle" data-testid="{{ $testIdPrefix }}-{{ $option->id }}" title="{{ $label }}"
+                    @if($answersOnWire) wire:click="vote({{ $option->id }})" wire:target="vote" wire:loading.attr="disabled" @endif @disabled($disabled)><span {{ \App\Support\Locale\WrittenText::dir($label) }} class="truncate">{{ $label }}</span></button>
             @endforeach
         </fieldset>
     @elseif($isBinary)
