@@ -21,6 +21,7 @@ export default defineConfig({
                 'resources/js/admin/pages/rating-group.js',
                 'resources/js/admin/pages/push-notifications.js',
                 'resources/js/admin/pages/traffic-sources.js',
+                'resources/js/admin/pages/game-flow.js',
             ],
             refresh: true,
         }),
