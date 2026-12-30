@@ -149,6 +149,7 @@ use App\Models\StudioSampleImport;
 use App\Models\Tag;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficChanceRun;
+use App\Models\TrafficGoalChance;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
@@ -18249,6 +18250,34 @@ function priceGoals(array $prices): TrafficPriceSet
     $set = TrafficPriceSet::current();
 
     return app(SaveTrafficPricesAction::class)->prices(auth()->user(), $set->only(['account_price', 'post_bonus', 'returned_bonus', 'login_price']), $set->id, goalPrices: $prices);
+}
+
+/**
+ * A finished run in which each goal has the chances told, by step, for the
+ * whole site.
+ *
+ * @param  array<int, array<string, float|int>>  $chances
+ */
+function goalChances(array $chances, bool $thin = false): TrafficChanceRun
+{
+    $run = TrafficChanceRun::query()->create([
+        'status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'visits_scanned' => 40, 'started_at' => now(), 'finished_at' => now(),
+        'goals' => Funnel::query()->whereIn('id', array_keys($chances))->pluck('lock_version', 'id')->all(), 'goals_counted_at' => now(),
+    ]);
+
+    foreach ($chances as $goalId => $steps) {
+        foreach ($steps as $step => $chance) {
+            TrafficGoalChance::query()->create(['run_id' => $run->id, 'goal_id' => $goalId, 'slice_key' => '*', 'step' => $step, 'visitors' => 100, 'reached' => (int) ($chance * 100), 'chance' => $chance, 'thin' => $thin]);
+        }
+    }
+
+    return $run;
+}
+
+/** The worth of the visits that come from now on counts by the goals with a price. */
+function countByGoals(): TrafficPriceSet
+{
+    return app(SaveTrafficPricesAction::class)->countBy(auth()->user(), true, TrafficPriceSet::current()->id);
 }
 
 /** A paid click of a new visitor on the game, matured, that did the steps told a minute apart; the marks are those of the visit's own. */

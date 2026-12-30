@@ -431,4 +431,6 @@ figures; **Delete** can be undone from the message that follows. A goal a
 campaign is judged by (Traffic sources → Campaigns) is archived, not deleted;
 the list and its own screen say which campaigns those are. One with a price
 (Traffic sources → Value), said there as "Worth $0.05", can be deleted once the
-price is taken off.
+price is taken off. One a network is told of, "Postback to PopAds", once its
+postbacks are removed in Traffic sources → Sources; archiving it switches them
+off.

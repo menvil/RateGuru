@@ -39,7 +39,7 @@ final class TrafficLogsQuery implements StablePaginationBoundary
     {
         return TrafficConversion::query()
             ->when($sourceId !== null, fn ($query) => $query->where('source_id', $sourceId))
-            ->with('visit:id,visitor_hash')
+            ->with(['visit:id,visitor_hash', 'funnelGoal'])
             ->orderByDesc('id')
             ->simplePaginate(self::PER_PAGE, ['*'], 'page', max(1, $page));
     }

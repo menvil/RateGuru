@@ -179,10 +179,12 @@ final class FunnelList extends Component
         $listed = [...$groups['own'], ...$groups['builtIn'], ...$groups['archived']];
         $words = new FunnelWords(app(FunnelNamesQuery::class)->of(array_filter(array_map(fn (Funnel $funnel): FunnelDefinition|InvalidFunnelException => $this->counts($funnel), $listed), fn (FunnelDefinition|InvalidFunnelException $counts): bool => $counts instanceof FunnelDefinition)));
         $goalUses = app(GoalUsesQuery::class);
-        $uses = $goalUses->campaigns(array_map(fn (Funnel $funnel): int => $funnel->id, $listed));
+        $ids = array_map(fn (Funnel $funnel): int => $funnel->id, $listed);
+        $uses = $goalUses->campaigns($ids);
+        $networks = $goalUses->networks($ids);
         $kept = $goalUses->prices();
         $prices = app(PricedGoalsQuery::class)->prices();
-        $row = fn (Funnel $funnel): array => $this->row($funnel, $words, $period, $reads, $uses[$funnel->id] ?? [], $prices[$funnel->id] ?? null, isset($kept[$funnel->id]));
+        $row = fn (Funnel $funnel): array => $this->row($funnel, $words, $period, $reads, $uses[$funnel->id] ?? [], $networks[$funnel->id] ?? [], $prices[$funnel->id] ?? null, isset($kept[$funnel->id]));
         $goalsOnly = $this->only === 'goals';
         $site = array_values(array_filter($groups['builtIn'], fn (Funnel $goal): bool => ! $goal->built_in?->isOfGame()));
         $game = array_values(array_filter($groups['builtIn'], fn (Funnel $goal): bool => (bool) $goal->built_in?->isOfGame()));
@@ -297,11 +299,12 @@ final class FunnelList extends Component
 
     /**
      * @param  list<string>  $campaigns  those judged by it
+     * @param  list<string>  $networks  those with a postback of it
      * @param  string|null  $price  what reaching it is worth, of a goal that has a price
      * @param  bool  $priced  whether that price was given it, so it can be taken off
      * @return array<string, mixed>
      */
-    private function row(Funnel $funnel, FunnelWords $words, AnalyticsPeriod $period, bool $reads, array $campaigns, ?string $price, bool $priced): array
+    private function row(Funnel $funnel, FunnelWords $words, AnalyticsPeriod $period, bool $reads, array $campaigns, array $networks, ?string $price, bool $priced): array
     {
         $counts = $this->counts($funnel);
         $held = $this->figures[self::key($funnel)] ?? [];
@@ -312,10 +315,12 @@ final class FunnelList extends Component
             'goal' => $funnel->is_goal,
             'builtIn' => $funnel->built_in !== null,
             'archived' => $funnel->isArchived(),
+            'told' => $networks !== [],
             'meta' => ($funnel->built_in !== null ? 'Counts when '.$funnel->built_in->reached() : 'Saved '.$funnel->updated_at->format('d M Y'))
                 .($campaigns === [] ? '' : ' · Goal of '.count($campaigns).' '.Str::plural('campaign', count($campaigns)))
+                .($networks === [] ? '' : ' · '.Str::plural('Postback', count($networks)).' to '.implode(', ', $networks))
                 .($price === null ? '' : ' · Worth '.TrafficMoney::exact($price)),
-            'keptFor' => GoalUsesQuery::keeps($campaigns, $priced, $funnel->isArchived()),
+            'keptFor' => GoalUsesQuery::keeps($campaigns, $networks, $priced, $funnel->isArchived()),
         ];
 
         if ($counts instanceof InvalidFunnelException) {

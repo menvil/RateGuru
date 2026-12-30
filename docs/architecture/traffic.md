@@ -436,6 +436,49 @@ answer public, the connection pinned to the checked IP, no redirects, no proxy,
 16 KB of answer at most. The click ID is filled in only at sending, so the log
 never keeps it in the address.
 
+### Postbacks of a goal
+
+A rule can be of a goal of Analytics → Funnels instead of a mark of the visit
+(`TrafficEvent::FunnelGoal`, `traffic_postback_rules.goal_id`): of the goal
+reached whole, or of a step on the way of one whose steps are in order
+(`goal_step`, `GoalPostback`), for every campaign of the source or for one
+(`campaign_id`). Its steps, their order and the time are the goal's own, so
+nothing in code says what it is made of.
+
+`TellGoalsReachedAction` looks for them in `analytics:refresh-visits`, right
+after the goals visits brought are recorded and in the same way
+(`LooksThroughNewSteps`, a place of its own in `goals_told_to`): the goals of
+everyone who took a step since the last time, credited to a visit as the
+chances are, so a network hears of one a minute or two after it was reached.
+Each is one `traffic_conversions` row per visit and goal (`goal_key`, the goal
+again, 0 for a visit's own event: a unique index takes two nulls for
+different), and `PostbackPlanner` says as of any other whether it is sent. A
+goal can take longer than the network keeps the click: then it is counted and
+not sent, and the editor says so before the rule is saved. One that ends in a
+confirmed account has the seven days after the window an account has.
+
+- **What a click is told of once**: no two rules that are on can be of one
+  goal and the same clicks, nor the site's own Account goal beside a rule of
+  "New account confirmed". A click told at a step on the way isn't told again
+  at the end. A time told of for one click isn't told of for another of the same
+  person, should the first no longer count — its visitor signed in to an account
+  they had, and is known since.
+- **From when on** (`told_since`): from the moment the rule is switched on,
+  turned to another goal, step or campaign, or its goal is saved with other
+  steps. What was reached before is never told, nor what is found over seven
+  days after it was reached. The place kept is forgotten while no rule is on.
+- **`{value}`**: the goal's price in the visit's own set, or what the visit is
+  worth so far where it has none or is told at a step on the way. `{event}` is
+  `funnel_goal`; `{goal_code}` tells one goal from another.
+- **The goal's own fate** (`ChangesFunnels`): one with a rule, on or off, can't
+  be deleted or made no goal. Archived, its rules are switched off, and stay so
+  when it is restored. A step a rule is sent at can't be taken from it. A source
+  is saved with its goals held, so neither can overtake the other.
+
+A release from before this knows neither the event nor the columns: before
+going back to one, take such rules off and roll the migrations back, which
+removes their conversions and postbacks too.
+
 ## Spend
 
 A click is taken to cost what its campaign, else its source, counts

@@ -71,9 +71,9 @@
             @endif
             @if (! $row['builtIn'])
                 @if ($row['archived'])
-                    <x-admin.ui.menu-item icon="archive-restore" wire:click="unarchive({{ $row['id'] }}, {{ $row['version'] }})">Take out of the archive</x-admin.ui.menu-item>
+                    <x-admin.ui.menu-item icon="archive-restore" :hint="$row['told'] ? 'Its postbacks stay off' : null" wire:click="unarchive({{ $row['id'] }}, {{ $row['version'] }})">Take out of the archive</x-admin.ui.menu-item>
                 @else
-                    <x-admin.ui.menu-item icon="archive" hint="Kept to be read, offered nowhere" wire:click="archive({{ $row['id'] }}, {{ $row['version'] }})">Archive</x-admin.ui.menu-item>
+                    <x-admin.ui.menu-item icon="archive" :hint="'Kept to be read, offered nowhere'.($row['told'] ? '; its postbacks are switched off' : '')" wire:click="archive({{ $row['id'] }}, {{ $row['version'] }})">Archive</x-admin.ui.menu-item>
                 @endif
                 <div class="rg-admin-menu__separator" role="separator"></div>
                 <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$row['keptFor'] !== null" :hint="$row['keptFor']" wire:click="delete({{ $row['id'] }}, {{ $row['version'] }})">Delete</x-admin.ui.menu-item>

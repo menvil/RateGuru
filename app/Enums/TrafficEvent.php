@@ -2,6 +2,8 @@
 
 namespace App\Enums;
 
+use LogicException;
+
 /**
  * The moments of a visitor's way the tracker records, each once per visit,
  * in its own column (`traffic_visits.{event}_at`). Twelve of them, the
@@ -10,6 +12,10 @@ namespace App\Enums;
  * among them, which never makes a conversion, and the registration steps
  * between the sign-in dialog and an account (RecordRegistrationStepAction),
  * which are no step of worth either.
+ *
+ * One is no mark of the visit: a goal of Analytics → Funnels, which a visit
+ * can bring several of, each told by a conversion of its own
+ * (TellGoalsReachedAction).
  */
 enum TrafficEvent: string
 {
@@ -41,13 +47,14 @@ enum TrafficEvent: string
     case SocialStarted = 'social_started';
     case SignupSubmitted = 'signup_submitted';
     case SignupRefused = 'signup_refused';
+    case FunnelGoal = 'funnel_goal';
 
     public function column(): string
     {
-        return $this->value.'_at';
+        return $this === self::FunnelGoal ? throw new LogicException('A goal of Analytics → Funnels has no column on the visit.') : $this->value.'_at';
     }
 
-    /** Whether a network can be told of it. */
+    /** Whether a network can be told of it as the visit is marked. */
     public function canPostBack(): bool
     {
         return match ($this) {
@@ -106,6 +113,7 @@ enum TrafficEvent: string
             self::SocialStarted => 'Went on to Google or Facebook',
             self::SignupSubmitted => 'Sent the sign-up form',
             self::SignupRefused => 'Sign-up refused',
+            self::FunnelGoal => 'Goal reached',
         };
     }
 
@@ -140,6 +148,7 @@ enum TrafficEvent: string
             self::SocialStarted => 'Pressed Continue with Google or Facebook: a sign-up or a sign-in, the provider tells which',
             self::SignupSubmitted => 'Sent the email sign-up form, whatever came of it',
             self::SignupRefused => 'A sign-up form sent and refused — every reason kept, never what was typed',
+            self::FunnelGoal => 'A goal of Analytics → Funnels, by its own steps and time',
         };
     }
 }
