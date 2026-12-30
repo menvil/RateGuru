@@ -14,6 +14,7 @@ use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -21,15 +22,19 @@ use Throwable;
 /**
  * Works out the chance of each goal with a price from every step, for the
  * slices the chances of an account are worked out for, and keeps them with
- * the run those are of: what the worth by goals is made of (GoalWorth).
+ * the run those are of: what the worth by goals is made of (GoalWorth). Of
+ * each the prices in force name, and of any other that visits which came
+ * under older ones still count by.
  *
  * Of the visits the run's own chances are of, however much later a goal is
  * counted. A goal is counted at a time, each reading months of moments, and
  * written at once with the version of it that was counted — so a goal reads as
  * counted only once it is, and one changed meanwhile is counted again. One
  * that fails leaves the others theirs and is tried twice more, then left
- * until the next night or until it changes. A new run is read by nobody
- * before each of its goals was asked for once (GoalWorthQuery::lastRun()).
+ * until the next night or until it changes; until it is counted the run has
+ * its chances of the run before, so nothing is worth less for a night that
+ * went wrong. A new run is read by nobody before each of its goals was asked
+ * for once (SliceWorthQuery::lastGoalRun()).
  */
 final class WorkOutGoalChancesAction
 {
@@ -44,7 +49,7 @@ final class WorkOutGoalChancesAction
     /** Whether the run lacks the chances of a goal with a price as it is now, or has those of one without a price any more. */
     public function isBehind(TrafficChanceRun $run): bool
     {
-        $priced = $this->goals->in(TrafficPriceSet::current());
+        $priced = $this->goals->inUse(CarbonImmutable::now());
 
         return $this->missing($run, $priced) !== [] || self::unpriced($run, $priced) !== [];
     }
@@ -56,7 +61,7 @@ final class WorkOutGoalChancesAction
             return null;
         }
 
-        $priced = $this->goals->in(TrafficPriceSet::current());
+        $priced = $this->goals->inUse(CarbonImmutable::now());
         $groups = TrafficPriceSet::query()->findOrFail($run->price_set_id)->country_groups;
         $this->forget($run, self::unpriced($run, $priced));
         $counted = 0;
@@ -86,12 +91,7 @@ final class WorkOutGoalChancesAction
      */
     private function missing(TrafficChanceRun $run, array $priced): array
     {
-        return array_values(array_filter($priced, function (PricedGoal $goal) use ($run): bool {
-            [$version, $times] = $run->goals_failed[$goal->goal->id] ?? [null, 0];
-
-            return ($run->goals[$goal->goal->id] ?? null) !== $goal->goal->lock_version
-                && ! ($version === $goal->goal->lock_version && $times >= self::TRIES);
-        }));
+        return array_values(array_filter($priced, fn (PricedGoal $goal): bool => ! $run->hasCounted($goal->goal) && $run->timesFailed($goal->goal) < self::TRIES));
     }
 
     /**
@@ -128,8 +128,41 @@ final class WorkOutGoalChancesAction
 
     private function fail(TrafficChanceRun $run, Funnel $goal): void
     {
-        [$version, $times] = $run->goals_failed[$goal->id] ?? [null, 0];
-        $run->forceFill(['goals_failed' => [$goal->id => [$goal->lock_version, $version === $goal->lock_version ? $times + 1 : 1]] + ($run->goals_failed ?? [])])->save();
+        DB::transaction(function () use ($run, $goal): void {
+            $has = isset($run->goals[$goal->id]) ? [] : $this->carry($run, $goal);
+            $run->forceFill([
+                'goals' => $has + ($run->goals ?? []) ?: null,
+                'goals_failed' => [$goal->id => [$goal->lock_version, $run->timesFailed($goal) + 1]] + ($run->goals_failed ?? []),
+            ])->save();
+        });
+    }
+
+    /**
+     * Gives the run the chances of the goal the last run that has any of it
+     * has — of the country groups only while they are the same: a group can
+     * have the same key and other countries since, and a slice without a
+     * chance leans on the one above.
+     *
+     * @return array<int, int> the goal with the version those are of; nothing where there are none
+     */
+    private function carry(TrafficChanceRun $run, Funnel $goal): array
+    {
+        $before = TrafficChanceRun::query()->whereNotNull('goals_counted_at')->where('id', '<', $run->id)->orderByDesc('id')->limit(self::RUNS_KEPT)->get()
+            ->first(fn (TrafficChanceRun $before): bool => isset($before->goals[$goal->id]));
+
+        if ($before === null) {
+            return [];
+        }
+
+        $groups = TrafficPriceSet::query()->whereKey([$before->price_set_id, $run->price_set_id])->get()->pluck('country_groups');
+        $chances = TrafficGoalChance::query()->where('run_id', $before->id)->where('goal_id', $goal->id)->toBase()->get(['goal_id', 'slice_key', 'step', 'visitors', 'reached', 'chance', 'thin'])
+            ->when($groups->first() !== $groups->last(), fn (Collection $rows): Collection => $rows->reject(fn (object $row): bool => preg_match('/(^|\|)k:/', $row->slice_key) === 1));
+
+        foreach ($chances->chunk(500) as $chunk) {
+            TrafficGoalChance::query()->insert($chunk->map(fn (object $row): array => ['run_id' => $run->id, ...(array) $row])->values()->all());
+        }
+
+        return [$goal->id => (int) $before->goals[$goal->id]];
     }
 
     /** @param  list<int>  $goals */

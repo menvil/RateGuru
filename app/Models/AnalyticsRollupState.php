@@ -18,7 +18,8 @@ use Illuminate\Database\Eloquent\Model;
  * whole, the moment the days after it are counted up to, and when every day
  * first was; and the moments of each step (analytics_moments): the day they
  * were filled up to, when every day first was, and the last refresh that
- * wrote them. One row, id 1.
+ * wrote them; and the last of them the goals visits brought were looked for
+ * in (RecordGoalsReachedAction). One row, id 1.
  *
  * @property int $id
  * @property string|null $filled_through
@@ -39,6 +40,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $moments_filled_at
  * @property CarbonImmutable|null $moments_refreshed_at
  * @property string|null $moments_of
+ * @property int|null $goals_recorded_to
+ * @property int $goals_record_tries
  */
 class AnalyticsRollupState extends Model
 {
@@ -69,6 +72,8 @@ class AnalyticsRollupState extends Model
             'game_cells_filled_at' => 'immutable_datetime',
             'moments_filled_at' => 'immutable_datetime',
             'moments_refreshed_at' => 'immutable_datetime',
+            'goals_recorded_to' => 'integer',
+            'goals_record_tries' => 'integer',
         ];
     }
 

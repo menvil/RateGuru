@@ -16,7 +16,8 @@ use Illuminate\Console\Command;
  * price (docs/architecture/traffic.md, "Worth"). Nightly; and every five
  * minutes with --when-changed, which does the work only when the country
  * groups were changed since the last run — and, when the goals with a price
- * or what they count were, works out their chances alone.
+ * or what they count were, works out their chances alone. The open visits
+ * whose own prices count by goals follow the goals' chances once those are.
  */
 final class TrafficWorkOutWorthCommand extends Command
 {
@@ -39,6 +40,13 @@ final class TrafficWorkOutWorthCommand extends Command
         }
 
         $counted = $goals->handle($last);
+
+        // By another instance: the one before may have read the chances of the run before.
+        if ((int) $counted > 0 && TrafficPriceSet::query()->where('by_goals', true)->exists()) {
+            $byGoals = app(RevalueOpenVisitsAction::class)->handle($now, byGoals: true);
+            $this->info("{$byGoals} open visits that count by goals revalued.");
+        }
+
         $this->info($counted === null ? 'The chances of the goals wait for the moments to be up to date.' : "The chances of {$counted} goals worked out.");
 
         return self::SUCCESS;

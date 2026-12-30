@@ -25,8 +25,8 @@ final readonly class PricedGoal
         };
     }
 
-    /** Whether today's worth counts it too: the three it is made of. */
-    public function isCountedToday(): bool
+    /** Whether a visit's own marks tell that it brought the goal: an account, its first post and its return. */
+    public function isMarkedOnVisit(): bool
     {
         return $this->goal->built_in?->price() !== null;
     }

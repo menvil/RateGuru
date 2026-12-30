@@ -731,6 +731,10 @@ marks of the days that changed with it, or one that knows other steps
 (`moments_of`): a new step is filled from what was recorded before it. A day read again by itself takes the
 members of the days beside it along once anything of its visits changed.
 
+Right after, where what a visit is worth counts by goals, the goals with a price
+those steps reached are recorded of the visits that brought them
+(`RecordGoalsReachedAction`, `docs/architecture/traffic.md`, "Worth by goals").
+
 When an account goes (`ForgetMemberMomentsAction`), what its visits recorded
 is given to whoever each visit is without it — the browser's new number, or
 the other account of a shared one. What the account did goes with one never

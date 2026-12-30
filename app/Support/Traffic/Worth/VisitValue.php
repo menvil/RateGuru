@@ -98,7 +98,6 @@ final class VisitValue
         return ['real' => TrafficMoney::stored(0), 'expected' => TrafficMoney::stored($best)];
     }
 
-    /** When a visit stops bringing anything new: 7 days after its paid window, 14 after an unpaid arrival. */
     /**
      * What a visit the tracker doesn't count — an unpaid visit to the rest of
      * the site — is worth: nothing so far, and nothing still to come.
@@ -110,13 +109,14 @@ final class VisitValue
         return ['real' => TrafficMoney::stored(0), 'expected' => TrafficMoney::stored(0)];
     }
 
+    /** When a visit stops bringing anything new: 7 days after its paid window, 14 after an unpaid arrival. */
     public static function closesAt(CarbonImmutable $arrivedAt, ?CarbonImmutable $holdsUntil): CarbonImmutable
     {
         return $holdsUntil !== null ? $holdsUntil->addDays(self::PAID_CLOSES_AFTER_WINDOW_DAYS) : $arrivedAt->addDays(self::UNPAID_CLOSES_AFTER_DAYS);
     }
 
     /** The chance still to come: p(1 − F) / (1 − p·F). */
-    private static function remaining(float $chance, float $spent): float
+    public static function remaining(float $chance, float $spent): float
     {
         $denominator = 1 - $chance * $spent;
 
@@ -128,7 +128,7 @@ final class VisitValue
         return $bonus->multipliedBy(self::decimal($rate))->multipliedBy($percent)->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp);
     }
 
-    private static function decimal(float $value): BigDecimal
+    public static function decimal(float $value): BigDecimal
     {
         return BigDecimal::of(number_format(max(0.0, $value), 8, '.', ''));
     }

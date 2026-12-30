@@ -9,8 +9,8 @@ use App\Models\GameContentSet;
 use App\Models\GameVersion;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficStepChance;
+use App\Support\Traffic\Worth\GoalWorth;
 use App\Support\Traffic\Worth\Slice;
-use App\Support\Traffic\Worth\StepWorth;
 use App\Support\Traffic\Worth\TrafficStep;
 use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
@@ -24,11 +24,14 @@ use Brick\Math\BigDecimal;
  * and the value set by hand; with what an account brings there — at a paid
  * source's own account price when it has one, at the site's for an unpaid
  * channel, and for every source at once at the sources' prices mixed as the
- * slice's accounts came from them.
+ * slice's accounts came from them. Counted by accounts or by the goals with
+ * a price, as the prices in force are (SliceWorthQuery).
+ *
+ * @phpstan-import-type Part from GoalWorth
  */
 final class GameWorthQuery
 {
-    public function __construct(private readonly TrafficWorthQuery $worth) {}
+    public function __construct(private readonly TrafficWorthQuery $worth, private readonly SliceWorthQuery $slices) {}
 
     /** How many rounds a game's steps are laid out for: its longest version, else its first content set. */
     public function rounds(Game $game): int
@@ -47,18 +50,18 @@ final class GameWorthQuery
     /** What a new visitor who opens the game is worth, every source, device and country; null before any working-out. */
     public function visitor(Game $game): ?BigDecimal
     {
-        $run = $this->worth->lastRun();
+        $slice = new Slice((int) $game->id);
+        $set = TrafficPriceSet::current();
+        $worth = $this->slices->of($set, $slice);
 
-        if ($run === null) {
+        if ($worth->run === null) {
             return null;
         }
 
-        $slice = new Slice((int) $game->id);
-        $set = TrafficPriceSet::current();
-        $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
+        $prices = $this->worth->pricesFor($set->worth(), $worth->run, $slice);
 
         // At the country groups' shares as the game's visitors spread over them, as the tab's own steps count it.
-        return StepWorth::of($slice, 'opened', $prices, $this->worth->percent($run, $slice, $set), false, $this->worth->manualValues((int) $game->id)['opened'] ?? null, $this->worth->table($run, $slice))['value'];
+        return $worth->step('opened', $prices, $this->worth->percent($worth->run, $slice, $set), manual: $this->worth->manualValues((int) $game->id)['opened'] ?? null)['value'];
     }
 
     /**
@@ -75,14 +78,15 @@ final class GameWorthQuery
      *     returnRate: float,
      *     prices: WorthPrices,
      *     priced: 'site'|'own'|'mix',
+     *     goals: list<Part>|null,
      * }
      */
     public function slice(Game $game, int $rounds, ?int $sourceId = null, ?string $channel = null, ?string $device = null, ?string $group = null): array
     {
-        $run = $this->worth->lastRun();
         $slice = new Slice((int) $game->id, $sourceId, $sourceId === null ? $channel : null, $device, $group);
-        $table = $this->worth->table($run, $slice);
         $set = TrafficPriceSet::current();
+        $worth = $this->slices->of($set, $slice);
+        $run = $worth->run;
         $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
         $percent = $this->worth->percent($run, $slice, $set);
         $manual = $this->worth->manualValues((int) $game->id);
@@ -91,21 +95,22 @@ final class GameWorthQuery
         $steps = [];
 
         foreach (TrafficStep::all($rounds) as $step) {
-            $now = StepWorth::of($slice, $step, $prices, $percent, false, $manual[$step] ?? null, $table);
-            $worked = isset($manual[$step]) ? StepWorth::of($slice, $step, $prices, $percent, false, null, $table)['value'] : $now['value'];
+            $now = $worth->step($step, $prices, $percent, manual: $manual[$step] ?? null);
+            $worked = isset($manual[$step]) ? $worth->step($step, $prices, $percent)['value'] : $now['value'];
             $steps[$step] = [
                 'value' => $now['value'],
                 'worked' => $worked,
                 'basis' => $now['basis'],
                 'chance' => $now['chance'],
-                'thin' => $table->of($slice, $step)['thin'],
+                'thin' => $worth->isThin($step),
                 'reached' => $opened > 0 && isset($own[$step]) ? min(1.0, (int) $own[$step]->visitors / $opened) : null,
                 'manual' => in_array($step, ['account', 'login'], true) ? null : $manual[$step] ?? null,
             ];
         }
 
-        $postRate = $table->of($slice, 'post_bonus')['chance'];
-        $returnRate = $table->of($slice, 'returned_bonus')['chance'];
+        // How often accounts post and come back: no part of the worth by goals, each of which has a chance of its own.
+        $postRate = $worth->table->of($slice, 'post_bonus')['chance'];
+        $returnRate = $worth->table->of($slice, 'returned_bonus')['chance'];
         $accounts = (int) ($own['opened']->slice_accounts ?? 0);
         $stands = (string) ($own['opened']->stands_on ?? '');
 
@@ -115,9 +120,9 @@ final class GameWorthQuery
             'visitors' => $opened,
             'thin' => $accounts < 30,
             'stands' => $stands === '' || $stands === $slice->key() ? null : $stands,
-            'worked' => ! $table->isEmpty(),
+            'worked' => ! $worth->isEmpty(),
             'percent' => $percent,
-            'account' => $prices->account($postRate, $returnRate, $percent),
+            'account' => $worth->account($prices, $percent),
             'postRate' => $postRate,
             'returnRate' => $returnRate,
             'prices' => $prices,
@@ -128,6 +133,8 @@ final class GameWorthQuery
                 $sourceId === null && $slice->channel === null && array_sum($this->worth->ownPriceAccounts($set->worth(), $run, $slice)[0]) > 0 => 'mix',
                 default => 'site',
             },
+            // What each goal adds to an account, where the worth counts by goals.
+            'goals' => $worth->accountParts($prices, $percent),
         ];
     }
 }

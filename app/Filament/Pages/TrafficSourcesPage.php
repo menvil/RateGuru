@@ -264,6 +264,9 @@ final class TrafficSourcesPage extends Page
     #[Locked]
     public int $pricesFrom = 0;
 
+    /** Whether how the worth is counted is about to be changed: the question is on screen. */
+    public bool $asksCounting = false;
+
     /** @var array<string, mixed> what the administrator typed to connect a network's API, by the keys its connector asks for; cleared once used, never shown */
     public array $secrets = [];
 
@@ -1194,6 +1197,39 @@ final class TrafficSourcesPage extends Page
         // The country groups stay as typed: the set saved carried over the ones they were drawn from.
         $this->drawPriceFields($saved);
         $this->toast('Prices saved. Visits from now on count by them; earlier ones keep theirs.');
+    }
+
+    /** Asks before the worth counts by goals, or by accounts again. */
+    public function askCounting(): void
+    {
+        $this->asksCounting = (bool) config('analytics.funnels.enabled');
+    }
+
+    public function closeCounting(): void
+    {
+        $this->asksCounting = false;
+    }
+
+    /** From now on the worth counts by the goals with a price, or by accounts. */
+    public function countBy(mixed $what): void
+    {
+        $this->asksCounting = false;
+
+        if (! in_array($what, ['goals', 'accounts'], true)) {
+            return;
+        }
+
+        try {
+            $saved = app(SaveTrafficPricesAction::class)->countBy($this->admin(), $what === 'goals', $this->pricesFrom);
+        } catch (CannotManageTrafficException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return;
+        }
+
+        // The prices and the groups stay as typed: the set saved carried over the ones they were drawn from.
+        $this->pricesFrom = $saved->id;
+        $this->toast($what === 'goals' ? 'The worth counts by goals. Visits from now on follow it; earlier ones keep theirs.' : 'The worth counts by accounts again. Visits from now on follow it; earlier ones keep theirs.');
     }
 
     public function saveGroups(): void

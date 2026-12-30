@@ -226,7 +226,9 @@ The reviewed boundaries are:
   visits counted the same way, with those that brought the goal — each time it
   is reached credited to the last visit it was reached from, by
   `ROW_NUMBER()` over the attempts of `FunnelQuery` that ended at one moment,
-  and only the times that share nothing they counted, walked by a recursive read.
+  and only the times that share nothing they counted, walked by a recursive read;
+  and, of a few people named, which of their visits did and when first, of the
+  times since the last one recorded of each.
 - `TrafficReachQuery` for how many of the impressions a network billed reached
   RateGuru: the network's impressions and amount per day, campaign, site and
   zone, and conditional counts of the visits of the same slices that came,

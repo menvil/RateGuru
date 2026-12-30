@@ -9,8 +9,10 @@ use App\Models\Funnel;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
 use App\Models\User;
+use App\Queries\Traffic\SliceWorthQuery;
 use App\Support\Geo\Countries;
 use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Worth\PricedGoal;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
@@ -22,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  * its return on another day — and what a sign-in to an account the visitor
  * already had is worth, with the account price of each paid source that has
  * one of its own and the price of any other goal; or the country groups and the share of those prices each
- * is worth. Either way a new set of prices, carrying over whatever the save
+ * is worth; or whether the worth counts by accounts or by the goals with a price. Each way a new set of prices, carrying over whatever the save
  * leaves alone: a set is never changed, every visit keeps the set it arrived
  * under, and postbacks already sent keep what they said. The editor names the
  * set it was drawn from, and a set saved since refuses the change.
@@ -32,6 +34,8 @@ final class SaveTrafficPricesAction
     use LocksTrafficRecords;
 
     public const int MOST_GROUPS = 8;
+
+    public function __construct(private readonly SliceWorthQuery $worth) {}
 
     /**
      * @param  array{account_price: mixed, post_bonus: mixed, returned_bonus: mixed, login_price: mixed}  $prices
@@ -272,7 +276,40 @@ final class SaveTrafficPricesAction
         ]);
     }
 
-    /** @param  callable(TrafficPriceSet): array<string, mixed>  $fields */
+    /**
+     * Whether what comes from now on is worth what the goals with a price make
+     * it, or the chance of an account. By goals only once each of them was
+     * counted as it is now: one that wasn't would be worth nothing, and so is
+     * one with nothing to count it from yet — which Value says before asking.
+     *
+     * @throws CannotManageTrafficException
+     */
+    public function countBy(User $admin, bool $goals, int $drawnFrom): TrafficPriceSet
+    {
+        return $this->save($admin, $drawnFrom, function (TrafficPriceSet $current) use ($goals): array {
+            if ($current->by_goals === $goals) {
+                throw CannotManageTrafficException::becauseItChanged('how the worth is counted');
+            }
+
+            if ($goals && ! config('analytics.funnels.enabled')) {
+                throw CannotManageTrafficException::because('Funnels are switched off, and the goals with them: the worth can’t count by goals.');
+            }
+
+            $waiting = $goals ? array_map(fn (PricedGoal $priced): string => '“'.$priced->goal->name.'”', $this->worth->uncounted($current)) : [];
+
+            if ($waiting !== []) {
+                throw CannotManageTrafficException::because('The chances of '.implode(', ', $waiting).' aren’t counted yet, so nothing changed. They are within a few minutes of a change, or tonight after one that failed.');
+            }
+
+            return [
+                ...$current->only(['account_price', 'post_bonus', 'returned_bonus', 'login_price', 'country_groups', 'source_account_prices', 'goal_prices']),
+                'by_goals' => $goals,
+                'summary' => $goals ? 'The worth counts by goals from here on' : 'The worth counts by accounts again',
+            ];
+        });
+    }
+
+    /** @param  callable(TrafficPriceSet): array<string, mixed>  $fields  those the set has of its own; how the worth is counted is carried over */
     private function save(User $admin, int $drawnFrom, callable $fields): TrafficPriceSet
     {
         return DB::transaction(function () use ($admin, $drawnFrom, $fields): TrafficPriceSet {
@@ -286,7 +323,7 @@ final class SaveTrafficPricesAction
                 throw CannotManageTrafficException::becauseItChanged('the prices');
             }
 
-            return TrafficPriceSet::query()->create([...$fields($current), 'created_by_user_id' => $locked->id, 'created_at' => now()]);
+            return TrafficPriceSet::query()->create(['by_goals' => $current->by_goals, ...$fields($current), 'created_by_user_id' => $locked->id, 'created_at' => now()]);
         });
     }
 }

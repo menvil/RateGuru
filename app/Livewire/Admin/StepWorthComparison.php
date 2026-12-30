@@ -31,9 +31,10 @@ use Livewire\Component;
 
 /**
  * Traffic sources → Value: what each step is worth by the goals with a price,
- * beside what it is worth today, for a game or for all of them, a source, a
- * device and a country group — goal by goal, so where the two differ is seen
- * (GoalWorthQuery). Reading alone: postbacks and reports count by today's.
+ * beside what it is worth by accounts, for a game or for all of them, a
+ * source, a device and a country group — goal by goal, so where the two
+ * differ is seen (GoalWorthQuery), and which of them is in force. Reading
+ * alone: the page around it changes that.
  *
  * @phpstan-import-type Step from GoalWorthQuery
  */
@@ -77,7 +78,7 @@ final class StepWorthComparison extends Component
         );
         $rounds = $game === null ? 1 : $games->rounds($game);
         $read = $worth->compare($slice, $rounds);
-        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['today']->isZero() || ! $step['byGoals']->isZero() || $step['byHand'] !== null);
+        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['byAccounts']->isZero() || ! $step['byGoals']->isZero() || $step['byHand'] !== null);
 
         return view('livewire.admin.step-worth-comparison', [
             'filters' => $options,
@@ -87,12 +88,12 @@ final class StepWorthComparison extends Component
                 'price' => self::price($priced, $read['prices']),
                 'visits' => isset($read['counted'][$priced->goal->id]) ? number_format($read['counted'][$priced->goal->id]) : null,
                 'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $priced->goal->id]),
-                'today' => $priced->isCountedToday(),
             ], $read['goals']),
             'rows' => array_map(fn (string $step, array $row): array => $this->row($step, $row, $game === null && $step === 'completed' ? 'Game finished' : StepLabels::name($step, $rounds), $read['counted']), array_keys($shown), $shown),
             'left' => count($read['steps']) - count($shown),
             'read' => $read['run'] === null ? null : ['at' => $read['run']->goals_counted_at?->format('j M H:i'), 'visits' => number_format($read['visitors'])],
             'percent' => $read['percent'],
+            'inForce' => $read['inForce'],
             'notes' => $this->notes($read, $game === null && $slice->key() === '*'),
         ]);
     }
@@ -132,21 +133,21 @@ final class StepWorthComparison extends Component
      */
     private function row(string $step, array $row, string $name, array $counted): array
     {
-        $difference = $row['byGoals']->minus($row['today']);
+        $difference = $row['byGoals']->minus($row['byAccounts']);
 
         return [
             'step' => $step,
             'name' => $name,
-            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null, 'today' => null] : [
+            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null, 'byAccounts' => null] : [
                 'chance' => GameValue::percent($part['chance']),
                 'value' => self::money($part['value']),
-                'today' => $part['today'] === null ? null : GameValue::percent($part['today']['chance']),
+                'byAccounts' => $part['byAccounts'] === null ? null : GameValue::percent($part['byAccounts']['chance']),
             ], $row['parts']),
             'byGoals' => self::money($row['byGoals']),
-            'today' => self::money($row['today']),
+            'byAccounts' => self::money($row['byAccounts']),
             'byHand' => $row['byHand'] === null ? null : TrafficMoney::fine($row['byHand']),
             'difference' => self::signed($difference),
-            'percent' => $row['today']->isZero() ? null : self::share($difference, $row['today']),
+            'percent' => $row['byAccounts']->isZero() ? null : self::share($difference, $row['byAccounts']),
         ];
     }
 
@@ -162,13 +163,13 @@ final class StepWorthComparison extends Component
     private function notes(array $read, bool $everything): array
     {
         $waiting = $failed = $never = $empty = $thin = [];
+        $isFromBefore = true;
 
         foreach ($read['goals'] as $at => $priced) {
-            if (($read['latest']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
-                [$version, $times] = $read['latest']->goals_failed[$priced->goal->id] ?? [null, 0];
-
-                if ($version === $priced->goal->lock_version && $times >= WorkOutGoalChancesAction::TRIES) {
+            if ($read['latest'] === null || ! $read['latest']->hasCounted($priced->goal)) {
+                if (($read['latest']?->timesFailed($priced->goal) ?? 0) >= WorkOutGoalChancesAction::TRIES) {
                     $failed[] = $priced->goal->name;
+                    $isFromBefore = $isFromBefore && isset($read['counted'][$priced->goal->id]);
                 } else {
                     $waiting[] = $priced->goal->name;
                 }
@@ -186,7 +187,7 @@ final class StepWorthComparison extends Component
         return array_values(array_filter([
             // With nothing counted at all, the table says so itself.
             $waiting === [] || $read['run'] === null ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change, and what is shown of '.(count($waiting) === 1 ? 'it' : 'them').' until then is from before.'],
-            $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight.'],
+            $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight'.($isFromBefore ? ', and what is shown of '.(count($failed) === 1 ? 'it' : 'them').' until then is from before.' : '.')],
             $never === [] ? null : ['tone' => 'warning', 'text' => self::named($never).' can’t be counted: by the time a visit had all the time '.(count($never) === 1 ? 'it gives' : 'they give').', what tells it was reached isn’t kept any more. A shorter time limit in Analytics → Funnels solves it.'],
             $empty === [] ? null : ['tone' => 'info', 'text' => 'Nothing to count '.self::named($empty).' from yet: that takes visits two weeks old or more, from days when every step of it was recorded, with all the time it gives behind them.'],
             $thin === [] ? null : ['tone' => 'warning', 'text' => 'Fewer than 30 visits '.($everything ? 'brought ' : 'of this slice brought ').self::named($thin).($everything ? ': those chances can still move a lot.' : ': those chances lean on the level above, the source, then the game, then the whole site.')],

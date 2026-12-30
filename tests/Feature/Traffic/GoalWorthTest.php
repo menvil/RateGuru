@@ -59,34 +59,6 @@ beforeEach(function () {
     readMoments();
 });
 
-/** A paid click of a new visitor on the game, matured, that did the steps told a minute apart; the marks are those of the visit's own. */
-function paidVisit(string $browser, string $at, array $did = [], array $marks = [], array $visit = []): TrafficVisit
-{
-    $arrived = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
-
-    return cameAndDid($browser, $at, [AnalyticsStep::Arrived, ...$did], visit: [
-        'channel' => TrafficChannel::Network,
-        'source_id' => test()->source->id,
-        'game_id' => test()->game->id,
-        'click_hash' => hash('sha256', $browser.$at),
-        'holds_until' => $arrived->addDay(),
-        'country' => 'US',
-        ...array_fill_keys($marks, $arrived->addMinute()),
-        ...$visit,
-    ]);
-}
-
-/** Voting on a post, within a week of landing. */
-function votersGoal(array $attributes = []): Funnel
-{
-    return keptFunnel('Voted within a week', [FunnelStepType::Landed, FunnelStepType::Voted], ['is_goal' => true, ...$attributes]);
-}
-
-function builtIn(BuiltInGoal $goal): Funnel
-{
-    return Funnel::query()->where('built_in', $goal)->sole();
-}
-
 /** The sums of a goal's sample. */
 function sampled(Funnel $goal): array
 {
@@ -363,7 +335,7 @@ it('pays the return bonus for a return within the week, as today’s worth does'
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
     $steps = app(GoalWorthQuery::class)->compare(Slice::site(), 1)['steps'];
 
-    expect((string) $steps['opened']['today'])->toBe('0.70000000')->and((string) $steps['opened']['byGoals'])->toBe('0.70000000');
+    expect((string) $steps['opened']['byAccounts'])->toBe('0.70000000')->and((string) $steps['opened']['byGoals'])->toBe('0.70000000');
 });
 
 it('lists a step with a worth set by hand, though neither way finds it any', function () {
@@ -372,7 +344,7 @@ it('lists a step with a worth set by hand, though neither way finds it any', fun
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
 
     $rows = array_column(Livewire::test(StepWorthComparison::class)->set('of', (string) $this->game->id)->viewData('rows'), null, 'step');
-    expect($rows['shared']['byHand'])->toBe('$0.0500')->and($rows['shared']['today'])->toBe('$0');
+    expect($rows['shared']['byHand'])->toBe('$0.0500')->and($rows['shared']['byAccounts'])->toBe('$0');
 });
 
 it('works out the chances of every goal with a price at night, beside those of an account', function () {
@@ -512,23 +484,6 @@ it('keeps a goal with a price a goal, until its price is taken off', function ()
     expect($goal->fresh()->trashed())->toBeTrue();
 });
 
-/** Forty clicks: ten confirmed an account, four of them published a post, eight voted; twenty started the game, all of those who confirmed among them. */
-function fortyClicks(): void
-{
-    foreach (range(1, 40) as $n) {
-        $did = [
-            ...($n <= 10 ? [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed] : []),
-            ...($n <= 4 ? [AnalyticsStep::FirstPost] : []),
-            ...($n > 30 && $n <= 38 ? [AnalyticsStep::PostVoted] : []),
-        ];
-        $marks = [...($n <= 20 ? ['started_at'] : []), ...($n <= 10 ? ['signup_at', 'account_at'] : []), ...($n <= 4 ? ['post_published_at'] : [])];
-        $click = paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $did, $marks);
-    }
-
-    // The stays under a click are kept by then: who came back would have been seen to.
-    TrafficVisitStay::query()->create(['visit_id' => $click->id, 'began_at' => '2026-11-05 20:00:00', 'last_at' => '2026-11-05 20:00:00']);
-}
-
 it('works out each step both ways: the same where the goals are the three it is made of', function () {
     fortyClicks();
     $this->artisan('traffic:work-out-worth')->assertSuccessful();
@@ -536,9 +491,9 @@ it('works out each step both ways: the same where the goals are the three it is 
 
     // 25% × $0.50 + 10% × $1.
     expect((string) $steps['opened']['byGoals'])->toBe('0.22500000')
-        ->and((string) $steps['opened']['today'])->toBe('0.22500000')
+        ->and((string) $steps['opened']['byAccounts'])->toBe('0.22500000')
         ->and((string) $steps['account']['byGoals'])->toBe('0.90000000')
-        ->and((string) $steps['account']['today'])->toBe('0.90000000')
+        ->and((string) $steps['account']['byAccounts'])->toBe('0.90000000')
         ->and($steps)->not->toHaveKey('login');
 });
 
@@ -552,11 +507,11 @@ it('adds what the other goals with a price bring, and tells their part', functio
 
     // 20% × $0.10 more.
     expect((string) $read['steps']['opened']['byGoals'])->toBe('0.24500000')
-        ->and((string) $read['steps']['opened']['today'])->toBe('0.22500000')
+        ->and((string) $read['steps']['opened']['byAccounts'])->toBe('0.22500000')
         ->and($parts->keys()->all())->toBe(['Account confirmed', 'Published a post', 'Came back within a week', 'Voted within a week'])
-        ->and($parts['Voted within a week']['today'])->toBeNull()
+        ->and($parts['Voted within a week']['byAccounts'])->toBeNull()
         ->and($parts['Published a post']['chance'])->toBe(0.1)
-        ->and($parts['Published a post']['today']['chance'])->toEqualWithDelta(0.1, 1e-9)
+        ->and($parts['Published a post']['byAccounts']['chance'])->toEqualWithDelta(0.1, 1e-9)
         // Nobody who started the game voted: that step is worth none of it.
         ->and((string) $read['steps']['started']['byGoals'])->toBe('0.45000000');
 });
@@ -586,7 +541,7 @@ it('shows both on Value, for the game, source, device and countries chosen', fun
         ->assertSeeInOrder(['Voted within a week', '$0.10', 'today —'])
         ->assertSee('Fewer than 30 visits brought')->assertSee('from 40 visits of this slice');
     $rows = collect($table->viewData('rows'))->keyBy('step');
-    expect([$rows['opened']['byGoals'], $rows['opened']['today'], $rows['opened']['difference'], $rows['opened']['percent']])->toBe(['$0.245', '$0.225', '+$0.0200', '+8.9%'])
+    expect([$rows['opened']['byGoals'], $rows['opened']['byAccounts'], $rows['opened']['difference'], $rows['opened']['percent']])->toBe(['$0.245', '$0.225', '+$0.0200', '+8.9%'])
         ->and($rows->keys()->all())->toBe(['opened', 'started', 'signup', 'account']);
 
     $table->set('of', (string) $this->game->id)->assertSee('Round 2 answered');
@@ -618,7 +573,7 @@ it('says what the newest run couldn’t count, over the figures of the one befor
         'goals_failed' => $priced->mapWithKeys(fn (Funnel $goal): array => [$goal->id => [$goal->lock_version, 3]])->all(),
     ]);
 
-    Livewire::test(StepWorthComparison::class)->assertSee('couldn’t be counted. Another try is made tonight')->assertSee('from 40 visits of this slice');
+    Livewire::test(StepWorthComparison::class)->assertSee('couldn’t be counted. Another try is made tonight, and what is shown of them until then is from before')->assertSee('from 40 visits of this slice');
 });
 
 it('says what an account is paid by the source chosen, and by all of them on average', function () {

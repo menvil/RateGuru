@@ -4,14 +4,14 @@ namespace App\Queries\Traffic;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\FunnelOrder;
-use App\Enums\FunnelStepType;
 use App\Models\AnalyticsMoment;
+use App\Models\TrafficVisit;
 use App\Queries\Analytics\FunnelQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Traffic\Reports\ReportPeriod;
 use App\Support\Traffic\Worth\ChanceCalculator;
-use App\Support\Traffic\Worth\VisitValue;
+use App\Support\Traffic\Worth\GoalTime;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -49,8 +49,7 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      */
     public function rows(FunnelDefinition $goal, CarbonImmutable $now): ?array
     {
-        $days = TrafficChanceSampleQuery::DAYS + 1;
-        $finished = $this->funnels->finished($goal, AnalyticsPeriod::read(ReportPeriod::CUSTOM, $now->utc()->subDays($days - 1)->toDateString(), $now->utc()->toDateString(), $now, $days, $days));
+        $finished = $this->funnels->finished($goal, self::period($now));
 
         if ($finished === null) {
             return null;
@@ -62,14 +61,8 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             return [];
         }
 
-        $each = AnalyticsMoment::query()
-            ->fromSub($finished, 'f')
-            // The sum keeps a planner that expects few attempts from looking up each one's visit by itself: they are read once.
-            ->joinSub($this->sample->visits($now)->selectRaw('id + 0 AS id', []), 'v', 'v.id', '=', 'f.visit_id')
-            ->select(['f.person_key', 'f.visit_id', 'f.began_at', 'f.done_at'])
-            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY f.person_key, f.done_at ORDER BY f.began_at DESC, f.id DESC) AS latest', []);
-        $times = AnalyticsMoment::query()->fromSub($each, 'e')->where('e.latest', 1);
-        $brought = (FunnelQuery::canShare($goal) ? self::timesApart($times, $goal) : $times->select('e.visit_id as brought_by'))->distinct();
+        // The sum keeps a planner that expects few attempts from looking up each one's visit by itself: they are read once.
+        $brought = self::times($finished, $this->sample->visits($now)->selectRaw('id + 0 AS id', []), $goal)->select('e.visit_id as brought_by')->distinct();
         $selects = ['COUNT(*) AS visits', 'SUM(CASE WHEN brought_by IS NOT NULL THEN 1 ELSE 0 END) AS accounts'];
 
         foreach (self::MILESTONES as $step) {
@@ -77,7 +70,7 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             $selects[] = "SUM(CASE WHEN {$step}_at IS NOT NULL AND brought_by IS NOT NULL THEN 1 ELSE 0 END) AS {$step}_x";
         }
 
-        $over = $now->subDays(($goal->window->days() ?? 0) + self::beginsWithin($goal));
+        $over = $now->subDays(GoalTime::days($goal));
         $query = $this->sample->matured($now)
             ->where('arrived_at', '>=', CarbonImmutable::parse($since['any'], 'UTC'))
             ->where(fn (Builder $ended): Builder => $ended
@@ -97,6 +90,77 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * The visits these people brought a goal by, matured or not, credited as
+     * in the sample, each with the moment it first did and the last that
+     * counts for it. Where times can share what they counted, only those since
+     * the last recorded of a person (TrafficVisitGoal): with the votes of the
+     * first of them no longer kept, a walk along them all would count others,
+     * and theirs again; of any other goal the first is all there is to know.
+     *
+     * @param  non-empty-list<int>  $persons
+     * @return array<int, array{first: int, last: int}>|null by visit; null until the moments can be read
+     */
+    public function broughtBy(int $goalId, FunnelDefinition $goal, array $persons, CarbonImmutable $now): ?array
+    {
+        $finished = $this->funnels->finished($goal, self::period($now), array_map(fn (int $person): array => [$person, $person], $persons));
+
+        if ($finished === null) {
+            return null;
+        }
+
+        $canShare = FunnelQuery::canShare($goal);
+
+        return self::times($finished, $this->sample->visits($now)->select('id'), $goal, $canShare ? self::lastRecorded($goalId, $persons) : [])
+            ->groupBy('e.visit_id')->select('e.visit_id')->selectRaw('MIN(e.done_at) AS reached_at, MAX(e.done_at) AS counted_to', [])
+            ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->visit_id => ['first' => (int) $row->reached_at, 'last' => (int) ($canShare ? $row->counted_to : $row->reached_at)]])->all();
+    }
+
+    /**
+     * @param  non-empty-list<int>  $persons
+     * @return array<int, int> the end of the last time each of them reached the goal, of those counted for a visit it is recorded of
+     */
+    private static function lastRecorded(int $goalId, array $persons): array
+    {
+        return AnalyticsMoment::query()->whereIn('analytics_moments.person_key', $persons)
+            ->join('traffic_visit_goals AS g', 'g.visit_id', '=', 'analytics_moments.visit_id')
+            ->where('g.goal_id', $goalId)
+            ->groupBy('analytics_moments.person_key')->select('analytics_moments.person_key')->selectRaw('MAX(g.counted_to) AS last_at', [])
+            ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->person_key => CarbonImmutable::parse((string) $row->last_at, 'UTC')->getTimestamp()])->all();
+    }
+
+    /** The days whose moments a goal is counted from. */
+    private static function period(CarbonImmutable $now): AnalyticsPeriod
+    {
+        $days = TrafficChanceSampleQuery::DAYS + 1;
+
+        return AnalyticsPeriod::read(ReportPeriod::CUSTOM, $now->utc()->subDays($days - 1)->toDateString(), $now->utc()->toDateString(), $now, $days, $days);
+    }
+
+    /**
+     * The times a goal was reached that count, each for one visit.
+     *
+     * @param  Builder<AnalyticsMoment>  $finished
+     * @param  Builder<TrafficVisit>  $visits  those that can bring a goal, by id
+     * @param  array<int, int>  $since  of these people only the times begun since then
+     * @return Builder<AnalyticsMoment> read as "e": visit_id, the visit it counts for, and done_at
+     */
+    private static function times(Builder $finished, Builder $visits, FunnelDefinition $goal, array $since = []): Builder
+    {
+        $each = AnalyticsMoment::query()
+            ->fromSub($finished, 'f')
+            ->joinSub($visits, 'v', 'v.id', '=', 'f.visit_id')
+            ->select(['f.person_key', 'f.visit_id', 'f.began_at', 'f.done_at'])
+            ->selectRaw('ROW_NUMBER() OVER (PARTITION BY f.person_key, f.done_at ORDER BY f.began_at DESC, f.id DESC) AS latest', []);
+        $times = AnalyticsMoment::query()->fromSub($each, 'e')->where('e.latest', 1);
+
+        foreach ($since as $person => $at) {
+            $times->where(fn (Builder $either): Builder => $either->where('e.person_key', '!=', $person)->orWhere('e.began_at', self::after($goal), $at));
+        }
+
+        return FunnelQuery::canShare($goal) ? self::timesApart($times, $goal) : $times;
+    }
+
+    /**
      * Whether no visit can ever be asked for a goal: by the time one had the
      * whole of the goal's, what tells it was reached isn't read any more.
      */
@@ -104,7 +168,13 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
     {
         $kept = array_any($goal->steps, FunnelQuery::isKeptWithPosts(...)) ? (int) config('traffic.retention_days.visit_details') : TrafficChanceSampleQuery::DAYS;
 
-        return ($goal->window->days() ?? 0) + self::beginsWithin($goal) >= min($kept, TrafficChanceSampleQuery::DAYS);
+        return GoalTime::days($goal) >= min($kept, TrafficChanceSampleQuery::DAYS);
+    }
+
+    /** How a time has to begin against the end of the one before to share nothing with it. */
+    private static function after(FunnelDefinition $goal): string
+    {
+        return $goal->order === FunnelOrder::InOrder ? '>=' : '>';
     }
 
     /**
@@ -118,11 +188,11 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      * so that none shares anything with one counted before.
      *
      * @param  Builder<AnalyticsMoment>  $times  read as "e": person_key, visit_id, began_at, done_at, no two of a person done at once
-     * @return Builder<AnalyticsMoment> brought_by, the visit each of them counts for
+     * @return Builder<AnalyticsMoment> read as "e" again: visit_id, the visit each of them counts for, and done_at
      */
     private static function timesApart(Builder $times, FunnelDefinition $goal): Builder
     {
-        $after = $goal->order === FunnelOrder::InOrder ? '>=' : '>';
+        $after = self::after($goal);
         $anew = 'place % '.self::TURNS.' = 0';
         $times = $times->select(['e.person_key', 'e.visit_id', 'e.began_at', 'e.done_at'])
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS place, LAG(e.done_at) OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS done_before', [])
@@ -131,22 +201,8 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             ." walk AS (SELECT person_key, place, visit_id, done_at AS over_at, CASE WHEN done_before IS NULL OR began_at {$after} done_before THEN 1 ELSE 0 END AS counts FROM times WHERE done_before IS NULL OR began_at {$after} done_before OR {$anew}"
             ." UNION ALL SELECT n.person_key, n.place, n.visit_id, CASE WHEN n.began_at {$after} w.over_at THEN n.done_at ELSE w.over_at END, CASE WHEN n.began_at {$after} w.over_at THEN 1 ELSE 0 END"
             ." FROM walk AS w JOIN times AS n ON n.person_key = w.person_key AND n.place = w.place + 1 WHERE NOT (n.began_at {$after} n.done_before OR n.{$anew}))"
-            .' SELECT visit_id FROM walk WHERE counts = 1';
+            .' SELECT visit_id, over_at AS done_at FROM walk WHERE counts = 1';
 
-        return AnalyticsMoment::query()->fromRaw('('.$walked.') AS e', $times->getBindings())->select('e.visit_id as brought_by');
-    }
-
-    /**
-     * How many days after a visit an attempt that counts for it can begin:
-     * none of a goal that begins on the visit itself. An account's own steps
-     * count for the visit it was signed up from, however long after.
-     */
-    private static function beginsWithin(FunnelDefinition $goal): int
-    {
-        return match ($goal->steps[0]->type) {
-            FunnelStepType::SignedUp, FunnelStepType::Confirmed => VisitValue::UNPAID_CLOSES_AFTER_DAYS,
-            FunnelStepType::Activated, FunnelStepType::FirstPost => VisitValue::UNPAID_CLOSES_AFTER_DAYS + VisitValue::POST_BONUS_DAYS,
-            default => 0,
-        };
+        return AnalyticsMoment::query()->fromRaw('('.$walked.') AS e', $times->getBindings());
     }
 }
