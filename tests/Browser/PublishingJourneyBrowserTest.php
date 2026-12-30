@@ -122,8 +122,11 @@ it('lets an author delete a post from its card and bring it back from recently d
     $page->click('@header-user-menu-trigger')
         ->click('@nav-recently-deleted')
         ->assertPathIs(route('posts.recently-deleted', absolute: false))
-        ->assertSeeIn('@recently-deleted-item', 'A post worth keeping')
-        ->click("@restore-post-{$post->id}")
+        ->assertSeeIn('@recently-deleted-item', 'A post worth keeping');
+    // Pressed before the page's scripts have run, the button does nothing.
+    waitForScript($page, "document.readyState === 'complete' && !! window.Livewire && window.Livewire.all().length > 0");
+
+    $page->click("@restore-post-{$post->id}")
         ->assertSeeIn('@recently-deleted-status', 'The post “A post worth keeping” has been restored.')
         ->assertMissing('@recently-deleted-item');
 
