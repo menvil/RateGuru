@@ -12,11 +12,17 @@ export function keyStepsReports({ inField, metaKey, ctrlKey, altKey }, dialogOpe
 export const reports = () => ({
     wide: false,
     query: null,
+    onChange: null,
     init() {
         // The main column is the window less the sidebar: 300 from 1280, the 68 rail below.
         this.query = window.matchMedia('(min-width: 1348px), (min-width: 1116px) and (max-width: 1279px)');
         this.wide = this.query.matches;
-        this.query.addEventListener('change', (event) => (this.wide = event.matches));
+        this.onChange = (event) => (this.wide = event.matches);
+        this.query.addEventListener('change', this.onChange);
+    },
+    // The screen is gone — left for another page of the admin — and the window's changes are nothing to it now.
+    destroy() {
+        this.query.removeEventListener('change', this.onChange);
     },
     step(event, direction) {
         const pressed = {
