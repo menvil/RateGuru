@@ -27,6 +27,7 @@ export default defineConfig({
                 'resources/js/admin/pages/engagement-signals.js',
                 'resources/js/admin/pages/game-content.js',
                 'resources/js/admin/pages/game-preview.js',
+                'resources/js/admin/pages/project-settings.js',
             ],
             refresh: true,
         }),

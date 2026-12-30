@@ -4,7 +4,9 @@
      * installation preset, the tabs, and the open tab. Everything is one
      * draft, saved together from the top bar; the browser counts the unsaved
      * changes from the draft against `saved` (resources/js/admin/editor.js)
-     * and compares the draft with the preset as it is typed.
+     * and compares the draft with the preset as it is typed
+     * (rgAdminProjectSettings, resources/js/admin/project-settings.js, which
+     * the panel loads on this screen).
      */
     use App\Filament\Pages\ProjectSettingsPage;
 
@@ -34,28 +36,10 @@
 
 <div
     class="rg-admin rg-admin-screen"
-    x-data="{
+    x-data="rgAdminProjectSettings({
         preset: @js($preset['values']),
         presetLabels: @js($preset['labels']),
-        valueAt(path) {
-            return path.split('.').reduce((value, key) => value?.[key], $wire.data)
-        },
-        differs(path) {
-            return path in this.preset && String(this.valueAt(path) ?? '') !== String(this.preset[path])
-        },
-        shown(path, value) {
-            if (typeof value === 'boolean') return value ? 'On' : 'Off'
-            if (path === 'default_theme' || path === 'default_sort') return String(value).charAt(0).toUpperCase() + String(value).slice(1)
-
-            return `“${value ?? ''}”`
-        },
-        get differences() {
-            return Object.keys(this.preset).filter((path) => this.differs(path))
-        },
-        revert(path) {
-            $wire.set(`data.${path}`, this.preset[path], false)
-        },
-    }"
+    })"
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges($wire.data, $wire.saved)"
     {{-- Its Translate links and the other admin pages are plain links: leaving asks first while anything is unsaved, as the other editors do. --}}
     x-on:beforeunload.window="if (rgAdminEditorChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
