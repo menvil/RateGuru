@@ -30,6 +30,10 @@ const BUDGET_MS = 8;
 const SETTLE_MS = 250;
 const OVER = 24;
 
+// A card far from the screen held drawn because the visitor was busy with it — a Save on its way, the focus in it —
+// is looked at again this much later: what freed it tells the window nothing.
+const HELD_MS = 1000;
+
 // The cards next to the screen on each side among which the visitor may open something: one of those that does is
 // drawn in full.
 const AWAKE = 2;
@@ -86,8 +90,9 @@ export function feedWindow(list, { near, selection }) {
     let lastFirst = -1;
     // Not scrolled yet: the first cards to keep out need not wait.
     let scrolledAt = -Infinity;
-    // Cards to keep out once the visitor stops scrolling.
+    // Cards to keep out once the visitor stops scrolling, and cards held drawn while the visitor is busy with them.
     let waiting = false;
+    let held = false;
 
     // The first item not wholly above the screen, by halves: the items are one under another.
     const firstOnScreen = () => {
@@ -161,7 +166,9 @@ export function feedWindow(list, { near, selection }) {
         const settled = performance.now() - scrolledAt >= SETTLE_MS;
 
         waiting = out.length > 0 && ! settled && drawn <= 2 * (near() + slack) + OVER;
-        out = waiting ? [] : out.filter(({ item }) => ! busy(item));
+        const due = waiting ? [] : out;
+        out = due.filter(({ item }) => ! busy(item));
+        held = out.length < due.length;
         out.forEach((step) => {
             step.height = step.item.getBoundingClientRect().height;
         });
@@ -335,8 +342,8 @@ export function feedWindow(list, { near, selection }) {
             running = false;
         }
 
-        if (waiting && ! stopped) {
-            later();
+        if ((waiting || held) && ! stopped) {
+            later(waiting ? SETTLE_MS : HELD_MS);
         }
     };
 
@@ -357,10 +364,10 @@ export function feedWindow(list, { near, selection }) {
         schedule();
     };
 
-    // Asked again once the visitor has stopped scrolling.
-    const later = () => {
+    // Asked again once the visitor has stopped scrolling, or once a card held drawn may be free.
+    const later = (delay) => {
         clearTimeout(settle);
-        settle = setTimeout(listChanged, SETTLE_MS);
+        settle = setTimeout(listChanged, delay);
     };
 
     const scrolled = () => {

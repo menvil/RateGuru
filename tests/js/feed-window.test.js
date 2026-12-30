@@ -329,6 +329,30 @@ describe('feed-window', () => {
             expect(kept(list)).toContain(1);
         });
 
+        it('is kept out a moment after the visitor is done with it, though nothing else changed', async () => {
+            const { list, page } = feed(30, { inner: { 1: '<button data-loading="true">Save</button>' } });
+            page.y = 15 * 500;
+            await open(list);
+            expect(drawn(list)).toContain(1);
+
+            // Its Save answered while the visitor reads on, the screen still.
+            cardOf(list, 1).querySelector('button').removeAttribute('data-loading');
+            await vi.advanceTimersByTimeAsync(500);
+            expect(drawn(list)).toContain(1);
+
+            await vi.advanceTimersByTimeAsync(600);
+
+            expect(kept(list)).toContain(1);
+        });
+
+        it('is looked at again only while one is held', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+
+            expect(vi.getTimerCount()).toBe(0);
+        });
+
         it('is shown open in the panel or not as the page says when it comes back', async () => {
             const { list, page } = feed(30);
             let selection;

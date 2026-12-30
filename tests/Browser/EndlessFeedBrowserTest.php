@@ -277,10 +277,14 @@ it('draws only the cards near the screen, and brings one back as it was left', f
     $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
     narrowFeedWindow($page, 1);
 
+    // A click waits for its element as long as it takes: it is drawn before it is pressed, here and below.
+    waitForScript($page, "document.querySelector('{$up}') !== null");
     $page->click($up);
     waitForScript($page, "document.querySelector('{$up}').getAttribute('aria-pressed')", 'true');
     $page->click("{$card} [wire\\:name=\"posts.save-post-button\"] button");
     waitForScript($page, $saved, 'true');
+    // The Save answered: a card with a request on its way stays drawn, and is kept out a moment after it is done.
+    waitForScript($page, "document.querySelector('{$card} [data-loading]') === null");
 
     // On to the feed's end, far from Post 2, which waits in a box meanwhile.
     waitForScript($page, '('.TO_THE_END.', '.FEED_SHOWN.')', 20, 20.0);
