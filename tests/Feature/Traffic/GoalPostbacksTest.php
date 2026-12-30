@@ -24,6 +24,7 @@ use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
 use App\Models\Game;
+use App\Models\Post;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficConversion;
 use App\Models\TrafficPostback;
@@ -152,6 +153,14 @@ it('tells nothing that was reached before the postback was on, and nothing while
 
     expect(tellGoals())->toBe(1)
         ->and(TrafficConversion::query()->pluck('visit_id')->all())->toBe([$late->id]);
+});
+
+it('tells nothing of a click that brought the goal before the postback was on, when it brings it again', function () {
+    tellsOf($this->voters);
+    clickThatDid('ann', '20 09:58', [AnalyticsStep::PostVoted, AnalyticsStep::PostVoted, AnalyticsStep::PostVoted]);
+
+    expect(tellGoals())->toBe(0)
+        ->and(TrafficConversion::query()->exists())->toBeFalse();
 });
 
 it('tells of no goal while funnels are off, nor of one archived or no longer a goal', function (Closure $change) {
@@ -398,6 +407,20 @@ it('switches the postbacks of a goal off as it is archived, and never on by itse
     expect($rule->refresh()->enabled)->toBeFalse();
 });
 
+it('refuses a source’s editor opened before the goal was archived, which holds its postback as it was', function () {
+    $other = TrafficSource::factory()->create();
+    $rule = tellsOf($this->voters);
+    $page = Livewire::test(TrafficSourcesPage::class)->call('openEditor', (string) $this->source->id);
+    app(ArchiveFunnelAction::class)->handle($this->admin, $this->voters->id);
+    app(UnarchiveFunnelAction::class)->handle($this->admin, $this->voters->id);
+    $page->call('saveSource');
+
+    expect($rule->refresh()->enabled)->toBeFalse()
+        // Of a source with none of its postbacks nothing changed.
+        ->and($other->refresh()->lock_version)->toBe(1)
+        ->and($this->source->refresh()->lock_version)->toBe(2);
+});
+
 it('keeps a goal a network has a postback of', function () {
     tellsOf($this->voters, ['enabled' => false, 'told_since' => null]);
     $saved = fn (bool $goal) => app(SaveFunnelAction::class)->handle($this->admin, $this->voters->id, ['name' => $this->voters->name, 'definition' => $this->voters->definition, 'is_goal' => $goal], $this->voters->lock_version);
@@ -471,11 +494,22 @@ it('names the goal in the logs', function () {
 
 it('looks for the goals each minute, as the steps are written', function () {
     tellsOf($this->voters);
-    clickThatDid('ann', '20 11:00', []);
+    $click = clickThatDid('ann', '20 11:00', []);
     AnalyticsRollupState::query()->delete();
     $this->artisan('analytics:refresh-visits')->assertSuccessful();
     app()->forgetScopedInstances();
     $this->artisan('analytics:refresh-visits')->assertSuccessful();
 
-    expect(AnalyticsRollupState::current()->goals_told_to)->not->toBeNull();
+    expect(AnalyticsRollupState::current()->goals_told_to)->not->toBeNull()
+        ->and(TrafficConversion::query()->exists())->toBeFalse();
+
+    // A guest's vote on the page it landed on, as the site records one.
+    $this->travel(1)->minute();
+    analyticsVisitPost($click, Post::factory()->published()->create()->id, ['first_at' => now(), 'waiting_vote_at' => now()]);
+    TrafficVisit::query()->whereKey($click->id)->update(['last_seen_at' => now()]);
+    app()->forgetScopedInstances();
+    $this->artisan('analytics:refresh-visits')->expectsOutputToContain('Found 1 goals of clicks')->assertSuccessful();
+
+    expect(TrafficConversion::query()->sole()->only(['visit_id', 'goal_id']))->toBe(['visit_id' => $click->id, 'goal_id' => $this->voters->id])
+        ->and(TrafficPostback::query()->sole()->status)->toBe(TrafficPostbackStatus::Pending);
 });

@@ -27,9 +27,10 @@ use Throwable;
  * chances are counted (TrafficGoalSampleQuery) — the steps, their order and
  * the time are the goal's own. A rule of a step before the last is told of
  * the goal as far as that step. What was reached before the rule was switched
- * on, or before the goal was changed, is never told; nor what a network heard
- * of for another click of the same person, whichever click it is credited to
- * by now. Nothing is read while no rule is on.
+ * on, or before the goal was changed, is never told — nor that a click which
+ * brought the goal before then brings it again, as it does so once —; nor
+ * what a network heard of for another click of the same person, whichever
+ * click it is credited to by now. Nothing is read while no rule is on.
  */
 final class TellGoalsReachedAction
 {

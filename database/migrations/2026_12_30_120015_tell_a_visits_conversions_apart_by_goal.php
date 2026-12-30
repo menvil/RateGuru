@@ -54,7 +54,8 @@ return new class extends Migration
     private static function build(string $name, array $columns, bool $unique = false): void
     {
         if (DB::getDriverName() !== 'pgsql') {
-            Schema::table(self::TABLE, fn (Blueprint $table) => $unique ? $table->unique($columns, $name) : $table->index($columns, $name));
+            // Each statement is a transaction of its own there: run again after one that failed, what is built already stays.
+            Schema::hasIndex(self::TABLE, $name) ?: Schema::table(self::TABLE, fn (Blueprint $table) => $unique ? $table->unique($columns, $name) : $table->index($columns, $name));
 
             return;
         }

@@ -7,6 +7,7 @@ use App\Enums\FunnelEventKind;
 use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Funnel;
 use App\Models\TrafficPostbackRule;
+use App\Models\TrafficSource;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
@@ -16,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * at, when the caller names one; archiving one already archived changes
  * nothing. The postbacks of a goal are switched off with it, and stay off
  * once it is offered again: nothing is told to a network without somebody
- * switching it on.
+ * switching it on — so their sources move to another version, and an editor of
+ * one opened before then can't save them as they were.
  */
 final class ArchiveFunnelAction
 {
@@ -33,7 +35,9 @@ final class ArchiveFunnelAction
                 return $funnel;
             }
 
-            $off = TrafficPostbackRule::query()->where('goal_id', $funnel->id)->where('enabled', true)->update(['enabled' => false, 'told_since' => null]);
+            $told = TrafficPostbackRule::query()->where('goal_id', $funnel->id)->where('enabled', true);
+            TrafficSource::query()->whereIn('id', (clone $told)->select('source_id'))->increment('lock_version');
+            $off = $told->update(['enabled' => false, 'told_since' => null]);
 
             return $this->change($funnel, $locked, ['archived_at' => now()], FunnelEventKind::Archived, 'Archived'.($off > 0 ? ', its postbacks switched off' : ''));
         });
