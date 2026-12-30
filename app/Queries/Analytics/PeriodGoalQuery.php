@@ -32,7 +32,9 @@ use LogicException;
  * A play is known here by the visit it was recorded on and the second it
  * began: the start FunnelQuery counts from is that event of the play. So
  * what one play brought is never another's, though both were on one visit,
- * and one begun on no recorded visit reaches nothing. The two are brought
+ * and one begun on no recorded visit reaches nothing. Of two plays begun on one
+ * visit in one second nothing tells which the start was, and each is taken for
+ * it. The two are brought
  * together by a union and a grouping rather than a join: how many plays end
  * in the goal no engine can tell beforehand, and a join planned for a few
  * looks them up one at a time. Every value bound.

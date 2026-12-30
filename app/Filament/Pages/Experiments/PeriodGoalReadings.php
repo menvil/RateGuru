@@ -6,22 +6,25 @@ use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Models\GameTrafficPeriod;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\PeriodGoalQuery;
+use App\Queries\Games\GameMetricsQuery;
 use App\Support\Analytics\Funnels\FunnelDefinition;
+use App\Support\Analytics\PeriodVersionFunnel;
 use Carbon\CarbonImmutable;
 use RuntimeException;
 
 /**
- * How many of a traffic period's visitors reached a goal, by version, kept for
- * a few minutes once counted (AnalyticsReadCache) — by what the goal counts,
- * so one changed is counted anew.
+ * How many of a traffic period's visitors reached a goal, by version, and how
+ * many it had then, kept together for a few minutes once counted
+ * (AnalyticsReadCache) — by what the goal counts, so one changed is counted
+ * anew.
  *
- * @phpstan-type Reached array{versions: array<int, int>, at: string}
+ * @phpstan-type Reached array{versions: array<int, int>, given: array<int, int>, at: string}
  */
 final readonly class PeriodGoalReadings
 {
     private const string GOAL = 'period-goal';
 
-    public function __construct(private PeriodGoalQuery $goals, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache) {}
+    public function __construct(private PeriodGoalQuery $goals, private GameMetricsQuery $metrics, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache) {}
 
     /**
      * @param  bool  $count  counted now unless it is kept; false asks for what is kept alone
@@ -36,7 +39,7 @@ final readonly class PeriodGoalReadings
 
         if ($kept === null || ($since !== null && $kept['readAt']->lessThan($since))) {
             $kept = $count && $this->gate->readsMoments()
-                ? $this->cache->remember(self::GOAL, $state, $since !== null, fn (): array => ['versions' => $this->goals->reached($period, $goal, $now) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.')])
+                ? $this->cache->remember(self::GOAL, $state, $since !== null, fn (): array => $this->read($period, $goal, $now))
                 : null;
         }
 
@@ -44,9 +47,18 @@ final readonly class PeriodGoalReadings
             return null;
         }
 
-        /** @var array<int, int> $versions */
-        $versions = $kept['data']['versions'];
+        /** @var array{versions: array<int, int>, given: array<int, int>} $read */
+        $read = $kept['data'];
 
-        return ['versions' => $versions, 'at' => $kept['readAt']->toIso8601String()];
+        return [...$read, 'at' => $kept['readAt']->toIso8601String()];
+    }
+
+    /** @return array{versions: array<int, int>, given: array<int, int>} */
+    private function read(GameTrafficPeriod $period, FunnelDefinition $goal, CarbonImmutable $now): array
+    {
+        $reached = $this->goals->reached($period, $goal, $now) ?? throw new RuntimeException('The steps of the visits stopped being read while a goal was counted.');
+
+        // After those who reached it, so that every one of them is among these.
+        return ['versions' => $reached, 'given' => array_map(fn (PeriodVersionFunnel $of): int => $of->assigned, $this->metrics->periodFunnel([$period->id], ExperimentsView::maturedBefore())[$period->id] ?? [])];
     }
 }
