@@ -24660,9 +24660,22 @@
     }
 
     .rg-admin-campaign-goals__table {
-        --rg-admin-table-columns: minmax(176px, 1.4fr) minmax(124px, 1fr) 136px 68px 78px repeat(var(--rg-admin-goal-columns), minmax(116px, 0.8fr) 76px 92px);
-        --rg-admin-table-min-width: calc(582px + var(--rg-admin-goal-columns) * 284px);
+        --rg-admin-table-columns: minmax(156px, 1.4fr) minmax(116px, 1fr) 124px 60px 70px repeat(var(--rg-admin-goal-columns), minmax(108px, 0.8fr) 68px 84px);
+        --rg-admin-table-min-width: calc(526px + var(--rg-admin-goal-columns) * 260px);
         border-block: 1px solid var(--rg-admin-border-default);
+    }
+
+    /* Narrow, and none at the table's sides, which are the panel's own: so two goals fit a desktop's panel. */
+    .rg-admin-campaign-goals__table .rg-admin-table__cell {
+        padding-inline: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-campaign-goals__table .rg-admin-table__cell:first-child {
+        padding-left: 0;
+    }
+
+    .rg-admin-campaign-goals__table .rg-admin-table__cell:last-child {
+        padding-right: 0;
     }
 
     .rg-admin-campaign-goals__table > :last-child {
