@@ -1021,10 +1021,7 @@ it('steps a number with buttons named after the field, within its bounds', funct
         ->toContain('inputmode="numeric"')
         ->toContain('wire:model="draftSortOrder"')
         ->toContain('aria-describedby="sort-hint"')
-        ->toContain('min: 0')
-        ->toContain('max: 999')
-        // A step is seen as typing is.
-        ->toContain("input.dispatchEvent(new Event('input', { bubbles: true }))")
+        ->toContain('x-data="rgAdminNumberStepper({ min: 0, max: 999 })"')
         // The number is typed straight in: focusing selects it, and the arrows step it.
         ->toContain('title="Type a number, or step it with − and + or the arrow keys"')
         ->toContain('x-on:focus="$el.select(); justFocused = true; committed = $el.value; if (whole($el.value)) kept = $el.value"')
@@ -1033,7 +1030,9 @@ it('steps a number with buttons named after the field, within its bounds', funct
         // Anything but a whole number — the field emptied to type another — never reaches wire:model, and left so, the field gets its last number back.
         ->toContain('x-on:input.capture="if (whole($el.value)) { kept = $el.value } else { $event.stopImmediatePropagation() }"')
         ->toContain('x-on:change.capture="if (! whole($el.value)) { $event.stopImmediatePropagation(); restore($el); if ($el.value !== committed) $el.dispatchEvent(new Event(\'change\', { bubbles: true })) } else { committed = $el.value }"')
-        ->toContain('x-on:blur="justFocused = false; if (! whole($el.value)) restore($el)"');
+        ->toContain('x-on:blur="justFocused = false; if (! whole($el.value)) restore($el)"')
+        // A step is seen as typing is.
+        ->and((string) file_get_contents(resource_path('js/admin/number-stepper.js')))->toContain("input.dispatchEvent(new Event('input', { bubbles: true }));");
 });
 
 it('keeps a stepper\'s label for assistive technology alone where a table or a row says it, and lets its unit follow the number', function () {
