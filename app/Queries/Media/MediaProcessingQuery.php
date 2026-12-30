@@ -118,6 +118,14 @@ final readonly class MediaProcessingQuery
             ->map(fn (MediaAsset $picture): array => ['since' => $picture->waitingSince(), 'ready' => self::copiesMadeAt($picture)])
             ->filter(fn (array $times): bool => $times['ready'] !== null);
 
+        // By its first copy, so one that waited out a stopped worker counts the day it was made ready, and one
+        // given another kind of copy later does not count again.
+        $done = $made->clone()
+            ->where('created_at', '>=', $watchedSince)
+            ->whereHas('variants', fn (Builder $copy) => $copy->where('created_at', '>=', $since))
+            ->whereDoesntHave('variants', fn (Builder $copy) => $copy->where('created_at', '<', $since));
+        $lastDone = MediaVariant::query()->whereIn('media_asset_id', $done->clone()->select('id'))->max('created_at');
+
         return new MediaProcessingFigures(
             waiting: $waiting->count(),
             working: null,
@@ -125,14 +133,8 @@ final readonly class MediaProcessingQuery
             stuck: $stuck->count(),
             stuckSince: self::oldest($stuck->all()),
             stuckAfterMinutes: self::PICTURE_STUCK_AFTER_MINUTES,
-            // By its first copy, so one that waited out a stopped worker counts the day it was made ready, and one
-            // given another kind of copy later does not count again.
-            done: $made->clone()
-                ->where('created_at', '>=', $watchedSince)
-                ->whereHas('variants', fn (Builder $copy) => $copy->where('created_at', '>=', $since))
-                ->whereDoesntHave('variants', fn (Builder $copy) => $copy->where('created_at', '<', $since))
-                ->count(),
-            lastDoneAt: self::instant($timed->max('ready')),
+            done: $done->count(),
+            lastDoneAt: is_string($lastDone) ? CarbonImmutable::parse($lastDone) : self::instant($timed->max('ready')),
             failedDownloads: 0,
             failedProcessing: count($failedLately),
             refused: 0,
@@ -215,7 +217,9 @@ final readonly class MediaProcessingQuery
         $made = $picture->variants->map(fn (MediaVariant $copy): ?CarbonImmutable => self::instant($copy->created_at))
             ->filter(fn (?CarbonImmutable $at): bool => $at !== null && $at->greaterThanOrEqualTo($since));
 
-        return $made->filter(fn (CarbonImmutable $at): bool => $at->lessThanOrEqualTo($since->addMinutes(self::PICTURE_STUCK_AFTER_MINUTES)))->max() ?? $made->min();
+        $first = $made->min();
+
+        return $first === null ? null : $made->filter(fn (CarbonImmutable $at): bool => $at->lessThanOrEqualTo($first->addMinutes(self::PICTURE_STUCK_AFTER_MINUTES)))->max();
     }
 
     private static function processedAt(?MediaAsset $asset): ?CarbonImmutable

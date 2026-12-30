@@ -152,10 +152,24 @@ it('takes how long a picture took from the copies made in one go, not from those
     expect($photos->usualSeconds)->toBe(5)
         ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-27 12:00:05');
 
-    // Made long after it came, and only then: that is how long it took.
-    $late = MediaAsset::factory()->postImage()->create(['created_at' => now()->subHours(2)]);
-    MediaVariant::factory()->create(['media_asset_id' => $late->id, 'created_at' => now()->subHour()]);
-    expect(app(MediaProcessingQuery::class)->photos()->lastDoneAt?->toDateTimeString())->toBe('2026-12-30 11:00:00');
+    // Made long after it came, and only then: that is how long it took, to the last of them.
+    MediaVariant::query()->delete();
+    MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'created_at' => $picture->created_at->addHour()]);
+    MediaVariant::factory()->named(MediaVariantName::PostFeed960)->create(['media_asset_id' => $picture->id, 'created_at' => $picture->created_at->addHour()->addSeconds(5)]);
+    expect(app(MediaProcessingQuery::class)->photos()->usualSeconds)->toBe(3605);
+});
+
+it('says when the last picture was ready, also one that came before the ones timed', function () {
+    $older = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(3)]);
+
+    foreach (range(1, MediaProcessingQuery::TIMED) as $i) {
+        $picture = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(2)]);
+        MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'created_at' => now()->subDays(2)->addSeconds(4)]);
+    }
+    expect(app(MediaProcessingQuery::class)->photos()->lastDoneAt?->toDateTimeString())->toBe('2026-12-28 12:00:04');
+
+    MediaVariant::factory()->create(['media_asset_id' => $older->id, 'created_at' => now()->subMinute()]);
+    expect(app(MediaProcessingQuery::class)->photos())->done->toBe(1)->lastDoneAt->toDateTimeString()->toBe('2026-12-30 11:59:00');
 });
 
 it('counts no failed video its author has deleted since, which moves its row\'s time', function () {

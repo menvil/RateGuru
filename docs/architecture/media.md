@@ -1964,9 +1964,9 @@ as it came. An audit that failed to run is listed among them.
 - It is refused for a file the rules refuse; for one whose files were cleared
   (`metadata.files_removed_at`); when no draft post or unfinished plan waits
   for it; when its author may not post now, since it would stay a draft; and
-  when its author has made another post of the same file or link since, as the
-  notice of the failure asked them to — a second one would be published in
-  their name.
+  when its author has the same file or link in another post made since, as the
+  notice of the failure asked them to, or tried again since — a second one
+  would be published in their name.
 - An upload's wait counts from `metadata.retried_at` once it was tried again,
   not from when it first came (`MediaAsset::waitingSince()`), so neither the
   figures nor `media:sweep-videos` take it for a lost one.

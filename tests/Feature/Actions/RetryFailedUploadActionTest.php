@@ -225,7 +225,7 @@ it('never publishes what its author has posted again since', function (array $fi
     MediaAsset::query()->findOrFail($post->image_asset_id)->forceFill($second)->save();
 
     expect(app(FailedUploadsQuery::class)->find($asset->id)?->whyNotRetried)
-        ->toBe($retried ? null : "Its author has posted it again since: post #{$post->id}.");
+        ->toBe($retried ? null : "Its author has the same video in another post: #{$post->id}.");
 })->with(function () {
     $link = fn (string $url): array => ['metadata' => ['origin' => ['link' => $url]]];
     $file = ['source_sha256' => str_repeat('a', 64)];
@@ -233,6 +233,7 @@ it('never publishes what its author has posted again since', function (array $fi
     return [
         'the same file' => [$file, $file, false],
         'the same link' => [$link('https://videos.example/1'), $link('https://videos.example/1'), false],
+        'the same link, from before the page it was taken from was recorded' => [['metadata' => ['import' => ['url' => 'https://videos.example/1.mp4']]], ['metadata' => ['import' => ['url' => 'https://videos.example/1.mp4']]], false],
         'the same file, turned down by a moderator' => [$file, $file, false, PostStatus::Rejected],
         'the same file, deleted by its author again' => [$file, $file, true, PostStatus::Deleted],
         'another file' => [$file, ['source_sha256' => str_repeat('b', 64)], true],
@@ -240,6 +241,18 @@ it('never publishes what its author has posted again since', function (array $fi
         'nothing known of either' => [[], [], true],
     ];
 });
+
+it('tries only one of two failed drafts of the same video again, whichever comes first', function (string $first) {
+    Carbon::setTestNow('2026-12-30 12:00:00');
+    $older = failedVideoPost($this->author, attributes: ['source_sha256' => str_repeat('a', 64), 'created_at' => now()->subHours(3)]);
+    $newer = failedVideoPost($this->author, attributes: ['source_sha256' => str_repeat('a', 64), 'created_at' => now()->subHours(2)]);
+    [$tried, $left] = $first === 'older' ? [$older, $newer] : [$newer, $older];
+
+    retryUpload($tried);
+
+    expect(fn () => retryUpload($left))->toThrow(CannotRetryUploadException::class, 'in another post: #'.Post::query()->where('image_asset_id', $tried->id)->value('id'))
+        ->and($left->refresh()->status)->toBe(MediaStatus::Failed);
+})->with(['older', 'newer']);
 
 it('minds neither another author\'s post of the same file nor one made before', function () {
     $file = ['source_sha256' => str_repeat('a', 64)];
@@ -327,16 +340,19 @@ it('makes a picture\'s copies by a fresh job and forgets its failed ones, never 
 
 it('lists no picture that has got its copies since, some other way', function () {
     Carbon::setTestNow('2026-12-30 12:00:00');
-    [$mended, $partly] = MediaAsset::factory()->postImage()->count(2)->create();
-    foreach ([$mended, $partly] as $picture) {
+    [$mended, $partly, $rewritten] = MediaAsset::factory()->postImage()->count(3)->create();
+    foreach ([$mended, $partly, $rewritten] as $picture) {
         insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob($picture->id)), failedAt: now()->subHour()->toDateTimeString());
     }
-    MediaVariant::factory()->create(['media_asset_id' => $mended->id, 'created_at' => now()->subMinutes(10)]);
+    MediaVariant::factory()->create(['media_asset_id' => $mended->id, 'created_at' => now()->subMinutes(10), 'updated_at' => now()->subMinutes(10)]);
     // One copy, made before the rest failed.
-    MediaVariant::factory()->create(['media_asset_id' => $partly->id, 'created_at' => now()->subMinutes(61)]);
+    MediaVariant::factory()->create(['media_asset_id' => $partly->id, 'created_at' => now()->subMinutes(61), 'updated_at' => now()->subMinutes(61)]);
+    // Its file was lost, and Regenerate wrote over the row there was.
+    MediaVariant::factory()->create(['media_asset_id' => $rewritten->id, 'created_at' => now()->subDays(9), 'updated_at' => now()->subMinutes(5)]);
 
     expect(array_map(fn ($upload): int => $upload->asset->id, app(FailedUploadsQuery::class)->recent()))->toBe([$partly->id])
         ->and(app(FailedUploadsQuery::class)->find($mended->id))->toBeNull()
+        ->and(app(FailedUploadsQuery::class)->find($rewritten->id))->toBeNull()
         ->and(app(MediaProcessingQuery::class)->photos())->failedProcessing->toBe(1)->done->toBe(1);
 });
 

@@ -119,11 +119,13 @@ final readonly class FailedUploadsQuery
     }
 
     /**
-     * The post each video's author made of it since, asked by its file or by
-     * its link: told that it failed, they were asked to upload it again.
+     * The other post each video's author has it in, by its file or by its
+     * link: told that it failed, they were asked to upload it again. One made
+     * after it — or before, had it failed too and been tried again since: of
+     * two failed drafts of one video only the first tried again comes out.
      *
      * @param  Collection<int, MediaAsset>  $videos
-     * @return array<int, int> the later post's id, by the failed video's
+     * @return array<int, int> the other post's id, by the failed video's
      */
     private function postedAgain(Collection $videos): array
     {
@@ -134,17 +136,17 @@ final readonly class FailedUploadsQuery
             return [];
         }
 
-        $later = MediaAsset::query()
+        $others = MediaAsset::query()
             ->whereIn('owner_user_id', $videos->pluck('owner_user_id')->unique()->all())
             ->whereIn('status', [MediaStatus::Ready, MediaStatus::Processing])
-            ->where(fn (Builder $same) => $same->whereIn('source_sha256', $files)->orWhereIn('metadata->origin->link', $links))
-            ->get(['id', 'owner_user_id', 'source_sha256', 'metadata']);
+            ->where(fn (Builder $same) => $same->whereIn('source_sha256', $files)->orWhereIn('metadata->origin->link', $links)->orWhereIn('metadata->import->url', $links))
+            ->get(['id', 'owner_user_id', 'source_sha256', 'metadata', 'created_at']);
         // Also one a moderator turned down: publishing it from here would undo that.
-        $posts = Post::query()->whereIn('image_asset_id', $later->modelKeys())->where('status', '!=', PostStatus::Deleted)->orderBy('id')->pluck('id', 'image_asset_id');
+        $posts = Post::query()->whereIn('image_asset_id', $others->modelKeys())->where('status', '!=', PostStatus::Deleted)->orderBy('id')->pluck('id', 'image_asset_id');
         $again = [];
 
         foreach ($videos as $video) {
-            $other = $later->first(fn (MediaAsset $other): bool => $other->id > $video->id
+            $other = $others->first(fn (MediaAsset $other): bool => ($other->id > $video->id || $other->waitingSince()->greaterThan($video->created_at))
                 && $other->owner_user_id === $video->owner_user_id
                 && $posts->has($other->id)
                 && (($video->source_sha256 !== null && $other->source_sha256 === $video->source_sha256) || ($video->takenFrom() !== null && $other->takenFrom() === $video->takenFrom())));
@@ -167,7 +169,7 @@ final readonly class FailedUploadsQuery
             // A post that has left its draft, or a plan done with, waits for nothing.
             ! $draft && ! in_array($plan?->status, [StudioPlanStatus::Draft, StudioPlanStatus::Approved, StudioPlanStatus::Running], true) => 'Nothing waits for it any more.',
             $cause === MediaFailureCause::Processing && isset($video->metadata['files_removed_at']) => 'Its file is no longer kept: it needs to be uploaded again.',
-            $draft && $postedAgain !== null => "Its author has posted it again since: post #{$postedAgain}.",
+            $draft && $postedAgain !== null => "Its author has the same video in another post: #{$postedAgain}.",
             $draft && $post->user?->canCreateContent() !== true => 'Its author may not post now, so it would stay a draft.',
             default => null,
         };

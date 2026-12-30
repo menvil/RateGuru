@@ -9,9 +9,10 @@ use Carbon\CarbonInterface;
 
 /**
  * The pictures whose copies could not be made and still are not: a failed
- * GenerateMediaVariantsJob, and no copy since. A failed job stays when the
- * copies are made some other way — by media:backfill-variants, or by
- * Regenerate — so the job alone does not say that a picture has failed.
+ * GenerateMediaVariantsJob, and no copy written since. A failed job stays when
+ * the copies are made some other way — by media:backfill-variants, or by
+ * Regenerate, which writes over the row a lost file had — so the job alone
+ * does not say that a picture has failed.
  */
 final readonly class FailedCopiesQuery
 {
@@ -30,8 +31,8 @@ final readonly class FailedCopiesQuery
         }
 
         // One removed from the site since is nobody's to try again.
-        $madeSince = MediaAsset::query()->whereKey(array_keys($failures))->withMax('variants', 'created_at')->get(['id'])
-            ->mapWithKeys(fn (MediaAsset $picture): array => [(int) $picture->id => $picture->getAttribute('variants_max_created_at')]);
+        $madeSince = MediaAsset::query()->whereKey(array_keys($failures))->withMax('variants', 'updated_at')->get(['id'])
+            ->mapWithKeys(fn (MediaAsset $picture): array => [(int) $picture->id => $picture->getAttribute('variants_max_updated_at')]);
 
         return array_filter(
             $failures,
