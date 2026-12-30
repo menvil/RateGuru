@@ -4,6 +4,7 @@
 //
 // A module runs once the page is parsed, after Livewire's own script has set window.Alpine and before
 // DOMContentLoaded, when Livewire starts Alpine: so every component is registered before Alpine draws the page.
+import { combobox } from './combobox.js';
 import { dateRangeField } from './date-range-field.js';
 import { dateTimeField } from './date-time-field.js';
 import { rowMenu } from './row-menu.js';
@@ -12,6 +13,7 @@ const register = (Alpine) => {
     Alpine.data('rgAdminDateTimeField', dateTimeField);
     Alpine.data('rgAdminDateRangeField', dateRangeField);
     Alpine.data('rgAdminRowMenu', rowMenu);
+    Alpine.data('rgAdminCombobox', combobox);
 };
 
 window.Alpine ? register(window.Alpine) : document.addEventListener('alpine:init', () => register(window.Alpine), { once: true });

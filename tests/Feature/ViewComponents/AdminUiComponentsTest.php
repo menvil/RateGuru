@@ -537,9 +537,11 @@ it('lets a screen decide on a combobox choice before it is taken', function () {
     $html = (string) $this->blade('<x-admin.ui.combobox label="Target language" :options="[[\'value\' => \'ru\', \'label\' => \'Russian\']]" x-on:choose="$event.preventDefault()" />');
 
     expect($html)
-        ->toContain("new CustomEvent('choose', { detail: { value }, bubbles: true, cancelable: true })")
-        ->toContain('if (this.$root.dispatchEvent(event))')
-        ->toContain('x-on:choose="$event.preventDefault()"');
+        ->toContain('x-data="rgAdminCombobox({')
+        ->toContain('x-on:choose="$event.preventDefault()"')
+        ->and((string) file_get_contents(resource_path('js/admin/combobox.js')))
+        ->toContain("new CustomEvent('choose', { detail: { value }, bubbles: true, cancelable: true });")
+        ->toContain('if (this.$root.dispatchEvent(event))');
 });
 
 it('leads a combobox of things with an icon instead of a flag, and shows identifiers in mono', function () {
