@@ -256,6 +256,9 @@ export function watcher() {
     };
 }
 
+// The admin's toasts a component raised through its $dispatch (rg-admin-toast), each as its event's detail.
+export const toastsOf = (dispatch) => dispatch.mock.calls.filter(([name]) => name === 'rg-admin-toast').map(([, detail]) => detail);
+
 // window.Alpine as the scripts use it: Alpine.data registers a component's factory, Alpine.$data reads an element's
 // data, as given with `bind`; Alpine.store makes a store, or reads one, and Alpine.directive registers a directive's
 // handler, drawn during a clone as at any other time.
