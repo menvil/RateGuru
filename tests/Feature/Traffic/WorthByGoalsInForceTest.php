@@ -362,6 +362,35 @@ it('keeps how far a visit that reached a goal more than once counted for it', fu
     expect(recordGoals())->toBe(0)->and($kept())->toBe(['10:14 10:34']);
 });
 
+it('loses no goal of a person whose other visit counted later, where writing one fails', function () {
+    $twice = keptFunnel('Two votes on a post', [FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::Voted, ['times' => 2])], ['is_goal' => true]);
+    priceGoals([$twice->id => '0.10']);
+    goalChances(array_fill_keys(Funnel::query()->where('is_goal', true)->pluck('id')->all(), ['opened' => 0.1]));
+    countByGoals();
+    [$tab, $other] = [paidVisit('ann', '20 10:00'), paidVisit('ann', '20 10:05')];
+    $votes = function (TrafficVisit $visit, int $from): void {
+        foreach (range($from, $from + 2) as $minute) {
+            moment(browserKey('ann'), $minute === $from ? AnalyticsStep::PostOpened : AnalyticsStep::PostVoted, '20 10:'.$minute, ['visit_id' => $visit->id, 'session_id' => $visit->id, 'subject' => $minute]);
+        }
+    };
+    $votes($tab, 11);
+    expect(recordGoals())->toBe(1);
+
+    // In the other tab, then in the first again, and the other's can't be written at once.
+    $votes($other, 21);
+    $votes($tab, 31);
+    $fails = true;
+    DB::listen(function (QueryExecuted $query) use (&$fails, $other): void {
+        throw_if($fails && str_starts_with($query->sql, 'insert') && str_contains($query->sql, 'traffic_visit_goals') && in_array($other->id, $query->bindings, true), new RuntimeException('The connection is gone.'));
+    });
+    recordGoals();
+    expect(TrafficVisitGoal::query()->pluck('visit_id')->all())->toBe([$tab->id]);
+
+    $fails = false;
+    expect(recordGoals())->toBe(1)
+        ->and(TrafficVisitGoal::query()->orderBy('visit_id')->get()->map(fn (TrafficVisitGoal $goal): string => $goal->visit_id.' '.$goal->counted_to->format('H:i'))->all())->toBe([$tab->id.' 10:33', $other->id.' 10:23']);
+});
+
 it('records nothing, and keeps no place, while no visit counts by goals', function () {
     paidVisit('ann', '20 11:00', [AnalyticsStep::PostVoted]);
     expect(recordGoals())->toBe(0)->and(AnalyticsRollupState::current()->goals_recorded_to)->toBeNull();

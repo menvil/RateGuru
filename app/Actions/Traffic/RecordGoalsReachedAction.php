@@ -151,6 +151,11 @@ final class RecordGoalsReachedAction
     }
 
     /**
+     * The earliest of what is counted first: each one written moves on how far
+     * its person was counted (TrafficGoalSampleQuery), so where writing one
+     * fails, what comes after it isn't written either, and all of it is found
+     * again.
+     *
      * @param  list<int>  $sets
      * @param  array<int, array{first: int, last: int}>  $brought  when each visit first did, and the last time that counts for it
      */
@@ -160,17 +165,22 @@ final class RecordGoalsReachedAction
             return 0;
         }
 
-        $visits = TrafficVisit::query()->whereIn('id', array_keys($brought))->whereIn('price_set_id', $sets)->orderBy('id')->pluck('id');
+        $visits = TrafficVisit::query()->whereIn('id', array_keys($brought))->whereIn('price_set_id', $sets)->orderBy('id')->pluck('id')
+            ->sortBy(fn (int $visitId): int => $brought[$visitId]['last']);
         $had = TrafficVisitGoal::query()->where('goal_id', $goalId)->whereIn('visit_id', $visits)->get()->keyBy('visit_id');
         $recorded = 0;
 
-        foreach ($had as $visitId => $goal) {
-            if ($brought[$visitId]['last'] > $goal->counted_to->getTimestamp()) {
-                $goal->update(['counted_to' => self::at($brought[$visitId]['last'])]);
-            }
-        }
+        foreach ($visits as $visitId) {
+            $goal = $had->get($visitId);
 
-        foreach ($visits->diff($had->keys()) as $visitId) {
+            if ($goal !== null) {
+                if ($brought[$visitId]['last'] > $goal->counted_to->getTimestamp()) {
+                    $goal->update(['counted_to' => self::at($brought[$visitId]['last'])]);
+                }
+
+                continue;
+            }
+
             DB::transaction(function () use ($visitId, $goalId, $brought, $now, &$recorded): void {
                 $visit = TrafficVisit::query()->whereKey($visitId)->lockForUpdate()->first();
 
