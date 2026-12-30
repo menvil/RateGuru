@@ -475,8 +475,9 @@ it('chooses every day in a drop-down calendar, never the browser’s own: the pe
     $html = Livewire::withQueryParams(['from' => '2026-11-01', 'to' => '2026-11-05'])->test(TrafficSourcesPage::class)->html();
     expect(substr_count($html, 'rg-admin-date-range--inline'))->toBe(1)
         ->and($html)->toMatch('/<div class="rg-admin-period__range" x-on:rg-admin-range-chosen="takeRange\(\$event\.detail\)">/')
-        ->and($html)->toMatch('/rg-admin-date-range--inline"\s+data-now="2026-11-17T12:00:00"\s+role="group" aria-label="Custom range"\s+x-data="\{\s+from: \'2026-11-01\',\s+to: \'2026-11-05\',\s+min: \'2025-10-14\',\s+max: \'2026-11-17\',\s+most: null,/')
-        ->and($html)->toContain('this.$wire.applyRange(range.from, range.to)')
+        ->and($html)->toMatch('/rg-admin-date-range--inline"\s+data-now="2026-11-17T12:00:00"\s+role="group" aria-label="Custom range"\s+x-data="rgAdminDateRangeField\(\{\s+from: \'2026-11-01\',\s+to: \'2026-11-05\',\s+fromModel: null,\s+toModel: null,\s+min: \'2025-10-14\',\s+max: \'2026-11-17\',\s+most: null,/')
+        ->and($html)->toContain('x-data="rgAdminPeriodPicker"')
+        ->and((string) file_get_contents(resource_path('js/admin/period-picker.js')))->toContain('this.$wire.applyRange(range.from, range.to);')
         ->and($html)->not->toContain('id="rg-admin-traffic-period-from"')
         ->and($html)->not->toContain('rg-admin-date-time--date')
         ->and($html)->not->toContain('type="date"');
@@ -488,7 +489,7 @@ it('chooses every day in a drop-down calendar, never the browser’s own: the pe
         ->set('draft.source.fixed_from', '2026-11-20')
         ->html();
     expect($html)->toContain('id="rg-admin-source-dates"')
-        ->toMatch('/x-data="\{\s+from: \$wire\.\$entangle\(\'draft\.source\.fixed_from\'\),\s+to: \$wire\.\$entangle\(\'draft\.source\.fixed_to\'\),/')
+        ->toMatch('/x-data="rgAdminDateRangeField\(\{\s+from: null,\s+to: null,\s+fromModel: \'draft\.source\.fixed_from\',\s+toModel: \'draft\.source\.fixed_to\',/')
         ->toContain('openEnd: true')
         ->toMatch('/x-text="shown"\s*>From 20 Nov 2026 · no end<\/span>/')
         ->toContain('x-on:click="noEnd()"')
@@ -514,7 +515,7 @@ it('chooses every day in a drop-down calendar, never the browser’s own: the pe
     $html = Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class)
         ->set('campaignDraft.spend_mode', 'price')
         ->html();
-    expect($html)->toMatch('/rg-admin-date-time--date" wire:model="campaignDraft\.price_from"[^>]*x-data="\{\s+value: \'2026-11-17\',/')
+    expect($html)->toMatch('/rg-admin-date-time--date" wire:model="campaignDraft\.price_from"[^>]*x-data="rgAdminDateTimeField\(\{\s+value: \'2026-11-17\',/')
         ->not->toContain('type="date"');
 
     // The day corrected on Spend: one of the network's last fourteen, in its own time zone — already the 17th's evening in Tokyo.
@@ -522,7 +523,7 @@ it('chooses every day in a drop-down calendar, never the browser’s own: the pe
         ->set('spendSource', (string) $network->id)
         ->html();
     expect($html)->toContain('id="rg-admin-spend-day"')
-        ->toMatch('/rg-admin-date-time--date" wire:model="spendEntry\.day"\s+data-now="2026-11-17T21:00:00"\s+x-data="\{\s+value: \'\',\s+min: \'2026-11-04\',\s+max: \'2026-11-17\'/');
+        ->toMatch('/rg-admin-date-time--date" wire:model="spendEntry\.day"\s+data-now="2026-11-17T21:00:00"\s+x-data="rgAdminDateTimeField\(\{\s+value: \'\',\s+min: \'2026-11-04\',\s+max: \'2026-11-17\'/');
 });
 
 it('edits a source in panes, with what its preset filled in, and names a parameter added without a name for what it carries', function () {

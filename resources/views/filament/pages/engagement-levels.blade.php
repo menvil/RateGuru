@@ -3,7 +3,7 @@
      * Levels and XP (EngagementLevelsPage): the header band with its figures,
      * the tabs, and the open tab. Everything is one draft, saved together from
      * the top bar; the browser counts the unsaved changes from the draft
-     * against `saved` (filament.pages.editor.script).
+     * against `saved` (resources/js/admin/editor.js).
      */
     use App\Filament\Pages\EngagementLevelsPage;
 
@@ -30,8 +30,6 @@
     {{-- The other admin pages are plain links: leaving asks first while anything is unsaved, as the other editors do. --}}
     x-on:beforeunload.window="if (rgAdminEditorChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-levels-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-levels-title" class="rg-admin-page-header__title">Levels and XP</h1>

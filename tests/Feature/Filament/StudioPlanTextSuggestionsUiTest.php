@@ -802,5 +802,6 @@ it('dims the final title and description and makes them read-only while the card
 
     expect(substr_count($html, 'x-bind:readonly="Boolean($store.rgStudioPost?.writing)"'))->toBe(2)
         ->and(substr_count($html, "x-bind:class=\"{ 'rg-admin-studio__final--writing': Boolean(\$store.rgStudioPost?.writing) }\""))->toBe(2)
-        ->and($html)->toContain("window.Alpine.store('rgStudioPost', { busy: false, writing: false })");
+        // The store they read, made by the editor's script.
+        ->and((string) file_get_contents(resource_path('js/admin/studio-plan.js')))->toContain("Alpine.store('rgStudioPost', { busy: false, writing: false });");
 });

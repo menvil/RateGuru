@@ -6,7 +6,7 @@
      *
      * The settings are a draft until Save in the top bar; the browser tells
      * the top bar whether anything is unsaved and whether Save may run, from
-     * the draft against `saved` (filament.pages.editor.script).
+     * the draft against `saved` (resources/js/admin/editor.js).
      */
     $draft = "{ key: \$wire.draftKey, label: \$wire.draftLabel, description: \$wire.draftDescription, sort: \$wire.draftSort, active: \$wire.draftActive }";
     $ordinals = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
@@ -18,8 +18,6 @@
     x-data
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges({{ $draft }}, $wire.saved); $store.adminEditor.blocked = $wire.settingsBlocked"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-rating-group-title">
         <div class="rg-admin-page-header__text">
             <div class="rg-admin-rating-group__title">

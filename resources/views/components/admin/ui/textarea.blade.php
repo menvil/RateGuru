@@ -27,6 +27,10 @@
      * presets are texts offered above the field as chips (a moderation
      * reason, say): choosing one puts it in the field as if it were typed,
      * and the chip shows as chosen for as long as the field holds it.
+     *
+     * With either, what it does is the admin script's (rgAdminTextarea,
+     * resources/js/admin/textarea.js): the field passes it its text's length,
+     * its limit and its text.
      */
     if (! in_array($tone, ['default', 'info', 'changed'], true)) {
         throw new InvalidArgumentException("Unknown admin textarea tone [{$tone}].");
@@ -46,18 +50,7 @@
     {{ $attributes->only(['class', 'style'])->class(['rg-admin-field']) }}
     {{-- Characters are counted as code points on both sides, as Laravel's max rule counts them. --}}
     @if ($limit !== null || $presets !== [])
-        x-data="{
-            length: @js($length),
-            limit: @js((int) $limit),
-            current: @js((string) $value),
-            choose(text) {
-                const field = $el.querySelector('textarea')
-
-                field.value = text
-                field.dispatchEvent(new Event('input', { bubbles: true }))
-                field.focus()
-            },
-        }"
+        x-data="rgAdminTextarea({ length: @js($length), limit: @js((int) $limit), current: @js((string) $value) })"
     @endif
 >
     <div class="rg-admin-field__head">

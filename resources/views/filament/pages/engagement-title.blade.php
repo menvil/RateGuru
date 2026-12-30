@@ -3,7 +3,7 @@
      * One title (EngagementTitlePage): the header band with its status and
      * figures; its name and status; what unlocks it and its kind. One draft,
      * saved from the top bar; the browser counts the unsaved changes
-     * (filament.pages.editor.script). A title switched on keeps what unlocks
+     * (resources/js/admin/editor.js). A title switched on keeps what unlocks
      * it and its kind, read-only.
      */
     use App\Models\EngagementTitle;
@@ -17,8 +17,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges($wire.data, $wire.saved)"
     x-on:beforeunload.window="if (rgAdminEditorChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-title-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-title-title" class="rg-admin-page-header__title">

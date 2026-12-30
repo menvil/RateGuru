@@ -8,32 +8,15 @@
      *
      * No report opens by itself: a click on one opens its chain, and J and K
      * step to the next and the previous report — the list's first when none
-     * is open — from anywhere but a field or a dialog.
+     * is open — from anywhere but a field or a dialog (rgAdminReports,
+     * resources/js/admin/reports.js, which the panel loads on this screen).
      */
     $total = $paginator->total();
 @endphp
 
 <div
     class="rg-admin rg-admin-screen"
-    x-data="{
-        wide: false,
-        query: null,
-        init() {
-            // The main column is the window less the sidebar: 300 from 1280, the 68 rail below.
-            this.query = window.matchMedia('(min-width: 1348px), (min-width: 1116px) and (max-width: 1279px)')
-            this.wide = this.query.matches
-            this.query.addEventListener('change', (event) => (this.wide = event.matches))
-        },
-        step(event, direction) {
-            const field = event.target.closest('input, textarea, select, [contenteditable]')
-
-            if (field || event.metaKey || event.ctrlKey || event.altKey || document.querySelector('.rg-admin-dialog')) {
-                return
-            }
-
-            $wire.step(direction)
-        },
-    }"
+    x-data="rgAdminReports"
     x-on:keydown.j.window="step($event, 1)"
     x-on:keydown.k.window="step($event, -1)"
     x-bind:class="{ 'rg-admin-reports--docked': wide && $wire.report !== null }"

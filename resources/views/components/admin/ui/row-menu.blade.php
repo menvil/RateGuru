@@ -24,101 +24,13 @@
     the row, so a table card that scrolls sideways never clips it, and never
     past the window's left edge. A page drawn anew while it is open leaves it
     open: its items are, not the menu.
+
+    What it does is the admin script's (rgAdminRowMenu,
+    resources/js/admin/row-menu.js).
 --}}
 <div
     {{ $attributes->class(['rg-admin-row-menu']) }}
-    x-data="{
-        expanded: false,
-        items() {
-            return [...this.$refs.menu.querySelectorAll('[role=menuitem]')]
-        },
-        show(last = false) {
-            this.expanded = true
-            // A scroll closes it only once its button has moved: the scroll that brought the
-            // button into view is reported after it was pressed, and moves nothing.
-            this.onScroll = () => this.position() !== this.anchor && this.close(false)
-            this.onResize = () => this.close(false)
-            window.addEventListener('scroll', this.onScroll, true)
-            window.addEventListener('resize', this.onResize)
-
-            // Shown, placed and focused at once, before anything is painted. Not x-show, which
-            // shows on the next frame: the menu has to be on screen to be measured and focused.
-            this.$refs.menu.hidden = false
-            this.place()
-            this.reach(this.items().at(last ? -1 : 0))
-        },
-        // Focus itself never scrolls: the menu is fixed, but the card that scrolls sideways is its
-        // ancestor. Only the menu does, to an item out of its sight.
-        reach(item) {
-            if (! item) {
-                return
-            }
-
-            item.focus({ preventScroll: true })
-            const menu = this.$refs.menu
-            const [box, frame] = [item.getBoundingClientRect(), menu.getBoundingClientRect()]
-
-            if (item === this.items()[0]) {
-                menu.scrollTop = 0
-            } else if (box.top < frame.top) {
-                menu.scrollTop -= Math.ceil(frame.top - box.top) + 6
-            } else if (box.bottom > frame.bottom) {
-                menu.scrollTop += Math.ceil(box.bottom - frame.bottom) + 6
-            }
-        },
-        position() {
-            const box = this.$refs.trigger.getBoundingClientRect()
-
-            return `${Math.round(box.top)} ${Math.round(box.right)}`
-        },
-        place() {
-            const box = this.$refs.trigger.getBoundingClientRect()
-            const menu = this.$refs.menu
-            const [under, over] = [window.innerHeight - 8 - box.bottom - 6, box.top - 6 - 8]
-            menu.style.maxHeight = ''
-            const height = menu.offsetHeight
-            const below = height <= under || (height > over && under >= over)
-            const room = Math.floor(below ? under : over)
-
-            // Fits neither way: as high as there is room for on the roomier side, and scrolls.
-            menu.style.maxHeight = height > room ? `${room}px` : ''
-            menu.style.overflowY = height > room ? 'auto' : ''
-            menu.style.top = below ? `${Math.round(box.bottom + 6)}px` : 'auto'
-            menu.style.bottom = below ? 'auto' : `${Math.round(window.innerHeight - box.top + 6)}px`
-            menu.style.right = `${Math.max(8, Math.min(Math.round(window.innerWidth - box.right), window.innerWidth - 8 - menu.offsetWidth))}px`
-            this.anchor = this.position()
-        },
-        close(returnFocus) {
-            if (! this.expanded) {
-                return
-            }
-
-            this.expanded = false
-            this.$refs.menu.hidden = true
-            window.removeEventListener('scroll', this.onScroll, true)
-            window.removeEventListener('resize', this.onResize)
-
-            if (returnFocus) {
-                this.$refs.trigger.focus()
-            }
-        },
-        step(by) {
-            const items = this.items()
-            const at = items.indexOf(document.activeElement)
-
-            this.reach(items[(at + by + items.length) % items.length])
-        },
-        chose(event) {
-            const item = event.target.closest('[role=menuitem]')
-
-            if (item && item.getAttribute('aria-disabled') !== 'true') {
-                this.close(true)
-            }
-        },
-        destroy() {
-            this.close(false)
-        },
-    }"
+    x-data="rgAdminRowMenu"
     x-on:click.outside="close(false)"
 >
     <button

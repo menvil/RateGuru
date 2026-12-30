@@ -19,7 +19,8 @@
     file's own frame, or the still of the page a link was to — and draws
     itself again every few seconds until it is ready to play, or failed.
 
-    The browser's half: the preview of a chosen file at once — a video's
+    The browser's half (rgAdminStudioMedia, resources/js/admin/studio-plan.js):
+    the preview of a chosen file at once — a video's
     frame from where its poster will be taken, a tenth of the way in and at
     most three seconds, as the upload form shows it — in place of where
     photos come from until the upload is over, the upload's progress —
@@ -43,190 +44,14 @@
 @endphp
 <div
     class="rg-admin-studio__media"
-    x-data="{
-        phase: '',
-        progress: 0,
-        name: '',
-        // The chosen file's address, kept until another is chosen — an image losing it would blank before it hides.
-        preview: null,
-        // What was chosen: a photo, or a video or GIF the media queue takes.
-        kind: 'photo',
-        previewing: false,
-        // A video refused before a byte is sent — too long or too large — as the upload form refuses one.
-        refusal: '',
+    x-data="rgAdminStudioMedia({
         maxVideoSeconds: @js($maxVideoSeconds),
         maxVideoBytes: @js((int) config('uploads.videos.max_upload_kilobytes') * 1024),
-        // Whether the plan has a saved photo, as the server last said.
-        saved: false,
-        dragging: false,
-        imported: { link: '' },
-        incomplete: { link: false },
-        // Undoes the watch x-init puts on the start of an upload.
-        stopWatchingStart: null,
-        destroy() {
-            this.stopWatchingStart?.()
-        },
-        get busy() {
-            return this.phase !== ''
-        },
-        begin(phase) {
-            this.phase = phase
-            window.dispatchEvent(new CustomEvent('rg-studio-photo-phase', { detail: { phase } }))
-        },
-        finish(ok = true) {
-            this.progress = 0
-            this.begin('')
-
-            // The photo the server kept may still be loading: the chosen file stays in its place until it has.
-            const kept = this.$refs.kept
-
-            // A video the server kept and is processing has nothing to play yet: its chosen frame stays
-            // until it has. One the server refused — too long, not a video — is gone: the choice comes back
-            // with what was wrong, and nothing is left showing that cannot be removed.
-            if (ok && this.previewing && this.kind === 'video' && ! kept && this.$root.querySelector('[data-testid=studio-plan-video-processing]')) {
-                return
-            }
-
-            if (! this.previewing || ! kept || kept.tagName !== 'IMG' || kept.complete) {
-                this.previewing = false
-
-                return
-            }
-
-            kept.addEventListener('load', () => this.previewing = false, { once: true })
-            kept.addEventListener('error', () => this.previewing = false, { once: true })
-        },
-        send(file) {
-            this.dragging = false
-
-            if (! file || this.busy) {
-                return
-            }
-
-            if (this.preview) {
-                URL.revokeObjectURL(this.preview)
-            }
-
-            this.refusal = ''
-            this.name = file.name
-            // A video or GIF by what the browser says it is, as the upload form tells one.
-            this.kind = file.type.startsWith('video/') || file.type === 'image/gif' || file.type === 'application/mp4' ? 'video' : 'photo'
-
-            if (this.kind === 'video' && file.size > this.maxVideoBytes) {
-                this.refusal = @js('Choose a video of '.$maxVideoSize.' or less.')
-
-                return
-            }
-
-            // A clip's length is known from its metadata before a byte is sent: one too long is refused
-            // here, as the upload form refuses it, rather than after a long upload.
-            if (this.kind === 'video' && file.type !== 'image/gif') {
-                const probe = document.createElement('video')
-                const source = URL.createObjectURL(file)
-                probe.preload = 'metadata'
-                probe.onloadedmetadata = () => {
-                    URL.revokeObjectURL(source)
-
-                    if (Number.isFinite(probe.duration) && probe.duration > this.maxVideoSeconds + 0.5) {
-                        this.refusal = @js('This video is longer than '.$maxVideoSeconds.' seconds.')
-
-                        return
-                    }
-
-                    this.upload(file)
-                }
-                probe.onerror = () => { URL.revokeObjectURL(source); this.upload(file) }
-                probe.src = source
-
-                return
-            }
-
-            this.upload(file)
-        },
-        upload(file) {
-            if (this.busy) {
-                return
-            }
-
-            this.preview = URL.createObjectURL(file)
-
-            // A video shows its own frame from where its poster will be taken; a GIF shows as itself.
-            if (this.kind === 'video' && file.type !== 'image/gif') {
-                const source = this.preview
-                this.preview = null
-                this.frameOf(source).then((frame) => { this.preview = frame })
-            }
-
-            this.previewing = true
-            this.begin('uploading')
-            this.$wire.upload('photo', file, () => this.$nextTick(() => this.finish(true)), () => this.finish(false), (event) => {
-                this.progress = event.detail.progress
-
-                if (this.progress >= 100 && this.phase === 'uploading') {
-                    this.begin('processing')
-                }
-            }, () => this.finish())
-        },
-        // A frame of a chosen video, a tenth of the way in and at most three seconds — where the
-        // server takes the poster — as a picture's address; null when the browser cannot play it.
-        frameOf(source) {
-            return new Promise((resolve) => {
-                const video = document.createElement('video')
-                const done = (frame) => { URL.revokeObjectURL(source); video.removeAttribute('src'); resolve(frame) }
-                video.muted = true
-                video.playsInline = true
-                video.preload = 'auto'
-                video.addEventListener('loadedmetadata', () => { video.currentTime = Math.min(3, (video.duration || 0) / 10) }, { once: true })
-                video.addEventListener('seeked', () => {
-                    try {
-                        const canvas = document.createElement('canvas')
-                        canvas.width = video.videoWidth
-                        canvas.height = video.videoHeight
-                        canvas.getContext('2d').drawImage(video, 0, 0)
-                        done(canvas.toDataURL('image/jpeg', 0.85))
-                    } catch (error) {
-                        done(null)
-                    }
-                }, { once: true })
-                video.addEventListener('error', () => done(null), { once: true })
-                video.src = source
-            })
-        },
-        importFrom(source, value) {
-            const url = (value ?? '').trim()
-
-            // Complete enough to send: a web address with a dotted host, its
-            // port and a punycode or non-Latin name included, or with a server's
-            // bare address. The server holds it to the real rules.
-            this.incomplete[source] = url !== '' && ! /^https?:\/\/(?:\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:.]+\]|[^\s\/?#:]+\.[^\s\/?#:.]{2,})(?::\d{1,5})?(?:[\/?#]\S*)?$/i.test(url)
-
-            if (this.busy || url === '' || this.incomplete[source] || this.imported[source] === url) {
-                return
-            }
-
-            this.imported[source] = url
-            this.begin('importing')
-            // A request that failed answered nothing — no error, no Try again — so the
-            // address is forgotten, or the same one could never be sent again.
-            this.$wire.importImage(source)
-                .catch(() => { this.imported[source] = '' })
-                .finally(() => this.finish())
-        },
-        retry() {
-            this.begin('importing')
-            this.$wire.retryImport().finally(() => this.finish())
-        },
-    }"
-    {{-- An upload whose start the server never answered — a dropped connection — calls back
-         nothing of $wire.upload's: without this the photo would stay "uploading" for good.
-         It is taken out of Livewire's queue too, or the next one would wait behind it. --}}
-    x-init="
-        saved = {{ $hasPhoto ? 'true' : 'false' }}
-        stopWatchingStart = $wire.$intercept('_startUpload', ({ onFailure, onError }) => {
-            onFailure(() => { $wire.cancelUpload('photo'); finish() })
-            onError(() => { $wire.cancelUpload('photo'); finish() })
-        })
-    "
+        tooLarge: @js('Choose a video of '.$maxVideoSize.' or less.'),
+        tooLong: @js('This video is longer than '.$maxVideoSeconds.' seconds.'),
+    })"
+    {{-- Whether the plan has a saved photo, and the watch on an upload's start (watchStart). --}}
+    x-init="saved = {{ $hasPhoto ? 'true' : 'false' }}; watchStart()"
     x-on:rg-studio-photo-kept.window="imported = { link: '', post: '' }; saved = $event.detail.saved; if (! saved) previewing = false"
     {{-- A try that failed may be made again with the same address. --}}
     x-on:rg-studio-import-failed.window="imported[$event.detail.source] = ''"
