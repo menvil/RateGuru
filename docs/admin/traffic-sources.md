@@ -101,6 +101,14 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    settled rule a floor (Game started by default) unless the network bids on
    value. Country groups start at Tier 1 100 %, Tier 2 60 %, every other
    country 30 % (Value → Country groups).
+   For anything else, choose **A goal from Funnels** as the rule's When: a goal
+   of Analytics → Funnels, sent when it is reached or at a step on the way, for
+   every campaign or for one. The network is told once per click, a minute or
+   two after, and only of what is reached from the moment the rule is on. If
+   the goal can take longer than the network keeps a click, the editor says so:
+   whoever gets there later is counted in Logs → Milestones and not sent.
+   Archiving the goal switches its postbacks off, and restoring it leaves them
+   off; to delete it, or to make it no goal, remove its postbacks first.
 9. Block by hand first, then through the API on a test campaign, then let the
    block rule do it by itself (only once the connector is verified).
 

@@ -747,7 +747,7 @@ final class TrafficSourcesPage extends Page
 
     public function addRule(): void
     {
-        $this->draft['rules'][] = ['id' => null, 'event' => TrafficEvent::Goal->value, 'goal_code' => '', 'needs_event' => '', 'url_template' => '', 'enabled' => false];
+        $this->draft['rules'][] = ['id' => null, 'event' => TrafficEvent::Goal->value, 'goal_code' => '', 'needs_event' => '', 'url_template' => '', 'enabled' => false, 'goal_id' => '', 'goal_step' => '', 'campaign_id' => ''];
     }
 
     /**
@@ -759,6 +759,11 @@ final class TrafficSourcesPage extends Page
     {
         if (preg_match('/^rules\.(\d+)\.event$/', $key, $match) === 1 && $value === TrafficEvent::Settled->value && ($this->draft['rules'][(int) $match[1]]['needs_event'] ?? '') === '') {
             $this->draft['rules'][(int) $match[1]]['needs_event'] = TrafficEvent::Started->value;
+        }
+
+        // Another goal has other steps: it is told once reached, until a step is chosen again.
+        if (preg_match('/^rules\.(\d+)\.goal_id$/', $key, $match) === 1) {
+            $this->draft['rules'][(int) $match[1]]['goal_step'] = '';
         }
     }
 

@@ -46,6 +46,9 @@
                         @if ($funnel['campaigns'] !== null)
                             <li data-testid="funnel-campaigns"><x-admin.ui.icon name="megaphone" :size="13" />The goal of {{ $funnel['campaigns'] }}</li>
                         @endif
+                        @if ($funnel['networks'] !== null)
+                            <li data-testid="funnel-networks"><x-admin.ui.icon name="arrow-up-right" :size="13" />Postback to {{ $funnel['networks'] }}</li>
+                        @endif
                         @if ($funnel['price'] !== null)
                             <li data-testid="funnel-price"><x-admin.ui.icon name="circle-dollar-sign" :size="13" />Worth {{ $funnel['price'] }}</li>
                         @endif

@@ -11,7 +11,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * What a network is told, and when: the address to call for one event of the
- * visitor's way, with its goal code.
+ * visitor's way, with its goal code. One of a goal of Analytics → Funnels
+ * says which, at which of its steps when not at the last, for which of the
+ * source's campaigns when not for every one, and from when on: what was
+ * reached before it was switched on is never told.
  *
  * @property int $id
  * @property int $source_id
@@ -21,6 +24,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $url_template
  * @property bool $enabled
  * @property int $position
+ * @property int|null $goal_id
+ * @property int|null $goal_step how many of the goal's steps are enough; the whole of it without one
+ * @property int|null $campaign_id
+ * @property CarbonImmutable|null $told_since
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -43,6 +50,10 @@ class TrafficPostbackRule extends Model
             'needs_event' => TrafficEvent::class,
             'enabled' => 'boolean',
             'position' => 'integer',
+            'goal_id' => 'integer',
+            'goal_step' => 'integer',
+            'campaign_id' => 'integer',
+            'told_since' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
@@ -52,5 +63,23 @@ class TrafficPostbackRule extends Model
     public function source(): BelongsTo
     {
         return $this->belongsTo(TrafficSource::class, 'source_id');
+    }
+
+    /** @return BelongsTo<Funnel, $this> */
+    public function goal(): BelongsTo
+    {
+        return $this->belongsTo(Funnel::class, 'goal_id');
+    }
+
+    /** @return BelongsTo<TrafficCampaign, $this> */
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(TrafficCampaign::class, 'campaign_id');
+    }
+
+    /** Whether it is of the clicks of this campaign: every one of the source's, or this one. */
+    public function isFor(?int $campaignId): bool
+    {
+        return $this->campaign_id === null || $this->campaign_id === $campaignId;
     }
 }

@@ -65,33 +65,6 @@ beforeEach(function () {
     ]);
 });
 
-/**
- * A finished run in which each goal has the chances told, by step, for the
- * whole site.
- *
- * @param  array<int, array<string, float|int>>  $chances
- */
-function goalChances(array $chances, bool $thin = false): TrafficChanceRun
-{
-    $run = TrafficChanceRun::query()->create([
-        'status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'visits_scanned' => 40, 'started_at' => now(), 'finished_at' => now(),
-        'goals' => Funnel::query()->whereIn('id', array_keys($chances))->pluck('lock_version', 'id')->all(), 'goals_counted_at' => now(),
-    ]);
-
-    foreach ($chances as $goalId => $steps) {
-        foreach ($steps as $step => $chance) {
-            TrafficGoalChance::query()->create(['run_id' => $run->id, 'goal_id' => $goalId, 'slice_key' => '*', 'step' => $step, 'visitors' => 100, 'reached' => (int) ($chance * 100), 'chance' => $chance, 'thin' => $thin]);
-        }
-    }
-
-    return $run;
-}
-
-function countByGoals(): TrafficPriceSet
-{
-    return app(SaveTrafficPricesAction::class)->countBy(auth()->user(), true, TrafficPriceSet::current()->id);
-}
-
 /** What a visit is worth now: so far, and still to come. */
 function worthNow(TrafficVisit $visit): array
 {
