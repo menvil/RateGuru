@@ -17,6 +17,7 @@ import './livewire-parsed-answers.js';
 import './failed-requests.js';
 import './share.js';
 import './card-voting.js';
+import './post-card.js';
 import './save-post-connection.js';
 import './endless-feed.js';
 import './comment-threads.js';

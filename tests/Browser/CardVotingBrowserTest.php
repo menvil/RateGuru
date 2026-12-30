@@ -116,11 +116,14 @@ it('disables a card\'s arrows while its vote is on its way, and a question\'s an
 
     $page->script('window.livewireGate.hold = true');
     $page->click('[data-testid="rating-option-'.$post->id.'-'.$type[0]->id.'"]');
-    waitForScript($page, 'document.querySelector(\'[data-testid="rating-option-'.$post->id.'-'.$type[1]->id.'"]\').disabled');
+    // The question's row disables its answers (a fieldset), and they look it.
+    $waiting = 'document.querySelector(\'[data-testid="rating-option-'.$post->id.'-'.$type[1]->id.'"]\')';
+    waitForScript($page, $waiting.'.matches(":disabled")');
+
+    expect($page->script('Number(getComputedStyle('.$waiting.').opacity) < 1'))->toBeTrue();
 
     // Only the question answered waits: the other is free, and so are the arrows.
-    $page->assertAttributeContains('[data-testid="rating-option-'.$post->id.'-'.$type[1]->id.'"]', 'class', 'opacity-60')
-        ->assertEnabled('[data-testid="rating-option-'.$post->id.'-'.$attribute->id.'"]')
+    $page->assertEnabled('[data-testid="rating-option-'.$post->id.'-'.$attribute->id.'"]')
         ->assertEnabled($down);
 
     $page->script('window.releaseLivewire()');

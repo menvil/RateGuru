@@ -125,6 +125,52 @@ site's look, at sizes of their own (`App\Support\View\ButtonLook`, which
 `x-ui.button` draws itself with too), so the look stays in one place. Anywhere a page draws a few
 buttons, `x-ui.button` is the one to use.
 
+The answers carry that look as one class each, `rg-answer` or
+`rg-answer-compact` (`resources/css/site/rating-answers.css`), which apply
+ButtonLook's secondary look at its answer sizes, class for class
+(`RatingAnswerLookTest` keeps them equal). Its thirty-odd utility classes
+were about 430 bytes on each of a page's 150 and more answers; the rules
+cost every page about 3 KB of styles once.
+
+## A card's weight
+
+A page of the feed is mostly its cards, a dozen and more alike, so what one
+card carries the page carries many times over. Brotli makes the repeats
+almost free over the wire (a card after the first costs about 300 bytes), but
+the browser still reads every byte, builds every element and starts every
+Alpine binding on a phone's processor. So a card keeps to:
+
+- **One Alpine state for the card** (`rgPostCard`, `resources/js/post-card.js`):
+  its menu, its delete dialog, its vote message and whether it is the post
+  open in the drawer, with the page's events it hears added and removed as
+  listeners in its data rather than written as an `x-on:….window` attribute
+  per event, each for its own post. Its votes are `rgCardVoting`'s, as before.
+- **One binding and one listener per question**, not three per answer: the
+  answers' row is a `<fieldset role="none">`, disabled while an answer is on
+  its way, and the pressed button carries its answer as its `value`.
+- **One class for the answers' look** (above).
+- **Icons on one line**, without an `xmlns` (`x-ui.icon`).
+
+Measured locally on a feed of 12 posts with production's two questions (2
+and 11 answers), whose cards were as large as production's:
+
+| | before | after |
+|---|---|---|
+| guest, a card's HTML | 29.8 KB | 18.0 KB |
+| guest, the page's HTML / brotli | 608 / 43.8 KB | 468 / 43.5 KB |
+| member, a card's HTML | 36.6 KB | 24.7 KB |
+| member, the page's HTML / brotli / gzip | 697 / 45.1 / 91.7 KB | 555 / 44.8 / 55.3 KB |
+| guest, Alpine bindings on the page | 1,111 | 619 |
+| guest, the page's DOM nodes | 6,101 | 5,647 |
+
+Over brotli the page hardly changes: its cards were almost all repeats
+already, and the answers' rules add about 0.4 KB of styles. Gzip, which
+looks back only 32 KB, finds the repeats once a card is smaller than that.
+What the browser does with the page fell: in Chromium at a quarter of the
+CPU, Alpine's start took 5 to 20% less across four runs of 11 to 13 loads
+each, before and after in turn. The server draws the 12 cards in about 15%
+less time; the page's whole time did not move beyond the noise.
+
 ## Styles in the page
 
 A public page carries its styles in a `<style>` of its head, not a link:

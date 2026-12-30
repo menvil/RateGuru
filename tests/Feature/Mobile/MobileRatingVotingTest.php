@@ -35,5 +35,7 @@ it('rating option buttons have mobile-safe tap target height', function () {
         'groupKey' => 'attribute',
     ])->html();
 
-    expect($html)->toContain('min-h-[40px]');
+    // Their look is one class, rg-answer, which holds them at least 40 px tall (RatingAnswerLookTest).
+    expect($html)->toContain('class="rg-answer"')
+        ->and(file_get_contents(resource_path('css/site/rating-answers.css')))->toMatch('/\.rg-answer\s*\{\s*@apply[^;]*\smin-h-\[40px\]\s/');
 });
