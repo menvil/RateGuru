@@ -16,6 +16,12 @@ import globals from 'globals';
 // them by name. Kept as a list so a new one is chosen on purpose: a script that
 // sets a window.rg* not named here fails the check below.
 const siteGlobals = [
+    // The administration's: the editor pages' bindings count unsaved changes with the first two, and Translation
+    // Center and the site texts leave the last two for the screen drawn after a language is switched.
+    'rgAdminEditorChanges',
+    'rgAdminEditorListChanges',
+    'rgAdminSiteTextsRefocus',
+    'rgAdminTranslationCenterRefocus',
     'rgApp',
     'rgAskEmailStep',
     'rgAuthModal',

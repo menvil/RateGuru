@@ -1023,7 +1023,6 @@ export const translationCenter = (config) => ({
 
         clearTimeout(this.pollTimer)
         this.switching = true
-        // eslint-disable-next-line no-restricted-syntax -- read by the screen drawn next, a component of its own
         window.rgAdminTranslationCenterRefocus = true
 
         // On success the server draws the new language and this component is replaced, its

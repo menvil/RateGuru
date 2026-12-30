@@ -15,10 +15,8 @@ import { registerScrollLock, watchScrollLock } from './scroll-lock.js';
 import { sidebar } from './sidebar.js';
 import { toastStack } from './toast-stack.js';
 
-// Called by name from the editor pages' bindings, so they are the page's own: not a module's.
-// eslint-disable-next-line no-restricted-syntax -- the editor pages' x-effect and beforeunload bindings call it
+// Called by name from the editor pages' bindings.
 window.rgAdminEditorChanges = savedValuesChanged;
-// eslint-disable-next-line no-restricted-syntax -- the editor pages' x-effect and beforeunload bindings call it
 window.rgAdminEditorListChanges = valuesChanged;
 
 onAlpine((Alpine) => {

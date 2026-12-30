@@ -816,7 +816,6 @@ export const siteTexts = (config) => ({
         const from = this.locale
 
         this.switching = true
-        // eslint-disable-next-line no-restricted-syntax -- read by the screen drawn next, a component of its own
         window.rgAdminSiteTextsRefocus = true
 
         // On success the server draws the new language and this component is replaced.
