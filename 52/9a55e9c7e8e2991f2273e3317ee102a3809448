@@ -1,0 +1,50 @@
+app/Http/Requests/Auth/SocialCallbackRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 14
+app/Jobs/NotifyFollowersAboutNewPostJob.php
+  s_b888557d4d545d::t_8be76a511c4599 17
+app/Http/Requests/Auth/GoogleOneTapRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 17
+app/Jobs/ClassifyMediaAssetJob.php
+  s_b888557d4d545d::t_8be76a511c4599 53
+app/Http/Requests/Auth/SendPasswordResetLinkRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 16
+app/Jobs/GenerateMediaVariantsJob.php
+  s_b888557d4d545d::t_8be76a511c4599 25
+app/Http/Requests/Auth/RegisterUserRequest.php
+  s_b888557d4d545d::t_387d8097c18cf1 16
+  s_b888557d4d545d::t_180075df47bf1c 28
+app/Http/Requests/ChangeLocaleRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 8,12
+app/Http/Requests/Auth/ResetPasswordRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 19
+app/Jobs/ProcessVideoAssetJob.php
+  s_b888557d4d545d::t_8be76a511c4599 43
+app/Http/Requests/DeleteUserRequest.php
+  s_b888557d4d545d::t_387d8097c18cf1 8
+  s_b888557d4d545d::t_180075df47bf1c 21
+app/Jobs/ImportVideoAssetJob.php
+  s_b888557d4d545d::t_8be76a511c4599 47
+app/Http/Requests/Auth/UpdatePasswordRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 14
+  s_b888557d4d545d::t_387d8097c18cf1 6
+app/Http/Requests/Auth/ConfirmPasswordRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 6,11
+app/Http/Requests/Auth/SocialRedirectRequest.php
+  s_b888557d4d545d::t_180075df47bf1c 24-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "529a55e9c7e8e2991f2273e3317ee102a3809448",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
