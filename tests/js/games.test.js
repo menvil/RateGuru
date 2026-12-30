@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { html, load, override, settle, stubAlpine } from './support.js';
+import { html, load, override, settle, stubAlpine, stubResizeObserver } from './support.js';
 
 // The browser's animation frames, run by the test at the times it names.
 const frames = () => {
@@ -192,11 +192,13 @@ describe('games', () => {
     });
 
     describe('a headline sized to its column', () => {
-        // The headline measured as a browser would: its text at 100px is 1000px long on one line.
+        // The headline measured as a browser would: its text at 100px is 1000px long on one line. Its width is a number,
+        // or a function for one that changes during the test.
         const headline = ({ lines = 1, width = 400, cap = '', lineHeight = 0, heightAt = () => 40 } = {}) => {
             const element = html(`<h1 data-lines="${lines}">A headline</h1>`);
-            Object.defineProperty(element, 'clientWidth', { get: () => width });
-            Object.defineProperty(element, 'scrollWidth', { get: () => (element.style.fontSize === '100px' ? 1000 : width) });
+            const widthNow = typeof width === 'function' ? width : () => width;
+            Object.defineProperty(element, 'clientWidth', { get: widthNow });
+            Object.defineProperty(element, 'scrollWidth', { get: () => (element.style.fontSize === '100px' ? 1000 : widthNow()) });
             Object.defineProperty(element, 'clientHeight', { get: () => heightAt(parseFloat(element.style.fontSize)) });
             vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => cap, lineHeight: lineHeight ? `${lineHeight}px` : 'normal' }));
 
@@ -251,6 +253,55 @@ describe('games', () => {
 
             expect(line.$el.style.fontSize).toBe('18px');
             expect(line.$el.style.whiteSpace).toBe('normal');
+        });
+
+        it('leaves one with no width as the styles drew it, and fits it once it has one', () => {
+            const resizing = stubResizeObserver();
+            let width = 0;
+            const line = headline({ width: () => width });
+
+            // Hidden, or not laid out yet: nothing to measure, so no size and no line of its own.
+            line.fit();
+            line.fit();
+
+            expect(line.$el.style.fontSize).toBe('');
+            expect(line.$el.style.whiteSpace).toBe('');
+            expect(resizing.observers).toHaveLength(1);
+
+            // Another change with no width yet: still nothing to fit.
+            resizing.resize(line.$el);
+
+            expect(line.$el.style.fontSize).toBe('');
+
+            width = 400;
+            resizing.resize(line.$el);
+
+            expect(line.$el.style.fontSize).toBe('39px');
+            expect(line.$el.style.whiteSpace).toBe('nowrap');
+            expect(resizing.observers[0].observed).toEqual([]);
+        });
+
+        it('keeps the size it was fitted to while it has no width', () => {
+            stubResizeObserver();
+            let width = 400;
+            const line = headline({ width: () => width });
+            line.fit();
+
+            width = 0;
+            line.fit();
+
+            expect(line.$el.style.fontSize).toBe('39px');
+            expect(line.$el.style.whiteSpace).toBe('nowrap');
+        });
+
+        it('waits for a width no longer once it leaves the page', () => {
+            const resizing = stubResizeObserver();
+            const line = headline({ width: 0 });
+            line.fit();
+
+            line.destroy();
+
+            expect(resizing.observers[0].observed).toEqual([]);
         });
 
         it('fits it as it starts, and again once the fonts are in', async () => {
