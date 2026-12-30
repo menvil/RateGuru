@@ -368,6 +368,23 @@ export function feedWindow(list, { near, selection }) {
         schedule();
     };
 
+    // The list laid out at another width — a phone turned, the feed beside a post opened in the split view — leaves
+    // every resting card as tall as it was at the old one until the browser draws it again, which it does only as the
+    // card nears the screen: a page scrolled to its end would then shrink or grow under the visitor. So each is drawn
+    // once at the new width, and rests again (the next plan) at the height it has there.
+    let width = null;
+    const resized = new ResizeObserver(() => {
+        const now = list.getBoundingClientRect().width;
+
+        if (width !== null && now !== width) {
+            [...items].filter((item) => item.hasAttribute(RESTING)).forEach(wake);
+            listChanged();
+        }
+
+        width = now;
+    });
+
+    resized.observe(list);
     window.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('resize', listChanged, { passive: true });
     // What the visitor opens on a card, or moves to by Tab, wakes it — before the next press can open its dialog.
@@ -384,6 +401,7 @@ export function feedWindow(list, { near, selection }) {
             stopped = true;
             clearTimeout(timer);
             clearTimeout(settle);
+            resized.disconnect();
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
             list.removeEventListener('click', listChanged, { capture: true });

@@ -1,18 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { html, load, onCleanup, onScreen, override, stubAlpine } from './support.js';
+import { html, load, onCleanup, onScreen, override, stubAlpine, stubResizeObserver } from './support.js';
 
 // jsdom lays nothing out, so the feed is laid out here as a phone would: its items one under another from the page's
 // top, a box as tall as its style says and a card as tall as its data-height, under a screen 800 px tall scrolled to
-// `y`. Only the list's own items have a place; anything else measures nothing.
+// `y`, the list `width` wide. Only the list and its own items have a place; anything else measures nothing.
 const SCREEN = 800;
 
 function layOut(list) {
-    const page = { y: 0 };
+    const page = { y: 0, width: 600 };
     const height = (item) => (item.hasAttribute('data-feed-kept') ? parseFloat(item.style.height) : Number(item.dataset.height));
 
     override(window.Element.prototype, 'getBoundingClientRect', function () {
         const items = [...list.children];
         const index = items.indexOf(this);
+
+        if (this === list) {
+            return { top: -page.y, bottom: 0, height: 0, width: page.width };
+        }
 
         if (index === -1) {
             return { top: 0, bottom: 0, height: 0 };
@@ -48,6 +52,7 @@ const tick = () => vi.advanceTimersByTimeAsync(5);
 
 describe('feed-window', () => {
     let alpine;
+    let resizing;
     let feedWindow;
     let markupOf;
     let states;
@@ -55,6 +60,7 @@ describe('feed-window', () => {
     beforeEach(async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
         alpine = stubAlpine();
+        resizing = stubResizeObserver();
         states = new Map();
         ({ feedWindow, markupOf } = await load('feed-window'));
     });
@@ -212,6 +218,7 @@ describe('feed-window', () => {
             await scrollTo(page, 15 * 500);
 
             expect(drawn(list)).toEqual(range(0, 4));
+            expect(resizing.observers.flatMap((observer) => observer.observed)).toEqual([]);
         });
     });
 
@@ -388,6 +395,40 @@ describe('feed-window', () => {
 
             expect(markupOf(box(list, 1)).firstElementChild.hasAttribute('data-feed-resting')).toBe(false);
             expect(markupOf(box(list, 1)).firstElementChild.style.contentVisibility).toBe('');
+        });
+
+        it('draws every resting card once at a new width of the feed, and lets it rest again at its height there', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            // The browser's first word, as the list is first laid out.
+            resizing.resize(list);
+            expect(resting(list)).toEqual(range(12, 19));
+
+            // The feed beside a post opened in the split view: narrower, its cards taller.
+            page.width = 400;
+            [...list.querySelectorAll('[data-testid="post-card"]')].forEach((item) => (item.dataset.height = '640'));
+            resizing.resize(list);
+
+            expect(resting(list)).toEqual([]);
+            expect(cardOf(list, 15).style.contentVisibility).toBe('');
+
+            await tick();
+
+            expect(resting(list)).toContain(15);
+            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 640px');
+        });
+
+        it('lets the cards rest on while the feed only grows longer', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            resizing.resize(list);
+
+            list.insertAdjacentHTML('beforeend', card(30));
+            resizing.resize(list);
+
+            expect(resting(list)).toEqual(range(12, 19));
         });
 
         it('writes each resting card\'s height anew before wire:navigate keeps the page for Back', async () => {
