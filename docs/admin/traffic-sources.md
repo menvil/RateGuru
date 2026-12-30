@@ -77,8 +77,12 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    it back the same way, for the visits from then on. Until a goal with a price
    has been counted, the button waits and says for which. Both changes stand in
    **Price changes** with who made them.
-8. On each game's Value tab, set the other steps by hand while the data is
-   thin; then add a postback rule, **Send test**, and switch on **Send
+8. On **Traffic sources → Value → Values set by hand**, set the other steps of
+   a game by hand while the data is thin: **Set a step**, pick the game and the
+   step, type what it is worth and when it counts — always, or while a slice has
+   fewer than 30 accounts — with a note why. The pencil and the bin change it
+   and take it off. A game's Value tab shows them beside the worked-out worth,
+   and its pencils lead there; then add a postback rule, **Send test**, and switch on **Send
    postbacks**. Send test calls the address with a made-up click ID and says
    what the network answered (its body, or the header a rule reads). PopAds
    refuses every click ID it did not issue, so its test always comes back

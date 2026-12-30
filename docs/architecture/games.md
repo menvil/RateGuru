@@ -620,7 +620,8 @@ the rest of the query is the same on all three.
 Goal reached counts the attempts of the window that reached their flow's goal,
 however late — an account confirmed within 7 days on any page of the site
 included. The Value tab shows what each step of a play is worth to the paid
-traffic tracker (docs/architecture/traffic.md, "Worth"), and Analytics
+traffic tracker (docs/architecture/traffic.md, "Worth") — to look at: a step is
+set by hand on Traffic sources → Value, where its pencil leads — and Analytics
 compares the two best versions on paid traffic by accounts per new visitor
 (TwoProportionTest): too early with fewer than 10 accounts on either, a leader
 from 95 % confidence. Outside paid traffic, versions are compared only inside

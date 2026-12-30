@@ -17261,10 +17261,6 @@
         text-align: right;
     }
 
-    .rg-admin-games__value-row--editing {
-        background: var(--rg-admin-surface-sunken);
-    }
-
     .rg-admin-games__value-step {
         display: flex;
         align-items: flex-start;
@@ -17344,40 +17340,6 @@
 
     .rg-admin-games__value-amount--hand {
         color: var(--rg-admin-status-warning-fg);
-    }
-
-    .rg-admin-games__value-editor {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        min-width: 560px;
-        padding: 12px 14px;
-        border-top: 1px dashed var(--rg-admin-border-default);
-        background: var(--rg-admin-surface-sunken);
-    }
-
-    .rg-admin-games__value-editor-fields {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        gap: 12px;
-    }
-
-    .rg-admin-games__value-editor-amount {
-        width: 140px;
-    }
-
-    .rg-admin-games__value-money {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        color: var(--rg-admin-text-secondary);
-    }
-
-    .rg-admin-games__value-editor-actions {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 8px;
     }
 
     .rg-admin-games__value-visitor {
@@ -24839,6 +24801,94 @@
         display: block;
         overflow-wrap: anywhere;
         color: inherit;
+    }
+
+    /* Traffic sources → Value: the steps set by hand, each on a line, and the form of one. */
+    .rg-admin-by-hand {
+        /* Scrolled to from a game's Value tab: clear of the bar that stays at the top. */
+        scroll-margin-top: 80px;
+    }
+
+    .rg-admin-by-hand__form {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-3);
+        padding: 12px 14px;
+        border-top: 1px dashed var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-by-hand__form .rg-admin-games__select {
+        max-width: 100%;
+    }
+
+    .rg-admin-by-hand__of,
+    .rg-admin-by-hand__actions {
+        flex: 1 0 100%;
+    }
+
+    .rg-admin-by-hand__of {
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-by-hand__amount {
+        width: 140px;
+    }
+
+    .rg-admin-by-hand__money {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-by-hand__note-field {
+        flex: 1 1 220px;
+    }
+
+    .rg-admin-by-hand__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-by-hand__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: var(--rg-admin-space-3);
+        align-items: center;
+        padding: 8px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: 13px;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-by-hand__step,
+    .rg-admin-by-hand__worth {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .rg-admin-by-hand__worth {
+        align-items: flex-end;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-by-hand__note {
+        overflow-wrap: anywhere;
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-by-hand__tools {
+        display: flex;
+        gap: 4px;
     }
 
     .rg-admin-campaign-goals__foot {

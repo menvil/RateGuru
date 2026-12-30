@@ -187,6 +187,10 @@ final class TrafficSourcesPage extends Page
     #[Url(except: '')]
     public mixed $camp = '';
 
+    /** Value: the step of a game to set by hand, “12.started”, as a game's Value tab leads here. */
+    #[Url(except: '')]
+    public mixed $hand = '';
+
     #[Url(except: 'postbacks')]
     public mixed $log = 'postbacks';
 
@@ -912,6 +916,13 @@ final class TrafficSourcesPage extends Page
 
     // Campaigns ------------------------------------------------------------
 
+    /** The form of a value set by hand was closed: the address no longer opens it. */
+    #[On('step-by-hand-closed')]
+    public function forgetStepByHand(): void
+    {
+        $this->hand = '';
+    }
+
     #[On('open-campaign')]
     public function openCampaign(mixed $id): void
     {
@@ -1434,6 +1445,7 @@ final class TrafficSourcesPage extends Page
         $this->logFilter = $this->logFilter === 'failed' ? 'failed' : 'all';
         $this->pageNumber = is_numeric($this->pageNumber) ? max(1, (int) $this->pageNumber) : 1;
         $this->edit = is_string($this->edit) || is_int($this->edit) ? (string) $this->edit : '';
+        $this->hand = is_string($this->hand) && preg_match('/^\d+\.[a-z0-9_]+$/', $this->hand) === 1 ? $this->hand : '';
         $this->camp = is_numeric($this->camp) ? (string) (int) $this->camp : '';
     }
 

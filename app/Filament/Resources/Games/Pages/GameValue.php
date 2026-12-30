@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\Games\Pages;
 
-use App\Actions\Traffic\SetTrafficStepValueAction;
 use App\Data\Games\GameFlowDraft;
 use App\Enums\GameVersionStatus;
 use App\Enums\TrafficChannel;
@@ -12,7 +11,6 @@ use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSourceType;
 use App\Enums\TrafficStepValueMode;
 use App\Enums\TrafficValueBasis;
-use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Resources\Games\Concerns\InteractsWithGameEditor;
 use App\Filament\Resources\Games\GameResource;
@@ -34,8 +32,6 @@ use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Url;
 
 /**
@@ -45,14 +41,13 @@ use Livewire\Attributes\Url;
  * source, device and country group; the steps grouped as playing, after the
  * result, on the site and the account, each with how many reached it, its
  * chance, its worth and its tags — the Halfway round, the goal of a flow, the
- * postbacks that send it, a value set by hand — and set by hand in place, all
- * but the account and a sign-in, which are priced on Traffic sources → Value:
- * once for the whole site, the account also per paid source that has a price
- * of its own. Beside them: what a new visitor here is worth and an account
- * brings, at whose account price, each
+ * postbacks that send it, a value set by hand. All of it to look at: a step
+ * is set by hand on Traffic sources → Value, where its pencil leads, and the
+ * account and a sign-in are priced there, once for the whole site, the account
+ * also per paid source that has a price of its own. Beside them: what a new
+ * visitor here is worth and an account brings, at whose account price, each
  * source's figures, the game's paid traffic over 30 days and the postbacks
- * that send these values. A value set here counts from the next postback,
- * with no new version.
+ * that send these values.
  */
 final class GameValue extends Page
 {
@@ -74,13 +69,6 @@ final class GameValue extends Page
     #[Url(except: 'all')]
     public mixed $group = 'all';
 
-    /** The step whose value is being set by hand, if any. */
-    public ?string $editing = null;
-
-    public string $editValue = '';
-
-    public string $editMode = 'always';
-
     public function mount(int|string $record): void
     {
         $this->mountGame($record);
@@ -91,7 +79,6 @@ final class GameValue extends Page
     {
         if (in_array($property, ['source', 'device', 'group'], true)) {
             $this->normalizeFilters();
-            $this->editing = null;
         }
     }
 
@@ -99,90 +86,6 @@ final class GameValue extends Page
     {
         $this->source = is_string($source) ? $source : 'all';
         $this->normalizeFilters();
-    }
-
-    /** Opens the step's value for setting by hand, or closes it when it is open. */
-    public function editStep(mixed $step): void
-    {
-        $game = $this->game();
-
-        if ($game === null || ! is_string($step) || in_array($step, ['account', 'login'], true)) {
-            return;
-        }
-
-        if ($this->editing === $step) {
-            $this->editing = null;
-
-            return;
-        }
-
-        $data = $this->sliceData($game);
-        $row = $data['steps'][$step] ?? null;
-
-        if ($row === null) {
-            return;
-        }
-
-        $this->editing = $step;
-        $this->editValue = $row['manual'] !== null ? (string) (float) $row['manual']['value'] : number_format((float) (string) $row['worked'], 4, '.', '');
-        $this->editMode = $row['manual']['mode']->value ?? TrafficStepValueMode::Always->value;
-    }
-
-    public function cancelEdit(): void
-    {
-        $this->editing = null;
-    }
-
-    public function saveValue(): void
-    {
-        $game = $this->game();
-        $step = $this->editing;
-
-        if ($game === null || $step === null) {
-            return;
-        }
-
-        // Only the dollar sign the field shows comes off: anything else that is not an amount is refused, never read as another one.
-        $value = trim(Str::chopStart(trim($this->editValue), '$'));
-        $mode = TrafficStepValueMode::tryFrom($this->editMode) ?? TrafficStepValueMode::Always;
-
-        try {
-            app(SetTrafficStepValueAction::class)->set($this->admin(), $game, $step, $value, $mode);
-        } catch (ValidationException $exception) {
-            $this->toast((string) collect($exception->errors())->flatten()->first(), 'error');
-
-            return;
-        } catch (CannotManageTrafficException $exception) {
-            $this->toast($exception->getMessage(), 'error');
-
-            return;
-        }
-
-        $rounds = app(GameWorthQuery::class)->rounds($game);
-        $this->editing = null;
-        $this->toast(StepLabels::name($step, $rounds).' set to '.TrafficMoney::fine($value).' by hand'.($mode === TrafficStepValueMode::Thin ? ' while a slice has fewer than 30 accounts' : '').'. Postbacks and fresh traffic use it from now on; finished periods keep their real outcomes.');
-    }
-
-    public function clearValue(): void
-    {
-        $game = $this->game();
-        $step = $this->editing;
-
-        if ($game === null || $step === null) {
-            return;
-        }
-
-        try {
-            app(SetTrafficStepValueAction::class)->clear($this->admin(), $game, $step);
-        } catch (CannotManageTrafficException $exception) {
-            $this->toast($exception->getMessage(), 'error');
-
-            return;
-        }
-
-        $this->editing = null;
-        $data = $this->sliceData($game);
-        $this->toast(StepLabels::name($step, app(GameWorthQuery::class)->rounds($game)).' is worked out again: '.TrafficMoney::fine($data['steps'][$step]['value'] ?? '0').' here.');
     }
 
     /** @return array<string, mixed> */
@@ -232,8 +135,8 @@ final class GameValue extends Page
                 'chance' => $step === 'login' ? null : $row['chance'],
                 'worth' => (string) $row['value'],
                 'worked' => $row['basis'] === TrafficValueBasis::Manual ? (string) $row['worked'] : null,
-                // What an account and a sign-in are worth is priced on Traffic sources → Value: for the whole site, an account also per source.
-                'editable' => ! in_array($step, ['account', 'login'], true),
+                // An account and a sign-in are priced on Traffic sources → Value; any other step is set by hand there.
+                'byHandUrl' => in_array($step, ['account', 'login'], true) ? null : TrafficSourcesPage::getUrl(['tab' => 'value', 'hand' => $game->id.'.'.$step]),
                 'sitePrice' => in_array($step, ['account', 'login'], true),
                 'priceTag' => $step === 'account' ? (['own' => 'Own price of this source', 'mix' => 'Sources’ own prices mixed in'][$data['priced']] ?? 'Set for the whole site') : 'Set for the whole site',
                 'halfway' => $step === $halfway,
