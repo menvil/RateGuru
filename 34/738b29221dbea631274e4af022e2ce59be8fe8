@@ -1,0 +1,39 @@
+tests/js/admin/scroll-lock.test.js
+  s_b888557d4d545d::t_a22b79e9ea9acc 1-152
+tests/js/support.js
+  s_b888557d4d545d::t_4b3d5585a2cb1a 10-18
+tests/js/admin/filter-dropdown.test.js
+  s_b888557d4d545d::t_bab222e0ed9977 1
+  s_b888557d4d545d::t_e69d2a8b441218 2-65,68-108
+  s_b888557d4d545d::t_6c382afbbfdb62 66-67
+tests/js/admin/combobox.test.js
+  s_b888557d4d545d::t_fc32b8bd4ede86 88
+  s_b888557d4d545d::t_08e9ce0c4c5356 1-87,89-236
+tests/js/admin/toast-stack.test.js
+  s_b888557d4d545d::t_4b3d5585a2cb1a 110-112
+  s_b888557d4d545d::t_9f6c29a3d47605 1-109,113-172
+tests/js/admin/sidebar.test.js
+  s_b888557d4d545d::t_427e8ada93a658 1-202
+tests/js/admin/period-picker.test.js
+  s_b888557d4d545d::t_77a82af264bfee 1-74
+tests/js/admin/game-flow-goal.test.js
+  s_b888557d4d545d::t_30c4ed1bae0cde 1-75
+tests/js/admin/placement.test.js
+  s_b888557d4d545d::t_b6e5c336a10137 1-69
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "34738b29221dbea631274e4af022e2ce59be8fe8",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

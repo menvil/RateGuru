@@ -1,0 +1,25 @@
+resources/views/livewire/admin/studio-plan-discussion-editor.blade.php
+  s_b888557d4d545d::t_6e11a483528631 400-401,447-448,453
+resources/views/livewire/admin/studio-plan-discussion-votes-editor.blade.php
+  s_b888557d4d545d::t_6e11a483528631 143,224
+resources/js/admin/pages/studio-plan.js
+  s_b888557d4d545d::t_4ad4941c95bba8 3,10-13
+resources/js/admin/studio-discussion.js
+  s_b888557d4d545d::t_ef104f818ecec1 1-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "670a9499cbead62a723b674701452fadba0e2733",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
