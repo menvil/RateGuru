@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\VoteType;
+use Database\Factories\CommentVoteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /** @property VoteType $type */
 class CommentVote extends Model
 {
+    /** @use HasFactory<CommentVoteFactory> */
     use HasFactory;
 
     protected $fillable = ['comment_id', 'user_id', 'type'];

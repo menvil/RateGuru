@@ -7,6 +7,7 @@ use App\Enums\PostStatus;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostRetention;
+use Database\Factories\PostFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -34,6 +35,7 @@ use Illuminate\Support\Str;
  */
 class Post extends Model
 {
+    /** @use HasFactory<PostFactory> */
     use HasFactory, SoftDeletes;
 
     /**
@@ -71,6 +73,10 @@ class Post extends Model
         ];
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopePublished(Builder $query): Builder
     {
         return $query->where('status', PostStatus::Published);
@@ -247,6 +253,7 @@ class Post extends Model
         return $this->hasMany(PostAuthorAnswer::class);
     }
 
+    /** @return Attribute<int, never> */
     protected function score(): Attribute
     {
         return Attribute::make(
@@ -254,6 +261,7 @@ class Post extends Model
         );
     }
 
+    /** @return Attribute<string|null, never> */
     protected function truncatedDescription(): Attribute
     {
         return Attribute::make(
@@ -268,6 +276,8 @@ class Post extends Model
      * filesystem knowledge of its own: it just delegates to
      * PostImagePresenter, which delegates to MediaUrlResolver. New code
      * should prefer injecting PostImagePresenter directly.
+     *
+     * @return Attribute<string|null, never>
      */
     protected function publicImageUrl(): Attribute
     {
