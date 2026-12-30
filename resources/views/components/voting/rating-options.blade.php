@@ -56,7 +56,7 @@
              answer's size (ButtonLook), written once in the site's styles (rg-answer, rating-answers.css) rather than
              in each button's class list. While one waits, it is disabled, and looks it, by that look alone. --}}
         @php($buttonClass = $variant === 'compact' ? 'rg-answer-compact rg-tap rg-tap-row' : 'rg-answer')
-        {{-- On a card, the row is a fieldset: one binding disables every answer in it while one is on its way, which
+        {{-- The row is a fieldset. On a card, one binding on it disables every answer while one is on its way, which
              then shows as any disabled button does, and one listener on it hears them all (rgPostCard's
              answerPressed, post-card.js), each button carrying its answer as its value — rather than three Alpine
              bindings on each of a feed's hundred and more answers. No group of its own to assistive technology
