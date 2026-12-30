@@ -85,6 +85,76 @@ it('shows what each step is worth both ways, narrowed to a game and a device', f
     waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('lean on the level above')", true, 10.0);
 })->with([1440, 390]);
 
+it('takes the page’s width, no figure running into the one beside it', function (int $width, bool $anotherGoal) {
+    // A long goal's name widens the table: without it the width is the page's all the same.
+    if (! $anotherGoal) {
+        priceGoals([]);
+        Artisan::call('traffic:work-out-worth');
+    }
+
+    $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
+    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"] [role=\"row\"]') !== null");
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const value = document.querySelector('.rg-admin-games__value')
+            const page = value.parentElement
+            const box = (part) => {
+                if (part.tagName === 'INPUT') return part.getBoundingClientRect()
+                const range = document.createRange()
+                range.selectNodeContents(part)
+
+                return range.getBoundingClientRect()
+            }
+            const close = []
+
+            for (const row of value.querySelectorAll('[role="row"], .rg-admin-traffic__outcome')) {
+                const parts = [...row.querySelectorAll('*')]
+                    .filter((part) => part.tagName === 'INPUT' || (part.children.length === 0 && part.textContent.trim() !== ''))
+                    .map((part) => ({ says: part.textContent.trim() || 'a field', cell: [...row.children].find((cell) => cell.contains(part)), ...(({ left, right, top, bottom }) => ({ left, right, top, bottom }))(box(part)) }))
+                    .filter((part) => part.right > part.left)
+
+                for (const one of parts) {
+                    for (const next of parts) {
+                        // On one line, in two cells, the one before the other: at least a word's space between them.
+                        if (one.cell !== next.cell && one.left <= next.left && one.bottom > next.top + 2 && next.bottom > one.top + 2 && next.left - one.right < 8) {
+                            close.push(`${one.says} | ${next.says}`)
+                        }
+                    }
+                }
+            }
+
+            return {
+                room: Math.round(page.clientWidth - parseFloat(getComputedStyle(page).paddingLeft) - parseFloat(getComputedStyle(page).paddingRight) - value.offsetWidth),
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+                close,
+                cut: [...value.querySelectorAll('.rg-admin-traffic__sources input')].filter((field) => {
+                    const { font, paddingLeft, paddingRight } = getComputedStyle(field)
+                    const pen = document.createElement('canvas').getContext('2d')
+                    pen.font = font
+
+                    return pen.measureText(field.value || field.placeholder).width > field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+                }).length,
+            }
+        })()
+    JS))->toBe(['room' => 0, 'overflow' => false, 'close' => [], 'cut' => 0]);
+})->with([[2560, false], [1920, true], [1920, false], [1620, false], [1440, false], [1280, true], [1024, true], [780, true], [700, true], [620, true], [390, true]]);
+
+it('has a source on one line wherever the smaller cards stand beside it', function (int $width, bool $beside) {
+    $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
+    waitForScript($page, "document.querySelector('.rg-admin-traffic__source-row:not(.rg-admin-games__value-row--head)') !== null");
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const row = document.querySelector('.rg-admin-traffic__source-row:not(.rg-admin-games__value-row--head)')
+            const [first, second] = [...row.children].map((cell) => cell.getBoundingClientRect())
+            const [main, side] = ['main', 'side'].map((part) => document.querySelector(`.rg-admin-games__value-${part}`).getBoundingClientRect())
+
+            return { oneLine: first.right <= second.left, beside: main.right <= side.left }
+        })()
+    JS))->toBe(['oneLine' => true, 'beside' => $beside]);
+})->with([[1920, true], [1620, true], [1619, false], [1440, false]]);
+
 it('gives another goal a price, saved with the site’s own', function () {
     $medal = keptFunnel('Commented', [FunnelStepType::Landed, FunnelStepType::Commented], ['is_goal' => true]);
     $page = visitAdminEditor('/admin/traffic-sources?tab=value', 1440);
