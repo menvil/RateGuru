@@ -427,10 +427,12 @@ it('offers Undo on a toast as a browser event the screen listens for, which take
 });
 
 it('leaves closing to the screen that has something to ask first', function () {
-    $dismiss = fn (string $drawer): string => preg_replace('/\s+/', ' ', str((string) $this->blade($drawer))->between('dismiss() {', 'destroy() {')->toString());
+    expect((string) $this->blade('<x-admin.ui.drawer title="Edit category">Body</x-admin.ui.drawer>'))->toContain('x-data="rgAdminOverlay({ asks: false })"')
+        ->and((string) $this->blade('<x-admin.ui.drawer title="Edit funnel" asks>Body</x-admin.ui.drawer>'))->toContain('x-data="rgAdminOverlay({ asks: true })"');
 
-    expect($dismiss('<x-admin.ui.drawer title="Edit category">Body</x-admin.ui.drawer>'))->toContain('this.hide()', "this.\$dispatch('dismiss')")
-        ->and($dismiss('<x-admin.ui.drawer title="Edit funnel" asks>Body</x-admin.ui.drawer>'))->toContain("this.\$dispatch('dismiss')")->not->toContain('this.hide()');
+    // Asked, the layer only dispatches; otherwise it hides first.
+    expect(preg_replace('/\s+/', ' ', str((string) file_get_contents(resource_path('js/admin/overlay.js')))->between('dismiss() {', 'destroy() {')->toString()))
+        ->toContain("if (! config.asks) { this.hide(); } this.\$dispatch('dismiss');");
 });
 
 it('lays both overlays on one layer that dismisses, hides and finds focus a home', function () {
@@ -441,7 +443,9 @@ it('lays both overlays on one layer that dismisses, hides and finds focus a home
         ->toContain('x-on:dismiss="open = false"')
         ->toContain('x-show="! closing"')
         ->toContain('x-on:keydown.escape.prevent.stop="dismiss()"')
-        ->toContain("this.\$dispatch('dismiss')")
+        ->toContain('x-data="rgAdminOverlay({ asks: false })"')
+        ->and((string) file_get_contents(resource_path('js/admin/overlay.js')))
+        ->toContain("this.\$dispatch('dismiss');")
         // The opener gone with the change it confirmed: focus goes to the heading, not nowhere.
         ->toContain("document.querySelector('main h1')");
 });

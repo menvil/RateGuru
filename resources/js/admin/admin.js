@@ -10,6 +10,7 @@ import { dateTimeField } from './date-time-field.js';
 import { registerEditorStore, savedValuesChanged, valuesChanged } from './editor.js';
 import { filterDropdown } from './filter-dropdown.js';
 import { numberStepper } from './number-stepper.js';
+import { overlay } from './overlay.js';
 import { clientPagination } from './pagination.js';
 import { periodPicker } from './period-picker.js';
 import { rowMenu } from './row-menu.js';
@@ -34,6 +35,7 @@ onAlpine((Alpine) => {
     Alpine.data('rgAdminPeriodPicker', periodPicker);
     Alpine.data('rgAdminNumberStepper', numberStepper);
     Alpine.data('rgAdminPagination', clientPagination);
+    Alpine.data('rgAdminOverlay', overlay);
 });
 
 watchScrollLock();
