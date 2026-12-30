@@ -14,6 +14,7 @@ final class NotifyFollowersAboutNewPostJob implements ShouldQueue
 
     public int $tries = 5;
 
+    /** @var list<int> */
     public array $backoff = [60, 300, 600];
 
     // Below the queue's retry_after (90 s): a run still going when the queue
