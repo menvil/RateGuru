@@ -901,7 +901,7 @@ it('pages a list the browser holds through the screen\'s own method, drawing the
     // The screen's figures and method, read in the browser; nothing of a paginator, nothing for Livewire.
     expect($html)
         ->toMatch('/<nav\s+class="rg-admin-pagination"\s+aria-label="Site texts pages"/')
-        ->toContain("x-data=\"rgAdminPagination({ client: () => paging, noun: 'texts', note: 'in order' })\"")
+        ->toContain("x-data=\"rgAdminPagination({ client: () => (paging), noun: 'texts', note: 'in order' })\"")
         ->toContain('<span class="rg-admin-pagination__range" x-text="range"></span>')
         ->toContain('x-on:click="goToPage(link.page)"')
         ->toContain('x-bind:aria-current="link.page === pagination.page ? \'page\' : null"')
@@ -916,6 +916,13 @@ it('pages a list the browser holds through the screen\'s own method, drawing the
 
     expect(fn () => (string) $this->blade('<x-admin.ui.pagination client="paging" />'))
         ->toThrow(ViewException::class, 'Admin pagination drawn in the browser needs the method each page calls.');
+});
+
+it('reads a browser-drawn footer\'s figures from any expression, an object written out included', function () {
+    $html = (string) $this->blade('<x-admin.ui.pagination client="{ page: 1, last: 2, total: 20, perPage: 10 }" action="goToPage" />');
+
+    // In parentheses, the braces are the figures themselves, not the body of the function that reads them.
+    expect($html)->toContain('client: () => ({ page: 1, last: 2, total: 20, perPage: 10 }),');
 });
 
 it('says on a toolbar’s menu button what the menu is of', function () {

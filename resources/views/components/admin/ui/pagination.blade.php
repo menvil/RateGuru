@@ -30,7 +30,9 @@
      *
      * Drawn by the browser, what it does is the admin script's
      * (rgAdminPagination, resources/js/admin/pagination.js): the footer
-     * passes it the screen's expression, the noun and the note.
+     * passes it the screen's expression, the noun and the note. The
+     * expression is read in parentheses, so one written as an object's
+     * braces is that object rather than the body of a function.
      */
     if ($client !== null) {
         if (! is_string($action) || $action === '') {
@@ -45,7 +47,7 @@
     <nav
         {{ $attributes->class(['rg-admin-pagination']) }}
         aria-label="{{ $label }}"
-        x-data="rgAdminPagination({ client: () => {{ $client }}, noun: @js($noun), note: @js($note) })"
+        x-data="rgAdminPagination({ client: () => ({{ $client }}), noun: @js($noun), note: @js($note) })"
     >
         <span class="rg-admin-pagination__range" x-text="range"></span>
         <ul class="rg-admin-pagination__pages">
