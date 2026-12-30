@@ -1,0 +1,209 @@
+resources/css/filament/admin/screens/games/flow-steps.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-283
+resources/css/filament/admin/screens/personas.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-237
+resources/css/filament/admin/screens/games/phone.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-139
+resources/css/filament/admin/kit/overlays.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-295
+resources/css/filament/admin/screens/games/preview.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-351
+resources/css/filament/admin/screens/games/select.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-167
+resources/css/filament/admin/screens/reports.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-291
+resources/css/filament/admin/screens/traffic-sources/source-editor.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-212
+resources/css/filament/admin/screens/analytics/overview.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-768
+resources/css/filament/admin/screens/users.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-263
+resources/css/filament/admin/screens/translation-center/header-and-rows.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-413
+tests/Pest.php
+  s_b888557d4d545d::t_b064e0a0fa63dc 978-1003
+resources/css/filament/admin/screens/analytics/geography-and-campaigns.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-711
+resources/css/filament/admin/screens/studio/sample-library.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-227
+resources/css/filament/admin/screens/traffic-sources/sources-and-logs.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-171
+resources/css/filament/admin/kit/combobox.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-204
+resources/css/filament/admin/kit/period-picker.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-155
+tests/Feature/Admin/AdminThemeTest.php
+  s_b888557d4d545d::t_7a53604157978f 70-91
+  s_b888557d4d545d::t_7501d2a8eaccb6 123
+resources/css/filament/admin/kit/tabs.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-65
+resources/css/filament/admin/screens/analytics/compare-content-and-landings.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-383
+resources/css/filament/admin/kit/pagination.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-60
+resources/css/filament/admin/kit/toasts.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-96
+resources/css/filament/admin/screens/games/content-personas.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-105
+resources/css/filament/admin/screens/languages.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-406
+resources/css/filament/admin/screens/translation-center/suggestions-and-narrow-screens.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-168
+resources/css/filament/admin/screens/ui-kit-page.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-666
+resources/css/filament/admin/kit/timeline.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-85
+resources/css/filament/admin/screens/analytics/funnel-editor.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-307
+resources/css/filament/admin/screens/experiments.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-299
+resources/css/filament/admin/screens/push-notifications.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-67
+resources/css/filament/admin/kit/row-menu.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-95
+resources/css/filament/admin/tokens.css
+  s_b888557d4d545d::t_ea0c22b91fcc7f 10-13
+resources/css/filament/admin/screens/studio/discussion.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-799
+resources/css/filament/admin/screens/studio/action-queue.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-109
+resources/css/filament/admin/screens/taxonomy.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-162
+resources/css/filament/admin/kit/date-fields.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-506
+resources/css/filament/admin/screens/games/duel-ladder.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-142
+resources/css/filament/admin/screens/translation-glossary.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-28
+resources/css/filament/admin/screens/games/content-workspace.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-191
+resources/css/filament/admin/kit/status.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-285
+resources/css/filament/admin/screens/rating-scales.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-291
+resources/css/filament/admin/kit/cards.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-150
+resources/css/filament/admin/screens/project-settings.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-337
+resources/css/filament/admin/screens/traffic-sources/value.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-6,41-80,82-88,90-114,116,144-176,179-183,191-245,247-248,250-258,264-266,268-430
+resources/css/filament/admin/kit/buttons.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-184
+resources/css/filament/admin/screens/translation-ai.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-704
+resources/css/filament/admin/screens/translation-center/context-drawer.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-169
+tests/Feature/Architecture/StylesheetLengthTest.php
+  s_b888557d4d545d::t_a1b2bf94b3b636 5-9
+  s_b888557d4d545d::t_c66ec52c8c1041 36
+resources/css/filament/admin/screens/analytics/experiments.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-495
+resources/css/filament/admin/screens/analytics/funnel-people-and-journeys.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-333
+resources/css/filament/admin/screens/games/sets-and-rounds.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-493
+resources/css/filament/admin/screens/posts.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-144
+resources/css/filament/admin/screens/rating-groups.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-152
+resources/css/filament/admin/kit/translation-state.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-47
+resources/css/filament/admin/screens/site-texts.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-319
+resources/css/filament/admin/kit/page-layout.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-146
+resources/css/filament/admin/screens/analytics/segments-and-tracking-links.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-601
+resources/css/filament/admin/screens/analytics/funnel.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-81,83-152,158-773
+resources/css/filament/admin/screens/analytics/retention-and-journeys.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-570
+resources/css/filament/admin/screens/comments.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-52
+resources/css/filament/admin/screens/games/library-and-general.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-383
+resources/css/filament/admin/kit/feedback.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-154
+resources/css/filament/admin/components.css
+  s_b888557d4d545d::t_2d7e44951a75c6 4
+  s_b888557d4d545d::t_659f6a73842b42 5-8
+  s_b888557d4d545d::t_dd2c50fd374730 10-16,21-107
+resources/css/filament/admin/kit/choices.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-225
+resources/css/filament/admin/screens/games/analytics.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-291
+resources/css/filament/admin/screens/games/versions-and-traffic.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-108
+resources/css/filament/admin/screens/studio/comment-dialog.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-237
+resources/css/filament/admin/screens/studio/media.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-524
+resources/css/filament/admin/kit/navigation.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-217
+resources/css/filament/admin/screens/engagement/overview-and-quests.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-149
+resources/css/filament/admin/screens/studio/post-votes.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-504
+resources/css/filament/admin/screens/traffic-sources/campaigns.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-362
+tests/Feature/ViewComponents/AdminUiComponentsTest.php
+  s_b888557d4d545d::t_e7bda7c6bbdc2a 219
+resources/css/filament/admin/screens/games/analytics-filters.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-67
+resources/css/filament/admin/screens/traffic-sources/common.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-394
+resources/css/filament/admin/screens/engagement/condition-editor.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-236
+docs/design/admin/design-contract.md
+  s_b888557d4d545d::t_ea0c22b91fcc7f 43
+resources/css/filament/admin/kit/foundations.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-47
+resources/css/filament/admin/screens/traffic-sources/header-and-report.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-797
+resources/css/filament/admin/screens/engagement/signals-levels-and-medals.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-226
+resources/css/filament/admin/screens/media-diagnostics.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-267
+resources/css/filament/admin/screens/studio/editor.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-394
+resources/css/filament/admin/kit/fields.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-558
+resources/css/filament/admin/screens/analytics/funnels-list.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-33,35-38,40,42-284
+resources/css/filament/admin/screens/traffic-sources/goals-and-worth.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-194,198-355
+resources/css/filament/admin/screens/games/round-modes-and-options.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-341
+resources/css/filament/admin/screens/traffic-sources/spend.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-194
+resources/css/filament/admin/kit/shell.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-557
+resources/css/filament/admin/kit/table.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-360
+resources/css/filament/admin/screens/games/flow.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-879
+resources/css/filament/admin/screens/games/value.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-398
+resources/css/filament/admin/screens/studio/publication.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-421
+resources/css/filament/admin/screens/studio/post-fields.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-288
+resources/css/filament/admin/screens/traffic-sources/campaign-panel.css
+  s_b888557d4d545d::t_dd2c50fd374730 1-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1a9e7cdd41a2deede2ac83a796ed0af47d7b2d9d",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
