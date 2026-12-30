@@ -32,7 +32,8 @@ use Throwable;
  */
 final class MediaVariantGenerator
 {
-    private const array RASTER_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    /** The pictures copies are made of. */
+    public const array RASTER_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
     public function __construct(
         private readonly MediaVariantSpecificationRegistry $registry,

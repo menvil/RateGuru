@@ -17,8 +17,6 @@ use App\Models\MediaAuditIssue;
 use App\Models\MediaAuditRun;
 use App\Models\MediaVariant;
 use App\Queries\Media\MediaAuditIssuesQuery;
-use App\Services\Media\FailedMediaJobReader;
-use App\Services\Media\FailedMediaJobRecord;
 use App\Services\Media\MediaAssetInspection;
 use App\Services\Media\MediaAssetInspector;
 use App\Services\Media\MediaDisks;
@@ -42,7 +40,8 @@ use UnitEnum;
  * Media diagnostics in Admin v2: the media library's health from the last
  * completed audit, the issues it found — narrowed, searched and read 25 at a
  * time — what each can have done to it, the last audit and the ones before
- * it, and the media jobs that failed.
+ * it. How making uploads ready goes (MediaProcessing) and those that failed
+ * (FailedUploads) are components of their own, read again without it.
  *
  * Read-only for anything expensive: every value on this page comes from
  * aggregate SQL (byte_size sums, small COUNT queries) or a persisted
@@ -104,9 +103,6 @@ final class MediaDiagnosticsPage extends Page
     private ?MediaAuditRun $lastAuditRun = null;
 
     private bool $lastAuditRunResolved = false;
-
-    /** @var list<FailedMediaJobRecord>|null */
-    private ?array $failedMediaJobs = null;
 
     public static function canAccess(): bool
     {
@@ -235,10 +231,9 @@ final class MediaDiagnosticsPage extends Page
 
     public function regenerateVariants(int $assetId, bool $force = false): void
     {
-        // Both this and retryFailedMediaJob() below are public Livewire
-        // methods, callable independently of anything the page offers.
-        // Gate::authorize() re-asserts the same check canAccess() already
-        // enforces for the page itself.
+        // A public Livewire method, callable independently of anything the
+        // page offers: Gate::authorize() re-asserts the same check
+        // canAccess() already enforces for the page itself.
         Gate::authorize('view-media-diagnostics');
 
         GenerateMediaVariantsJob::dispatch($assetId, force: $force);
@@ -246,29 +241,6 @@ final class MediaDiagnosticsPage extends Page
         $this->toast($force
             ? "Force regeneration dispatched for asset #{$assetId}"
             : "Regeneration dispatched for asset #{$assetId}", tone: 'info');
-    }
-
-    public function retryFailedMediaJob(int $assetId): void
-    {
-        Gate::authorize('view-media-diagnostics');
-
-        GenerateMediaVariantsJob::dispatch($assetId);
-
-        $this->toast("Fresh regeneration dispatched for asset #{$assetId}", tone: 'info');
-    }
-
-    /** Retry all: a fresh regeneration for every asset a failed media job was for. */
-    public function retryAllFailedMediaJobs(): void
-    {
-        Gate::authorize('view-media-diagnostics');
-
-        $assetIds = collect($this->failedMediaJobs())->pluck('mediaAssetId')->filter()->unique()->values();
-
-        foreach ($assetIds as $assetId) {
-            GenerateMediaVariantsJob::dispatch((int) $assetId);
-        }
-
-        $this->toast('Fresh regeneration dispatched for '.$assetIds->count().' '.Str::plural('asset', $assetIds->count()), tone: 'info');
     }
 
     public function askToRelease(int $assetId): void
@@ -399,17 +371,11 @@ final class MediaDiagnosticsPage extends Page
     }
 
     /**
-     * @return array{total_assets: int, total_variants: int, tracked_storage_bytes: int, stuck_videos: int}
+     * @return array{total_assets: int, total_variants: int, tracked_storage_bytes: int}
      */
     public function totals(): array
     {
         return [
-            // Video uploads still processing past every retry a job that
-            // started at once could make: delayed, or lost — media:sweep-videos
-            // fails the lost ones a day on.
-            'stuck_videos' => MediaAsset::query()
-                ->videosProcessingSince(now()->subMinutes((int) config('uploads.videos.processing_window_minutes')))
-                ->count(),
             'total_assets' => MediaAsset::withTrashed()->count(),
             'total_variants' => MediaVariant::query()->count(),
             'tracked_storage_bytes' => (int) MediaAsset::withTrashed()->sum('byte_size')
@@ -438,12 +404,6 @@ final class MediaDiagnosticsPage extends Page
         return MediaAuditRun::query()->orderByDesc('started_at')->orderByDesc('id')->limit(5)->get();
     }
 
-    /** @return list<FailedMediaJobRecord> */
-    public function failedMediaJobs(): array
-    {
-        return $this->failedMediaJobs ??= app(FailedMediaJobReader::class)->recentMediaJobFailures();
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -463,7 +423,6 @@ final class MediaDiagnosticsPage extends Page
         }
 
         $totals = $this->totals();
-        $jobs = $this->failedMediaJobs();
 
         return [
             'health' => self::healthBadge($this->health()),
@@ -473,7 +432,7 @@ final class MediaDiagnosticsPage extends Page
                 default => 'No audit has completed yet',
             },
             'disks' => implode(', ', array_unique([app(MediaDisks::class)->public(), app(MediaDisks::class)->private()])),
-            'tiles' => $this->tiles($run, $totals, $counts, $jobs),
+            'tiles' => $this->tiles($run, $totals, $counts),
             'issuesFrom' => $run?->completed_at !== null ? ModerationListFormat::when($run->completed_at) : null,
             'severities' => [
                 ['value' => '', 'label' => 'All severities', 'trigger' => 'All'],
@@ -504,12 +463,6 @@ final class MediaDiagnosticsPage extends Page
                     ? 'Stopped before it finished'
                     : number_format((int) $past->assets_checked).' assets · '.number_format((int) $past->missing_masters).' missing masters · '.number_format((int) $past->purgeable_assets).' purgeable'.($past->completed_at !== null ? ' · '.self::duration($past->started_at, $past->completed_at) : ''),
             ])->all(),
-            'jobs' => array_map(fn (FailedMediaJobRecord $job): array => [
-                'job' => class_basename($job->jobClass),
-                'assetId' => $job->mediaAssetId,
-                'failedAt' => ModerationListFormat::when($job->failedAt),
-                'exception' => $job->exceptionSummary,
-            ], $jobs),
             'inspector' => $this->inspector(),
             'confirmation' => $this->confirmation(),
         ];
@@ -519,12 +472,11 @@ final class MediaDiagnosticsPage extends Page
      * The overview's figures, each with a note; the ones that count issues
      * narrow the list to them.
      *
-     * @param  array{total_assets: int, total_variants: int, tracked_storage_bytes: int, stuck_videos: int}  $totals
+     * @param  array{total_assets: int, total_variants: int, tracked_storage_bytes: int}  $totals
      * @param  array{severity: array<string, int>, type: array<string, int>}  $counts
-     * @param  list<FailedMediaJobRecord>  $jobs
      * @return list<array{label: string, value: string, note: string, badge: ?array{label: string, tone: string}, filter: ?array{severity: string, type: string}}>
      */
-    private function tiles(?MediaAuditRun $run, array $totals, array $counts, array $jobs): array
+    private function tiles(?MediaAuditRun $run, array $totals, array $counts): array
     {
         $critical = $counts['severity'][MediaAuditIssueSeverity::Critical->value] ?? 0;
         $warnings = $counts['severity'][MediaAuditIssueSeverity::Warning->value] ?? 0;
@@ -540,9 +492,7 @@ final class MediaDiagnosticsPage extends Page
             ['label' => 'Active unreferenced', 'value' => number_format((int) $run?->active_unreferenced_assets), 'note' => 'Candidates for release', 'badge' => null, 'filter' => $type(MediaAuditIssueType::ActiveUnreferencedAsset)],
             ['label' => 'Purgeable assets', 'value' => number_format((int) $run?->purgeable_assets), 'note' => 'Past their grace period', 'badge' => null, 'filter' => $type(MediaAuditIssueType::PurgeableAsset)],
             ['label' => 'Physical orphan candidates', 'value' => number_format((int) $run?->physical_orphan_candidates), 'note' => 'Files with no record', 'badge' => null, 'filter' => $type(MediaAuditIssueType::PhysicalOrphanCandidate)],
-            ['label' => 'Videos stuck processing', 'value' => number_format($totals['stuck_videos']), 'note' => 'Past every retry; delayed or lost', 'badge' => $totals['stuck_videos'] > 0 ? ['label' => 'Warning', 'tone' => 'warning'] : null, 'filter' => null],
             self::ytDlpTile(),
-            ['label' => 'Failed media jobs', 'value' => number_format(count($jobs)), 'note' => $jobs !== [] ? 'Last failure '.ModerationListFormat::when($jobs[0]->failedAt) : 'Queue healthy', 'badge' => $jobs !== [] ? ['label' => 'Failed', 'tone' => 'danger'] : null, 'filter' => null],
         ];
     }
 
@@ -742,7 +692,6 @@ final class MediaDiagnosticsPage extends Page
     {
         $this->latestCompletedRunResolved = false;
         $this->lastAuditRunResolved = false;
-        $this->failedMediaJobs = null;
     }
 
     /** @param array{label: string, event: string, params: array<string, mixed>}|null $action */
