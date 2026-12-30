@@ -8,9 +8,11 @@
 @endphp
 
 <div data-testid="game-funnels">
-    <x-admin.ui.card title="Funnels and goals with this game" description="Funnels built on Analytics that have a step of this game, or of any. They belong there, not to the game: this is only a list of them. The filters above don’t apply here: each funnel says itself who enters.">
+    <x-admin.ui.card title="Funnels and goals with this game" description="Funnels built on Analytics that have a step of this game, or of any. They belong there, not to the game: this is only a list of them. Of the choices above only the days apply here: each funnel says itself who enters.">
         <x-slot:aside>
-            <x-admin.ui.button size="sm" icon="plus" :href="$newUrl" data-testid="game-funnels-new">New funnel with this game</x-admin.ui.button>
+            <div class="rg-admin-games__card-tools">
+                <x-admin.ui.button size="sm" icon="plus" :href="$newUrl" data-testid="game-funnels-new">New funnel with this game</x-admin.ui.button>
+            </div>
         </x-slot:aside>
 
         @if ($rows === [])

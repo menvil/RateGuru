@@ -12,7 +12,6 @@ use App\Livewire\Admin\FunnelList;
 use App\Livewire\Admin\FunnelScreen;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
-use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficSource;
@@ -513,26 +512,6 @@ it('is nobody’s who may not open Analytics', function () {
 
     expect($funnel->fresh()->isArchived())->toBeFalse()->and($funnel->fresh()->trashed())->toBeFalse();
 });
-
-/** So many people who start the version on 10 November, so many of whom answer each of its rounds in turn, the last of them seeing the result. */
-function wentThrough(GameVersion $version, string $name, int $started, array $answered): void
-{
-    $of = ['subject' => $version->game_id, 'version_id' => $version->id];
-
-    for ($person = 1; $person <= $started; $person++) {
-        moment(browserKey($name.$person), AnalyticsStep::GameStarted, '10 10:00', $of);
-
-        foreach ($answered as $index => $people) {
-            if ($person <= $people) {
-                moment(browserKey($name.$person), AnalyticsStep::RoundAnswered, '10 10:0'.($index + 1), [...$of, 'detail' => (string) ($index + 1)]);
-            }
-        }
-
-        if ($person <= (array_last($answered) ?? 0)) {
-            moment(browserKey($name.$person), AnalyticsStep::ResultSeen, '10 10:09', [...$of, 'detail' => 's3']);
-        }
-    }
-}
 
 describe('a game unfolded', function () {
     beforeEach(function () {
