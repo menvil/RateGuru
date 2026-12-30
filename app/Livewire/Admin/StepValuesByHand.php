@@ -136,6 +136,7 @@ final class StepValuesByHand extends Component
     {
         $this->reset('step', 'value');
         $this->resetErrorBag();
+        $this->dispatch('step-by-hand-opened', open: '');
     }
 
     public function updatedStep(): void
@@ -151,6 +152,7 @@ final class StepValuesByHand extends Component
         }
 
         $this->draw();
+        $this->dispatch('step-by-hand-opened', open: $game === null || $this->step === '' ? '' : $game->id.'.'.$this->step);
     }
 
     public function save(SetTrafficStepValueAction $values): void

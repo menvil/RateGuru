@@ -184,12 +184,39 @@ it('ties each error to its field, and lets go of it once another game or step is
         ->assertHasNoErrors();
 });
 
-it('takes a field sent as a list for an empty one', function (string $field) {
-    $value = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.0200']);
+it('takes a field sent as a list for an empty one, and saves nothing by it', function (string $field, string $empty, ?string $refused) {
+    $value = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.0200', 'mode' => TrafficStepValueMode::Thin, 'note' => 'Agreed with Ann']);
 
-    Livewire::test(StepValuesByHand::class)->call('add')->set($field, ['x'])->assertOk()->call('save')->assertHasErrors('game');
-    Livewire::test(StepValuesByHand::class)->call('change', $value->id)->set($field, ['x'])->assertOk();
-})->with(['game', 'step', 'value', 'mode', 'note']);
+    // Of a step not set yet, everything else filled in.
+    $new = Livewire::test(StepValuesByHand::class)->call('add')
+        ->set('game', (string) $this->game->id)->set('step', 'email')->set('value', '0.05')->set('mode', 'always')->set('note', 'Ours')
+        ->set($field, ['x'])
+        ->assertSet($field, $empty)
+        ->call('save');
+    $refused === null ? $new->assertHasNoErrors() : $new->assertHasErrors($refused);
+
+    expect(TrafficStepValue::query()->where('step', 'email')->count())->toBe($refused === null ? 1 : 0);
+
+    // Of one that is set, what is kept stays as it was.
+    if (in_array($field, ['value', 'mode'], true)) {
+        Livewire::test(StepValuesByHand::class)->call('change', $value->id)->set($field, ['x'])->call('save');
+        expect($value->refresh()->only(['value', 'note']))->toBe(['value' => '0.0200', 'note' => 'Agreed with Ann']);
+    }
+})->with([
+    'the game' => ['game', '', 'game'],
+    'the step' => ['step', '', 'step'],
+    'the value' => ['value', '', 'value'],
+    'when it counts' => ['mode', 'always', null],
+    'the note' => ['note', '', null],
+]);
+
+it('keeps the address on the step being set', function () {
+    Livewire::test(StepValuesByHand::class, ['open' => $this->game->id.'.started'])
+        ->set('step', 'email')
+        ->assertDispatched('step-by-hand-opened', open: $this->game->id.'.email')
+        ->set('game', '')
+        ->assertDispatched('step-by-hand-opened', open: '');
+});
 
 it('reads how many rounds a game has once, however many of its steps are offered', function () {
     $list = Livewire::test(StepValuesByHand::class)->call('add');
