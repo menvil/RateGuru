@@ -23,6 +23,7 @@ export default defineConfig({
                 'resources/js/admin/pages/traffic-sources.js',
                 'resources/js/admin/pages/game-flow.js',
                 'resources/js/admin/pages/engagement-medals.js',
+                'resources/js/admin/pages/row-search.js',
             ],
             refresh: true,
         }),

@@ -1,10 +1,13 @@
 <?php
 
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Resources\Categories\CategoryResource;
+use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Games\GameResource;
 use App\Filament\Resources\Games\Pages\EditGameFlow;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
@@ -12,6 +15,8 @@ use App\Filament\Resources\RatingGroups\RatingGroupResource;
 use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Resources\Tags\Pages\ManageTags;
+use App\Filament\Resources\Tags\TagResource;
 use App\Models\RatingGroup;
 use App\Models\User;
 use App\Providers\Filament\AdminPanelProvider;
@@ -151,7 +156,12 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         ->and($scripts(PushNotificationsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PushNotificationsPage::class]])
         ->and($scripts(TrafficSourcesPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[TrafficSourcesPage::class]])
         ->and($scripts(GameResource::getUrl('flow', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameFlow::class]])
-        ->and($scripts(EngagementMedalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementMedalsPage::class]]);
+        ->and($scripts(EngagementMedalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementMedalsPage::class]])
+        ->and($scripts(CategoryResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class]])
+        ->and($scripts(TagResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class]])
+        ->and($scripts(LanguagesPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]])
+        // One search over the rows of all three.
+        ->and(array_unique([AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class], AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class], AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]]))->toHaveCount(1);
 });
 
 it('registers every Alpine component an admin view names', function () {

@@ -17,6 +17,7 @@ use App\Filament\Pages\EngagementTitlePage;
 use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
+use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
@@ -90,6 +91,9 @@ class AdminPanelProvider extends PanelProvider
         TrafficSourcesPage::class => 'resources/js/admin/pages/traffic-sources.js',
         EditGameFlow::class => 'resources/js/admin/pages/game-flow.js',
         EngagementMedalsPage::class => 'resources/js/admin/pages/engagement-medals.js',
+        ManageCategories::class => 'resources/js/admin/pages/row-search.js',
+        ManageTags::class => 'resources/js/admin/pages/row-search.js',
+        LanguagesPage::class => 'resources/js/admin/pages/row-search.js',
     ];
 
     public function panel(Panel $panel): Panel
