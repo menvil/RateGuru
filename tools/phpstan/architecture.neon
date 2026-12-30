@@ -225,8 +225,8 @@ parameters:
             -
                 class: App\Queries\Analytics\PeriodGoalQuery
                 methods: [selectRaw]
-                reason: 'How many of the visitors a traffic period gave each version reached a goal is one distinct count of its assignments (COUNT(DISTINCT …) … GROUP BY version) over the plays whose start FunnelQuery says ended in the goal, joined by the visit and the version they were begun on — portable, nothing in it but columns the query names.'
-                bindings: literal_only
+                reason: 'How many of the visitors a traffic period gave each version reached a goal is one distinct count of its assignments (COUNT(DISTINCT …) … GROUP BY version) over its plays and the starts FunnelQuery says ended in the goal, brought together by a union grouped by the visit and the second each began (MAX(…)); the second of a recorded moment is the one expression written for each engine, and nothing in any of them is but columns and constants the query names.'
+                bindings: required
                 behaviorTests: [tests/Feature/Queries/PeriodGoalQueryTest.php]
                 status: approved
             -

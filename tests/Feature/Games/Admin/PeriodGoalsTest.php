@@ -109,6 +109,22 @@ it('says why a goal can’t be counted here, and who alone can reach one', funct
     comparedBy($this->period, Funnel::query()->where('built_in', 'new_account')->sole())->assertSee('Of the visitors, only these can reach it: New visitors only.');
 });
 
+it('counts nothing that is deleted by now, nor a period longer than is read at a time, and tells what was recorded late', function () {
+    $says = fn (string $from, string $to, ?Funnel $goal): ?string => comparedBy(comparisonPeriod($this->game, [7 => 60, 8 => 40], $from, $to), $goal)->viewData('why');
+    $finished = Funnel::query()->where('built_in', 'completed')->sole();
+
+    // What is done with posts is kept for less long than the rest: some of it would be missing, and not of the versions alike.
+    expect($says('2026-08-20 09:00:00', '2026-09-10 09:00:00', $this->goal))->toBe('“Opened a post” is kept for 90 days, and this period began before that.')
+        ->and($says('2026-08-20 09:00:00', '2026-09-10 09:00:00', $finished))->toBeNull()
+        ->and($says('2025-10-20 09:00:00', '2025-11-10 09:00:00', $finished))->toBe('The plays of a game are kept for 400 days, and this period began before that.')
+        ->and($says('2026-06-01 09:00:00', '2026-09-10 09:00:00', $finished))->toBe('This period ran for 102 days, and a goal is counted over 93 at most.')
+        ->and($says('2026-09-02 09:00:00', '2026-11-29 09:00:00', $this->goal))->toBeNull();
+
+    playersOn($this->period, 7, 1, 1, 1);
+    comparedBy($this->period, $this->goal)->assertSee('“Opened a post” was first recorded on 5 Nov 2026: of those who came sooner some may have done it unrecorded.')
+        ->set('goal', (string) $finished->id)->assertSee('“Finished a game” was never recorded yet, so nobody can have reached it.');
+});
+
 it('keeps a goal archived later, forgets one that isn’t there, and tells what couldn’t be counted', function () {
     $this->goal->forceFill(['archived_at' => now()])->save();
     expect(array_column(comparedBy($this->period, $this->goal)->viewData('options'), 'label'))->toContain('Post opened after a game · archived')

@@ -22,6 +22,7 @@ use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelReport;
+use App\Support\Analytics\Funnels\FunnelWords;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use Carbon\CarbonImmutable;
@@ -483,18 +484,7 @@ final class CampaignGoals extends Component
             return ['Narrowed to people who don’t come by a paid click, or whom the filters above leave out, so nobody here can reach it.'];
         }
 
-        $notes = [];
-
-        foreach (rescue(fn (): array => $funnels->recordedSince($counts), []) as $step => $day) {
-            if ($step > 0 && ($day === null || $day > $period->fromDay)) {
-                $label = $counts->steps[$step]->type->label();
-                $notes[] = $day === null
-                    ? '“'.$label.'” was never recorded yet, so nobody can have reached it.'
-                    : '“'.$label.'” was first recorded on '.CarbonImmutable::parse($day, 'UTC')->format('j M Y').': of those who came sooner some may have done it unrecorded.';
-            }
-        }
-
-        return $notes;
+        return FunnelWords::recordedLate($counts, rescue(fn (): array => $funnels->recordedSince($counts), []), $period->fromDay);
     }
 
     /** The goal's own screen, over the same days. */

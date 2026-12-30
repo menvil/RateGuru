@@ -85,7 +85,8 @@ The table above always has the same columns, and its **Goal reached** is the
 goal the flow was published with. Under it, choose any goal of Growth →
 Analytics → **Funnels** — one of yours or a built-in one — to see which version
 brings more of it: a vote, a published post, a return on another day. The goal
-of the flow stays as it is, and a period that ended long ago can be asked too.
+of the flow stays as it is, and a period that has ended can be asked too, while
+what it would count is still kept.
 
 - Each version shows its visitors, how many of them reached the goal, the share
   they are, and how far that is from the reference and how sure: **Strong
@@ -95,12 +96,19 @@ of the flow stays as it is, and a period that ended long ago can be asked too.
   begins with a landing begins with the start here. The line above the figures
   says what is counted, how long a visitor has, and who alone can reach it when
   the goal is narrowed. While the last starts still have time left, it says that
-  they may still reach it.
-- Each visitor counts once, however many times they played. Only plays begun on
-  a recorded visit can reach a goal, so with Record visits off nobody does.
-- A goal whose steps are in any order, one that ends where the game starts, and
-  for logged-in players one with a sign-up in it can't be counted here; the card
-  says why.
+  they may still reach it. A goal that begins with a start of one version is
+  asked of every version alike, and "Finished a game" of any game means this one.
+- Each visitor counts once, however many times they played, by any play begun on
+  the version the period gave them — after it ended too, up to 93 days from its
+  first. Only plays begun on a recorded visit can reach a goal, so with Record
+  visits off nobody does.
+- The card says why where a goal can't be counted: its steps are in any order;
+  it ends where the game starts; it asks for a step in one version of the game;
+  it has a sign-up, and the players are logged in. So it does of a period that
+  ran for more than 93 days, or began before what is counted is kept from: what
+  is done with posts goes after 90 days, plays after 400.
+- A step first recorded after the period began is named above the figures: some
+  may have done it before that, unrecorded.
 - The figures are kept for a few minutes; **Refresh** counts them again. The
   goal chosen is in the page's address, so a link opens the same comparison.
 

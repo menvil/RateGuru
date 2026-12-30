@@ -146,13 +146,15 @@ it('is asked of a game’s players from their start of it', function (array $ste
 
     return [
         'from a landing' => [[['type' => 'landed'], $signedUp], [$start, $signedUp]],
-        'from any game' => [[['type' => 'game_started'], ['type' => 'game_finished']], [$start, ['type' => 'game_finished']]],
+        'from any game' => [[['type' => 'game_started'], ['type' => 'game_finished']], [$start, ['type' => 'game_finished', 'game' => 5]]],
+        'to the end of another game' => [[['type' => 'game_started'], ['type' => 'game_finished', 'game' => 6]], [$start, ['type' => 'game_finished', 'game' => 6]]],
         'from this one' => [[$start, $signedUp], [$start, $signedUp]],
-        'from one of its versions' => [[['type' => 'landed'], ['type' => 'game_started', 'game' => 5, 'version' => 7], $signedUp], [[...$start, 'version' => 7], $signedUp]],
+        'from one of its versions' => [[['type' => 'landed'], ['type' => 'game_started', 'game' => 5, 'version' => 7], $signedUp], [$start, $signedUp]],
         'by way of the game’s page' => [[['type' => 'landed'], ['type' => 'game_seen'], ['type' => 'game_started'], $signedUp], [$start, $signedUp]],
         'to another game' => [[['type' => 'landed'], ['type' => 'game_started', 'game' => 6], $signedUp], [$start, ['type' => 'game_started', 'game' => 6], $signedUp]],
         'from anything else' => [[['type' => 'voted'], $signedUp], [$start, ['type' => 'voted'], $signedUp]],
-        'on to a game after it' => [[['type' => 'game_started'], ['type' => 'after_result', 'did' => 'next_game'], ['type' => 'game_started']], [$start, ['type' => 'after_result', 'did' => 'next_game'], ['type' => 'game_started']]],
+        'on to a game after it' => [[['type' => 'game_started'], ['type' => 'after_result', 'did' => 'next_game'], ['type' => 'game_started']], [$start, ['type' => 'after_result', 'did' => 'next_game', 'game' => 5], ['type' => 'game_started']]],
+        'to the end of the game after it' => [[['type' => 'game_started'], ['type' => 'result_seen'], ['type' => 'game_started'], ['type' => 'game_finished']], [$start, ['type' => 'result_seen', 'game' => 5], ['type' => 'game_started'], ['type' => 'game_finished']]],
     ];
 });
 
@@ -161,5 +163,6 @@ it('says why it can’t be asked of a game’s players', function (array $saved,
 })->with(fn (): array => [
     'in any order' => [savedFunnel([['type' => 'landed'], ['type' => 'signed_up']], ['order' => 'any_order']), 'in any order'],
     'to the start of the game' => [savedFunnel([['type' => 'landed'], ['type' => 'game_started']]), 'ends where the game starts'],
+    'by a step of one of its versions' => [savedFunnel([['type' => 'landed'], ['type' => 'game_finished', 'game' => 5, 'version' => 7]]), 'in one version of the game'],
     'as many steps as there can be' => [savedFunnel(array_fill(0, 6, ['type' => 'voted'])), 'has 6 steps already'],
 ]);

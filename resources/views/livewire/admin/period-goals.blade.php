@@ -21,6 +21,9 @@
             <x-admin.ui.inline-notice tone="info">The steps of the visits are being brought up to date, so no goal can be counted for now.</x-admin.ui.inline-notice>
         @else
             <p class="rg-admin-experiments__by-goal-text">{{ $about }}</p>
+            @foreach ($late as $note)
+                <x-admin.ui.inline-notice tone="info">{{ $note }}</x-admin.ui.inline-notice>
+            @endforeach
             @if ($state === 'failed')
                 <x-admin.ui.inline-notice tone="danger">
                     It couldn’t be counted.

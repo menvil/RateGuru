@@ -15,6 +15,7 @@ use App\Models\Funnel;
 use App\Models\GameTrafficPeriod;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\FunnelNamesQuery;
+use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Games\ComparisonPeriodsQuery;
 use App\Queries\Games\GameMetricsQuery;
 use App\Queries\Traffic\CampaignGoalsQuery;
@@ -36,7 +37,8 @@ use Throwable;
  * reached it from their start of the game (PeriodGoalQuery), the share they
  * are, how far that is from the reference's and how sure the difference is —
  * by the rule the page's other figures follow (PeriodComparison). The goal
- * need not be the flow's: a period already over is asked just as well.
+ * need not be the flow's, and a period already over is asked just as well, as
+ * long as what would be counted is still kept.
  *
  * Counting takes a while on a busy site, so nothing is counted until a goal
  * is chosen, and the table is drawn before its figures (count()). Which goal
@@ -116,6 +118,7 @@ final class PeriodGoals extends Component
                 default => 'reading',
             },
             'about' => $counts === null ? null : self::about($counts, $period),
+            'late' => $counts === null ? [] : FunnelWords::recordedLate($counts, rescue(fn (): array => app(FunnelQuery::class)->recordedSince($counts), []), $period->started_at->utc()->toDateString()),
             'rows' => $this->reached === null ? [] : $this->rows($period, $metrics),
             'versions' => $period->versions->count(),
             'at' => $this->readAt === '' ? null : CarbonImmutable::parse($this->readAt)->utc()->format('H:i'),
@@ -161,13 +164,38 @@ final class PeriodGoals extends Component
     {
         try {
             $counts = $goal->counts()->fromGame($period->game_id);
-
-            return $period->audience === GameAudience::Authenticated && array_any($counts->steps, fn (FunnelStep $step): bool => $step->type === FunnelStepType::SignedUp)
-                ? [null, 'It has a sign-up in it, and logged-in players have an account already.']
-                : [$counts, null];
         } catch (InvalidFunnelException $invalid) {
             return [null, $invalid->getMessage()];
         }
+
+        $why = self::unread($counts, $period);
+
+        return $why === null ? [$counts, null] : [null, $why];
+    }
+
+    /**
+     * Why what the goal counts can't be told of the period: nobody it was
+     * given to can do it, it ran for longer than is read at a time, or some
+     * of what would be counted is deleted by now — which the versions don't
+     * lose alike, as a guest's vote goes sooner than a member's.
+     */
+    private static function unread(FunnelDefinition $counts, GameTrafficPeriod $period): ?string
+    {
+        $now = CarbonImmutable::now('UTC');
+        $began = $period->started_at->utc();
+        $most = (int) config('analytics.max_range_days');
+        $ran = (int) $began->startOfDay()->diffInDays(($period->ended_at ?? $now)->utc()->startOfDay(), true) + 1;
+        $onPosts = array_find($counts->steps, FunnelQuery::isKeptWithPosts(...));
+        $isGone = fn (int $days): bool => $began->lessThan($now->subDays($days));
+        [$posts, $plays] = [(int) config('traffic.retention_days.visit_details'), min((int) config('games.retention_days.events'), (int) config('traffic.retention_days.visits'))];
+
+        return match (true) {
+            $period->audience === GameAudience::Authenticated && array_any($counts->steps, fn (FunnelStep $step): bool => $step->type === FunnelStepType::SignedUp) => 'It has a sign-up in it, and logged-in players have an account already.',
+            $ran > $most => 'This period '.($period->ended_at === null ? 'has been running' : 'ran').' for '.$ran.' days, and a goal is counted over '.$most.' at most.',
+            $onPosts !== null && $isGone($posts) => '“'.$onPosts->type->label().'” is kept for '.$posts.' days, and this period began before that.',
+            $isGone($plays) => 'The plays of a game are kept for '.$plays.' days, and this period began before that.',
+            default => null,
+        };
     }
 
     /**

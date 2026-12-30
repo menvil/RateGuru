@@ -3,6 +3,8 @@
 use App\Enums\AnalyticsStep;
 use App\Enums\FunnelStepType;
 use App\Enums\FunnelWindow;
+use App\Enums\GameAudience;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\Game;
 use App\Models\GameAssignment;
@@ -82,7 +84,49 @@ it('counts a visitor once however often they play, and each version by its own p
     expect(reachedIn($this->period, $goal))->toBe([1 => 2]);
 });
 
-it('counts a running period up to today, a goal of one version by its players, and nothing until the moments are read', function () {
+it('gives what a play brought to that play alone, though others were begun on its visit', function () {
+    $finished = fn (int $visit): array => ['session_id' => $visit, 'visit_id' => $visit, 'subject' => $this->game->id];
+    $goal = funnelOf([FunnelStepType::GameStarted, FunnelStepType::GameFinished], FunnelWindow::Visit);
+
+    // As a guest to the end, then once more as the member they became, on the same visit and version: given it again as one.
+    $members = comparisonPeriod($this->game, [1 => 50, 2 => 50], '2026-11-02 09:00:00', '2026-11-20 09:00:00', GameAudience::Authenticated);
+    $visit = visitPlayedOn(playerInPeriod($this->period, 1, 1, '03 10:01'));
+    moment(1, AnalyticsStep::GameFinished, '03 10:05', $finished($visit));
+    playerInPeriod($members, 1, 1, '03 10:10', visit: $visit);
+
+    // To the end while one period ran, and once more in the next.
+    $next = comparisonPeriod($this->game, [1 => 50, 2 => 50], '2026-11-20 09:00:00');
+    $visit = visitPlayedOn(playerInPeriod($this->period, 1, 2, '20 08:50'));
+    moment(2, AnalyticsStep::GameFinished, '20 08:55', $finished($visit));
+    playerInPeriod($next, 1, 2, '20 09:05', visit: $visit);
+
+    expect(reachedIn($this->period, $goal))->toBe([1 => 2])
+        ->and(reachedIn($members, $goal))->toBe([])
+        ->and(reachedIn($next, $goal))->toBe([]);
+});
+
+it('counts a play whichever day its network files it under, and one begun after the period on its assignment', function () {
+    $goal = funnelOf([FunnelStepType::GameStarted, FunnelStepType::SignedUp]);
+    $period = comparisonPeriod($this->game, [1 => 50, 2 => 50], '2026-11-15 06:00:00', '2026-11-17 23:50:00');
+
+    // By a network behind UTC, the day before the period; by one ahead of it, the day after.
+    foreach ([[1, '15 07:00', '2026-11-14'], [2, '17 23:10', '2026-11-18']] as $person => [$version, $started, $day]) {
+        playerInPeriod($period, $version, $person + 1, $started);
+        AnalyticsMoment::query()->where('person_key', $person + 1)->update(['day' => $day]);
+        moment($person + 1, AnalyticsStep::SignedUp, '18 01:00');
+    }
+
+    // Started nothing while it ran, came back on the same assignment days after.
+    playerInPeriod($period, 1, 3, '26 10:00');
+    moment(3, AnalyticsStep::SignedUp, '26 10:20');
+    expect(reachedIn($period, $goal))->toBe([1 => 2, 2 => 1]);
+
+    // Never more days than are read at a time, the period's first the first of them.
+    config(['analytics.max_range_days' => 10]);
+    expect(reachedIn($period, $goal))->toBe([1 => 1, 2 => 1]);
+});
+
+it('counts a running period up to today, each version alike by a goal of one, and nothing until the moments are read', function () {
     $running = comparisonPeriod($this->game, [1 => 50, 2 => 50], '2026-11-25 09:00:00');
 
     foreach ([1, 2] as $version) {
@@ -91,7 +135,7 @@ it('counts a running period up to today, a goal of one version by its players, a
     }
 
     expect(reachedIn($running, funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp])))->toBe([1 => 1, 2 => 1])
-        ->and(reachedIn($running, funnelOf([FunnelStep::of(FunnelStepType::GameStarted, ['game' => $this->game->id, 'version' => $running->versions[1]->id]), FunnelStepType::SignedUp])))->toBe([2 => 1]);
+        ->and(reachedIn($running, funnelOf([FunnelStep::of(FunnelStepType::GameStarted, ['game' => $this->game->id, 'version' => $running->versions[1]->id]), FunnelStepType::SignedUp])))->toBe([1 => 1, 2 => 1]);
 
     AnalyticsRollupState::current()->forceFill(['moments_filled_at' => null])->save();
     app()->forgetScopedInstances();

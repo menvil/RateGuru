@@ -1138,13 +1138,24 @@ visitors a version) and flags a split that looks off below p < 0.001.
 **By any goal.** Under a period's table `PeriodGoals` compares its versions by a
 goal of Analytics → Funnels, whichever the flow has. `FunnelDefinition::fromGame()`
 asks the goal of the game's players: a landing, the game seen and the start of
-any game become the start of this one, and whatever else the goal begins with
-comes after it. `PeriodGoalQuery` takes the plays `FunnelQuery` says ended in the
-goal among those begun on the period's days, finds each by the visit and the
-version it was begun on, and counts the period's assignments they belong to,
-each once — so the rate is of the same visitors as every other figure of the
-period, and `PeriodComparison` tells the difference and how sure it is by the
-same rule. A play begun on no recorded visit has no moments and reaches nothing.
+any game or of any version of this one become the start of this one, whatever
+else the goal begins with comes after it, and what is asked of a play of any
+game is asked of this one until the player goes on to another. `PeriodGoalQuery`
+takes the starts `FunnelQuery` says ended in the goal and the period's plays, each
+by the visit it was begun on and the second it began — which is what its start
+was recorded as — and counts the period's assignments whose plays are among both,
+each once: so the rate is of the same visitors as every other figure of the
+period, a play after its end among them, and what one play of a visit brought is
+never another's. `PeriodComparison` tells the difference and how sure it is by the
+same rule. The two are brought together by a union grouped by visit and second,
+no join: no engine can tell how many plays end in the goal, and one that expects
+a few looks each up on its own. The starts are read a day beyond the plays on
+both sides, as a paid visit's day is its network's. A play begun on no recorded
+visit has no moments and reaches nothing. `PeriodGoals` refuses, with the reason,
+a period longer than `analytics.max_range_days` and one that began before what
+the goal counts is kept from (`traffic.retention_days.visit_details` of what is
+done with posts, `games.retention_days.events` of plays): guests' votes go sooner
+than members', so what is left would favour whichever version signs up more.
 The count is made once a goal is chosen, after the page is drawn, and kept as
 the tabs' figures are (`PeriodGoalReadings`, `AnalyticsReadCache`) by what the
 goal counts; the page keeps the goal in its address.

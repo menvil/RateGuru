@@ -31,7 +31,7 @@ final readonly class PeriodGoalReadings
     public function reached(GameTrafficPeriod $period, FunnelDefinition $goal, bool $count, ?CarbonImmutable $since = null): ?array
     {
         $now = CarbonImmutable::now('UTC');
-        $state = ['period' => $period->id, 'counts' => $goal->toArray(), 'to' => ($period->ended_at ?? $now)->utc()->toDateString()];
+        $state = ['period' => $period->id, 'counts' => $goal->toArray(), 'day' => $now->toDateString()];
         $kept = $this->cache->find(self::GOAL, $state);
 
         if ($kept === null || ($since !== null && $kept['readAt']->lessThan($since))) {
