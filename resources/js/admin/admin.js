@@ -13,6 +13,7 @@ import { numberStepper } from './number-stepper.js';
 import { overlay } from './overlay.js';
 import { clientPagination } from './pagination.js';
 import { periodPicker } from './period-picker.js';
+import { radioGroup } from './radio-group.js';
 import { rowMenu } from './row-menu.js';
 import { registerScrollLock, watchScrollLock } from './scroll-lock.js';
 import { sidebar } from './sidebar.js';
@@ -36,6 +37,7 @@ onAlpine((Alpine) => {
     Alpine.data('rgAdminNumberStepper', numberStepper);
     Alpine.data('rgAdminPagination', clientPagination);
     Alpine.data('rgAdminOverlay', overlay);
+    Alpine.data('rgAdminRadioGroup', radioGroup);
 });
 
 watchScrollLock();

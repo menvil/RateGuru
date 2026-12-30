@@ -458,6 +458,7 @@ it('draws a segmented control as a radio group with one checked option, reachabl
     expect($html)
         ->toContain('role="radiogroup"')
         ->toContain('aria-label="Show"')
+        ->toContain("x-data=\"rgAdminRadioGroup({ selected: 'all', values: JSON.parse('[\\u0022missing\\u0022,\\u0022all\\u0022]') })\"")
         ->toContain('x-modelable="selected"')
         ->toContain('x-model="mode"')
         ->toContain('x-on:keydown.arrow-right.prevent="move(1)"')
@@ -1111,6 +1112,7 @@ it('draws radio cards as a radio group with one chosen card, reachable by Tab', 
 
     expect($html)
         ->toMatch('/role="radiogroup"\s+aria-label="Trust"/')
+        ->toContain("x-data=\"rgAdminRadioGroup({ selected: 'trusted', values: JSON.parse('[\\u0022reviewed\\u0022,\\u0022trusted\\u0022]') })\"")
         ->toContain('x-modelable="selected"')
         ->toContain('wire:model="trust"')
         ->toMatch('/role="radio"\s+class="rg-admin-radio-card"\s+aria-checked="false"\s+tabindex="-1"/')
