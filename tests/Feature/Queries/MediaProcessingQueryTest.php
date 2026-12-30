@@ -150,7 +150,8 @@ it('takes how long a picture took from the copies made in one go, not from those
     $photos = app(MediaProcessingQuery::class)->photos();
 
     expect($photos->usualSeconds)->toBe(5)
-        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-27 12:00:05');
+        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-27 12:00:05')
+        ->and($photos->done)->toBe(0);
 
     // Made long after it came, and only then: that is how long it took, to the last of them.
     MediaVariant::query()->delete();
@@ -170,6 +171,44 @@ it('says when the last picture was ready, also one that came before the ones tim
 
     MediaVariant::factory()->create(['media_asset_id' => $older->id, 'created_at' => now()->subMinute()]);
     expect(app(MediaProcessingQuery::class)->photos())->done->toBe(1)->lastDoneAt->toDateTimeString()->toBe('2026-12-30 11:59:00');
+});
+
+it('counts a picture tried again however long ago it came, until it is ready', function () {
+    $picture = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(20), 'metadata' => ['retried_at' => secondsAgo(60)]]);
+    expect(app(MediaProcessingQuery::class)->photos())->waiting->toBe(1)->stuck->toBe(0);
+
+    Carbon::setTestNow(now()->addMinutes(20));
+    expect(app(MediaProcessingQuery::class)->photos())->waiting->toBe(0)->stuck->toBe(1);
+
+    MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'created_at' => '2026-12-30 11:59:07']);
+    expect(app(MediaProcessingQuery::class)->photos())->stuck->toBe(0)->done->toBe(1)->usualSeconds->toBe(7);
+});
+
+it('takes the usual time from the last ones made ready, not from the last to come', function () {
+    // Those that came last took 10 seconds; the ones before them, ready since, 1000.
+    foreach (range(1, 26) as $i) {
+        videoUpload(MediaStatus::Ready, 60, ['processed_at' => now()->subMinutes(60)->addSeconds(1000)->toIso8601ZuluString()]);
+        $older = MediaAsset::factory()->postImage()->create(['created_at' => now()->subMinutes(60)]);
+        MediaVariant::factory()->create(['media_asset_id' => $older->id, 'created_at' => now()->subMinutes(60)->addSeconds(1000)]);
+    }
+    foreach (range(1, MediaProcessingQuery::TIMED) as $i) {
+        videoUpload(MediaStatus::Ready, 50, ['processed_at' => now()->subMinutes(50)->addSeconds(10)->toIso8601ZuluString()]);
+        $newer = MediaAsset::factory()->postImage()->create(['created_at' => now()->subMinutes(50)]);
+        MediaVariant::factory()->create(['media_asset_id' => $newer->id, 'created_at' => now()->subMinutes(50)->addSeconds(10)]);
+    }
+
+    expect(app(MediaProcessingQuery::class)->videos()->usualSeconds)->toBe(1000)
+        ->and(app(MediaProcessingQuery::class)->photos()->usualSeconds)->toBe(1000);
+});
+
+it('says when the last picture was ready by its first copy, and after a week without one too', function () {
+    $picture = MediaAsset::factory()->postImage()->create(['created_at' => now()->subHours(20)]);
+    MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'created_at' => now()->subHours(20)]);
+    MediaVariant::factory()->named(MediaVariantName::PostFeed960)->create(['media_asset_id' => $picture->id, 'created_at' => now()]);
+    expect(app(MediaProcessingQuery::class)->photos()->lastDoneAt?->toDateTimeString())->toBe('2026-12-29 16:00:00');
+
+    Carbon::setTestNow(now()->addDays(10));
+    expect(app(MediaProcessingQuery::class)->photos())->done->toBe(0)->usualSeconds->toBeNull()->lastDoneAt->toDateTimeString()->toBe('2026-12-29 16:00:00');
 });
 
 it('counts no failed video its author has deleted since, which moves its row\'s time', function () {
@@ -206,7 +245,7 @@ it('counts the pictures that got their copies in the last day, and how long they
 
     expect($photos->done)->toBe(2)
         ->and($photos->usualSeconds)->toBe(6)
-        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-30 11:50:04');
+        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-30 11:50:03');
 
     // Waited out a stopped worker, and ready only now; and one given another copy long after its first.
     $late = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(3)]);

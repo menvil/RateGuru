@@ -19,6 +19,7 @@ use App\Notifications\VideoPostProcessedNotification;
 use App\Queries\Media\FailedUploadsQuery;
 use App\Queries\Media\MediaProcessingQuery;
 use App\Services\Media\MediaLifecycleService;
+use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\VideoAssetProcessor;
 use App\Services\Media\VideoMediaSweeper;
@@ -141,11 +142,11 @@ it('refuses what trying again is no use for, says why, and changes nothing', fun
 
 it('is for administrators alone, whoever calls it', function (Closure $user) {
     $asset = failedVideoPost($this->author);
-    $picture = MediaAsset::factory()->postImage()->create();
+    $picture = MediaAsset::factory()->postImage()->create(['owner_user_id' => $this->author->id]);
     insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob($picture->id)));
 
     foreach ([$asset->id, $picture->id] as $id) {
-        expect(fn () => app(RetryFailedUploadAction::class)->handle($user(), $id))->toThrow(CannotRetryUploadException::class, 'nothing was changed');
+        expect(fn () => app(RetryFailedUploadAction::class)->handle($user($this->author), $id))->toThrow(CannotRetryUploadException::class, 'nothing was changed');
     }
 
     expect($asset->refresh()->status)->toBe(MediaStatus::Failed)
@@ -153,7 +154,7 @@ it('is for administrators alone, whoever calls it', function (Closure $user) {
     Queue::assertNothingPushed();
 })->with([
     'a moderator' => [fn () => User::factory()->moderator()->create()],
-    'the author' => [fn () => User::factory()->create()],
+    'the author' => [fn (User $author) => $author],
 ]);
 
 it('leaves what one retry wrote alone when another came too late', function () {
@@ -253,6 +254,24 @@ it('tries only one of two failed drafts of the same video again, whichever comes
     expect(fn () => retryUpload($left))->toThrow(CannotRetryUploadException::class, 'in another post: #'.Post::query()->where('image_asset_id', $tried->id)->value('id'))
         ->and($left->refresh()->status)->toBe(MediaStatus::Failed);
 })->with(['older', 'newer']);
+
+it('tries only one of two failed drafts of the same video again at the same moment', function () {
+    [$one, $other] = [failedVideoPost($this->author, attributes: ['source_sha256' => str_repeat('a', 64)]), failedVideoPost($this->author, attributes: ['source_sha256' => str_repeat('a', 64)])];
+    // The other is tried again after this one was found fit to be, and before it is changed.
+    $storage = Mockery::mock(MediaStorage::class);
+    $storage->shouldReceive('exists')->twice()->andReturnUsing(function (MediaLocation $location) use ($one, $other): bool {
+        if ($location->path === $one->path) {
+            retryUpload($other);
+        }
+
+        return true;
+    });
+    app()->instance(MediaStorage::class, $storage);
+
+    expect(fn () => retryUpload($one))->toThrow(CannotRetryUploadException::class, 'in another post')
+        ->and([$one->refresh()->status, $other->refresh()->status])->toBe([MediaStatus::Failed, MediaStatus::Processing]);
+    Queue::assertPushed(ProcessVideoAssetJob::class, 1);
+});
 
 it('minds neither another author\'s post of the same file nor one made before', function () {
     $file = ['source_sha256' => str_repeat('a', 64)];

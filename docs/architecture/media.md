@@ -1935,10 +1935,10 @@ titles or reasons, so other screens and checks may read it too, every minute.
 |---|---|---|
 | Waiting | Processing, not begun: no `metadata.processing_started_at`, which `VideoAssetProcessor` writes as a run begins. One given by a link waits while it is downloaded too | no copy yet, of those copies are always made of |
 | Being made | Processing, begun | not told apart: it takes seconds |
-| Stuck | Processing past `uploads.videos.processing_window_minutes`, the window past every retry; `media:sweep-videos` fails it a day on | no copy `PICTURE_STUCK_AFTER_MINUTES` after it came, and no failed job either; only the last week's |
-| Ready in 24 h, and the last one | `metadata.processed_at` | its first copy, of those that came in the last week |
+| Stuck | Processing past `uploads.videos.processing_window_minutes`, the window past every retry; `media:sweep-videos` fails it a day on | no copy `PICTURE_STUCK_AFTER_MINUTES` after it came, and no failed job either; only those that came, or were tried again, in the last week |
+| Ready in 24 h, and the last one | `metadata.processed_at` | its first copy, of those that came, or were tried again, in the last week; the last one whenever it was |
 | Failed in 24 h, and the last one | status Failed, by `MediaFailureCause`; not one its author has deleted since | a failed `GenerateMediaVariantsJob` and no copy since (`FailedCopiesQuery`): the copies may have been made some other way, and the failed job stays |
-| Usual time | the median of the last 50, from upload to ready | the same, to the last of the copies made in one go: those of a kind added later say nothing of it |
+| Usual time | the median of the last 50 made ready, from upload to ready | the same, to the last of the copies made in one go: those of a kind added later say nothing of it |
 
 A video failed for one of three causes, told apart by what to do about them:
 

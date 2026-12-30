@@ -89,7 +89,12 @@ final readonly class RetryFailedUploadAction
             }
 
             // Together: Processing without since when it waits would read as stuck.
-            $changed = DB::transaction(function () use ($assetId): bool {
+            $changed = DB::transaction(function () use ($assetId, $upload): bool {
+                // One of an author's at a time, and asked again once it is this one's turn: of two failed drafts of
+                // one video, tried again at the same moment, the second finds the first on its way.
+                User::query()->whereKey($upload->asset->owner_user_id)->lockForUpdate()->value('id');
+                $this->toRetry($assetId);
+
                 $changed = MediaAsset::query()
                     ->whereKey($assetId)
                     ->where('status', MediaStatus::Failed)

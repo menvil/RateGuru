@@ -17,6 +17,7 @@ use App\Support\Media\MediaProcessingFigures;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * How making uploads ready goes: what waits, what is being made, what is
@@ -42,7 +43,7 @@ final readonly class MediaProcessingQuery
      */
     public const int PICTURE_STUCK_AFTER_MINUTES = 15;
 
-    /** How long ago a picture may have come and still be counted: media:generate-variants looks at older ones. */
+    /** How long ago a picture may have come, or been tried again, and still be counted: media:generate-variants looks at older ones. */
     private const int PICTURES_WATCHED_DAYS = 7;
 
     private const array VIDEO_TYPES = [MediaType::Video, MediaType::Animation];
@@ -68,7 +69,9 @@ final readonly class MediaProcessingQuery
             ->get(['id', 'metadata', 'updated_at']);
         $causes = $failed->countBy(fn (MediaAsset $asset): string => self::causeOf($asset)->value);
 
+        // An ISO-8601 UTC string compares, and sorts, as its time does.
         $ready = MediaAsset::query()->whereIn('media_type', self::VIDEO_TYPES)->where('status', MediaStatus::Ready)->whereNotNull('metadata->processed_at');
+        $timed = $ready->clone()->orderByDesc('metadata->processed_at')->orderByDesc('id')->limit(self::TIMED)->get(['id', 'created_at', 'metadata']);
 
         return new MediaProcessingFigures(
             waiting: $waiting->count(),
@@ -77,16 +80,13 @@ final readonly class MediaProcessingQuery
             stuck: $stuck->count(),
             stuckSince: self::oldest($stuck->map(fn (MediaAsset $asset): CarbonImmutable => $asset->waitingSince())->all()),
             stuckAfterMinutes: $limit,
-            // An ISO-8601 UTC string compares as its time does.
             done: $ready->clone()->where('metadata->processed_at', '>=', CarbonImmutable::instance($since)->toIso8601ZuluString())->count(),
-            lastDoneAt: self::processedAt($ready->clone()->orderByDesc('metadata->processed_at')->first(['id', 'metadata'])),
+            lastDoneAt: self::processedAt($timed->first()),
             failedDownloads: $causes->get(MediaFailureCause::Download->value, 0),
             failedProcessing: $causes->get(MediaFailureCause::Processing->value, 0),
             refused: $causes->get(MediaFailureCause::Refused->value, 0),
             lastFailedAt: self::instant($failed->max('updated_at')),
-            usualSeconds: self::median($ready->clone()->orderByDesc('id')->limit(self::TIMED)->get(['id', 'created_at', 'metadata'])
-                ->map(fn (MediaAsset $asset): int => (int) $asset->waitingSince()->diffInSeconds(self::processedAt($asset), true))
-                ->all()),
+            usualSeconds: self::median($timed->map(fn (MediaAsset $asset): int => (int) $asset->waitingSince()->diffInSeconds(self::processedAt($asset), true))->all()),
         );
     }
 
@@ -103,8 +103,12 @@ final readonly class MediaProcessingQuery
         $failed = $this->failedCopies->since($watchedSince);
         $failedLately = array_filter(array_column($failed, 'at'), fn (CarbonImmutable $at): bool => $at->greaterThanOrEqualTo($since));
 
-        $without = MediaAsset::query()
+        $lately = fn (Builder $picture): Builder => $picture
             ->where('created_at', '>=', $watchedSince)
+            ->orWhere('metadata->retried_at', '>=', CarbonImmutable::instance($watchedSince)->toIso8601ZuluString());
+
+        $without = MediaAsset::query()
+            ->where($lately)
             ->whereNotIn('id', array_keys($failed))
             ->where(fn (Builder $picture) => $this->isGivenCopies($picture))
             ->whereDoesntHave('variants')
@@ -113,18 +117,11 @@ final readonly class MediaProcessingQuery
         [$stuck, $waiting] = $without->partition(fn (CarbonImmutable $since): bool => $since->lessThanOrEqualTo($stuckBefore));
 
         // Not one that has some of them and failed at the rest.
-        $made = MediaAsset::query()->where('media_type', MediaType::Image)->whereNotIn('id', array_keys($failed))->whereHas('variants');
-        $timed = $made->clone()->with('variants:id,media_asset_id,created_at')->orderByDesc('id')->limit(self::TIMED)->get(['id', 'created_at', 'metadata'])
-            ->map(fn (MediaAsset $picture): array => ['since' => $picture->waitingSince(), 'ready' => self::copiesMadeAt($picture)])
-            ->filter(fn (array $times): bool => $times['ready'] !== null);
-
-        // By its first copy, so one that waited out a stopped worker counts the day it was made ready, and one
-        // given another kind of copy later does not count again.
-        $done = $made->clone()
-            ->where('created_at', '>=', $watchedSince)
-            ->whereHas('variants', fn (Builder $copy) => $copy->where('created_at', '>=', $since))
-            ->whereDoesntHave('variants', fn (Builder $copy) => $copy->where('created_at', '<', $since));
-        $lastDone = MediaVariant::query()->whereIn('media_asset_id', $done->clone()->select('id'))->max('created_at');
+        $pictures = MediaAsset::query()->where('media_type', MediaType::Image)->whereNotIn('id', array_keys($failed))->whereHas('variants');
+        $made = $pictures->clone()->where($lately);
+        $last = self::lastMade($made, self::TIMED);
+        // None came for a week: the last one before, whenever it was.
+        $lastDone = ($last->first() ?? self::lastMade($pictures, 1)->first())?->getAttribute('variants_min_created_at');
 
         return new MediaProcessingFigures(
             waiting: $waiting->count(),
@@ -133,13 +130,16 @@ final readonly class MediaProcessingQuery
             stuck: $stuck->count(),
             stuckSince: self::oldest($stuck->all()),
             stuckAfterMinutes: self::PICTURE_STUCK_AFTER_MINUTES,
-            done: $done->count(),
-            lastDoneAt: is_string($lastDone) ? CarbonImmutable::parse($lastDone) : self::instant($timed->max('ready')),
+            done: $made->clone()
+                ->whereHas('variants', fn (Builder $copy) => $copy->where('created_at', '>=', $since))
+                ->whereDoesntHave('variants', fn (Builder $copy) => $copy->where('created_at', '<', $since))
+                ->count(),
+            lastDoneAt: is_string($lastDone) ? CarbonImmutable::parse($lastDone) : null,
             failedDownloads: 0,
             failedProcessing: count($failedLately),
             refused: 0,
             lastFailedAt: $failedLately === [] ? null : max($failedLately),
-            usualSeconds: self::median($timed->map(fn (array $times): int => (int) $times['since']->diffInSeconds($times['ready'], true))->all()),
+            usualSeconds: self::median($last->map(fn (MediaAsset $picture): ?int => self::secondsToCopies($picture))->filter(fn (?int $seconds): bool => $seconds !== null)->all()),
         );
     }
 
@@ -207,19 +207,41 @@ final readonly class MediaProcessingQuery
     }
 
     /**
-     * When a picture had all the copies its upload is given: the last of
-     * those made in one go. Copies of a kind added to the site later are made
-     * long after, and say nothing of how long the picture took.
+     * The last of the pictures made ready, the last first: by its first copy,
+     * so one that waited out a stopped worker counts from the day it was made,
+     * and one given another kind of copy later does not count again.
+     *
+     * @param  Builder<MediaAsset>  $pictures  that have copies
+     * @return Collection<int, MediaAsset>
      */
-    private static function copiesMadeAt(MediaAsset $picture): ?CarbonImmutable
+    private static function lastMade(Builder $pictures, int $count): Collection
+    {
+        return $pictures->clone()
+            ->select(['id', 'created_at', 'metadata'])
+            ->withMin('variants', 'created_at')
+            ->with('variants:id,media_asset_id,created_at')
+            ->orderByDesc('variants_min_created_at')
+            ->orderByDesc('id')
+            ->limit($count)
+            ->get();
+    }
+
+    /**
+     * How long a picture took to have all the copies its upload is given: to
+     * the last of those made in one go. Copies of a kind added to the site
+     * later are made long after, and say nothing of it.
+     */
+    private static function secondsToCopies(MediaAsset $picture): ?int
     {
         $since = $picture->waitingSince();
         $made = $picture->variants->map(fn (MediaVariant $copy): ?CarbonImmutable => self::instant($copy->created_at))
             ->filter(fn (?CarbonImmutable $at): bool => $at !== null && $at->greaterThanOrEqualTo($since));
-
         $first = $made->min();
 
-        return $first === null ? null : $made->filter(fn (CarbonImmutable $at): bool => $at->lessThanOrEqualTo($first->addMinutes(self::PICTURE_STUCK_AFTER_MINUTES)))->max();
+        return $first === null ? null : (int) $since->diffInSeconds(
+            $made->filter(fn (CarbonImmutable $at): bool => $at->lessThanOrEqualTo($first->addMinutes(self::PICTURE_STUCK_AFTER_MINUTES)))->max(),
+            true,
+        );
     }
 
     private static function processedAt(?MediaAsset $asset): ?CarbonImmutable
