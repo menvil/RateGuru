@@ -124,7 +124,16 @@ it('sets the funnel beside another, side by side and one over the other', functi
     waitForScript($page, "[...document.querySelectorAll('[data-testid=\"funnel-beside\"]')].map((row) => [...row.querySelectorAll('[role=\"cell\"]')].map((cell) => cell.textContent.trim().replace(/\\s+/g, ' ')).join(' | ')).join(' / ')", '1 | Landed 40 · 100% | Landed 40 · 100% | — / 2 | Opened a post 30 · 75.0% | Opened a post 30 · 75.0% | The same / 3 | Signed up 10 · 25.0% | No such step | —', 15.0);
     expect($page->script("document.querySelector('[data-testid=\"funnel-steps\"]')"))->toBeNull()
         ->and($page->script("document.querySelector('#rg-admin-funnel-before').disabled"))->toBeTrue()
-        ->and(funnelScreenFits($page))->toBeTrue();
+        ->and(funnelScreenFits($page))->toBeTrue()
+        // The last of what is chosen for it stands at the card's right edge.
+        ->and($page->script(<<<'JS'
+            (() => {
+                const stop = document.querySelector('[data-testid="funnel-with-stop"]')
+                const head = stop.closest('.rg-admin-funnel__card-head')
+
+                return Math.round(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - stop.getBoundingClientRect().right)
+            })()
+        JS))->toBe(0);
 
     $page->click('[data-testid="funnel-over"] [role="radio"]:last-child');
     waitForScript($page, "document.querySelectorAll('[data-testid=\"funnel-overlaid\"] li').length", 3);

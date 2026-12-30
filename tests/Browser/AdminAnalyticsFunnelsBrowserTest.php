@@ -103,7 +103,7 @@ it('keeps the buttons of the list at its right edge, whatever the width leaves b
             return Math.round(toolbar.getBoundingClientRect().right - parseFloat(getComputedStyle(toolbar).paddingRight) - document.querySelector('[data-testid="funnels-new"]').getBoundingClientRect().right)
         })()
     JS))->toBe(0);
-})->with([1920, 1440, 1024]);
+})->with([1920, 1440, 1024, 390]);
 
 it('builds a funnel, says what it counts as it is built, and lists it once saved', function (int $width) {
     $page = visitAdminEditor('/admin/analytics?tab=funnels&period=7d', $width);

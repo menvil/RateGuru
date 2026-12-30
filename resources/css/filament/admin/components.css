@@ -18763,11 +18763,12 @@
      * game Value tab keeps its own.
      */
     .rg-admin-traffic .rg-admin-games__value {
+        width: 100%;
         max-width: none;
     }
 
     /* Its tables have more columns than a game's: beside them the smaller cards stand only where a source still fits on one line. */
-    @media (max-width: 1499.98px) {
+    @media (max-width: 1619.98px) {
         .rg-admin-traffic .rg-admin-games__value {
             grid-template-columns: minmax(0, 1fr);
         }
@@ -18895,7 +18896,7 @@
             align-items: flex-start;
         }
 
-        .rg-admin-traffic__outcome > .rg-admin-traffic__fig > small {
+        .rg-admin-traffic__outcomes > .rg-admin-traffic__outcome > .rg-admin-traffic__fig > small {
             text-align: left;
         }
     }
@@ -19000,7 +19001,7 @@
     }
 
     /* Cost / account keeps a fixed minimum as wide as its longest caption ("above its worth"); a minimum taken from the content would differ from row to row. */
-    @container (max-width: 919.98px) {
+    @container (max-width: 929.98px) {
         .rg-admin-traffic__source-row {
             grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(96px, 1fr);
             gap: 4px 14px;
@@ -19013,10 +19014,15 @@
         .rg-admin-traffic__source-row.rg-admin-games__value-row--head > :first-child {
             display: none;
         }
+
+        /* A price is read whole in the narrowest of these columns. */
+        .rg-admin-traffic__source-row .rg-admin-traffic__money-field > .rg-admin-input {
+            padding-inline: 8px;
+        }
     }
 
     /* Each column as wide as the longest label over it, "Target / account". */
-    @container (max-width: 559.98px) {
+    @container (max-width: 719.98px) {
         .rg-admin-traffic__source-row {
             grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
             align-items: start;
@@ -24581,6 +24587,7 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-content: flex-end;
         gap: var(--rg-admin-space-2);
         margin-left: auto;
     }
@@ -25566,6 +25573,7 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
+        justify-content: flex-end;
         gap: var(--rg-admin-space-2);
     }
 

@@ -85,7 +85,13 @@ it('shows what each step is worth both ways, narrowed to a game and a device', f
     waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('lean on the level above')", true, 10.0);
 })->with([1440, 390]);
 
-it('takes the page’s width, no figure running into the one beside it', function (int $width) {
+it('takes the page’s width, no figure running into the one beside it', function (int $width, bool $anotherGoal) {
+    // A long goal's name widens the table: without it the width is the page's all the same.
+    if (! $anotherGoal) {
+        priceGoals([]);
+        Artisan::call('traffic:work-out-worth');
+    }
+
     $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
     waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"] [role=\"row\"]') !== null");
 
@@ -122,10 +128,31 @@ it('takes the page’s width, no figure running into the one beside it', functio
                 room: Math.round(page.clientWidth - parseFloat(getComputedStyle(page).paddingLeft) - parseFloat(getComputedStyle(page).paddingRight) - value.offsetWidth),
                 overflow: document.documentElement.scrollWidth > window.innerWidth,
                 close,
+                cut: [...value.querySelectorAll('.rg-admin-traffic__sources input')].filter((field) => {
+                    const { font, paddingLeft, paddingRight } = getComputedStyle(field)
+                    const pen = document.createElement('canvas').getContext('2d')
+                    pen.font = font
+
+                    return pen.measureText(field.value || field.placeholder).width > field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+                }).length,
             }
         })()
-    JS))->toBe(['room' => 0, 'overflow' => false, 'close' => []]);
-})->with([1920, 1440, 1280, 1024, 390]);
+    JS))->toBe(['room' => 0, 'overflow' => false, 'close' => [], 'cut' => 0]);
+})->with([[2560, false], [1920, true], [1920, false], [1620, false], [1440, false], [1280, true], [1024, true], [780, true], [700, true], [620, true], [390, true]]);
+
+it('has a source on one line wherever the smaller cards stand beside it', function (int $width, bool $beside) {
+    $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const row = document.querySelector('.rg-admin-traffic__source-row:not(.rg-admin-games__value-row--head)')
+            const [first, second] = [...row.children].map((cell) => cell.getBoundingClientRect())
+            const [main, side] = ['main', 'side'].map((part) => document.querySelector(`.rg-admin-games__value-${part}`).getBoundingClientRect())
+
+            return { oneLine: first.right <= second.left, beside: main.right <= side.left }
+        })()
+    JS))->toBe(['oneLine' => true, 'beside' => $beside]);
+})->with([[1920, true], [1620, true], [1619, false], [1440, false]]);
 
 it('gives another goal a price, saved with the site’s own', function () {
     $medal = keptFunnel('Commented', [FunnelStepType::Landed, FunnelStepType::Commented], ['is_goal' => true]);

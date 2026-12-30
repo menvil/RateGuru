@@ -7,8 +7,8 @@
     saved with the prices, against each source's target; who counts as new;
     the country groups, their
     countries as chips, their share of visitors and what a finished game is
-    worth in each. Beside them, or under them where the page has less room than
-    a source's line and they need: what a new visitor is worth, step by step; how
+    worth in each. Beside them, or under them where a source
+    would no longer fit on one line: what a new visitor is worth, step by step; how
     the chances are worked out; the history of the prices.
 --}}
 @php
