@@ -31,7 +31,9 @@ and `OpenGraphParser` extracts:
 
 - `og:title` / `twitter:title` / `<title>`
 - `og:description` / `twitter:description` / `meta[name=description]`
-- `og:image` / `og:image:secure_url` / `twitter:image`
+- `og:image` / `og:image:secure_url` / `twitter:image` — the first the
+  import may fetch, over `https` where the page names the same picture both
+  ways
 
 Relative image URLs are resolved against the page URL.
 
@@ -154,8 +156,14 @@ target is attempted. `import.max_redirects` bounds how many hops are followed.
 
 `UrlImportValidator` rejects:
 
-- Any scheme not in `import.allowed_schemes` (currently `https` only — not
-  widened by this work).
+- Any scheme not in `import.allowed_schemes` (`http` and `https`). Plain
+  `http` is taken because the fetch is this server's, never the visitor's: no
+  password or cookie goes with it, and what comes is held to the same checks
+  as an upload. Someone between this server and the site could swap the file,
+  so at worst another picture comes, to be moderated like any other. A link
+  over `http` to a site with a reader of its own — a social post, a page of
+  `import.ytdlp.sites` — is read at its `https` address, and yt-dlp is only
+  ever given `https` addresses.
 - Userinfo in the URL (`user:pass@host` or bare `token@host`).
 - CR/LF/NUL/other control bytes anywhere in the URL.
 - A missing host, a malformed authority, or a malformed IPv6 literal.

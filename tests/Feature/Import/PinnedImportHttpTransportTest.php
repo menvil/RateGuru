@@ -5,6 +5,7 @@ use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\PinnedImportHttpTransport;
 use App\Support\Import\ResolvedImportTarget;
+use App\Support\Import\UrlImportValidator;
 use GuzzleHttp\Handler\CurlFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -37,6 +38,14 @@ it('pins the connection via CURLOPT_RESOLVE to host:port:ip, never touches TLS v
         // The pin is the only raw curl option: Guzzle refuses the raw progress options, so the cap goes through its own.
         ->and(array_keys($seenOptions['curl']))->toBe([CURLOPT_RESOLVE])
         ->and($seenOptions['progress'])->toBeCallable();
+});
+
+it('pins a plain http address on its own port, as the validator resolved it', function () {
+    bindFakeHostResolver();
+
+    $target = app(UrlImportValidator::class)->validate('http://example.com/photo.jpg');
+
+    expect(PinnedImportHttpTransport::curlOptions($target, streaming: false))->toBe([CURLOPT_RESOLVE => ['example.com:80:93.184.216.34']]);
 });
 
 it('asks as a browser following a link does, so a site that answers anything else with an error answers it', function () {

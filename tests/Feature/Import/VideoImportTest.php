@@ -247,6 +247,18 @@ it('tells the author from the last attempt of a download an earlier attempt fail
     Notification::assertSentToTimes($author, VideoPostProcessedNotification::class, 1);
 });
 
+it('downloads a video linked over plain http by its server\'s bare address, and hands it on', function () {
+    $post = app(CreatePostAction::class)->handle(User::factory()->create(), new CreatePostData(title: 'From a link', videoUrl: 'http://93.184.216.40/clip.mp4'));
+    $transport = new ScriptedImportHttpTransport([new ImportTransportResponse(200, [], 'the video bytes')]);
+    app()->instance(ImportHttpTransport::class, $transport);
+    bindRecordingMediaToolRunner([acceptableFfprobeResult()]);
+
+    (new ImportVideoAssetJob((int) $post->image_asset_id))->handle(app(SafeImportHttpClient::class), app(VideoUploadStorer::class), app(FinalizePostMediaAction::class));
+
+    expect([$transport->calls[0]->ip, $transport->calls[0]->port])->toBe(['93.184.216.40', 80]);
+    Queue::assertPushed(ProcessVideoAssetJob::class, 1);
+});
+
 it('downloads into a file only its user may read, and leaves nothing behind', function () {
     $post = app(CreatePostAction::class)->handle(User::factory()->create(), new CreatePostData(title: 'From a link', videoUrl: 'https://videos.example/clip.mp4?token=secret'));
     $modes = [];

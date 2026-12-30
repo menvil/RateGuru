@@ -196,9 +196,9 @@
             const url = (value ?? '').trim()
 
             // Complete enough to send: a web address with a dotted host, its
-            // port and a punycode or non-Latin name included. The server holds
-            // it to the real rules.
-            this.incomplete[source] = url !== '' && ! /^https?:\/\/[^\s\/?#:]+\.[^\s\/?#:.]{2,}(?::\d{1,5})?(?:[\/?#]\S*)?$/i.test(url)
+            // port and a punycode or non-Latin name included, or with a server's
+            // bare address. The server holds it to the real rules.
+            this.incomplete[source] = url !== '' && ! /^https?:\/\/(?:\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:.]+\]|[^\s\/?#:]+\.[^\s\/?#:.]{2,})(?::\d{1,5})?(?:[\/?#]\S*)?$/i.test(url)
 
             if (this.busy || url === '' || this.incomplete[source] || this.imported[source] === url) {
                 return
@@ -418,7 +418,7 @@
                         x-on:input.debounce.800ms="importFrom('link', $event.target.value)"
                         x-on:keydown.enter.prevent="importFrom('link', $event.target.value)"
                     />
-                    <p class="rg-admin-hint" x-show="incomplete.link" x-cloak>Paste the full link, starting with https://</p>
+                    <p class="rg-admin-hint" x-show="incomplete.link" x-cloak>Paste the full link, starting with https:// or http://</p>
                     @if ($detectedPlatform !== null)
                         <p class="rg-admin-hint">Detected: {{ $detectedPlatform }} post.</p>
                     @endif
