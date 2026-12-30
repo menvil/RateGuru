@@ -24,17 +24,19 @@ use Throwable;
  * last time (LooksThroughNewSteps), each time the goal was reached counts for
  * one play of the game, the last begun of those it can have followed —
  * whichever version that was, so versions with other goals take none of each
- * other's. It is marked as every goal of a flow is, once an attempt and from
- * the moment it is found (GameMilestoneRecorder::markGoal()): analytics,
- * comparison and the Goal postback follow. A version is asked as it was
- * published, whatever became of the goal since; nothing is read while none
- * has a goal of the list, and none is found while funnels are switched off.
+ * other's; what counted for one play counts for no other, though two people
+ * turned out to be one since. It is marked as every goal of a flow is, once an
+ * attempt (GameMilestoneRecorder::markGoal()): analytics and comparison count
+ * it from the moment it is found, the click and its Goal postback from when it
+ * was reached. A version is asked as it was published, whatever became of the
+ * goal since; nothing is read while none has a goal of the list, and none is
+ * found while funnels are switched off.
  */
 final class MarkFlowGoalsReachedAction
 {
     use LooksThroughNewSteps;
 
-    /** How long ago a step may have been taken for its goal to be looked for the first time, or after a pause. */
+    /** How long after it was reached a goal is still found: it is a minute as a rule, and longer the first time or after a pause. */
     private const int LOOKS_BACK_DAYS = 7;
 
     public function __construct(
@@ -60,13 +62,13 @@ final class MarkFlowGoalsReachedAction
 
             foreach ($wanted as ['goal' => $goal, 'versions' => $versions]) {
                 try {
-                    $starts = $this->starts($goal, $people, $now);
+                    $times = $this->times($goal, $people, $now);
 
-                    if ($starts === null) {
+                    if ($times === null) {
                         return null;
                     }
 
-                    $marked += $this->mark($goal, $versions, $starts);
+                    $marked += $this->mark($goal, $versions, $times, $now->subDays(self::LOOKS_BACK_DAYS));
                 } catch (Throwable $failure) {
                     $failed[$goal->id] = $failure;
                 }
@@ -81,7 +83,8 @@ final class MarkFlowGoalsReachedAction
     /**
      * What is asked: each goal a version was published with, as it counted
      * then, with the versions that ask the same of the same game. None of a
-     * version so long out of traffic that no play of it has time left.
+     * version so long out of traffic that no play of it has time left, or of
+     * one whose snapshot can't be read.
      *
      * @return list<array{goal: ListedGoal, versions: non-empty-list<int>, since: CarbonImmutable}>
      */
@@ -96,8 +99,14 @@ final class MarkFlowGoalsReachedAction
 
         foreach (GameVersion::query()->whereNotNull('goal_id')
             ->where(fn ($query) => $query->whereNull('retired_at')->orWhere('retired_at', '>=', $over))
-            ->orderBy('id')->get() as $version) {
-            $goal = $version->flowGoal();
+            ->select(['id', 'game_id', 'goal', 'goal_id', 'snapshot', 'published_at'])->lazyById(20) as $version) {
+            try {
+                $goal = $version->flowGoal();
+            } catch (Throwable $unreadable) {
+                report($unreadable);
+
+                continue;
+            }
 
             if (! $goal instanceof ListedGoal || $goal->asks === null) {
                 continue;
@@ -116,13 +125,14 @@ final class MarkFlowGoalsReachedAction
     }
 
     /**
-     * When the plays began that these people reached the goal from, by the
-     * visit each was on: of those one time can have followed, the last.
+     * Each time these people reached the goal, by the second they did, with the
+     * starts it can have followed — by the visit and the second of each, the
+     * last first.
      *
      * @param  non-empty-list<int>  $people
-     * @return array<int, array<int, true>>|null by visit, the seconds; null until the moments can be read
+     * @return array<int, non-empty-array<int, non-empty-list<array{visit: int, at: int}>>>|null by person; null until the moments can be read
      */
-    private function starts(ListedGoal $goal, array $people, CarbonImmutable $now): ?array
+    private function times(ListedGoal $goal, array $people, CarbonImmutable $now): ?array
     {
         $days = min(($goal->asks?->window->days() ?? 0) + self::LOOKS_BACK_DAYS + 1, (int) config('analytics.max_range_days') - 2);
         $finished = $goal->asks === null ? null : $this->funnels->finished(
@@ -135,66 +145,106 @@ final class MarkFlowGoalsReachedAction
             return null;
         }
 
-        $last = [];
+        $times = [];
 
-        foreach ($finished->toBase()->get() as $row) {
-            $time = $row->person_key.'.'.$row->done_at;
-            $known = $last[$time] ?? null;
-
-            if ($known === null || [(int) $row->began_at, (int) $row->id] > [$known['at'], $known['id']]) {
-                $last[$time] = ['at' => (int) $row->began_at, 'id' => (int) $row->id, 'visit' => (int) $row->visit_id];
-            }
+        foreach ($finished->orderBy('done_at')->orderByDesc('began_at')->orderByDesc('r.id')->toBase()->get() as $row) {
+            $times[(int) $row->person_key][(int) $row->done_at][] = ['visit' => (int) $row->visit_id, 'at' => (int) $row->began_at];
         }
 
-        $starts = [];
-
-        foreach ($last as $start) {
-            $starts[$start['visit']][$start['at']] = true;
-        }
-
-        return $starts;
+        return $times;
     }
 
     /**
-     * Marks the attempts of these versions begun then. A play is known here by
-     * its visit and the second it began: the start the goal is counted from is
-     * that event of the attempt. Of two begun in one second the later is it.
+     * Marks the attempts of these versions the goal was reached from, each time
+     * from the last begun of the starts it can have followed. Not what counted
+     * for a play already, nor — where one thing done can be of two times
+     * (FunnelQuery::canShare()) — a time with anything of one that counts:
+     * three votes are not the last two of them and one more. Nor one reached
+     * longer ago than a goal is found.
      *
      * @param  non-empty-list<int>  $versions
-     * @param  array<int, array<int, true>>  $starts
+     * @param  array<int, non-empty-array<int, non-empty-list<array{visit: int, at: int}>>>  $times
      */
-    private function mark(ListedGoal $goal, array $versions, array $starts): int
+    private function mark(ListedGoal $goal, array $versions, array $times, CarbonImmutable $since): int
     {
-        if ($starts === []) {
-            return 0;
-        }
-
-        $attempts = GameAttempt::query()->whereIn('traffic_visit_id', array_keys($starts))->whereIn('version_id', $versions)->whereNull('goal_reached_at')
-            ->orderByDesc('id')->pluck('traffic_visit_id', 'id');
-        $began = GameEvent::query()->whereIn('attempt_id', $attempts->keys())->where('type', GameEventType::Started)->get(['attempt_id', 'occurred_at'])->keyBy('attempt_id');
+        $plays = $this->plays($goal, $times);
+        $shares = $goal->asks !== null && FunnelQuery::canShare($goal->asks);
         $marked = 0;
 
-        foreach ($attempts as $attemptId => $visitId) {
-            $at = $began->get($attemptId)?->occurred_at->getTimestamp();
+        foreach ($times as $ofPerson) {
+            $counted = $taken = [];
 
-            if ($at === null || ! isset($starts[(int) $visitId][$at])) {
-                continue;
+            foreach (array_merge(...$ofPerson) as $start) {
+                $play = $plays[$start['visit']][$start['at']] ?? null;
+                $done = $play?->goal_done_at?->getTimestamp();
+
+                if ($play !== null && $done !== null) {
+                    $counted[$done] = true;
+                    $taken = in_array($play->version_id, $versions, true) ? [...$taken, [$start['at'], $done]] : $taken;
+                }
             }
 
-            unset($starts[(int) $visitId][$at]);
-            $marked += DB::transaction(function () use ($attemptId, $goal): int {
-                $attempt = GameAttempt::query()->whereKey($attemptId)->whereNull('goal_reached_at')->lockForUpdate()->first();
-
-                if ($attempt === null) {
-                    return 0;
+            foreach ($ofPerson as $done => [$start]) {
+                if (isset($counted[$done]) || ($shares && array_any($taken, fn (array $time): bool => $start['at'] < $time[1] && $time[0] < $done))) {
+                    continue;
                 }
 
-                $this->milestones->markGoal($attempt, new GameVisitor($attempt->audience, $attempt->user_id, $attempt->visitor_hash), $goal);
+                $taken[] = [$start['at'], $done];
+                $play = $plays[$start['visit']][$start['at']] ?? null;
 
-                return 1;
-            });
+                if ($play !== null && $play->goal_reached_at === null && in_array($play->version_id, $versions, true) && $done >= $since->getTimestamp()) {
+                    $marked += $this->markPlay((int) $play->id, $goal, CarbonImmutable::createFromTimestamp($done, 'UTC'));
+                }
+            }
         }
 
         return $marked;
+    }
+
+    /**
+     * The plays of the goal's game begun then. A play is known here by its
+     * visit and the second it began: the start the goal is counted from is
+     * that event of the attempt. Of two begun in one second the later is it.
+     *
+     * @param  array<int, non-empty-array<int, non-empty-list<array{visit: int, at: int}>>>  $times
+     * @return array<int, array<int, GameAttempt>> by visit and second
+     */
+    private function plays(ListedGoal $goal, array $times): array
+    {
+        $visits = array_values(array_unique(array_column(array_merge([], ...array_map(fn (array $ofPerson): array => array_merge(...$ofPerson), array_values($times))), 'visit')));
+
+        if ($visits === []) {
+            return [];
+        }
+
+        $attempts = GameAttempt::query()->whereIn('traffic_visit_id', $visits)->where('game_id', $goal->gameId())
+            ->orderByDesc('id')->get(['id', 'version_id', 'traffic_visit_id', 'goal_reached_at', 'goal_done_at']);
+        $began = GameEvent::query()->whereIn('attempt_id', $attempts->modelKeys())->where('type', GameEventType::Started)->get(['attempt_id', 'occurred_at'])->keyBy('attempt_id');
+        $plays = [];
+
+        foreach ($attempts as $attempt) {
+            $at = $began->get($attempt->id)?->occurred_at->getTimestamp();
+
+            if ($at !== null) {
+                $plays[(int) $attempt->traffic_visit_id][$at] ??= $attempt;
+            }
+        }
+
+        return $plays;
+    }
+
+    private function markPlay(int $attemptId, ListedGoal $goal, CarbonImmutable $doneAt): int
+    {
+        return DB::transaction(function () use ($attemptId, $goal, $doneAt): int {
+            $attempt = GameAttempt::query()->whereKey($attemptId)->whereNull('goal_reached_at')->lockForUpdate()->first();
+
+            if ($attempt === null) {
+                return 0;
+            }
+
+            $this->milestones->markGoal($attempt, new GameVisitor($attempt->audience, $attempt->user_id, $attempt->visitor_hash), $goal, $doneAt);
+
+            return 1;
+        });
     }
 }

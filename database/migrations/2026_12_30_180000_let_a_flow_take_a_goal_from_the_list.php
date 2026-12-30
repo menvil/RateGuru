@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\Schema;
  * flow's steps give it, as every flow had before. A version keeps in its
  * snapshot what the goal counted when it was published. A goal a flow has is
  * archived, never deleted; deleting one only marks it, so the key is a second
- * guard. With it the last of the moments such goals were looked for in
+ * guard. An attempt keeps when such a goal was reached beside when it was
+ * found: what counted for one play counts for no other. With it the last of
+ * the moments such goals were looked for in
  * (MarkFlowGoalsReachedAction), and how many times in a row the next of them
  * were in vain, a goal failing.
  */
@@ -36,6 +38,8 @@ return new class extends Migration
             Schema::table($name, fn (Blueprint $table) => $table->index('goal_id', $name.'_goal_index'));
         }
 
+        Schema::table('game_attempts', fn (Blueprint $table) => $table->dateTime('goal_done_at')->nullable());
+
         Schema::table('analytics_rollup_states', function (Blueprint $table) {
             $table->unsignedBigInteger('flow_goals_marked_to')->nullable();
             $table->unsignedSmallInteger('flow_goals_mark_tries')->default(0);
@@ -47,6 +51,8 @@ return new class extends Migration
         Schema::table('analytics_rollup_states', function (Blueprint $table) {
             $table->dropColumn(['flow_goals_marked_to', 'flow_goals_mark_tries']);
         });
+
+        Schema::table('game_attempts', fn (Blueprint $table) => $table->dropColumn('goal_done_at'));
 
         foreach (self::TABLES as $name) {
             if (DB::getDriverName() === 'sqlite') {

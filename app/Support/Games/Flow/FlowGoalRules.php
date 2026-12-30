@@ -94,14 +94,28 @@ final class FlowGoalRules
                 return self::missing($steps, $like);
             }
 
-            if (self::stepAsked($steps, $asked) === null) {
+            $step = self::stepAsked($steps, $asked);
+
+            if ($step === null) {
                 return $asked->type === FunnelStepType::DuelReached
                     ? ['needs' => 'a Duel step', 'fix' => GameFlowStepType::Duel]
                     : ['needs' => 'the step of the flow it asks for, which this flow doesn’t have', 'fix' => null];
             }
+
+            if ($asked->type === FunnelStepType::DuelReached && ($asked->numberOf('at') ?? 1) > max(1, count(DuelStepSettings::of($steps[$step]->settings)->rungs))) {
+                return ['needs' => 'a Duel with '.$asked->numberOf('at').' rivals or more', 'fix' => null];
+            }
         }
 
         return null;
+    }
+
+    /** The round a goal of the list asks for that a game of so many never gets to; null when it gets to all of them. */
+    public static function roundPast(FlowGoal $goal, int $rounds): ?int
+    {
+        $asked = array_map(fn (FunnelStep $step): int => $step->type === FunnelStepType::RoundReached ? (int) $step->numberOf('at') : 0, $goal instanceof ListedGoal ? $goal->inTheGame() : []);
+
+        return $asked !== [] && max($asked) > $rounds ? max($asked) : null;
     }
 
     /** The goal of the game's own that is reached where a step a funnel asks of a play is done; null when none is. */

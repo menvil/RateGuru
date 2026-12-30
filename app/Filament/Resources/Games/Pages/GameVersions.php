@@ -216,7 +216,7 @@ final class GameVersions extends Page
         abort_if($game === null, 404);
 
         $sets = app(GameDraftQuery::class)->contentSets((int) $game->id);
-        $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with('steps')->orderBy('position')->orderBy('id')->get();
+        $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with(['steps', 'listedGoal'])->orderBy('position')->orderBy('id')->get();
         $versions = GameVersion::query()->where('game_id', $game->id)->with(['contentSet', 'flow', 'publishedBy'])->withCount('attempts')->orderByDesc('number')->get();
         $gameIds = Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
         $traffic = app(GameTrafficQuery::class);

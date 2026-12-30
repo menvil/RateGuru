@@ -600,6 +600,11 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $read = ['m.person_key + 0 AS person_key', 'm.happened_at AS t', 'CASE '.implode(' ', $place).' ELSE 0 END AS place'];
         $bindings = $placeBindings;
 
+        if (self::playsAgain($funnel)) {
+            $read[] = 'CASE WHEN m.step = ? THEN 0 '.implode(' ', $place).' ELSE 0 END AS turn';
+            $bindings = [...$bindings, AnalyticsStep::GameReplayed->value, ...$placeBindings];
+        }
+
         if (self::overlap($funnel)) {
             // The last of the steps it is one of, too: of one second, the row fewer steps can do with counts for the earlier.
             $read = [...$read, ...$flags, 'CASE '.implode(' ', array_reverse($place)).' ELSE 0 END AS reach'];
@@ -737,9 +742,16 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             'person_key', 'id', 't', 'visit_id', 'place',
             ...($funnel->window === FunnelWindow::Visit ? ['session_id', 'last_t'] : []),
             ...($any(fn (FunnelStep $step): bool => $step->times() > 1) ? ['subject'] : []),
+            ...(self::playsAgain($funnel) ? ['turn'] : []),
             ...(self::overlap($funnel) ? ['reach', ...array_map(fn (int $step): string => "p{$step}", range(1, count($funnel->steps)))] : []),
             ...$of,
         ];
+    }
+
+    /** Whether a game played again is one of the steps after its start. */
+    private static function playsAgain(FunnelDefinition $funnel): bool
+    {
+        return $funnel->steps[0]->type === FunnelStepType::GameStarted && in_array(AnalyticsStep::GameReplayed->value, self::momentsOf($funnel->steps), true);
     }
 
     /** Whether one moment can be of two of the steps: a vote and a vote on one post, landed and came back. */
@@ -772,10 +784,14 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         return $funnel->window === FunnelWindow::Visit ? 'q.person_key, q.session_id' : 'q.person_key';
     }
 
-    /** The rows of an attempt the latest first, of one second in the order of the funnel. */
+    /**
+     * The rows of an attempt the latest first, of one second in the order of
+     * the funnel — but a game played again, which begins in the very second
+     * that is asked for: it was asked of the play before.
+     */
     private static function latestFirst(FunnelDefinition $funnel): string
     {
-        return 'q.t DESC, q.place DESC, '.(self::overlap($funnel) ? 'q.reach DESC, ' : '').'q.id DESC';
+        return 'q.t DESC, '.(self::playsAgain($funnel) ? 'q.turn' : 'q.place').' DESC, '.(self::overlap($funnel) ? 'q.reach DESC, ' : '').'q.id DESC';
     }
 
     /** @return list<string> the session and the last thing done in it, where an attempt is one visit's */

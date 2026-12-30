@@ -71,7 +71,7 @@ final class JourneyQuery
     /** @var list<string> the columns of an attempt a journey reads */
     private const array ATTEMPT_COLUMNS = [
         'id', 'game_id', 'version_id', 'assignment_id', 'status', 'rounds_answered', 'score', 'max_score', 'started_at', 'completed_at', 'last_activity_at',
-        'goal_reached_at', 'account_outcome', 'account_outcome_at',
+        'goal_reached_at', 'goal_done_at', 'account_outcome', 'account_outcome_at',
     ];
 
     /** @var list<string> the campaign tags a session can carry */
@@ -425,7 +425,7 @@ final class JourneyQuery
             'started' => $attempt->started_at->utc(),
             'completed' => $attempt->completed_at?->utc(),
             'last' => $attempt->last_activity_at->utc(),
-            'goal' => $attempt->goal_reached_at?->utc(),
+            'goal' => ($attempt->goal_done_at ?? $attempt->goal_reached_at)?->utc(),
             'outcome' => $attempt->account_outcome?->value,
             'outcomeAt' => $attempt->account_outcome_at?->utc(),
         ];

@@ -129,7 +129,7 @@
                 <li>{{ $line }}</li>
             @endforeach
         </ol>
-        <p class="rg-admin-games__goal-counts">{{ $goalSteps['window'] }} of the start of this game. A play begun on no recorded visit reaches nothing. <a class="rg-admin-link" href="{{ $goalSteps['href'] }}" target="_blank" rel="noopener">Open the goal</a></p>
+        <p class="rg-admin-games__goal-counts">{{ $goalSteps['window'] }} of the start of this game. {{ $goalSteps['who'] === null ? '' : 'Only these visitors can reach it: '.$goalSteps['who'].'. ' }}A play begun on no recorded visit reaches nothing. <a class="rg-admin-link" href="{{ $goalSteps['href'] }}" target="_blank" rel="noopener">Open the goal</a></p>
     @endif
     @if ($goalCard['reachable'])
         <p class="rg-admin-games__goal-where" data-testid="game-flow-goal-where"><x-admin.ui.icon name="chart-no-axes-column" :size="12" />{{ $goalCard['where'] }} Game analytics, version comparison and postbacks use this goal.</p>

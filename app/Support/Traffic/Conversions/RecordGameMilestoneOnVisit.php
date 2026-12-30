@@ -14,7 +14,8 @@ use Carbon\CarbonImmutable;
  * milestones and its goal become the visit's marks, conversions and
  * postbacks (MarkTrafficVisitAction). It runs synchronously inside the
  * game action's transaction, so a game write undone takes the tracker's
- * with it. A play that came on no recorded visit tells nothing.
+ * with it. A goal found after it was reached is told as of then. A play that
+ * came on no recorded visit tells nothing.
  */
 final class RecordGameMilestoneOnVisit
 {
@@ -32,7 +33,6 @@ final class RecordGameMilestoneOnVisit
             return;
         }
 
-        $now = CarbonImmutable::now();
         $answered = match ($traffic) {
             TrafficEvent::Halfway => (int) ceil($event->roundCount / 2),
             TrafficEvent::Completed => $event->roundCount,
@@ -43,7 +43,7 @@ final class RecordGameMilestoneOnVisit
             $this->marks->answered($event->visitId, $answered);
         }
 
-        $this->marks->handle($event->visitId, $traffic, $now, context: new MilestoneContext(
+        $this->marks->handle($event->visitId, $traffic, $event->doneAt ?? CarbonImmutable::now(), context: new MilestoneContext(
             attemptId: $event->attemptId,
             gameId: $event->gameId,
             versionId: $event->versionId,

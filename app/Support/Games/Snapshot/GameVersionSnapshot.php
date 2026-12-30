@@ -23,10 +23,17 @@ final readonly class GameVersionSnapshot
 {
     /**
      * The shape written now: the second adds the flow's goal, the third the
-     * Personas' choices and a Duel's sets and ladder, the fourth what a goal of
-     * Analytics → Funnels counts. Earlier shapes are still read, without them.
+     * Personas' choices and a Duel's sets and ladder. Earlier shapes are still
+     * read, without them.
      */
-    public const SCHEMA = 4;
+    public const SCHEMA = 3;
+
+    /**
+     * The shape of a flow with a goal of Analytics → Funnels: the fourth adds
+     * what it counts. Written of such a flow alone, so a release that doesn't
+     * know such goals reads every other version.
+     */
+    public const SCHEMA_WITH_LISTED_GOAL = 4;
 
     /**
      * @param  list<SnapshotRound>  $rounds
@@ -60,7 +67,7 @@ final readonly class GameVersionSnapshot
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {
-        if (! in_array($data['schema'] ?? null, [1, 2, 3, self::SCHEMA], true)) {
+        if (! in_array($data['schema'] ?? null, [1, 2, self::SCHEMA, self::SCHEMA_WITH_LISTED_GOAL], true)) {
             throw new InvalidArgumentException('Unknown game version snapshot schema.');
         }
 
@@ -116,7 +123,7 @@ final readonly class GameVersionSnapshot
                 'name' => $this->flowName,
                 'steps' => array_map(fn (SnapshotStep $step): array => $step->toArray(), $this->steps),
                 ...($this->schema >= 2 ? ['goal' => $this->flowGoal instanceof GameFlowGoal ? $this->flowGoal->value : null] : []),
-                ...($this->schema >= 4 ? ['listed_goal' => $this->flowGoal instanceof ListedGoal ? $this->flowGoal->toArray() : null] : []),
+                ...($this->schema >= self::SCHEMA_WITH_LISTED_GOAL ? ['listed_goal' => $this->flowGoal instanceof ListedGoal ? $this->flowGoal->toArray() : null] : []),
             ],
             'locales' => $this->locales,
             ...($this->schema >= 3 ? [

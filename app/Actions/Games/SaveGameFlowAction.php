@@ -162,7 +162,7 @@ final class SaveGameFlowAction
      * The goal the draft names, as the flow keeps it. One of Analytics →
      * Funnels is held until the flow is saved: it isn't deleted, or made no
      * goal, meanwhile. One archived is offered to no flow, and stays the goal
-     * of those that have it.
+     * of those that have it; one the game counts itself is chosen as that.
      *
      * @return array{goal: string|null, goal_id: int|null}
      *
@@ -175,7 +175,7 @@ final class SaveGameFlowAction
         if ($columns['goal_id'] !== null) {
             $listed = Funnel::query()->whereKey($columns['goal_id'])->sharedLock()->first();
 
-            if ($listed === null || ! $listed->is_goal || ($listed->isArchived() && $flow->goal_id !== $listed->id)) {
+            if ($listed === null || ! $listed->is_goal || $listed->built_in?->ofFlow() !== null || ($listed->isArchived() && $flow->goal_id !== $listed->id)) {
                 throw ValidationException::withMessages(['goal' => 'This goal is no longer offered. Choose another.']);
             }
         }

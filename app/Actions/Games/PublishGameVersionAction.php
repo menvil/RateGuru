@@ -100,7 +100,7 @@ final class PublishGameVersionAction
                 'snapshot' => $snapshot->toArray(),
                 'goal' => $snapshot->flowGoal instanceof GameFlowGoal ? $snapshot->flowGoal : null,
                 'goal_id' => $snapshot->flowGoal instanceof ListedGoal ? $snapshot->flowGoal->id : null,
-                'snapshot_schema' => GameVersionSnapshot::SCHEMA,
+                'snapshot_schema' => $snapshot->schema,
                 'round_count' => $snapshot->roundCount(),
                 'scored_round_count' => $snapshot->scoredRoundCount(),
                 'max_score' => $snapshot->maxScore(),

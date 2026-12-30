@@ -941,15 +941,19 @@ final class EditGameFlow extends Page
 
     /**
      * What a goal of Analytics → Funnels asks for from the start of this game
-     * on, step by step, and where it is kept.
+     * on, step by step, whom it is of where that isn't everyone, and where it
+     * is kept.
      *
-     * @return array{steps: list<string>, window: string, href: string}
+     * @return array{steps: list<string>, window: string, who: string|null, href: string}
      */
     private function goalSteps(ListedGoal $goal): array
     {
+        $words = $goal->asks === null ? null : new FunnelWords(app(FunnelNamesQuery::class)->of([$goal->asks]));
+
         return [
-            'steps' => $goal->asks === null ? [] : array_map((new FunnelWords(app(FunnelNamesQuery::class)->of([$goal->asks])))->line(...), $goal->asks->steps),
+            'steps' => $words === null ? [] : array_map($words->line(...), $goal->asks->steps),
             'window' => $goal->asks?->window->label() ?? '',
+            'who' => $words === null || $goal->asks->audience->isEveryone() ? null : $words->who($goal->asks->audience),
             'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $goal->id]),
         ];
     }

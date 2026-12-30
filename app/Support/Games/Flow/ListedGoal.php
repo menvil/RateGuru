@@ -90,6 +90,12 @@ final readonly class ListedGoal implements FlowGoal
         return 'target';
     }
 
+    /** The game it is asked of; none of one that can't be. */
+    public function gameId(): ?int
+    {
+        return ($this->asks->steps[0] ?? null)?->numberOf('game');
+    }
+
     /**
      * What it asks of the play itself, on the screens of the flow.
      *
@@ -98,7 +104,7 @@ final readonly class ListedGoal implements FlowGoal
     public function inTheGame(): array
     {
         $steps = $this->asks->steps ?? [];
-        $game = ($steps[0] ?? null)?->numberOf('game');
+        $game = $this->gameId();
 
         return array_values(array_filter(array_slice($steps, 1), fn (FunnelStep $step): bool => $step->type->isGames() && $step->numberOf('game') === $game));
     }

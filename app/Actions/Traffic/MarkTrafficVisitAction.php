@@ -122,7 +122,8 @@ final class MarkTrafficVisitAction
             $visit->forceFill(['last_seen_at' => $at]);
         }
 
-        $values = $visit->isTracked() ? $this->worth->values($visit, $at) : VisitValue::nothing();
+        // Worth what it is by now, though it was reached a while ago (MarkFlowGoalsReachedAction).
+        $values = $visit->isTracked() ? $this->worth->values($visit, $at->max(CarbonImmutable::now())) : VisitValue::nothing();
         $visit->forceFill(['value_real' => $values['real'], 'value_expected' => $values['expected']])->save();
         // A mark long after the visit's day: Analytics reads that day again.
         $this->analytics->handle($visit->network_day);

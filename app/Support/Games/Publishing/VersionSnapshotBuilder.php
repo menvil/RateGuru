@@ -14,6 +14,7 @@ use App\Models\GameRoundOption;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\FlowGoalRules;
+use App\Support\Games\Flow\ListedGoal;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\LocalizedText;
 use App\Support\Games\Snapshot\SnapshotDuel;
@@ -108,6 +109,8 @@ final class VersionSnapshotBuilder
         // Frozen before the languages are read: a Duel's set can be the only text in one.
         $duel = $duelStep !== null && $duelSets !== [] ? self::duel(DuelStepSettings::of($duelStep->settings ?? []), $duelSets, $text) : null;
 
+        $goal = $flow->namedGoal() ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps));
+
         return new GameVersionSnapshot(
             gameId: (int) $game->id,
             slug: $game->slug,
@@ -124,9 +127,10 @@ final class VersionSnapshotBuilder
             flowName: $flow->name,
             steps: $steps,
             locales: array_keys($locales),
-            flowGoal: $flow->namedGoal() ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps)),
+            flowGoal: $goal,
             personas: self::personas($set),
             duel: $duel,
+            schema: $goal instanceof ListedGoal ? GameVersionSnapshot::SCHEMA_WITH_LISTED_GOAL : GameVersionSnapshot::SCHEMA,
         );
     }
 

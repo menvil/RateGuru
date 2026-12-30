@@ -14,10 +14,12 @@ use App\Enums\GameEventType;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameVersionStatus;
 use App\Enums\TrafficEvent;
+use App\Enums\TrafficPostbackSkip;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Livewire\Admin\FunnelList;
 use App\Livewire\Admin\FunnelScreen;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
 use App\Models\GameAttempt;
@@ -29,6 +31,7 @@ use App\Models\TrafficPostbackRule;
 use App\Models\TrafficSource;
 use App\Queries\Analytics\JourneyQuery;
 use App\Queries\Games\GameUnpublishedChangesQuery;
+use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Games\Flow\ListedGoal;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
 use Carbon\CarbonImmutable;
@@ -122,7 +125,8 @@ it('takes no goal that isn’t offered, and keeps one archived since', function 
     $funnel = keptFunnel('Only a funnel');
     $archived = keptFunnel('Archived', attributes: ['is_goal' => true, 'archived_at' => now()]);
 
-    foreach (['funnel:'.$funnel->id, 'funnel:'.$archived->id, 'funnel:999999', 'funnel:', 'funnel:1x', 'nothing'] as $word) {
+    // The last is one the game counts itself.
+    foreach (['funnel:'.$funnel->id, 'funnel:'.$archived->id, 'funnel:999999', 'funnel:', 'funnel:1x', 'nothing', 'funnel:'.builtIn(BuiltInGoal::Account)->id] as $word) {
         expect(fn () => flowForGoal($word))->toThrow(ValidationException::class);
     }
 
@@ -141,7 +145,7 @@ it('keeps in a version what the goal counted when it was published', function ()
 
     expect($version->goal)->toBeNull()
         ->and($version->goal_id)->toBe($this->voters->id)
-        ->and($version->snapshot_schema)->toBe(GameVersionSnapshot::SCHEMA)
+        ->and($version->snapshot_schema)->toBe(GameVersionSnapshot::SCHEMA_WITH_LISTED_GOAL)
         ->and($asked)->toBeInstanceOf(ListedGoal::class)
         ->and($asked->asks->steps[0]->type)->toBe(FunnelStepType::GameStarted)
         ->and($asked->asks->steps[0]->numberOf('game'))->toBe($this->draft['game']->id);
@@ -155,6 +159,27 @@ it('keeps in a version what the goal counted when it was published', function ()
     expect($changes()[0]['title'])->toContain('Flow')
         ->and($version->fresh()->flowGoal()->is($asked))->toBeTrue()
         ->and($version->fresh()->flowGoal()->label())->toBe('Voted within a week');
+});
+
+it('keeps a version whose goal the game counts itself in the shape written before', function () {
+    flowForGoal('completed');
+    $version = liveGame($this->draft);
+
+    expect($version->snapshot_schema)->toBe(3)
+        ->and($version->snapshot['schema'])->toBe(3)
+        ->and($version->snapshot['flow'])->not->toHaveKey('listed_goal')
+        ->and($version->flowGoal())->toBe(GameFlowGoal::Completed);
+});
+
+it('is not published with a goal past the last round of its set', function () {
+    $round = fn (int $at): FunnelStep => FunnelStep::of(FunnelStepType::RoundReached, ['at' => $at, 'game' => $this->draft['game']->id]);
+    $past = keptFunnel('Far', [FunnelStepType::Landed, $round(50)], ['is_goal' => true]);
+    flowForGoal(ListedGoal::keyOf($past->id));
+
+    expect(fn () => liveGame($this->draft))->toThrow(CannotManageGameException::class, 'The flow\'s goal “Far” is reached at round 50, and the content set has 1. Choose another goal in Flow, or a longer set.');
+
+    $past->forceFill(['definition' => funnelOf([FunnelStepType::Landed, $round(1)])->toArray()])->save();
+    expect(liveGame($this->draft)->goal_id)->toBe($past->id);
 });
 
 it('is not published with a goal a game can’t have', function () {
@@ -200,6 +225,80 @@ it('credits the last play begun before the goal was reached, and no other', func
     moment(1, AnalyticsStep::PostVoted, '20 11:30');
     expect(markFlowGoals())->toBe(1)
         ->and(reachedOf($first, $second, $third))->toBe([false, true, true]);
+});
+
+it('counts a vote once, though two plays could each have had it', function (bool $sameVisit) {
+    // Of one visit as the site's own goal is, or over a week and two of them.
+    $version = versionForGoal($sameVisit ? builtIn(BuiltInGoal::VotedThree) : keptFunnel('Three in a week', [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])], ['is_goal' => true]));
+    $first = playBegun($version, 1, '20 10:00');
+    $on = ['visit_id' => $first->traffic_visit_id, 'session_id' => $first->traffic_visit_id];
+    moment(1, AnalyticsStep::PostVoted, '20 10:01', ['subject' => 1, ...$on]);
+    $second = playBegun($version, 1, '20 10:10', $sameVisit ? (int) $first->traffic_visit_id : null);
+
+    foreach ([2, 3, 4] as $post) {
+        moment(1, AnalyticsStep::PostVoted, '20 10:1'.$post, ['subject' => $post, ...$on]);
+    }
+
+    expect(markFlowGoals())->toBe(1)
+        ->and(reachedOf($first, $second))->toBe([true, false])
+        ->and($first->fresh()->goal_done_at->toDateTimeString())->toBe('2026-11-20 10:13:00');
+
+    // Nor later, with a vote more.
+    moment(1, AnalyticsStep::PostVoted, '20 10:20', ['subject' => 5, ...$on]);
+    expect(markFlowGoals())->toBe(0)
+        ->and(reachedOf($first, $second))->toBe([true, false]);
+})->with(['on one visit' => true, 'over two' => false]);
+
+it('counts what one play had for no other, though two people turned out to be one since', function () {
+    $version = versionForGoal($this->voters);
+    $laptop = playBegun($version, 1, '20 10:05');
+    moment(1, AnalyticsStep::PostVoted, '20 10:10');
+    $phone = playBegun($version, 2, '20 10:07');
+
+    expect(markFlowGoals())->toBe(1);
+
+    // The phone's player signed in to the account of the laptop's.
+    AnalyticsMoment::query()->where('person_key', 2)->update(['person_key' => 1]);
+    moment(1, AnalyticsStep::PostOpened, '20 11:00');
+
+    expect(markFlowGoals())->toBe(0)
+        ->and(reachedOf($laptop, $phone))->toBe([true, false]);
+});
+
+it('gives a game played again to the play it was asked of', function () {
+    $again = keptFunnel('Again, then voted', [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::AfterResult, ['did' => 'replay']), FunnelStepType::Voted], ['is_goal' => true]);
+    $version = versionForGoal($again);
+    $first = playBegun($version, 1, '20 10:00');
+    moment(1, AnalyticsStep::GameReplayed, '20 10:05', ['subject' => $version->game_id, 'visit_id' => $first->traffic_visit_id]);
+    $second = playBegun($version, 1, '20 10:05', (int) $first->traffic_visit_id);
+    moment(1, AnalyticsStep::PostVoted, '20 10:06');
+
+    expect(markFlowGoals())->toBe(1)
+        ->and(reachedOf($first, $second))->toBe([true, false]);
+});
+
+it('marks one of two plays begun in one second on a visit, and never the other', function () {
+    $version = versionForGoal($this->voters);
+    $one = playBegun($version, 1, '20 10:00');
+    $other = playBegun($version, 1, '20 10:00', (int) $one->traffic_visit_id);
+    moment(1, AnalyticsStep::PostVoted, '20 10:20');
+
+    expect(markFlowGoals())->toBe(1);
+    moment(1, AnalyticsStep::PostVoted, '20 10:30');
+
+    expect(markFlowGoals())->toBe(0)
+        ->and(reachedOf($one, $other))->toBe([false, true]);
+});
+
+it('finds no goal reached more than a week ago', function () {
+    $version = versionForGoal($this->voters);
+    $play = playBegun($version, 1, '20 10:00');
+    moment(1, AnalyticsStep::PostVoted, '20 10:20');
+    $this->travelTo(CarbonImmutable::parse('2026-11-28 12:00:00'));
+    moment(1, AnalyticsStep::PostOpened, '28 11:00');
+
+    expect(markFlowGoals())->toBe(0)
+        ->and(reachedOf($play))->toBe([false]);
 });
 
 it('takes nothing for a version from a later play of another with another goal', function () {
@@ -266,6 +365,41 @@ it('looks again for a goal that couldn’t be counted, and marks the rest meanwh
     expect(markFlowGoals())->toBe(1)
         ->and(reachedOf($play))->toBe([true])
         ->and(AnalyticsRollupState::current()->flow_goals_mark_tries)->toBe(0);
+});
+
+it('marks the plays of other versions while the snapshot of one can’t be read', function () {
+    $broken = versionForGoal($this->voters);
+    $version = liveGame([...$this->draft, 'game' => $this->draft['game']->fresh()]);
+    DB::table('game_versions')->where('id', $broken->id)->update(['snapshot' => json_encode([...$broken->snapshot, 'schema' => 99])]);
+    $play = playBegun($version, 1, '20 10:00');
+    moment(1, AnalyticsStep::PostVoted, '20 10:20');
+    Exceptions::fake();
+
+    expect(markFlowGoals())->toBe(1)
+        ->and(reachedOf($play))->toBe([true]);
+    Exceptions::assertReported(InvalidArgumentException::class);
+});
+
+it('tells the network of a goal by when it was reached, whenever it is found', function () {
+    recordTraffic(postbacks: true);
+    $this->source = TrafficSource::factory()->create(['name' => 'PopAds']);
+    $this->game = $this->draft['game'];
+    TrafficPostbackRule::factory()->create(['source_id' => $this->source->id, 'event' => TrafficEvent::Goal]);
+    $version = versionForGoal($this->voters);
+    // The click lets the browser go at 10:30, and the goal is found at noon.
+    $click = paidVisit('ann', '20 10:00', visit: ['campaign_id' => null, 'holds_until' => CarbonImmutable::parse('2026-11-20 10:30:00')]);
+    $play = playBegun($version, browserKey('ann'), '20 10:01', $click->id);
+    moment(browserKey('ann'), AnalyticsStep::PostVoted, '20 10:20', ['visit_id' => $click->id]);
+
+    expect(markFlowGoals())->toBe(1);
+
+    $told = TrafficConversion::query()->where('event', TrafficEvent::Goal)->sole();
+    expect($told->occurred_at->toDateTimeString())->toBe('2026-11-20 10:20:00')
+        ->and($told->postback_skip)->not->toBe(TrafficPostbackSkip::WindowClosed)
+        ->and($click->fresh()->goal_at->toDateTimeString())->toBe('2026-11-20 10:20:00')
+        // Found at noon: what counts attempts reads those changed since it last did.
+        ->and($play->fresh()->goal_reached_at->toDateTimeString())->toBe('2026-11-20 12:00:00')
+        ->and(app(JourneyQuery::class)->journey([$play->visitor_hash], null, null)['attempts'][0]['goal']->toDateTimeString())->toBe('2026-11-20 10:20:00');
 });
 
 it('tells the network of the flow’s goal, worth the goal’s own price', function () {

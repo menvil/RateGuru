@@ -10,6 +10,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Support\Analytics\Funnels\FunnelAudience;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -213,6 +214,17 @@ it('offers the goals of the list beside the game’s own, each with what it need
         ->call('save')->assertHasNoErrors();
 
     expect($this->draft['flow']->fresh()->goal_id)->toBe($mail->id);
+});
+
+it('says whom a goal is of, where that isn’t everyone', function () {
+    $paid = keptFunnel('Paid voters', attributes: ['is_goal' => true, 'definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Voted], audience: ['traffic' => FunnelAudience::PAID])->toArray()]);
+    $everyones = votersGoal();
+
+    Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->set('goal', 'funnel:'.$paid->id)
+        ->assertSee('Only these visitors can reach it: Paid traffic. A play begun on no recorded visit reaches nothing.')
+        ->set('goal', 'funnel:'.$everyones->id)
+        ->assertDontSee('Only these visitors can reach it');
 });
 
 it('says why a goal can’t be a game’s, and shows one archived only where it is in use', function () {

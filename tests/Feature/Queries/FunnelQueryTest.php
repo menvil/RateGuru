@@ -282,6 +282,22 @@ it('gives a moment of one second to the step fewer others can be', function (arr
     expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::PostOpened, ['post' => 8])]))->people)->toBe([1, 1, 1]);
 })->with(['recorded one way' => [[7, 8]], 'and the other' => [[8, 7]]]);
 
+it('tells a game played again of the play before the one that begins with it', function () {
+    $of = ['subject' => 3];
+    // Played before the days counted, and again in them, in the very second it was asked for.
+    moment(1, AnalyticsStep::GameStarted, '01 10:00', $of);
+    moment(1, AnalyticsStep::GameReplayed, '02 10:00', $of);
+    moment(1, AnalyticsStep::GameStarted, '02 10:00', $of);
+    // Both in them.
+    moment(2, AnalyticsStep::GameStarted, '02 09:50', $of);
+    moment(2, AnalyticsStep::GameStarted, '02 10:00', $of);
+    moment(2, AnalyticsStep::GameReplayed, '02 10:00', $of);
+    $funnel = funnelOf([FunnelStepType::GameStarted, FunnelStep::of(FunnelStepType::AfterResult, ['did' => 'replay'])]);
+
+    expect(countFunnel($funnel, funnelPeriod('2026-11-02'))->people)->toBe([2, 1])
+        ->and(countFunnel($funnel)->people)->toBe([2, 2]);
+});
+
 it('narrows a step to what it is saved with', function (FunnelStepType $type, array $refinement, array $moment, array $other) {
     [$step, $attributes] = $moment;
     [$otherStep, $otherAttributes] = $other;
