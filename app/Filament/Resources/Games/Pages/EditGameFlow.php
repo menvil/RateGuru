@@ -171,6 +171,8 @@ final class EditGameFlow extends Page
             return;
         }
 
+        $this->resetErrorBag();
+
         try {
             app(SaveGameFlowAction::class)->handle($this->admin(), $flow, new GameFlowDraft(array_values($this->steps), $this->goal !== '' ? $this->goal : null), $this->lockVersion);
         } catch (ValidationException $exception) {

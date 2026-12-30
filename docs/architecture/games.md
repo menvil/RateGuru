@@ -337,6 +337,12 @@ conversion and the postback's window go by. One found more than 7 days after it
 was reached isn't marked. A version out of traffic is asked for 97 days more,
 the longest a goal can take and a week.
 
+A source can have a postback for the goal of whatever game its clicks played and
+one for this very goal (`docs/architecture/traffic.md`, "Postbacks of a goal").
+Each is a conversion of its own and is sent as it says, so a network with both
+on is told twice of one click, as it is with a postback for the account beside
+one for a goal that is the account.
+
 ## Ways on
 
 Four exit steps send the visitor on: Next Game, Go to Feed (with a sort), Go to
