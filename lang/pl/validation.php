@@ -24,7 +24,7 @@ return [
     'exists' => 'Wybrana wartość pola :attribute jest nieprawidłowa.',
     'image' => 'Pole :attribute musi być obrazem.',
     'integer' => 'Pole :attribute musi być liczbą całkowitą.',
-    'lowercase' => 'Pole :attribute musi być zapisane małymi literami.',
+    'lowercase' => 'Pole :attribute nie może zawierać wielkich liter.',
     'mimes' => 'Pole :attribute musi być plikiem typu: :values.',
     'not_regex' => 'Format pola :attribute jest nieprawidłowy.',
     'regex' => 'Format pola :attribute jest nieprawidłowy.',

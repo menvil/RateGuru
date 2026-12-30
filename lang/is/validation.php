@@ -24,7 +24,7 @@ return [
     'exists' => 'Valið gildi í reitnum „:attribute“ er ógilt.',
     'image' => 'Reiturinn „:attribute“ verður að vera mynd.',
     'integer' => 'Reiturinn „:attribute“ verður að vera heiltala.',
-    'lowercase' => 'Reiturinn „:attribute“ má aðeins innihalda lágstafi.',
+    'lowercase' => 'Reiturinn „:attribute“ má ekki innihalda hástafi.',
     'mimes' => 'Reiturinn „:attribute“ verður að vera skrá af gerðinni: :values.',
     'not_regex' => 'Snið reitsins „:attribute“ er ógilt.',
     'regex' => 'Snið reitsins „:attribute“ er ógilt.',

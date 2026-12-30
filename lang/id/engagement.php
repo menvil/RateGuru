@@ -30,7 +30,7 @@ return [
         'streak_hint' => 'Pembeku mempertahankan runtunan Anda jika Anda melewatkan satu hari.',
         'streak_counts' => 'Yang dihitung: :acts',
         'streak_acts' => [
-            'vote' => 'suara',
+            'vote' => 'suara pada postingan',
             'comment' => 'komentar',
             'post' => 'postingan',
             'game' => 'game yang selesai',
@@ -151,7 +151,7 @@ return [
     ],
     'boards' => [
         'title' => 'Papan peringkat',
-        'description' => 'Siapa yang memimpin game minggu ini, bulan ini, dan sepanjang masa.',
+        'description' => 'Siapa yang memimpin di game pada setiap periode.',
         'none' => 'Saat ini tidak ada papan peringkat yang aktif.',
         'all_games' => 'Semua game',
         'period_week' => 'Minggu ini',

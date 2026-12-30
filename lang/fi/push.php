@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Haluatko tietää, kun uusi kaksintaistelu alkaa?', 'body' => 'Saat myös tiedon, kun vastustaja on valmis uusintaotteluun. Enintään yksi ilmoitus päivässä, ei koskaan kuvia.'],
         'feed' => ['title' => 'Haluatko, että kerromme, kun tarjolla on jotain uutta?', 'body' => 'Uusia kaksintaisteluja, uusintaotteluita ja ääniäsi, joita ei ole vielä laskettu mukaan. Enintään yksi ilmoitus päivässä, ei koskaan kuvia.'],
         'any' => ['title' => 'Otetaanko ilmoitukset käyttöön?', 'body' => 'Uusia kaksintaisteluja, uusintaotteluita ja ääniäsi, joita ei ole vielä laskettu mukaan. Enintään yksi ilmoitus päivässä.'],
-        'ios' => ['title' => 'Saat uudet kaksintaistelut iPhonellesi', 'body' => 'iPhonessa ja iPadissa ilmoitukset tulevat sivustolta, jonka olet lisännyt Koti-valikkoon. Sen lisääminen vie kymmenen sekuntia.'],
+        'ios' => ['title' => 'Saat uudet kaksintaistelut iPhonellesi', 'body' => 'iPhonessa ja iPadissa ilmoitukset tulevat sivustolta, jonka olet lisännyt Koti-valikkoon.'],
         'notify' => 'Ilmoita minulle',
         'not_now' => 'Ei nyt',
         'how' => 'Näytä ohjeet',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Uusintaottelut', 'description' => 'Kun vastustaja, jolle hävisit, on valmis uusintaotteluun.'],
         'votes_waiting' => ['title' => 'Vielä laskemattomat äänet', 'description' => 'Kun ääniäsi ei ole vielä laskettu.'],
         'come_back' => ['title' => 'Mitä uutta', 'description' => 'Kun et ole käynyt täällä muutamaan päivään.'],
-        'top_of_day' => ['title' => 'Päivän suosituimmat', 'description' => 'Päivän eniten ääniä saaneet julkaisut.'],
+        'top_of_day' => ['title' => 'Huippujulkaisut', 'description' => 'Sivuston parhaiten arvioidut julkaisut.'],
     ],
 ];

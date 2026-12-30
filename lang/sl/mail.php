@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Potrdite svoj e-poštni naslov',
-        'line' => 'Potrdite svoj e-poštni naslov, da dokončate nastavitev računa.',
+        'line' => 'Potrdite, da je to vaš e-poštni naslov.',
         'action' => 'Potrdi e-poštni naslov',
         'expires' => 'Račun, ki ni potrjen v :days dneh po registraciji, se izbriše.',
-        'ignore' => 'Če računa niste ustvarili, vam ni treba storiti ničesar.',
+        'ignore' => 'Če to niste bili vi, vam ni treba storiti ničesar.',
     ],
 
     'reset' => [

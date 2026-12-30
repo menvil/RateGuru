@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Mga SFW na post',
-        'description' => 'Mga SFW na post sa :site: walang explicit na larawan at video.',
+        'description' => 'Mga SFW na post sa :site: walang explicit na kahubaran o sex.',
     ],
     'post' => [
         'description' => ':title — tingnan at i-rate ang post na ito sa :site.',

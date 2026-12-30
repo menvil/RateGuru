@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW پوسٹس',
-        'description' => ':site پر SFW پوسٹس: عریاں تصاویر اور ویڈیوز کے بغیر۔',
+        'description' => ':site پر SFW پوسٹس: واضح عریانی اور جنسی مناظر کے بغیر۔',
     ],
     'post' => [
         'description' => ':title — :site پر یہ پوسٹ دیکھیں اور ریٹ کریں۔',

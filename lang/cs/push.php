@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Chcete vědět, kdy je nový duel?', 'body' => 'A také kdy je soupeř připravený na odvetu. Nejvýš jedno oznámení denně, nikdy žádné obrázky.'],
         'feed' => ['title' => 'Máme vám dát vědět, když přibude něco nového?', 'body' => 'Nové duely, odvety a vaše hlasy, které ještě nejsou započítané. Nejvýš jedno oznámení denně, nikdy žádné obrázky.'],
         'any' => ['title' => 'Zapnout oznámení?', 'body' => 'Nové duely, odvety a vaše hlasy, které ještě nejsou započítané. Nejvýš jedno oznámení denně.'],
-        'ios' => ['title' => 'Nové duely na iPhonu', 'body' => 'Na iPhonu a iPadu chodí oznámení z webu přidaného na plochu. Přidání zabere deset sekund.'],
+        'ios' => ['title' => 'Nové duely na iPhonu', 'body' => 'Na iPhonu a iPadu chodí oznámení z webu přidaného na plochu.'],
         'notify' => 'Upozornit mě',
         'not_now' => 'Teď ne',
         'how' => 'Jak na to',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Odvety', 'description' => 'Když je soupeř, který vás porazil, připravený na odvetu.'],
         'votes_waiting' => ['title' => 'Nezapočítané hlasy', 'description' => 'Když vaše hlasy ještě nejsou započítané.'],
         'come_back' => ['title' => 'Co je nového', 'description' => 'Když se tu pár dní neukážete.'],
-        'top_of_day' => ['title' => 'Nejlepší příspěvky dne', 'description' => 'Příspěvky, o kterých ten den hlasovalo nejvíc lidí.'],
+        'top_of_day' => ['title' => 'Nejlepší příspěvky', 'description' => 'Nejlépe hodnocené příspěvky na webu.'],
     ],
 ];

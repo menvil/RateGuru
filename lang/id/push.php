@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Ingin tahu saat ada duel baru?', 'body' => 'Dan saat lawan siap tanding ulang. Maksimal satu notifikasi sehari, tanpa gambar.'],
         'feed' => ['title' => 'Ingin kami beri tahu saat ada yang baru?', 'body' => 'Duel baru, tanding ulang, dan suara Anda yang belum dihitung. Maksimal satu notifikasi sehari, tanpa gambar.'],
         'any' => ['title' => 'Aktifkan notifikasi?', 'body' => 'Duel baru, tanding ulang, dan suara Anda yang belum dihitung. Maksimal satu notifikasi sehari.'],
-        'ios' => ['title' => 'Dapatkan duel baru di iPhone', 'body' => 'Di iPhone dan iPad, notifikasi berasal dari situs yang ditambahkan ke Layar Utama. Menambahkannya hanya perlu sepuluh detik.'],
+        'ios' => ['title' => 'Dapatkan duel baru di iPhone', 'body' => 'Di iPhone dan iPad, notifikasi berasal dari situs yang ditambahkan ke Layar Utama.'],
         'notify' => 'Beri tahu saya',
         'not_now' => 'Nanti saja',
         'how' => 'Tunjukkan caranya',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Tanding ulang', 'description' => 'Saat lawan yang mengalahkan Anda siap tanding ulang.'],
         'votes_waiting' => ['title' => 'Suara yang belum dihitung', 'description' => 'Saat suara Anda masih belum dihitung.'],
         'come_back' => ['title' => 'Ada yang baru', 'description' => 'Saat Anda sudah beberapa hari tidak mampir.'],
-        'top_of_day' => ['title' => 'Terpopuler hari ini', 'description' => 'Postingan yang paling banyak mendapat suara hari itu.'],
+        'top_of_day' => ['title' => 'Postingan teratas', 'description' => 'Postingan dengan penilaian tertinggi di situs.'],
     ],
 ];

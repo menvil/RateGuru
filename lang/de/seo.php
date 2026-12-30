@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-Beiträge',
-        'description' => 'SFW-Beiträge auf :site: ohne freizügige Fotos und Videos.',
+        'description' => 'SFW-Beiträge auf :site: ohne explizite Nacktheit und Sex.',
     ],
     'post' => [
         'description' => ':title – sehen und bewerten Sie diesen Beitrag auf :site.',

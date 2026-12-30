@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'E-posta adresinizi doğrulayın',
-        'line' => 'Hesabınızın kurulumunu tamamlamak için lütfen e-posta adresinizi doğrulayın.',
+        'line' => 'Lütfen bu e-posta adresinin size ait olduğunu doğrulayın.',
         'action' => 'E-posta adresini doğrula',
         'expires' => 'Kaydolduktan sonra :days gün içinde doğrulanmayan hesaplar silinir.',
-        'ignore' => 'Hesap oluşturmadıysanız bir şey yapmanıza gerek yok.',
+        'ignore' => 'Bunu siz yapmadıysanız bir şey yapmanıza gerek yok.',
     ],
 
     'reset' => [

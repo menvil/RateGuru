@@ -3,7 +3,7 @@
 return [
     'save' => 'I-save',
     'saved' => 'Naka-save',
-    'unsave' => 'I-unsave',
+    'unsave' => 'Alisin sa mga naka-save',
     'save_post' => 'I-save ang post',
     'saved_posts' => 'Mga naka-save na post',
     'page_title' => 'Mga naka-save na post',

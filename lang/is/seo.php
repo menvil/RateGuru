@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-færslur',
-        'description' => 'SFW-færslur á :site: án djarfra mynda og myndbanda.',
+        'description' => 'SFW-færslur á :site: án opinskárrar nektar eða kynlífs.',
     ],
     'post' => [
         'description' => ':title — skoðaðu og gefðu þessari færslu einkunn á :site.',

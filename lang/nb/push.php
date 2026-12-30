@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Vil du vite når det kommer en ny duell?', 'body' => 'Og når en motstander er klar for omkamp. Maks ett varsel om dagen, aldri bilder.'],
         'feed' => ['title' => 'Vil du at vi skal si fra når det kommer noe nytt?', 'body' => 'Nye dueller, omkamper og stemmene du allerede har avgitt, men som ennå ikke er telt med. Maks ett varsel om dagen, aldri bilder.'],
         'any' => ['title' => 'Slå på varsler?', 'body' => 'Nye dueller, omkamper og stemmene du allerede har avgitt, men som ennå ikke er telt med. Maks ett varsel om dagen.'],
-        'ios' => ['title' => 'Få nye dueller på iPhone', 'body' => 'På iPhone og iPad kommer varsler fra nettstedet du har lagt til på Hjem-skjermen. Det tar ti sekunder å legge det til.'],
+        'ios' => ['title' => 'Få nye dueller på iPhone', 'body' => 'På iPhone og iPad kommer varsler fra nettstedet du har lagt til på Hjem-skjermen.'],
         'notify' => 'Varsle meg',
         'not_now' => 'Ikke nå',
         'how' => 'Vis meg hvordan',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Omkamper', 'description' => 'Når en motstander du har tapt mot, er klar for omkamp.'],
         'votes_waiting' => ['title' => 'Stemmer som ikke teller ennå', 'description' => 'Når stemmene dine ennå ikke er talt.'],
         'come_back' => ['title' => 'Dette er nytt', 'description' => 'Når du ikke har vært innom på noen dager.'],
-        'top_of_day' => ['title' => 'Dagens topp', 'description' => 'Innleggene som fikk flest stemmer den dagen.'],
+        'top_of_day' => ['title' => 'Toppinnlegg', 'description' => 'De best vurderte innleggene på nettstedet.'],
     ],
 ];

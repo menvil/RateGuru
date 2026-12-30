@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Mulțumim pentru înregistrare! Deschideți linkul trimis pe e-mail pentru a confirma adresa. Dacă e-mailul nu a ajuns, putem trimite altul.',
+        'intro' => 'Deschideți linkul trimis pe e-mail pentru a confirma adresa. Dacă e-mailul nu a ajuns, putem trimite altul.',
         'link_sent' => 'Am trimis un nou link de confirmare la adresa de e-mail actuală.',
         'resend' => 'Trimiteți din nou e-mailul',
         'confirmed' => 'Adresa de e-mail este confirmată.',

@@ -24,7 +24,7 @@ return [
     'exists' => 'Vlera e zgjedhur në fushën :attribute është e pavlefshme.',
     'image' => 'Fusha :attribute duhet të jetë një imazh.',
     'integer' => 'Fusha :attribute duhet të jetë një numër i plotë.',
-    'lowercase' => 'Fusha :attribute duhet të jetë me shkronja të vogla.',
+    'lowercase' => 'Fusha :attribute nuk mund të përmbajë shkronja të mëdha.',
     'mimes' => 'Fusha :attribute duhet të jetë një skedar i llojit: :values.',
     'not_regex' => 'Formati i fushës :attribute është i pavlefshëm.',
     'regex' => 'Formati i fushës :attribute është i pavlefshëm.',

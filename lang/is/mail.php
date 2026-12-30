@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Staðfestu netfangið þitt',
-        'line' => 'Staðfestu netfangið þitt til að ljúka uppsetningu aðgangsins.',
+        'line' => 'Staðfestu að þetta sé netfangið þitt.',
         'action' => 'Staðfesta netfang',
         'expires' => 'Aðgangi sem er ekki staðfestur innan :days daga frá skráningu er eytt.',
-        'ignore' => 'Ef þú stofnaðir ekki aðgang þarftu ekki að gera neitt.',
+        'ignore' => 'Ef þetta varst ekki þú þarftu ekki að gera neitt.',
     ],
 
     'reset' => [

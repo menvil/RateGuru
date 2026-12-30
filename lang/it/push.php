@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Vuole sapere quando c’è un nuovo duello?', 'body' => 'E quando un rivale è pronto per la rivincita. Al massimo una notifica al giorno, mai immagini.'],
         'feed' => ['title' => 'Vuole ricevere un avviso ogni volta che c’è qualcosa di nuovo?', 'body' => 'Nuovi duelli, rivincite e i suoi voti non ancora conteggiati. Al massimo una notifica al giorno, mai immagini.'],
         'any' => ['title' => 'Attivare le notifiche?', 'body' => 'Nuovi duelli, rivincite e i suoi voti non ancora conteggiati. Al massimo una notifica al giorno.'],
-        'ios' => ['title' => 'Riceva i nuovi duelli sul suo iPhone', 'body' => 'Su iPhone e iPad, le notifiche arrivano dal sito aggiunto alla schermata Home. Per aggiungerlo bastano dieci secondi.'],
+        'ios' => ['title' => 'Riceva i nuovi duelli sul suo iPhone', 'body' => 'Su iPhone e iPad, le notifiche arrivano dal sito aggiunto alla schermata Home.'],
         'notify' => 'Avvisami',
         'not_now' => 'Non ora',
         'how' => 'Mostrami come',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Rivincite', 'description' => 'Quando un rivale contro cui ha perso è pronto per la rivincita.'],
         'votes_waiting' => ['title' => 'Voti non ancora conteggiati', 'description' => 'Quando i suoi voti non sono ancora stati conteggiati.'],
         'come_back' => ['title' => 'Novità', 'description' => 'Quando non passa di qui da qualche giorno.'],
-        'top_of_day' => ['title' => 'I più votati del giorno', 'description' => 'I post che hanno ricevuto più voti quel giorno.'],
+        'top_of_day' => ['title' => 'Post migliori', 'description' => 'I post con il punteggio più alto sul sito.'],
     ],
 ];

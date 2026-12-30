@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Gusto mong malaman kapag may bagong duel?', 'body' => 'At kapag handa nang makipag-rematch ang kalaban mo. Hindi hihigit sa isang notification kada araw, at walang larawan.'],
         'feed' => ['title' => 'Gusto mo bang abisuhan ka namin kapag may bago?', 'body' => 'Mga bagong duel, rematch, at mga boto mo na hindi pa nabibilang. Hindi hihigit sa isang notification kada araw, at walang larawan.'],
         'any' => ['title' => 'I-on ang mga notification?', 'body' => 'Mga bagong duel, rematch, at mga boto mo na hindi pa nabibilang. Hindi hihigit sa isang notification kada araw.'],
-        'ios' => ['title' => 'Tumanggap ng mga bagong duel sa iPhone mo', 'body' => 'Sa iPhone at iPad, kailangan mong idagdag ang site sa Home Screen para makatanggap ng mga notification. Sampung segundo lang ang pagdagdag nito.'],
+        'ios' => ['title' => 'Tumanggap ng mga bagong duel sa iPhone mo', 'body' => 'Sa iPhone at iPad, kailangan mong idagdag ang site sa Home Screen para makatanggap ng mga notification.'],
         'notify' => 'Abisuhan ako',
         'not_now' => 'Hindi muna',
         'how' => 'Ipakita kung paano',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Mga rematch', 'description' => 'Kapag handa nang makipag-rematch ang kalaban na tumalo sa iyo.'],
         'votes_waiting' => ['title' => 'Mga botong hindi pa nabibilang', 'description' => 'Kapag hindi pa nabibilang ang mga boto mo.'],
         'come_back' => ['title' => 'Mga bago', 'description' => 'Kapag ilang araw ka nang hindi bumibisita.'],
-        'top_of_day' => ['title' => 'Mga nangungunang post ng araw', 'description' => 'Mga post na pinakamaraming boto ang natanggap noong araw na iyon.'],
+        'top_of_day' => ['title' => 'Mga nangungunang post', 'description' => 'Mga post na may pinakamataas na rating sa site.'],
     ],
 ];

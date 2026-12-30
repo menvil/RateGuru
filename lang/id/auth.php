@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Terima kasih sudah mendaftar! Buka tautan yang kami kirim ke alamat email Anda untuk mengonfirmasinya. Jika emailnya belum sampai, kami bisa mengirim yang baru.',
+        'intro' => 'Buka tautan yang kami kirim ke alamat email Anda untuk mengonfirmasinya. Jika emailnya belum sampai, kami bisa mengirim yang baru.',
         'link_sent' => 'Tautan konfirmasi baru telah dikirim ke alamat email Anda saat ini.',
         'resend' => 'Kirim ulang email',
         'confirmed' => 'Alamat email Anda sudah dikonfirmasi.',

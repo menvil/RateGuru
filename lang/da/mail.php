@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Bekræft din e-mailadresse',
-        'line' => 'Bekræft din e-mailadresse for at gøre oprettelsen af din konto færdig.',
+        'line' => 'Bekræft, at dette er din e-mailadresse.',
         'action' => 'Bekræft e-mailadresse',
         'expires' => 'En konto, der ikke er bekræftet inden for :days dage efter tilmeldingen, bliver slettet.',
-        'ignore' => 'Hvis du ikke har oprettet en konto, behøver du ikke gøre noget.',
+        'ignore' => 'Hvis det ikke var dig, behøver du ikke gøre noget.',
     ],
 
     'reset' => [

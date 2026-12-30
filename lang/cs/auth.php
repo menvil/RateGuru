@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Děkujeme za registraci! Otevřete odkaz, který jsme vám poslali e-mailem, a potvrďte tím svou adresu. Pokud e-mail nedorazil, můžeme poslat další.',
+        'intro' => 'Otevřete odkaz, který jsme vám poslali e-mailem, a potvrďte tím svou adresu. Pokud e-mail nedorazil, můžeme poslat další.',
         'link_sent' => 'Na vaši aktuální e-mailovou adresu jsme poslali nový potvrzovací odkaz.',
         'resend' => 'Poslat e-mail znovu',
         'confirmed' => 'Vaše e-mailová adresa je potvrzená.',

@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW পোস্ট',
-        'description' => ':site সাইটে SFW পোস্ট: খোলামেলা ছবি ও ভিডিও ছাড়া।',
+        'description' => ':site সাইটে SFW পোস্ট: স্পষ্ট নগ্নতা ও যৌনতা ছাড়া।',
     ],
     'post' => [
         'description' => ':title — :site সাইটে এই পোস্টটি দেখুন ও রেটিং দিন।',

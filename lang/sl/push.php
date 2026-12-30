@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Vas obvestimo, ko bo nov dvoboj?', 'body' => 'In ko bo tekmec pripravljen na revanšo. Največ eno obvestilo na dan, nikoli s slikami.'],
         'feed' => ['title' => 'Želite, da vas obveščamo, ko bo kaj novega?', 'body' => 'Novi dvoboji, revanše in vaši glasovi, ki še niso upoštevani. Največ eno obvestilo na dan, nikoli s slikami.'],
         'any' => ['title' => 'Želite vklopiti obvestila?', 'body' => 'Novi dvoboji, revanše in vaši glasovi, ki še niso upoštevani. Največ eno obvestilo na dan.'],
-        'ios' => ['title' => 'Novi dvoboji v vašem iPhonu', 'body' => 'V iPhonu in iPadu obvestila prihajajo s spletnega mesta, ki ga dodate na začetni zaslon. Dodajanje traja deset sekund.'],
+        'ios' => ['title' => 'Novi dvoboji v vašem iPhonu', 'body' => 'V iPhonu in iPadu obvestila prihajajo s spletnega mesta, ki ga dodate na začetni zaslon.'],
         'notify' => 'Obveščaj me',
         'not_now' => 'Ne zdaj',
         'how' => 'Pokaži mi, kako',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanše', 'description' => 'Ko bo tekmec, proti kateremu ste izgubili, pripravljen na revanšo.'],
         'votes_waiting' => ['title' => 'Neupoštevani glasovi', 'description' => 'Ko vaši glasovi še niso upoštevani.'],
         'come_back' => ['title' => 'Kaj je novega', 'description' => 'Ko vas nekaj dni ni.'],
-        'top_of_day' => ['title' => 'Najboljše objave dneva', 'description' => 'Objave, o katerih so ljudje tisti dan največ glasovali.'],
+        'top_of_day' => ['title' => 'Najboljše objave', 'description' => 'Najbolje ocenjene objave na spletnem mestu.'],
     ],
 ];

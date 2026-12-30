@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Quer saber quando sair um novo duelo?', 'body' => 'E quando um rival estiver pronto para uma revanche. No máximo uma notificação por dia, nunca com imagens.'],
         'feed' => ['title' => 'Quer que avisemos quando houver novidades?', 'body' => 'Novos duelos, revanches e seus votos que ainda não foram contados. No máximo uma notificação por dia, nunca com imagens.'],
         'any' => ['title' => 'Ativar notificações?', 'body' => 'Novos duelos, revanches e seus votos que ainda não foram contados. No máximo uma notificação por dia.'],
-        'ios' => ['title' => 'Receba novos duelos no iPhone', 'body' => 'No iPhone e no iPad, as notificações vêm do site adicionado à Tela de Início. Adicionar o site leva dez segundos.'],
+        'ios' => ['title' => 'Receba novos duelos no iPhone', 'body' => 'No iPhone e no iPad, as notificações vêm do site adicionado à Tela de Início.'],
         'notify' => 'Avisar-me',
         'not_now' => 'Agora não',
         'how' => 'Ver como',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanches', 'description' => 'Quando um rival que venceu você estiver pronto para uma revanche.'],
         'votes_waiting' => ['title' => 'Votos ainda não contados', 'description' => 'Quando seus votos ainda não tiverem sido contados.'],
         'come_back' => ['title' => 'Novidades', 'description' => 'Quando você ficar alguns dias sem aparecer por aqui.'],
-        'top_of_day' => ['title' => 'Destaques do dia', 'description' => 'As publicações mais votadas do dia.'],
+        'top_of_day' => ['title' => 'Melhores publicações', 'description' => 'As publicações mais bem avaliadas do site.'],
     ],
 ];

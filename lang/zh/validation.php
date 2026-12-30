@@ -24,7 +24,7 @@ return [
     'exists' => '所选的 :attribute 无效。',
     'image' => ':attribute 必须是图片。',
     'integer' => ':attribute 必须是整数。',
-    'lowercase' => ':attribute 必须为小写。',
+    'lowercase' => ':attribute 不能包含大写字母。',
     'mimes' => ':attribute 必须是以下类型的文件：:values。',
     'not_regex' => ':attribute 格式无效。',
     'regex' => ':attribute 格式无效。',

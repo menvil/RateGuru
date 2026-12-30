@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Cảm ơn bạn đã đăng ký! Hãy mở liên kết chúng tôi đã gửi đến địa chỉ email của bạn để xác nhận. Nếu chưa nhận được email, chúng tôi có thể gửi lại.',
+        'intro' => 'Hãy mở liên kết chúng tôi đã gửi đến địa chỉ email của bạn để xác nhận. Nếu chưa nhận được email, chúng tôi có thể gửi lại.',
         'link_sent' => 'Một liên kết xác nhận mới đã được gửi đến địa chỉ email hiện tại của bạn.',
         'resend' => 'Gửi lại email',
         'confirmed' => 'Địa chỉ email của bạn đã được xác nhận.',

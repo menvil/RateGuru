@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Konfirmasi alamat email Anda',
-        'line' => 'Konfirmasi alamat email Anda untuk menyelesaikan penyiapan akun.',
+        'line' => 'Konfirmasi bahwa ini adalah alamat email Anda.',
         'action' => 'Konfirmasi alamat email',
         'expires' => 'Akun yang tidak dikonfirmasi dalam :days hari setelah mendaftar akan dihapus.',
-        'ignore' => 'Jika Anda tidak membuat akun, Anda tidak perlu melakukan apa pun.',
+        'ignore' => 'Jika ini bukan Anda, Anda tidak perlu melakukan apa pun.',
     ],
 
     'reset' => [

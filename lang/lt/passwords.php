@@ -2,8 +2,8 @@
 
 return [
     'reset' => 'Jūsų slaptažodis pakeistas.',
-    'sent' => 'Slaptažodžio atkūrimo nuorodą išsiuntėme jums el. paštu.',
+    'sent' => 'Slaptažodžio nustatymo nuorodą išsiuntėme jums el. paštu.',
     'throttled' => 'Šiek tiek palaukite ir bandykite dar kartą.',
-    'token' => 'Ši slaptažodžio atkūrimo nuoroda nebegalioja.',
+    'token' => 'Ši nuoroda nebegalioja.',
     'user' => 'Paskyros su tokiu el. pašto adresu nerasta.',
 ];

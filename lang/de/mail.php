@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Bestätigen Sie Ihre E-Mail-Adresse',
-        'line' => 'Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Einrichtung Ihres Kontos abzuschließen.',
+        'line' => 'Bitte bestätigen Sie, dass dies Ihre E-Mail-Adresse ist.',
         'action' => 'E-Mail-Adresse bestätigen',
         'expires' => 'Ein Konto, das nicht innerhalb von :days Tagen nach der Registrierung bestätigt wird, wird gelöscht.',
-        'ignore' => 'Falls Sie kein Konto erstellt haben, müssen Sie nichts tun.',
+        'ignore' => 'Falls Sie das nicht waren, müssen Sie nichts tun.',
     ],
 
     'reset' => [

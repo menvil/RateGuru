@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Confirme su dirección de correo electrónico',
-        'line' => 'Confirme su dirección de correo electrónico para terminar de configurar su cuenta.',
+        'line' => 'Confirme que esta es su dirección de correo electrónico.',
         'action' => 'Confirmar dirección de correo electrónico',
         'expires' => 'Si una cuenta no se confirma en los :days días siguientes al registro, se elimina.',
-        'ignore' => 'Si no creó una cuenta, no tiene que hacer nada.',
+        'ignore' => 'Si no fue usted, no tiene que hacer nada.',
     ],
 
     'reset' => [

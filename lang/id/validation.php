@@ -24,7 +24,7 @@ return [
     'exists' => 'Pilihan :attribute tidak valid.',
     'image' => 'Kolom :attribute harus berupa gambar.',
     'integer' => 'Kolom :attribute harus berupa bilangan bulat.',
-    'lowercase' => 'Kolom :attribute harus menggunakan huruf kecil.',
+    'lowercase' => 'Kolom :attribute tidak boleh berisi huruf kapital.',
     'mimes' => 'Kolom :attribute harus berupa file dengan tipe: :values.',
     'not_regex' => 'Format kolom :attribute tidak valid.',
     'regex' => 'Format kolom :attribute tidak valid.',

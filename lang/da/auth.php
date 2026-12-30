@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Tak, fordi du har oprettet en konto! Åbn linket, vi har sendt til din e-mailadresse, for at bekræfte den. Hvis e-mailen ikke er kommet, kan vi sende en ny.',
+        'intro' => 'Åbn linket, vi har sendt til din e-mailadresse, for at bekræfte den. Hvis e-mailen ikke er kommet, kan vi sende en ny.',
         'link_sent' => 'Et nyt bekræftelseslink er blevet sendt til din nuværende e-mailadresse.',
         'resend' => 'Send e-mailen igen',
         'confirmed' => 'Din e-mailadresse er bekræftet.',
