@@ -3,6 +3,8 @@
 namespace App\Queries\Analytics;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
+use App\Enums\FunnelStepType;
+use App\Enums\GameAudience;
 use App\Enums\GameEventType;
 use App\Models\AnalyticsMoment;
 use App\Models\GameAssignment;
@@ -10,6 +12,7 @@ use App\Models\GameAttempt;
 use App\Models\GameTrafficPeriod;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelDefinition;
+use App\Support\Analytics\Funnels\FunnelStep;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use LogicException;
@@ -22,6 +25,9 @@ use LogicException;
  * the period's other figures count them (GameMetricsQuery::periodFunnel()) —
  * as long as it was begun within the most days Analytics reads at a time
  * (analytics.max_range_days) from the period's first.
+ *
+ * Each time somebody reached it counts for one play, the last begun before it
+ * (FunnelQuery::finishedLast()), whichever period that was of.
  *
  * A play is known here by the visit it was recorded on and the second it
  * began: the start FunnelQuery counts from is that event of the play. So
@@ -41,7 +47,7 @@ final readonly class PeriodGoalQuery implements RawSqlPersistenceBoundary
      */
     public function reached(GameTrafficPeriod $period, FunnelDefinition $goal, CarbonImmutable $now): ?array
     {
-        $finished = $this->funnels->finished($goal, $this->days($period, $now));
+        $finished = $this->funnels->finishedLast($goal, $this->days($period, $now));
 
         if ($finished === null) {
             return null;
@@ -61,6 +67,30 @@ final readonly class PeriodGoalQuery implements RawSqlPersistenceBoundary
             ->select('p.version_id')
             ->selectRaw('COUNT(DISTINCT p.assignment_id) AS visitors', [])
             ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->version_id => (int) $row->visitors])->all();
+    }
+
+    /**
+     * Why what the goal counts can't be told of the period: nobody it was
+     * given to can do it, it ran for longer than is read at a time, or some
+     * of what would be counted is deleted by now — which the versions don't
+     * lose alike, as a guest's vote goes sooner than a member's.
+     */
+    public static function untold(FunnelDefinition $goal, GameTrafficPeriod $period, CarbonImmutable $now): ?string
+    {
+        $began = $period->started_at->utc();
+        $most = (int) config('analytics.max_range_days');
+        $ran = (int) $began->startOfDay()->diffInDays(($period->ended_at ?? $now)->utc()->startOfDay(), true) + 1;
+        $onPosts = array_find($goal->steps, FunnelQuery::isKeptWithPosts(...));
+        $isGone = fn (int $days): bool => $began->lessThan($now->subDays($days));
+        [$posts, $plays] = [(int) config('traffic.retention_days.visit_details'), min((int) config('games.retention_days.events'), (int) config('traffic.retention_days.visits'))];
+
+        return match (true) {
+            $period->audience === GameAudience::Authenticated && array_any($goal->steps, fn (FunnelStep $step): bool => $step->type === FunnelStepType::SignedUp) => 'It has a sign-up in it, and logged-in players have an account already.',
+            $ran > $most => 'This period '.($period->ended_at === null ? 'has been running' : 'ran').' for '.$ran.' days, and a goal is counted over '.$most.' at most.',
+            $onPosts !== null && $isGone($posts) => '“'.$onPosts->type->label().'” is kept for '.$posts.' days, and this period began before that.',
+            $isGone($plays) => 'The plays of a game are kept for '.$plays.' days, and this period began before that.',
+            default => null,
+        };
     }
 
     /**

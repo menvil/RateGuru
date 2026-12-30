@@ -105,6 +105,19 @@ it('gives what a play brought to that play alone, though others were begun on it
         ->and(reachedIn($next, $goal))->toBe([]);
 });
 
+it('gives what two plays were begun before to the later of them, whichever period it was of', function () {
+    $goal = funnelOf([FunnelStepType::GameStarted, FunnelStepType::GameFinished], FunnelWindow::Visit);
+    $next = comparisonPeriod($this->game, [1 => 50, 2 => 50], '2026-11-20 09:00:00');
+
+    // Left unfinished in one period, begun again in the next on the same visit, and only then finished.
+    $visit = visitPlayedOn(playerInPeriod($this->period, 1, 1, '20 08:50'));
+    playerInPeriod($next, 2, 1, '20 09:05', visit: $visit);
+    moment(1, AnalyticsStep::GameFinished, '20 09:10', ['session_id' => $visit, 'visit_id' => $visit, 'subject' => $this->game->id]);
+
+    expect(reachedIn($this->period, $goal))->toBe([])
+        ->and(reachedIn($next, $goal))->toBe([2 => 1]);
+});
+
 it('counts a play whichever day its network files it under, and one begun after the period on its assignment', function () {
     $goal = funnelOf([FunnelStepType::GameStarted, FunnelStepType::SignedUp]);
     $period = comparisonPeriod($this->game, [1 => 50, 2 => 50], '2026-11-15 06:00:00', '2026-11-17 23:50:00');
@@ -116,8 +129,8 @@ it('counts a play whichever day its network files it under, and one begun after 
         moment($person + 1, AnalyticsStep::SignedUp, '18 01:00');
     }
 
-    // Started nothing while it ran, came back on the same assignment days after.
-    playerInPeriod($period, 1, 3, '26 10:00');
+    // Went nowhere while it ran, came back on the same assignment days after.
+    playerInPeriod($period, 1, 3, '26 10:00', playerInPeriod($period, 1, 3, '16 10:00'));
     moment(3, AnalyticsStep::SignedUp, '26 10:20');
     expect(reachedIn($period, $goal))->toBe([1 => 2, 2 => 1]);
 

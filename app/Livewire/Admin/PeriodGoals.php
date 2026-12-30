@@ -3,8 +3,6 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\ComparisonEvidence;
-use App\Enums\FunnelStepType;
-use App\Enums\GameAudience;
 use App\Enums\PeriodMetric;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Filament\Pages\Experiments\ExperimentsView;
@@ -16,6 +14,7 @@ use App\Models\GameTrafficPeriod;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Queries\Analytics\FunnelQuery;
+use App\Queries\Analytics\PeriodGoalQuery;
 use App\Queries\Games\ComparisonPeriodsQuery;
 use App\Queries\Games\GameMetricsQuery;
 use App\Queries\Traffic\CampaignGoalsQuery;
@@ -168,34 +167,9 @@ final class PeriodGoals extends Component
             return [null, $invalid->getMessage()];
         }
 
-        $why = self::unread($counts, $period);
+        $why = PeriodGoalQuery::untold($counts, $period, CarbonImmutable::now('UTC'));
 
         return $why === null ? [$counts, null] : [null, $why];
-    }
-
-    /**
-     * Why what the goal counts can't be told of the period: nobody it was
-     * given to can do it, it ran for longer than is read at a time, or some
-     * of what would be counted is deleted by now — which the versions don't
-     * lose alike, as a guest's vote goes sooner than a member's.
-     */
-    private static function unread(FunnelDefinition $counts, GameTrafficPeriod $period): ?string
-    {
-        $now = CarbonImmutable::now('UTC');
-        $began = $period->started_at->utc();
-        $most = (int) config('analytics.max_range_days');
-        $ran = (int) $began->startOfDay()->diffInDays(($period->ended_at ?? $now)->utc()->startOfDay(), true) + 1;
-        $onPosts = array_find($counts->steps, FunnelQuery::isKeptWithPosts(...));
-        $isGone = fn (int $days): bool => $began->lessThan($now->subDays($days));
-        [$posts, $plays] = [(int) config('traffic.retention_days.visit_details'), min((int) config('games.retention_days.events'), (int) config('traffic.retention_days.visits'))];
-
-        return match (true) {
-            $period->audience === GameAudience::Authenticated && array_any($counts->steps, fn (FunnelStep $step): bool => $step->type === FunnelStepType::SignedUp) => 'It has a sign-up in it, and logged-in players have an account already.',
-            $ran > $most => 'This period '.($period->ended_at === null ? 'has been running' : 'ran').' for '.$ran.' days, and a goal is counted over '.$most.' at most.',
-            $onPosts !== null && $isGone($posts) => '“'.$onPosts->type->label().'” is kept for '.$posts.' days, and this period began before that.',
-            $isGone($plays) => 'The plays of a game are kept for '.$plays.' days, and this period began before that.',
-            default => null,
-        };
     }
 
     /**

@@ -100,8 +100,9 @@ what it would count is still kept.
   asked of every version alike, and "Finished a game" of any game means this one.
 - Each visitor counts once, however many times they played, by any play begun on
   the version the period gave them — after it ended too, up to 93 days from its
-  first. Only plays begun on a recorded visit can reach a goal, so with Record
-  visits off nobody does.
+  first. What they did after several plays counts for the last begun before it,
+  whichever version that was. Only plays begun on a recorded visit can reach a
+  goal, so with Record visits off nobody does.
 - The card says why where a goal can't be counted: its steps are in any order;
   it ends where the game starts; it asks for a step in one version of the game;
   it has a sign-up, and the players are logged in. So it does of a period that

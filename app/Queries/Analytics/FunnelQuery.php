@@ -349,6 +349,26 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             ->select(['r.person_key', 'r.id', 'r.visit_id', 'r.t as began_at', ($ordered ? 'r.x'.$steps : 'r.done_at').' as done_at']);
     }
 
+    /**
+     * The same, each time somebody got to the end once: by the last begun of
+     * the attempts it ends. Of two starts before one end the later brought
+     * it, as of two visits the later is credited with a goal.
+     *
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons  only the people whose numbers are from the first to the second of any
+     * @return Builder<AnalyticsMoment>|null person_key, id, visit_id, began_at, done_at
+     */
+    public function finishedLast(FunnelDefinition $funnel, AnalyticsPeriod $period, ?array $persons = null): ?Builder
+    {
+        $finished = $this->finished($funnel, $period, $persons);
+
+        return $finished === null ? null : AnalyticsMoment::query()
+            ->fromSub(AnalyticsMoment::query()->fromSub($finished, 'f')
+                ->select(['f.person_key', 'f.id', 'f.visit_id', 'f.began_at', 'f.done_at'])
+                ->selectRaw('ROW_NUMBER() OVER (PARTITION BY f.person_key, f.done_at ORDER BY f.began_at DESC, f.id DESC) AS latest', []), 'e')
+            ->where('e.latest', 1)
+            ->select(['e.person_key', 'e.id', 'e.visit_id', 'e.began_at', 'e.done_at']);
+    }
+
     /** The people of each step, those of them whose time is over, and who may still get to it: sums over people() read as "a". */
     private static function counts(FunnelDefinition $funnel): string
     {

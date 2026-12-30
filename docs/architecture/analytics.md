@@ -1145,13 +1145,15 @@ takes the starts `FunnelQuery` says ended in the goal and the period's plays, ea
 by the visit it was begun on and the second it began — which is what its start
 was recorded as — and counts the period's assignments whose plays are among both,
 each once: so the rate is of the same visitors as every other figure of the
-period, a play after its end among them, and what one play of a visit brought is
-never another's. `PeriodComparison` tells the difference and how sure it is by the
+period, a play after its end among them. Each time the goal was reached counts
+for one play, the last begun before it (`FunnelQuery::finishedLast()`), as it
+does for one visit in Traffic sources: what one play brought is never another's,
+though both were on one visit or in two periods. `PeriodComparison` tells the difference and how sure it is by the
 same rule. The two are brought together by a union grouped by visit and second,
 no join: no engine can tell how many plays end in the goal, and one that expects
 a few looks each up on its own. The starts are read a day beyond the plays on
 both sides, as a paid visit's day is its network's. A play begun on no recorded
-visit has no moments and reaches nothing. `PeriodGoals` refuses, with the reason,
+visit has no moments and reaches nothing. `PeriodGoalQuery::untold()` refuses, with the reason,
 a period longer than `analytics.max_range_days` and one that began before what
 the goal counts is kept from (`traffic.retention_days.visit_details` of what is
 done with posts, `games.retention_days.events` of plays): guests' votes go sooner
