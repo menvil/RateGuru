@@ -1212,6 +1212,93 @@ describe('translation center', () => {
             wire.discardGenerated.mockResolvedValueOnce({ discarded: true, generation: null });
             expect(await screen.discardGenerated('b1', 'gone')).toBe(true);
         });
+
+        describe('refused for one row whose suggestion the server holds no more', () => {
+            // One ready suggestion, edited since: the row's draft still names the batch it came from.
+            const editedSuggestion = () => {
+                const counts = { total: 1, pending: 0, ready: 1, failed: 0, skipped: 0, saved: 0, discarded: 0 };
+                const screen = start({ config: { generation: generationOf({ version: 3, counts, items: [ready('a', 'Alpha KI')] }) } });
+                screen.units.a.value = 'Alpha KI edited';
+                screen.edited('a');
+
+                return screen;
+            };
+
+            it('reads the batch again, so the figures and the strip say what is left of it', async () => {
+                const screen = editedSuggestion();
+                wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready', error: 'This suggestion is no longer available. Reload the page to review it.' });
+                wire.generationStatus.mockResolvedValueOnce({
+                    read: true,
+                    generation: generationOf({
+                        version: 4,
+                        counts: { total: 1, pending: 0, ready: 0, failed: 0, skipped: 0, saved: 0, discarded: 1 },
+                        items: [{ unit: 'a', status: 'discarded', fingerprint: 'f-a' }],
+                    }),
+                });
+                expect([screen.readyCount, screen.offersGenerate]).toEqual([1, false]);
+
+                await screen.discard('a');
+
+                expect(wire.generationStatus).toHaveBeenCalledWith('de', 3);
+                expect([screen.units.a.value, screen.readyCount, screen.offersGenerate, screen.generation.version]).toEqual(['', 0, true, 4]);
+                expect(toastsOf(dispatch)).toEqual([]);
+            });
+
+            it('lets the generation go when its batch is gone, and follows the one the language has now', async () => {
+                vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+                const gone = editedSuggestion();
+                wire.discardGenerated.mockResolvedValue({ discarded: false, reason: 'unavailable' });
+                wire.generationStatus.mockResolvedValueOnce({ read: true, generation: null });
+
+                await gone.discard('a');
+
+                expect([gone.generation, gone.readyCount, gone.offersGenerate]).toEqual([null, 0, true]);
+
+                const another = editedSuggestion();
+                const running = generationOf({ batch: 'b2', status: 'running', version: 1, counts: { total: 1, pending: 1, ready: 0 }, items: [{ unit: 'a', status: 'pending' }] });
+                wire.generationStatus.mockReset().mockResolvedValue({ read: true, generation: running });
+
+                await another.discard('a');
+
+                expect([another.generation.batch, another.generationRunning]).toEqual(['b2', true]);
+
+                await vi.advanceTimersByTimeAsync(1000);
+
+                expect(wire.generationStatus).toHaveBeenCalledTimes(2);
+            });
+
+            it('still lets the row go when the batch cannot be read, the figures as they were', async () => {
+                const screen = editedSuggestion();
+                wire.discardGenerated.mockResolvedValue({ discarded: false, reason: 'not_ready' });
+                wire.generationStatus.mockResolvedValueOnce({ read: false, error: 'Store down' }).mockRejectedValueOnce(new Error('offline'));
+
+                await screen.discard('a');
+
+                expect([screen.units.a.value, screen.readyCount, screen.generation.version]).toEqual(['', 1, 3]);
+
+                screen.units.a.value = 'Alpha KI edited';
+                screen.units.a.bulk = 'b1';
+                await screen.discard('a');
+
+                expect([screen.units.a.value, screen.readyCount]).toEqual(['', 1]);
+                expect(toastsOf(dispatch)).toEqual([]);
+            });
+
+            it('applies nothing to a screen that is gone by the time the batch is read', async () => {
+                const screen = editedSuggestion();
+                const reply = later();
+                wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready' });
+                wire.generationStatus.mockReturnValueOnce(reply.promise);
+
+                const discarding = screen.discard('a');
+                await settle();
+                screen.destroy();
+                reply.resolve({ read: true, generation: null });
+                await discarding;
+
+                expect(screen.generation.version).toBe(3);
+            });
+        });
     });
 
     describe('the context drawer', () => {

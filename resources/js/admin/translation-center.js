@@ -765,19 +765,13 @@ export const translationCenter = (config) => ({
         }
 
         const running = this.generationRunning
-        let result = null
-
-        try {
-            result = await this.server().generationStatus(this.locale, this.generation?.version ?? null)
-        } catch {
-            result = null
-        }
+        const result = await this.readGeneration()
 
         if (this.destroyed) {
             return
         }
 
-        if (! result?.read) {
+        if (result === null) {
             this.generationError = 'Progress could not be refreshed. Trying again…'
             this.schedulePoll()
 
@@ -792,6 +786,17 @@ export const translationCenter = (config) => ({
         }
 
         this.schedulePoll()
+    },
+    // What the server holds of the batch now — the counts alone when the version the page has is still current — or
+    // null when it could not be read.
+    async readGeneration() {
+        try {
+            const result = await this.server().generationStatus(this.locale, this.generation?.version ?? null)
+
+            return result?.read ? result : null
+        } catch {
+            return null
+        }
     },
     askToGenerate() {
         if (this.missing + this.outdated > 0 && this.offersGenerate && ! this.generationBusy) {
@@ -938,8 +943,18 @@ export const translationCenter = (config) => ({
 
         // One suggestion the server no longer holds as ready — saved, discarded or expired
         // meanwhile — cannot come back with a reload either: the row lets it go all the same.
+        // The page still counted it ready, and its batch may be gone: the batch is read again,
+        // or Save all, Discard generated and Generate missing would answer to what was.
         if (! result?.discarded && unit !== null && ['not_ready', 'unavailable'].includes(result?.reason)) {
             this.units[unit] && this.reset(unit)
+
+            const status = await this.readGeneration()
+
+            // A read that fails leaves the strip as it was, until the next poll or a reload.
+            if (status !== null && ! this.destroyed) {
+                this.applyGeneration(status.generation)
+                this.schedulePoll()
+            }
 
             return true
         }
