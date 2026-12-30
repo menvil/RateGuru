@@ -194,6 +194,18 @@ function rgPresenceBrowser() {
         // A browser that will not say its time zone: the report goes without one.
     }
 
+    // Not in every browser the site serves — Safari 15 has neither, Firefox no device memory: left out where not.
+    var cores = '';
+    var memory = '';
+
+    if ('hardwareConcurrency' in navigator) {
+        cores = navigator.hardwareConcurrency || '';
+    }
+
+    if ('deviceMemory' in navigator) {
+        memory = navigator.deviceMemory || '';
+    }
+
     return {
         wd: navigator.webdriver ? 1 : 0,
         auto: rgPresenceAutomation(),
@@ -211,8 +223,8 @@ function rgPresenceBrowser() {
         oh: window.outerHeight,
         dpr: window.devicePixelRatio || 1,
         mtp: navigator.maxTouchPoints || 0,
-        hc: navigator.hardwareConcurrency || '',
-        dm: navigator.deviceMemory || '',
+        hc: cores,
+        dm: memory,
         plg: navigator.plugins ? navigator.plugins.length : '',
     };
 }
