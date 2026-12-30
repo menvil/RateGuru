@@ -1,0 +1,37 @@
+tests/js/failed-requests.test.js
+  s_b888557d4d545d::t_d6f4a1145e050f 47,49,60
+tests/js/push.test.js
+  s_b888557d4d545d::t_92de7eab90436f 366,379-385
+stylelint.config.js
+  s_b888557d4d545d::t_8a08fbd9c886d6 40-41
+tests/js/post-video.test.js
+  s_b888557d4d545d::t_92de7eab90436f 248-249,256
+tests/js/live-updates.test.js
+  s_b888557d4d545d::t_b0cc3b4f0d7548 306,317-322
+  s_b888557d4d545d::t_1f5d23c9930ba8 299,301,308-309,311,313-316
+eslint.config.js
+  s_b888557d4d545d::t_2ecfc4e9d85c44 41
+  s_b888557d4d545d::t_103af7e19cef98 76-77,81-86
+tests/js/google-sign-in.test.js
+  s_b888557d4d545d::t_73891ec5b06b5a 38-40,55-58
+tests/js/livewire-parsed-answers.test.js
+  s_b888557d4d545d::t_ca29445fbf3e38 57,62-64
+tests/js/share.test.js
+  s_b888557d4d545d::t_92de7eab90436f 232,235,244-245
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "46d9a9b767de018a3aa318761a414afd1ebd08f9",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
