@@ -135,6 +135,43 @@ export function onScreen(element, { width = 100, height = 20 } = {}) {
     return element;
 }
 
+// Where an element is on screen, as getBoundingClientRect says it: every side not given is 0, as jsdom has them all.
+export const box = (rect) => () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...rect });
+
+// The sizes jsdom leaves at 0 — offsetHeight, offsetWidth, clientWidth… — or an offsetParent it has none of, as given;
+// a script may still set one, as it sets scrollTop.
+export function sized(element, sizes) {
+    for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(element, name, { configurable: true, writable: true, value });
+    }
+
+    return element;
+}
+
+// ResizeObserver, which jsdom lacks: every one made, with what it observes, for the test to tell of a resize.
+export function stubResizeObserver() {
+    const observers = [];
+
+    vi.stubGlobal('ResizeObserver', class {
+        constructor(callback) {
+            this.callback = callback;
+            this.observed = [];
+            this.disconnect = vi.fn();
+            observers.push(this);
+        }
+
+        observe(element) {
+            this.observed.push(element);
+        }
+
+        unobserve(element) {
+            this.observed = this.observed.filter((observed) => observed !== element);
+        }
+    });
+
+    return observers;
+}
+
 export function html(markup, into = document.body) {
     into.insertAdjacentHTML('beforeend', markup);
 
@@ -154,6 +191,18 @@ export async function settle(rounds = 20) {
 
 export function jsonResponse(body, { status = 200 } = {}) {
     return new Response(body === undefined ? '' : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+// A request still on its way: the promise it answers with, settled when the test says.
+export function later() {
+    let resolve;
+    let reject;
+    const promise = new Promise((done, fail) => {
+        resolve = done;
+        reject = fail;
+    });
+
+    return { promise, resolve, reject };
 }
 
 // A fetch that answers each call with the next answer given, the last one again once they run out: a Response, a
@@ -193,16 +242,44 @@ export function component(data, magics = {}) {
     });
 }
 
+// $watch as a component is given it: what each property is watched with, called when the test says the property
+// changed — Alpine calls it on the next tick of a change, which a test makes when it means to.
+export function watcher() {
+    const watching = {};
+
+    return {
+        $watch: (name, callback) => {
+            (watching[name] ??= []).push(callback);
+        },
+        changed: (name, value) => (watching[name] ?? []).forEach((callback) => callback(value)),
+        watched: () => Object.keys(watching),
+    };
+}
+
 // window.Alpine as the scripts use it: Alpine.data registers a component's factory, Alpine.$data reads an element's
-// data, as given with `bind`.
+// data, as given with `bind`; Alpine.store makes a store, or reads one, and Alpine.directive registers a directive's
+// handler, drawn during a clone as at any other time.
 export function stubAlpine() {
     const factories = {};
     const data = new WeakMap();
+    const stores = {};
+    const directives = {};
 
     window.Alpine = {
         data: (name, factory) => {
             factories[name] = factory;
         },
+        store: (name, value) => {
+            if (value === undefined) {
+                return stores[name];
+            }
+
+            stores[name] = value;
+        },
+        directive: (name, handler) => {
+            directives[name] = handler;
+        },
+        skipDuringClone: (handler) => handler,
         $data: (element) => {
             for (let node = element; node; node = node.parentElement) {
                 if (data.has(node)) {
@@ -216,6 +293,8 @@ export function stubAlpine() {
 
     return {
         factories,
+        stores,
+        directives,
         bind: (element, value) => {
             data.set(element, value);
 
