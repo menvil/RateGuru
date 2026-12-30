@@ -228,24 +228,30 @@ monotonically per game (`games.last_version_number` under the game's lock, plus
 (`snapshot_schema = 3`) holds the game's texts, scoring, rounds, profiles, flow
 steps, the flow's goal, every translation, the Personas' answers in the main
 set's rounds, and — for a flow with a Duel — the sets its ladder and rematches
-play, each frozen as the main set is (rounds with the crowd's votes and
-answers as they stood, profiles, Personas' answers), and the ladder: each
-rival's Persona, its name then, its set and its target, what it matched on
-that set as frozen. It is read through `GameVersionSnapshot`, which reads
-schemas 1 and 2 too, without Personas or a Duel — schema 1 is a version
-published before goals existed, whose goal the migration that added them
-wrote into `game_versions.goal` by the rule it records. Publish locks a
-Duel's sets after the main set, in the order of their ids; the game's lock
-already keeps any other writer out. The posts and pictures a Duel's sets show
-are kept alive with the main set's. A
-published version is immutable: the model refuses any change but its status.
-Versions are retired, never deleted; a retired one can be restored. A set or
-flow that a version used is only ever archived. `game_version_content_sets`
-records every set a version froze and as what (`GameSetRole`: its main game,
-a rival's set with the rival's place, a rematch set): the Content tab's Usage
-reads it, it keeps a set any version froze from being deleted, and the
-changes banner on a set a version plays only in its Duel compares that
-version's frozen copy of it (`VersionChanges::duelSet()`).
+play, each frozen as the main set is (rounds with the crowd's votes and answers
+as they stood, profiles, Personas' answers), and the ladder: each rival's
+Persona, its name then, its set and its target, what it matched on that set as
+frozen. It is read through `GameVersionSnapshot`, which reads the schemas
+before it too, 1 and 2 without Personas or a Duel, and schema 4, which adds
+what a goal of Analytics → Funnels counts and is written only of a flow with
+one: a release that knows no such goal reads every other version, and none of
+these. Retired before going back to one, they get no new player, but a play
+under way and a result shared from one still can't be opened there, so once
+such a version has been played go back only to a release that reads schema 4,
+or forward. Nothing is lost meanwhile: a release that reads it shows them
+again. Schema 1 is a version published before goals existed, whose goal the
+migration that added them wrote into `game_versions.goal` by the rule it
+records. Publish locks a Duel's sets after the main set, in the order of their
+ids; the game's lock already keeps any other writer out. The posts and pictures
+a Duel's sets show are kept alive with the main set's. A published version is
+immutable: the model refuses any change but its status. Versions are retired,
+never deleted; a retired one can be restored. A set or flow that a version used
+is only ever archived. `game_version_content_sets` records every set a version
+froze and as what (`GameSetRole`: its main game, a rival's set with the rival's
+place, a rematch set): the Content tab's Usage reads it, it keeps a set any
+version froze from being deleted, and the changes banner on a set a version
+plays only in its Duel compares that version's frozen copy of it
+(`VersionChanges::duelSet()`).
 
 `game_version_posts` lists the posts a version shows (no foreign key: a post's
 own deletion rules apply). If one of them is hidden or deleted, the version
@@ -302,6 +308,43 @@ page, feed and post opened, and the votes below. Each raises
 `markGoal()` sets `game_attempts.goal_reached_at` with an `UPDATE … WHERE
 goal_reached_at IS NULL` — at most once per attempt, the one place that does —
 and records `goal_reached`.
+
+A flow can have a goal of Analytics → Funnels instead (`FlowGoal` is either:
+`GameFlowGoal`, or `ListedGoal` for one of the list), in
+`game_flows.goal_id` beside `goal`, never both. The editor offers those marked
+as goals and not archived, and the site's own but the ones the game counts
+itself (`BuiltInGoal::ofFlow()`). Such a goal is asked from the start of this
+game on, whatever it begins with elsewhere (`FunnelDefinition::fromGame()`);
+one that can't be — its steps in any order, or the goal of a game itself among
+them — says why, and nothing with it is published. `FlowGoalRules::missing()`
+says what the flow lacks for what the goal asks of the play itself (an email, a
+way on, a Duel with so many rivals, a step of the flow), and publishing refuses a
+round past the last of the set; what it asks of the visitor on the site
+afterwards no flow keeps them from. The version keeps the goal's name and what
+it counted (`flow.listed_goal` in the snapshot, `game_versions.goal_id` for
+SQL), so a goal changed, archived or deleted since changes no published
+version; a rename alone is nothing to publish again.
+
+No moment of the play reaches such a goal. `MarkFlowGoalsReachedAction` finds
+who did in `analytics:refresh-visits`, right after the moments were written
+(`docs/architecture/analytics.md`), and calls the same `markGoal()`: each time a
+goal is reached counts for one play of the game, the last begun of those it can
+have followed, whichever version that was. A time that shares anything it
+counted with one that counts already — two of its three votes — is none, and
+what counted for a play counts for no other, though two people turned out to be
+one since. A play is known in the moments by its visit and the second it began,
+so one begun on no recorded visit reaches nothing. `goal_reached_at` is when it
+was found, a minute or two after: what counts attempts reads those changed since
+it last did. `goal_done_at` is when it was reached, which the click, its
+conversion and the postback's window go by. One found more than 7 days after it
+was reached isn't marked. A version out of traffic is asked for 97 days more,
+the longest a goal can take and a week.
+
+A source can have a postback for the goal of whatever game its clicks played and
+one for this very goal (`docs/architecture/traffic.md`, "Postbacks of a goal").
+Each is a conversion of its own and is sent as it says, so a network with both
+on is told twice of one click, as it is with a postback for the account beside
+one for a goal that is the account.
 
 ## Ways on
 

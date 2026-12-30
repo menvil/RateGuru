@@ -2,15 +2,14 @@
 
 namespace App\Data\Games;
 
-use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStepAudience;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
-use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowStepSettings;
 use App\Support\Games\Flow\GameFlowValidator;
+use App\Support\Games\Flow\ListedGoal;
 
 /**
  * A flow's steps as the Flow tab edits them, as plain arrays, in order: each
@@ -21,19 +20,21 @@ final readonly class GameFlowDraft
 {
     /**
      * @param  list<array<string, mixed>>  $steps
-     * @param  string|null  $goal  the goal the flow names (GameFlowGoal), or null for the one its steps give it
+     * @param  string|null  $goal  the goal the flow names, by its word (FlowGoal::key()), or null for the one its steps give it
      */
     public function __construct(public array $steps, public ?string $goal = null) {}
 
     public static function of(GameFlow $flow): self
     {
-        return new self($flow->steps->map(fn (GameFlowStep $step): array => self::stepOf($step))->values()->all(), $flow->goal?->value);
+        return new self($flow->steps->map(fn (GameFlowStep $step): array => self::stepOf($step))->values()->all(), $flow->goal_id === null ? $flow->goal?->value : ListedGoal::keyOf($flow->goal_id));
     }
 
-    /** The goal the flow counts: the one it names, else the one its steps give it. */
-    public function goal(): GameFlowGoal
+    /** @return array{goal: string|null, goal_id: int|null} the goal the flow names, as a flow keeps it */
+    public function goalColumns(): array
     {
-        return GameFlowGoal::tryFrom((string) $this->goal) ?? FlowGoalRules::defaultFor($this->drafts());
+        $listed = ListedGoal::idIn($this->goal);
+
+        return ['goal' => $listed === null ? $this->goal : null, 'goal_id' => $listed];
     }
 
     /** @return array<string, mixed> */

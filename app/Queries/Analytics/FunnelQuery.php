@@ -600,6 +600,11 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $read = ['m.person_key + 0 AS person_key', 'm.happened_at AS t', 'CASE '.implode(' ', $place).' ELSE 0 END AS place'];
         $bindings = $placeBindings;
 
+        if (self::playsAgain($funnel)) {
+            $read[] = 'CASE WHEN m.step = ? THEN 1 ELSE 0 END AS again';
+            $bindings[] = AnalyticsStep::GameReplayed->value;
+        }
+
         if (self::overlap($funnel)) {
             // The last of the steps it is one of, too: of one second, the row fewer steps can do with counts for the earlier.
             $read = [...$read, ...$flags, 'CASE '.implode(' ', array_reverse($place)).' ELSE 0 END AS reach'];
@@ -633,9 +638,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
         $placed = AnalyticsMoment::query()->fromSub($rows, 'q')->where('q.place', '>', 0);
 
-        return $funnel->window === FunnelWindow::Visit
-            ? $placed->select('q.*')->selectRaw('MAX(q.t) OVER (PARTITION BY '.self::partition($funnel).') AS last_t', [])
-            : $placed;
+        $more = array_filter([
+            $funnel->window === FunnelWindow::Visit ? 'MAX(q.t) OVER (PARTITION BY '.self::partition($funnel).') AS last_t' : null,
+            // A start stands by its place, but right after a game played again in its second.
+            self::playsAgain($funnel) ? '2 * q.place + CASE WHEN q.place = 1 THEN MAX(CASE WHEN q.again = 1 THEN 2 * q.place - 1 ELSE 0 END) OVER (PARTITION BY q.person_key, q.t) ELSE 0 END AS turn' : null,
+        ]);
+
+        return $more === [] ? $placed : $placed->select('q.*')->selectRaw(implode(', ', $more), []);
     }
 
     /**
@@ -737,9 +746,16 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             'person_key', 'id', 't', 'visit_id', 'place',
             ...($funnel->window === FunnelWindow::Visit ? ['session_id', 'last_t'] : []),
             ...($any(fn (FunnelStep $step): bool => $step->times() > 1) ? ['subject'] : []),
+            ...(self::playsAgain($funnel) ? ['turn'] : []),
             ...(self::overlap($funnel) ? ['reach', ...array_map(fn (int $step): string => "p{$step}", range(1, count($funnel->steps)))] : []),
             ...$of,
         ];
+    }
+
+    /** Whether a game played again is one of the steps after its start. */
+    private static function playsAgain(FunnelDefinition $funnel): bool
+    {
+        return $funnel->steps[0]->type === FunnelStepType::GameStarted && in_array(AnalyticsStep::GameReplayed->value, self::momentsOf($funnel->steps), true);
     }
 
     /** Whether one moment can be of two of the steps: a vote and a vote on one post, landed and came back. */
@@ -772,10 +788,15 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         return $funnel->window === FunnelWindow::Visit ? 'q.person_key, q.session_id' : 'q.person_key';
     }
 
-    /** The rows of an attempt the latest first, of one second in the order of the funnel. */
+    /**
+     * The rows of an attempt the latest first, of one second in the order of
+     * the funnel — but for the start a game played again has in the very
+     * second that is asked for: that was asked of the play before, whose
+     * finish can be of that second too, so the start comes after both.
+     */
     private static function latestFirst(FunnelDefinition $funnel): string
     {
-        return 'q.t DESC, q.place DESC, '.(self::overlap($funnel) ? 'q.reach DESC, ' : '').'q.id DESC';
+        return 'q.t DESC, '.(self::playsAgain($funnel) ? 'q.turn' : 'q.place').' DESC, '.(self::overlap($funnel) ? 'q.reach DESC, ' : '').'q.id DESC';
     }
 
     /** @return list<string> the session and the last thing done in it, where an attempt is one visit's */

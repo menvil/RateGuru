@@ -216,7 +216,7 @@ final class GameVersions extends Page
         abort_if($game === null, 404);
 
         $sets = app(GameDraftQuery::class)->contentSets((int) $game->id);
-        $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with('steps')->orderBy('position')->orderBy('id')->get();
+        $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with(['steps', 'listedGoal'])->orderBy('position')->orderBy('id')->get();
         $versions = GameVersion::query()->where('game_id', $game->id)->with(['contentSet', 'flow', 'publishedBy'])->withCount('attempts')->orderByDesc('number')->get();
         $gameIds = Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
         $traffic = app(GameTrafficQuery::class);
@@ -287,7 +287,7 @@ final class GameVersions extends Page
                 'id' => (int) $flow->id,
                 'name' => $flow->name,
                 'chain' => $flow->steps->map(fn (GameFlowStep $step): string => $step->type->label())->implode(' → '),
-                'valid' => GameFlowValidator::issues($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), $flow->goal) === [],
+                'valid' => GameFlowValidator::issues($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), $flow->namedGoal()) === [],
             ])->all(),
             'readiness' => $readiness,
             'freezes' => $chosenSet !== null && $chosenFlow !== null ? $this->freezes($game, $chosenSet, $chosenFlow, $duelSets) : [],

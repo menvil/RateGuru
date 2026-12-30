@@ -4,6 +4,7 @@ namespace App\Queries\Games;
 
 use App\Data\Games\UnpublishedChanges;
 use App\Enums\GameSetRole;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
@@ -245,12 +246,13 @@ final class GameUnpublishedChangesQuery
         ]);
     }
 
-    /** Whether the flow or a step of it was saved at or after a moment. */
+    /** Whether the flow, a step of it or the goal of Analytics → Funnels it names was saved at or after a moment. */
     private function flowEditedAfter(int $flowId, CarbonInterface $moment): bool
     {
         return $this->after($moment, [
             GameFlow::query()->whereKey($flowId)->value('updated_at'),
             GameFlowStep::query()->where('flow_id', $flowId)->max('updated_at'),
+            Funnel::query()->whereIn('id', GameFlow::query()->whereKey($flowId)->select('goal_id'))->max('updated_at'),
         ]);
     }
 

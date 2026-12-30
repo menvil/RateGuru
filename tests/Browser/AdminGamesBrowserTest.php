@@ -2,6 +2,7 @@
 
 use App\Actions\Games\CreateGameAction;
 use App\Data\Games\GameGeneralData;
+use App\Enums\BuiltInGoal;
 use App\Enums\GameAudience;
 use App\Filament\Resources\Games\GameResource;
 use App\Models\GameAttempt;
@@ -209,12 +210,31 @@ it('chooses a flow’s goal from the keyboard, and closes the goals back to Chan
     $page->keys('[data-testid="game-flow-goal-change"]', 'ArrowDown');
     waitForScript($page, $focused, 'game-flow-goal-option-steps', 10.0);
     $page->keys(':focus', 'End');
-    waitForScript($page, $focused, 'game-flow-goal-option-completed', 10.0);
+    // The last of the whole site's: what it asks for from the start of this game is told on the card.
+    $medal = builtIn(BuiltInGoal::Medal);
+    waitForScript($page, $focused, 'game-flow-goal-option-funnel:'.$medal->id, 10.0);
     $page->keys(':focus', 'Enter');
-    waitForScript($page, "document.querySelector('.rg-admin-games__goal-name')?.textContent.trim()", 'Game finished', 10.0);
+    waitForScript($page, "document.querySelector('.rg-admin-games__goal-name')?.textContent.trim()", $medal->name, 10.0);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"game-flow-goal-steps\"] li').length", count($medal->counts()->fromGame($this->draft['game']->id)->steps), 10.0);
     waitForScript($page, $focused, 'game-flow-goal-change', 10.0);
     waitForScript($page, $closed, true, 10.0);
 
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps a goal’s name inside its card on a phone, however long', function () {
+    $medal = builtIn(BuiltInGoal::Medal);
+    $medal->forceFill(['name' => str_repeat('Medal', 24)])->save();
+    $this->draft['flow']->forceFill(['goal' => null, 'goal_id' => $medal->id])->save();
+    $page = visitAdminEditor(GameResource::getUrl('flow', ['record' => $this->draft['game']]), 390);
+    waitForScript($page, "document.querySelector('.rg-admin-games__goal-name')?.textContent.trim()", $medal->name, 10.0);
+    $inside = fn (string $parts, string $box): bool => (bool) $page->script("(() => { const box = document.querySelector('{$box}'); return box.scrollWidth <= box.clientWidth && [...document.querySelectorAll('{$parts}')].every((part) => part.getBoundingClientRect().right <= box.getBoundingClientRect().right) })()");
+
+    expect(pageOverflows($page))->toBeFalse()
+        ->and($inside('.rg-admin-games__goal-name, [data-testid="game-flow-goal-change"]', '.rg-admin-games__goal'))->toBeTrue();
+    $page->click('[data-testid="game-flow-goal-change"]');
+    waitForScript($page, 'document.activeElement?.dataset.testid ?? null', 'game-flow-goal-option-funnel:'.$medal->id, 10.0);
+    expect($inside('.rg-admin-games__goal-option-name', '#rg-admin-games-goal-menu'))->toBeTrue();
     $page->assertNoJavaScriptErrors();
 });
 

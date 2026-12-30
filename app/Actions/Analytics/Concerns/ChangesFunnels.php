@@ -66,6 +66,12 @@ trait ChangesFunnels
             throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of '.GoalUsesQuery::named($campaigns).'. '.$instead);
         }
 
+        $flows = $uses->flows([$funnel->id])[$funnel->id] ?? [];
+
+        if ($flows !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of the games’ flows '.GoalUsesQuery::named($flows).'. '.$instead);
+        }
+
         $networks = $uses->networks([$funnel->id])[$funnel->id] ?? [];
 
         if ($networks !== []) {

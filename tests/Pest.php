@@ -18381,11 +18381,20 @@ function playerInPeriod(GameTrafficPeriod $period, int $version, int $person, st
         'game_id' => $period->game_id, 'audience' => $period->audience, 'visitor_hash' => hash('sha256', 'player-'.$person.'-'.$of->id.'-'.$period->id),
         'version_id' => $of->id, 'period_id' => $period->id, 'assigned_at' => $at, 'last_seen_at' => $at,
     ]);
-    $attempt = GameAttempt::factory()->create(['game_id' => $period->game_id, 'version_id' => $of->id, 'assignment_id' => $assignment->id, 'audience' => $period->audience, 'visitor_hash' => $assignment->visitor_hash, 'traffic_visit_id' => $visit, 'started_at' => $at]);
-    GameEvent::query()->forceCreate(['game_id' => $period->game_id, 'version_id' => $of->id, 'attempt_id' => $attempt->id, 'assignment_id' => $assignment->id, 'audience' => $period->audience, 'visitor_hash' => $assignment->visitor_hash, 'type' => GameEventType::Started, 'occurred_at' => $at]);
-    moment($person, AnalyticsStep::GameStarted, $at, ['subject' => $period->game_id, 'version_id' => $of->id, 'visit_id' => $visit, 'session_id' => $visit]);
+    startedPlay($of, $person, $at, $visit, ['assignment_id' => $assignment->id, 'audience' => $period->audience, 'visitor_hash' => $assignment->visitor_hash]);
 
     return $assignment;
+}
+
+/** A play of a version begun by a person on a visit, with the event and the moment of its start. */
+function startedPlay(GameVersion $version, int $person, CarbonImmutable $at, int $visit, array $of = []): GameAttempt
+{
+    $of += ['audience' => GameAudience::Anonymous, 'visitor_hash' => hash('sha256', 'player-'.$person)];
+    $attempt = GameAttempt::factory()->create(['game_id' => $version->game_id, 'version_id' => $version->id, 'traffic_visit_id' => $visit, 'started_at' => $at, ...$of]);
+    GameEvent::query()->forceCreate(['game_id' => $version->game_id, 'version_id' => $version->id, 'attempt_id' => $attempt->id, 'type' => GameEventType::Started, 'occurred_at' => $at, ...$of]);
+    moment($person, AnalyticsStep::GameStarted, $at, ['subject' => $version->game_id, 'version_id' => $version->id, 'visit_id' => $visit, 'session_id' => $visit]);
+
+    return $attempt;
 }
 
 /** The moments as read up to now, so funnels can be counted. */

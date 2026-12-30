@@ -59,6 +59,26 @@ enum BuiltInGoal: string
         return in_array($this, [self::Completed, self::Shared, self::Replayed, self::NextGame, self::Feed, self::Page, self::Email], true);
     }
 
+    /**
+     * The same goal as a game counts it itself, at the moment it is reached
+     * and of the play alone: a flow is offered that one instead.
+     */
+    public function ofFlow(): ?GameFlowGoal
+    {
+        return match ($this) {
+            self::Account => GameFlowGoal::Account,
+            self::NewAccount => GameFlowGoal::NewAccount,
+            self::Completed => GameFlowGoal::Completed,
+            self::Shared => GameFlowGoal::Shared,
+            self::Replayed => GameFlowGoal::Replayed,
+            self::NextGame => GameFlowGoal::NextGame,
+            self::Feed => GameFlowGoal::Feed,
+            self::Page => GameFlowGoal::Page,
+            self::Email => GameFlowGoal::Email,
+            default => null,
+        };
+    }
+
     /** Which price of a set of prices is this goal's own (TrafficPriceSet); none of a goal priced like those administrators make. */
     public function price(): ?string
     {

@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Games\Pages;
 
 use App\Actions\Games\ChangeGameFlowAction;
 use App\Actions\Games\SaveGameFlowAction;
+use App\Contracts\Games\FlowGoal;
 use App\Data\Games\GameFlowDraft;
 use App\Enums\GameAdvanceMode;
 use App\Enums\GameAudience;
@@ -19,6 +20,7 @@ use App\Enums\GameSignupMode;
 use App\Enums\GameStepAudience;
 use App\Enums\GameVersionStatus;
 use App\Exceptions\Games\CannotManageGameException;
+use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Resources\Games\Concerns\InteractsWithGameEditor;
 use App\Filament\Resources\Games\Concerns\PicksPosts;
 use App\Filament\Resources\Games\GameResource;
@@ -29,12 +31,15 @@ use App\Models\GameFlow;
 use App\Models\GameVersion;
 use App\Models\Post;
 use App\Models\User;
+use App\Queries\Analytics\FunnelNamesQuery;
+use App\Queries\Games\FlowGoalsQuery;
 use App\Queries\Games\GameDuelSetsQuery;
 use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GamePostPickerQuery;
 use App\Queries\Games\GameUnpublishedChangesQuery;
 use App\Queries\Traffic\GameWorthQuery;
 use App\Services\Games\GamePreviewDrafts;
+use App\Support\Analytics\Funnels\FunnelWords;
 use App\Support\Games\Flow\DraftFlow;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\FlowGoalRules;
@@ -45,6 +50,7 @@ use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Flow\GameFlowStepSettings;
 use App\Support\Games\Flow\GameFlowTemplate;
 use App\Support\Games\Flow\GameFlowValidator;
+use App\Support\Games\Flow\ListedGoal;
 use App\Support\Games\Flow\PostLink;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Rating\RatingConfigurationManager;
@@ -100,7 +106,7 @@ final class EditGameFlow extends Page
     /** @var array<int, array<string, mixed>> */
     public array $saved = [];
 
-    /** The flow's goal as chosen; '' follows the steps (FlowGoalRules::defaultFor). */
+    /** The flow's goal as chosen, by its word (FlowGoal::key()); '' follows the steps (FlowGoalRules::defaultFor). */
     public string $goal = '';
 
     public string $savedGoal = '';
@@ -165,6 +171,8 @@ final class EditGameFlow extends Page
             return;
         }
 
+        $this->resetErrorBag();
+
         try {
             app(SaveGameFlowAction::class)->handle($this->admin(), $flow, new GameFlowDraft(array_values($this->steps), $this->goal !== '' ? $this->goal : null), $this->lockVersion);
         } catch (ValidationException $exception) {
@@ -195,7 +203,8 @@ final class EditGameFlow extends Page
     /** Adds the step the chosen goal needs, where it fits best. */
     public function addGoalStep(): void
     {
-        $fix = GameFlowGoal::tryFrom($this->goal)?->fix();
+        $goal = $this->chosenGoal();
+        $fix = $goal === null ? null : FlowGoalRules::missing((new GameFlowDraft(array_values($this->steps)))->drafts(), $goal)['fix'] ?? null;
 
         if ($fix !== null) {
             $this->insertStep($fix->value);
@@ -807,7 +816,7 @@ final class EditGameFlow extends Page
 
         $this->flowId = (int) $flow->id;
         $this->flowName = $flow->name;
-        $this->goal = $flow->goal->value ?? '';
+        $this->goal = $draft->goal ?? '';
         $this->savedGoal = $this->goal;
         $this->lockVersion = $flow->lock_version;
         $this->stale = false;
@@ -825,11 +834,11 @@ final class EditGameFlow extends Page
 
         $draft = new GameFlowDraft(array_values($this->steps), $this->goal !== '' ? $this->goal : null);
         $drafts = $draft->drafts();
-        $chosenGoal = GameFlowGoal::tryFrom($this->goal);
+        $chosenGoal = $this->chosenGoal();
         $goal = $chosenGoal ?? FlowGoalRules::defaultFor($drafts);
         $goalStep = FlowGoalRules::stepFor($drafts, $goal);
         $issues = GameFlowValidator::issues($drafts, $chosenGoal, app(GameFlowFactsQuery::class)->for($drafts, $this->gameId));
-        $flows = GameFlow::query()->where('game_id', $game->id)->withCount('versions')->with(['steps', 'versions' => fn ($query) => $query->orderBy('number')])->orderBy('position')->orderBy('id')->get();
+        $flows = GameFlow::query()->where('game_id', $game->id)->withCount('versions')->with(['steps', 'listedGoal', 'versions' => fn ($query) => $query->orderBy('number')])->orderBy('position')->orderBy('id')->get();
         $flow = $flows->firstWhere('id', $this->flowId);
         $present = array_map(fn ($step): string => $step->type->value, $drafts);
         $step = $this->steps[$this->selected] ?? null;
@@ -852,7 +861,7 @@ final class EditGameFlow extends Page
             'flows' => $flows->map(fn (GameFlow $item): array => [
                 'id' => (int) $item->id,
                 'name' => $item->name,
-                'chain' => 'Goal: '.GameFlowDraft::of($item)->goal()->label().' · '.$item->steps->map(fn ($s) => $s->type->label())->implode(' → '),
+                'chain' => 'Goal: '.$item->flowGoal()->label().' · '.$item->steps->map(fn ($s) => $s->type->label())->implode(' → '),
                 'usage' => $this->flowUsage($item),
                 'archived' => $item->isArchived(),
                 'url' => GameResource::getUrl('flow', ['record' => $game, 'flow' => $item->id]),
@@ -890,6 +899,7 @@ final class EditGameFlow extends Page
             'worthByGoals' => $mobile['goals'] !== null,
             'valueUrl' => GameResource::getUrl('value', ['record' => $game]),
             'goalCard' => $this->goalCard($drafts, $chosenGoal, $goal, $goalStep, $fullResult),
+            'goalSteps' => $goal instanceof ListedGoal ? $this->goalSteps($goal) : null,
             'ratingGroups' => app(RatingConfigurationManager::class)->activeGroups()->map(fn ($group): array => ['key' => (string) $group->key, 'label' => $group->translatedLabel('en')])->values()->all(),
             'categories' => Category::query()->active()->ordered()->get()->mapWithKeys(fn (Category $category): array => [(string) $category->slug => $category->translatedName('en')])->all(),
             'linkedPost' => $this->linkedPost($step),
@@ -923,51 +933,92 @@ final class EditGameFlow extends Page
         ];
     }
 
+    /** The goal chosen in the editor; null while it follows the steps, or once the one chosen is gone. */
+    private function chosenGoal(): ?FlowGoal
+    {
+        $listed = ListedGoal::idIn($this->goal);
+
+        return $listed === null ? GameFlowGoal::tryFrom($this->goal) : app(FlowGoalsQuery::class)->find($this->gameId, $listed);
+    }
+
     /**
-     * The goal card over the canvas: the goals to choose from, each with
-     * whether this flow reaches it, and what counts for the one in force.
-     * The step a goal out of reach needs is offered only where it fits;
-     * otherwise the card says what to change first.
+     * What a goal of Analytics → Funnels asks for from the start of this game
+     * on, step by step, whom it is of where that isn't everyone, and where it
+     * is kept.
+     *
+     * @return array{steps: list<string>, window: string, who: string|null, href: string}
+     */
+    private function goalSteps(ListedGoal $goal): array
+    {
+        $words = $goal->asks === null ? null : new FunnelWords(app(FunnelNamesQuery::class)->of([$goal->asks]));
+
+        return [
+            'steps' => $words === null ? [] : array_map($words->line(...), $goal->asks->steps),
+            'window' => $goal->asks?->window->label() ?? '',
+            'who' => $words === null || $goal->asks->audience->isEveryone() ? null : $words->who($goal->asks->audience),
+            'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $goal->id]),
+        ];
+    }
+
+    /**
+     * The goal card over the canvas: the goals to choose from — those
+     * administrators made, those the game counts itself, and those of the whole
+     * site —, each with whether this flow reaches it, and what counts for the
+     * one in force. The step a goal out of reach needs is offered only where
+     * it fits; otherwise the card says what to change first.
      *
      * @param  list<FlowStepDraft>  $drafts
      * @param  array<string, mixed>|null  $fullResult  the flow's Full Result step, as edited
      * @return array<string, mixed>
      */
-    private function goalCard(array $drafts, ?GameFlowGoal $chosen, GameFlowGoal $goal, ?int $step, ?array $fullResult): array
+    private function goalCard(array $drafts, ?FlowGoal $chosen, FlowGoal $goal, ?int $step, ?array $fullResult): array
     {
-        $default = FlowGoalRules::defaultFor($drafts);
-        $status = function (GameFlowGoal $option) use ($drafts): string {
+        $listed = app(FlowGoalsQuery::class)->offered($this->gameId, ListedGoal::idIn($this->goal));
+        $choice = function (FlowGoal $option) use ($drafts): array {
             $at = FlowGoalRules::stepFor($drafts, $option);
+            $missing = FlowGoalRules::missing($drafts, $option);
+            $problem = $option instanceof ListedGoal ? $option->problem : null;
 
-            return match (true) {
-                $option->needs() === null => 'Always possible',
-                $at !== null => 'In this flow · step '.($at + 1),
-                default => 'Needs '.$option->needs(),
-            };
+            return [
+                'value' => $option->key(),
+                'label' => $option->label(),
+                'short' => $option instanceof GameFlowGoal ? $option->short() : null,
+                'icon' => $option->icon(),
+                'status' => match (true) {
+                    $problem !== null => 'Can’t be a game’s. '.$problem,
+                    $missing !== null => 'Needs '.$missing['needs'],
+                    $option instanceof ListedGoal && $at === null => 'Reached on the site',
+                    $option instanceof GameFlowGoal && $option->needs() === null => 'Always possible',
+                    default => 'In this flow · step '.($at + 1),
+                },
+                'reachable' => $problem === null && $missing === null,
+            ];
         };
-        $reachable = FlowGoalRules::reaches($drafts, $goal);
+        $problem = $goal instanceof ListedGoal ? $goal->problem : null;
+        $missing = FlowGoalRules::missing($drafts, $goal);
         $label = $step !== null ? 'step '.($step + 1).' · '.$drafts[$step]->type->label() : '';
-        $fix = $reachable ? null : $goal->fix();
+        $fix = $missing['fix'] ?? null;
         $fits = $fix !== null && GameFlowValidator::defaultPosition($drafts, $fix) !== null;
 
         return [
-            'choices' => [
-                ['value' => '', 'label' => 'Follow the steps', 'short' => 'Whatever the steps lead to', 'icon' => 'workflow', 'status' => 'Now '.$default->label(), 'reachable' => true],
-                ...array_map(fn (GameFlowGoal $option): array => [
-                    'value' => $option->value,
-                    'label' => $option->label(),
-                    'short' => $option->short(),
-                    'icon' => $option->icon(),
-                    'status' => $status($option),
-                    'reachable' => FlowGoalRules::reaches($drafts, $option),
-                ], GameFlowGoal::cases()),
-            ],
+            'groups' => array_values(array_filter([
+                ['title' => null, 'choices' => [
+                    ['value' => '', 'label' => 'Follow the steps', 'short' => 'Whatever the steps lead to', 'icon' => 'workflow', 'status' => 'Now '.FlowGoalRules::defaultFor($drafts)->label(), 'reachable' => true],
+                    ...($listed['archived'] === null ? [] : [[...$choice($listed['archived']), 'short' => 'Archived: offered to no other flow']]),
+                ]],
+                ['title' => 'Your goals', 'choices' => array_map($choice, $listed['own'])],
+                ['title' => 'In the game', 'choices' => array_map($choice, GameFlowGoal::cases())],
+                ['title' => 'On the whole site', 'choices' => array_map($choice, $listed['site'])],
+            ], fn (array $group): bool => $group['choices'] !== [])),
             'goal' => $goal,
             'chosen' => $chosen !== null,
-            'reachable' => $reachable,
+            'gone' => $chosen === null && $this->goal !== '',
+            'reachable' => $problem === null && $missing === null,
             'where' => match (true) {
-                ! $reachable => 'Nothing in this flow can reach this goal. Add '.$goal->needs().', or choose another goal.',
+                $problem !== null => 'This goal can’t be the goal of a game. '.$problem.' Choose another goal.',
+                $missing !== null => 'Nothing in this flow can reach this goal. '.($missing['fix'] === null ? 'It needs '.$missing['needs'].'. Choose another goal.' : 'Add '.$missing['needs'].', or choose another goal.'),
                 $goal === GameFlowGoal::Completed => 'Counted on the Game step, after the last round.',
+                $goal instanceof ListedGoal => '',
                 FlowGoalRules::viaSite($drafts, $goal) => 'Reached on the site after '.$label.': voting or commenting there asks for an account, and a sign-up within 7 days counts for this play.',
                 $step !== null => 'Counted on '.$label.'.',
                 default => '',

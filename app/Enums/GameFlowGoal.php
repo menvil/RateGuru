@@ -2,14 +2,17 @@
 
 namespace App\Enums;
 
+use App\Contracts\Games\FlowGoal;
+
 /**
- * What a flow is for: the one thing a play of it counts as having achieved.
- * Game analytics, version comparison and postbacks count it, at most once per
- * attempt (docs/architecture/games.md, "Goals"). The goals reached on the site
+ * What a flow is for, of what a game counts itself: the one thing a play of it
+ * counts as having achieved. Game analytics, version comparison and postbacks
+ * count it, at most once per attempt (docs/architecture/games.md, "Goals");
+ * a flow can have one of Analytics → Funnels instead (ListedGoal). The goals reached on the site
  * after the game — an account, a vote on the post the flow sent the visitor
  * to, votes in the feed — are credited to the attempt within their windows.
  */
-enum GameFlowGoal: string
+enum GameFlowGoal: string implements FlowGoal
 {
     case Account = 'account';
     case NewAccount = 'new_account';
@@ -24,6 +27,11 @@ enum GameFlowGoal: string
     case Feed = 'feed';
     case Replayed = 'replayed';
     case Completed = 'completed';
+
+    public function key(): string
+    {
+        return $this->value;
+    }
 
     public function label(): string
     {
@@ -145,6 +153,11 @@ enum GameFlowGoal: string
             self::Account, self::NewAccount => null,
             default => GameMilestone::from($this->value),
         };
+    }
+
+    public function is(FlowGoal $other): bool
+    {
+        return $other === $this;
     }
 
     /** Whether it can be reached by a visitor of the audience: a signed-in player already has an account. */

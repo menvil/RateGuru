@@ -19,7 +19,9 @@ use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Services\Traffic\TrafficVisitWorth;
+use App\Support\Games\Flow\ListedGoal;
 use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use App\Support\Traffic\Postbacks\MilestoneContext;
 use App\Support\Traffic\Postbacks\PostbackPlanner;
 use App\Support\Traffic\Postbacks\PostbackUrl;
@@ -120,7 +122,8 @@ final class MarkTrafficVisitAction
             $visit->forceFill(['last_seen_at' => $at]);
         }
 
-        $values = $visit->isTracked() ? $this->worth->values($visit, $at) : VisitValue::nothing();
+        // Worth what it is by now, though it was reached a while ago (MarkFlowGoalsReachedAction).
+        $values = $visit->isTracked() ? $this->worth->values($visit, $at->max(CarbonImmutable::now())) : VisitValue::nothing();
         $visit->forceFill(['value_real' => $values['real'], 'value_expected' => $values['expected']])->save();
         // A mark long after the visit's day: Analytics reads that day again.
         $this->analytics->handle($visit->network_day);
@@ -190,9 +193,15 @@ final class MarkTrafficVisitAction
 
         $rounds = $context->rounds > 0 ? $context->rounds : (int) ($visit->version_id === null ? 0 : GameVersion::query()->whereKey($visit->version_id)->value('round_count'));
 
+        // A flow's goal taken from Analytics → Funnels is worth what any postback of it is (goalReached()).
+        $listed = $event === TrafficEvent::Goal && $context->goal instanceof ListedGoal ? $context->goal : null;
+
         if ($event === TrafficEvent::Settled) {
             $worth = $this->worth->settled($visit);
             $step = $worth['step'];
+        } elseif ($listed !== null) {
+            $step = null;
+            $worth = $this->worth->goal($visit, $listed->id) ?? $this->worth->settled($visit);
         } else {
             $step = $event === TrafficEvent::Goal ? $context->goal->step() : TrafficStep::ofEvent($event, max(1, $rounds));
             $worth = $step === null ? ['value' => TrafficMoney::of(0), 'basis' => TrafficValueBasis::None] : $this->worth->step($visit, $step);
@@ -202,7 +211,7 @@ final class MarkTrafficVisitAction
         // A rule may ask for a visit that got at least so far.
         $rules = $on->filter(fn (TrafficPostbackRule $rule): bool => $rule->needs_event === null || self::reached($visit, $rule->needs_event))->values();
 
-        $this->tell($visit, $event, $at, $context, $rules, $worth, ['step' => $step, 'goal' => $context->goal?->value], accountStep: $step === 'account', tooShallow: $on->isNotEmpty() && $rules->isEmpty());
+        $this->tell($visit, $event, $at, $context, $rules, $worth, ['step' => $step, 'goal' => $context->goal?->key()], accountStep: $listed?->asks === null ? $step === 'account' : GoalPostback::endsInAccount($listed->asks), tooShallow: $on->isNotEmpty() && $rules->isEmpty());
     }
 
     /**

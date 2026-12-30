@@ -2,7 +2,7 @@
 
 namespace App\Support\Games\Flow;
 
-use App\Enums\GameFlowGoal;
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameFlowStage;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
@@ -28,7 +28,7 @@ final class GameFlowValidator
      * @param  list<FlowStepDraft>  $steps
      * @return list<FlowIssue>
      */
-    public static function issues(array $steps, ?GameFlowGoal $goal = null, ?FlowFacts $facts = null): array
+    public static function issues(array $steps, ?FlowGoal $goal = null, ?FlowFacts $facts = null): array
     {
         $issues = [];
         $first = [];
@@ -172,8 +172,10 @@ final class GameFlowValidator
             }
         }
 
-        if ($goal !== null && ! FlowGoalRules::reaches($steps, $goal)) {
-            $issues[] = new FlowIssue(-1, "The goal “{$goal->label()}” needs {$goal->needs()}. Add it, or choose another goal.");
+        if ($goal instanceof ListedGoal && $goal->problem !== null) {
+            $issues[] = new FlowIssue(-1, "The goal “{$goal->label()}” can’t be the goal of a game. {$goal->problem} Choose another goal.");
+        } elseif ($goal !== null && ($missing = FlowGoalRules::missing($steps, $goal)) !== null) {
+            $issues[] = new FlowIssue(-1, "The goal “{$goal->label()}” needs {$missing['needs']}. ".($missing['fix'] === null ? 'Choose another goal.' : 'Add it, or choose another goal.'));
         }
 
         return $issues;

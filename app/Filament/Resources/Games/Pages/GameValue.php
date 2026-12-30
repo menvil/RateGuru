@@ -2,13 +2,10 @@
 
 namespace App\Filament\Resources\Games\Pages;
 
-use App\Data\Games\GameFlowDraft;
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameVersionStatus;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficEvent;
-use App\Enums\TrafficPostbackStatus;
-use App\Enums\TrafficSourceStatus;
-use App\Enums\TrafficSourceType;
 use App\Enums\TrafficStepValueMode;
 use App\Enums\TrafficValueBasis;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -17,10 +14,9 @@ use App\Filament\Resources\Games\GameResource;
 use App\Models\Game;
 use App\Models\GameFlow;
 use App\Models\GameVersion;
-use App\Models\TrafficPostback;
-use App\Models\TrafficPostbackRule;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
+use App\Queries\Traffic\GamePostbacksQuery;
 use App\Queries\Traffic\GameWorthQuery;
 use App\Queries\Traffic\TrafficReportQuery;
 use App\Support\Traffic\Money\TrafficMoney;
@@ -103,13 +99,14 @@ final class GameValue extends Page
         $breakdown = collect(app(TrafficReportQuery::class)->gameBreakdown((int) $game->id, CarbonImmutable::now()->subDays(120)));
         $sources = TrafficSource::query()->orderBy('name')->get(['id', 'name', 'type', 'status']);
         $visited = $this->visitedSources($breakdown, $sources);
-        $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with('steps')->orderBy('position')->orderBy('id')->get();
-        $goalSteps = $flows->groupBy(fn (GameFlow $flow): string => GameFlowDraft::of($flow)->goal()->step())->map(fn (Collection $group): string => $group->pluck('name')->implode(', '));
+        $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with(['steps', 'listedGoal'])->orderBy('position')->orderBy('id')->get();
+        // A goal of Analytics → Funnels is of no step here: it has its own price there, or none.
+        $goalSteps = $flows->groupBy(fn (GameFlow $flow): string => (string) $flow->flowGoal()->step())->forget('')->map(fn (Collection $group): string => $group->pluck('name')->implode(', '));
         // A Goal postback sends the goal of the version the visitor played: the live versions' goals, the flows' own until one is live.
-        $liveGoalSteps = GameVersion::query()->where('game_id', $game->id)->where('status', GameVersionStatus::Active)->get()
-            ->map(fn (GameVersion $version): string => $version->flowGoal()->step())->unique()->values()->all();
+        $live = GameVersion::query()->where('game_id', $game->id)->where('status', GameVersionStatus::Active)->get()->map(fn (GameVersion $version): FlowGoal => $version->flowGoal());
+        $goals = $live->isNotEmpty() ? $live : $flows->map(fn (GameFlow $flow): FlowGoal => $flow->flowGoal());
         $halfway = TrafficStep::halfway($rounds);
-        $postbacks = $this->postbacks($game, $rounds, $liveGoalSteps !== [] ? $liveGoalSteps : $goalSteps->keys()->all(), $halfway, $groups);
+        $postbacks = $this->postbacks($game, $rounds, array_values($goals->unique(fn (FlowGoal $goal): string => $goal->key())->all()), array_keys($groups));
         $stepTags = [];
 
         foreach ($postbacks as $postback) {
@@ -387,78 +384,31 @@ final class GameValue extends Page
     }
 
     /**
-     * The postback rules that send a step of this game: each with the steps
-     * it sends, the range of values it sends across devices and country
-     * groups, and whether its last postback failed.
+     * The postback rules that send something of this game, as the page says
+     * them (GamePostbacksQuery).
      *
-     * @param  list<string>  $goalSteps  the steps a Goal postback sends: the goals of the live versions
-     * @param  array<string, string>  $groups
+     * @param  list<FlowGoal>  $goals  the goals a Goal postback sends
+     * @param  list<string>  $groups
      * @return list<array{id: int, sourceId: int, source: string, event: TrafficEvent, label: string, code: string, steps: list<string>, range: string, failing: bool, url: string}>
      */
-    private function postbacks(Game $game, int $rounds, array $goalSteps, string $halfway, array $groups): array
+    private function postbacks(Game $game, int $rounds, array $goals, array $groups): array
     {
-        $worth = app(GameWorthQuery::class);
-        $rules = TrafficPostbackRule::query()
-            ->where('enabled', true)
-            ->whereHas('source', fn ($query) => $query->where('status', TrafficSourceStatus::Active->value)->where('type', TrafficSourceType::Network->value))
-            ->with('source:id,name')
-            ->orderBy('source_id')->orderBy('position')
-            ->get();
-        $values = [];
-        $out = [];
+        return array_map(function (array $sent): array {
+            ['rule' => $rule, 'low' => $low, 'high' => $high] = $sent;
 
-        foreach ($rules as $rule) {
-            $event = $rule->event;
-
-            $steps = match ($event) {
-                TrafficEvent::Goal => $goalSteps,
-                TrafficEvent::Halfway => [$halfway],
-                // A settled visit tells the best step it reached: any of them, from the rule's floor up.
-                TrafficEvent::Settled => self::settledSteps($rounds, $rule->needs_event),
-                default => TrafficStep::ofEvent($event, $rounds) === null ? [] : [TrafficStep::ofEvent($event, $rounds)],
-            };
-
-            if ($steps === []) {
-                continue;
-            }
-
-            $sourceId = (int) $rule->source_id;
-
-            if (! isset($values[$sourceId])) {
-                $values[$sourceId] = [];
-
-                foreach (['mobile', 'desktop'] as $device) {
-                    foreach ([null, ...array_keys($groups)] as $group) {
-                        $values[$sourceId][] = $worth->slice($game, $rounds, $sourceId, null, $device, $group)['steps'];
-                    }
-                }
-            }
-
-            $amounts = [];
-
-            foreach ($values[$sourceId] as $slice) {
-                foreach ($steps as $step) {
-                    $amounts[] = (float) (string) ($slice[$step]['value'] ?? 0);
-                }
-            }
-
-            $low = min($amounts);
-            $high = max($amounts);
-            $out[] = [
+            return [
                 'id' => (int) $rule->id,
-                'sourceId' => $sourceId,
+                'sourceId' => (int) $rule->source_id,
                 'source' => (string) $rule->source?->name,
-                'event' => $event,
-                'label' => $event === TrafficEvent::Goal ? 'Flow goal reached' : $event->label(),
+                'event' => $rule->event,
+                'label' => $rule->event === TrafficEvent::Goal ? 'Flow goal reached' : $rule->event->label(),
                 'code' => trim((string) $rule->goal_code),
-                'steps' => $steps,
+                'steps' => $sent['steps'],
                 'range' => abs($high - $low) < 1e-9 ? TrafficMoney::fine($low) : TrafficMoney::fine($low).'–'.TrafficMoney::fine($high),
-                'failing' => TrafficPostback::query()->where('rule_id', $rule->id)->orderByDesc('id')->value('status') === TrafficPostbackStatus::Failed,
-                'url' => TrafficSourcesPage::getUrl(['tab' => 'sources', 'edit' => $sourceId]),
+                'failing' => $sent['failing'],
+                'url' => TrafficSourcesPage::getUrl(['tab' => 'sources', 'edit' => (int) $rule->source_id]),
             ];
-        }
-
-        return $out;
+        }, app(GamePostbacksQuery::class)->of($game, $rounds, $goals, $groups));
     }
 
     /** A share as the Value tab reads it: whole from 10%, one decimal from 1%, two below. */
@@ -471,26 +421,5 @@ final class GameValue extends Page
             $percent >= 1 => number_format($percent, 1).'%',
             default => number_format($percent, 2).'%',
         };
-    }
-
-    /**
-     * The steps a Visit settled rule can tell: every step of the game from
-     * the rule's floor up, the account always — never a sign-in, whose
-     * visitor is a known one and never told to a network.
-     *
-     * @return list<string>
-     */
-    private static function settledSteps(int $rounds, ?TrafficEvent $floor): array
-    {
-        $steps = TrafficStep::all($rounds);
-        $from = match ($floor) {
-            null, TrafficEvent::Opened => 'opened',
-            TrafficEvent::Halfway => TrafficStep::halfway($rounds),
-            TrafficEvent::Goal, TrafficEvent::Account => 'account',
-            default => TrafficStep::ofEvent($floor, $rounds) ?? 'opened',
-        };
-        $at = array_search($from, $steps, true);
-
-        return array_values(array_diff(array_unique([...($at === false ? [] : array_slice($steps, (int) $at)), 'account']), ['login']));
     }
 }

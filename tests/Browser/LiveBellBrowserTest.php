@@ -393,7 +393,8 @@ it('asks for nothing more once somebody else has signed in on the browser', func
 });
 
 it('goes on by its own checks where the service has no room, and connects once it has', function () {
-    config(['live_updates.page.again_after' => 1]);
+    // Later than its own check is due, as on the site: each new try puts that check off.
+    config(['live_updates.page.again_after' => 3]);
     $this->service = startLiveService($this->port, $this->scratch, connections: 1);
     $connected = openPageWithBell(route('feed'));
     waitForConnections(1);

@@ -109,6 +109,22 @@ Prepare and preview a game first; switch games on when it is live.
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
 
+   **Goal of this flow**, over the steps, is the one thing a play counts as
+   having achieved: the game's analytics, the comparison of versions and a
+   Flow goal reached postback all count it. Left on **Follow the steps** it is
+   what the steps lead to. **Change** lists the goals in groups: **In the
+   game** are those the game counts itself, at the moment they are reached;
+   **Your goals** and **On the whole site** are the goals of Growth →
+   Analytics → Funnels, asked from the start of this game on. The card then
+   shows the steps it asks for. Each goal says whether this flow reaches it
+   and, if not, which step to add. A goal from Funnels is found in the
+   recorded visits a minute or two later and counts for the last play begun
+   before it was reached, on the site as in the game: so a game can be judged
+   by votes, comments, a medal or a return a week later. Its price and its own
+   postbacks stay in Traffic sources and work without any game. A published
+   version keeps its goal as it was: change the goal, in the flow or in
+   Funnels, and it counts from the next version you publish.
+
    **Duel** comes right after Full Result: a ladder of rivals, each a Persona
    on a content set of its own, the last one the boss. **Add rival** takes the
    next free set with Personas who answered it (Content → Personas) and its
