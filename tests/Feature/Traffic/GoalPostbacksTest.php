@@ -499,7 +499,8 @@ it('keeps a postback at another step beside one of the same goal and address, on
     expect(whyNotSaved([...$goal, 'goal_step' => '2'], [...$goal, 'enabled' => false]))->toBe([])
         ->and(TrafficPostbackRule::query()->orderBy('position')->get()->map->only(['goal_step', 'enabled'])->all())->toBe([['goal_step' => 2, 'enabled' => true], ['goal_step' => null, 'enabled' => false]])
         ->and(whyNotSaved([...$goal, 'goal_step' => '2'], $goal)['rules.1.goal_id'])->toContain('one postback a click for one goal')
-        ->and(whyNotSaved([...$goal, 'goal_step' => '2'], [...$goal, 'goal_step' => '2', 'enabled' => false])['rules.1.url_template'])->toContain('already sends this address');
+        ->and(whyNotSaved([...$goal, 'goal_step' => '2'], [...$goal, 'goal_step' => '2', 'enabled' => false])['rules.1.url_template'])->toContain('already sends this address')
+        ->and(whyNotSaved($goal, [...$goal, 'goal_step' => '0', 'enabled' => false])['rules.1.url_template'])->toContain('already sends this address');
 });
 
 it('offers no goal while funnels are switched off', function () {
