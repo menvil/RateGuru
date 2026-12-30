@@ -1,0 +1,47 @@
+@layer components {
+    /* Root: any region drawn in Admin v2 */
+    .rg-admin {
+        color-scheme: light;
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        color: var(--rg-admin-text-strong);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    .rg-admin-sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .rg-admin-mono {
+        font-family: var(--rg-admin-font-mono);
+    }
+
+    .rg-admin-tabular {
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-overline {
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* FND-04 · Icon */
+    .rg-admin-icon {
+        display: block;
+        flex-shrink: 0;
+    }
+}

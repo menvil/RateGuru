@@ -1,0 +1,217 @@
+@layer components {
+    /* NAV-01 · Sidebar */
+    .rg-admin-sidebar {
+        display: flex;
+        flex-direction: column;
+        width: var(--rg-admin-sidebar-width);
+        border-right: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-workspace {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        padding: var(--rg-admin-space-2) 10px;
+        border-radius: var(--rg-admin-radius-control);
+    }
+
+    .rg-admin-workspace__name {
+        display: block;
+        font-size: var(--rg-admin-text-workspace);
+        line-height: 22px;
+        font-weight: var(--rg-admin-weight-semibold);
+        letter-spacing: var(--rg-admin-tracking-ui);
+    }
+
+    .rg-admin-workspace__subtitle {
+        display: block;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .rg-admin-nav-section,
+    .rg-admin-nav-section__items {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-nav-section__label {
+        display: flex;
+        align-items: center;
+        height: 28px;
+        margin: 0;
+        padding: 0 10px;
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline-wide);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-nav-item {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        height: var(--rg-admin-nav-item-height);
+        padding: 0 10px 0 var(--rg-admin-space-3);
+        border-radius: var(--rg-admin-radius-control);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-ui);
+        font-weight: var(--rg-admin-weight-regular);
+        letter-spacing: var(--rg-admin-tracking-ui);
+        text-decoration: none;
+        transition: background-color var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-nav-item:hover {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-nav-item[aria-current='page'] {
+        background: var(--rg-admin-surface-hover);
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-nav-item__label {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    /* Icon rail: the sidebar below 1280px */
+    .rg-admin-rail {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+        width: var(--rg-admin-rail-width);
+        margin: 0;
+        padding: var(--rg-admin-space-3) 0;
+        border-right: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+        list-style: none;
+    }
+
+    .rg-admin-rail__item {
+        position: relative;
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 40px;
+        border-radius: var(--rg-admin-radius-control);
+        color: var(--rg-admin-text-secondary);
+        text-decoration: none;
+    }
+
+    .rg-admin-rail__item:hover,
+    .rg-admin-rail__item[aria-current='page'] {
+        background: var(--rg-admin-surface-hover);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-rail__dot {
+        position: absolute;
+        top: 7px;
+        right: 9px;
+        width: 8px;
+        height: 8px;
+        border: 2px solid var(--rg-admin-surface-card);
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-status-warning-dot);
+    }
+
+    .rg-admin-rail__dot--danger {
+        background: var(--rg-admin-status-danger-dot);
+    }
+
+    .rg-admin-rail__separator {
+        width: 28px;
+        height: 1px;
+        margin: 6px 0;
+        background: var(--rg-admin-border-default);
+    }
+
+    /* NAV-02 · Top bar and breadcrumb */
+    .rg-admin-topbar {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        height: var(--rg-admin-topbar-height);
+        padding: 0 var(--rg-admin-space-6) 0 var(--rg-admin-page-gutter);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-topbar__actions {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-left: auto;
+    }
+
+    .rg-admin-topbar__meta {
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-topbar__meta--unsaved {
+        color: var(--rg-admin-status-due-fg);
+    }
+
+    .rg-admin-breadcrumb {
+        min-width: 0;
+    }
+
+    .rg-admin-breadcrumb__list {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        margin: 0;
+        padding: 0;
+        font-size: var(--rg-admin-text-ui);
+        letter-spacing: var(--rg-admin-tracking-ui);
+        list-style: none;
+        white-space: nowrap;
+    }
+
+    .rg-admin-breadcrumb__item {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-breadcrumb__link {
+        color: var(--rg-admin-text-tertiary);
+        text-decoration: none;
+    }
+
+    .rg-admin-breadcrumb__link:hover {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-breadcrumb__current {
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-breadcrumb__separator {
+        color: var(--rg-admin-text-tertiary);
+    }
+}

@@ -1,0 +1,768 @@
+@layer components {
+    /*
+     * Growth → Analytics: the header band holds the period, the filters every
+     * tab reads and the strip of tabs, each a line of its own, the tabs on the
+     * band's bottom edge. Kit components carry the controls, the cards, the
+     * badges and the notices; these are the screen's own elements.
+     */
+    .rg-admin-analytics .rg-admin-page-header__text,
+    .rg-admin-analytics .rg-admin-page-header__description {
+        max-width: none;
+    }
+
+    .rg-admin-analytics__header {
+        row-gap: 14px;
+        padding-bottom: 0;
+    }
+
+    .rg-admin-analytics__filters,
+    .rg-admin-analytics__tabs {
+        flex: 1 0 100%;
+        min-width: 0;
+    }
+
+    .rg-admin-analytics__filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin-top: -6px;
+    }
+
+    .rg-admin-analytics__filter {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .rg-admin-analytics__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+        height: 28px;
+        padding: 0 var(--rg-admin-space-1) 0 10px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-item);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        white-space: nowrap;
+    }
+
+    .rg-admin-analytics__chip-text {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .rg-admin-analytics__chip-remove {
+        display: grid;
+        flex-shrink: 0;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--rg-admin-radius-sm);
+        background: transparent;
+        color: var(--rg-admin-text-tertiary);
+        cursor: pointer;
+    }
+
+    .rg-admin-analytics__chip-remove:hover {
+        background: var(--rg-admin-gray-200);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-analytics__chip-remove:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .rg-admin-analytics__counted {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    /* When the figures of a tab slow to read were read, beside what counts them, with Refresh. */
+    .rg-admin-analytics__read {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-analytics__tabs .rg-admin-tabs {
+        margin-left: calc(var(--rg-admin-space-3) * -1);
+        border-bottom: 0;
+    }
+
+    .rg-admin-analytics__loading {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-card-gap);
+    }
+
+    /* Overview: the tiles share their borders, a grid of as many columns as fit. */
+    .rg-admin-analytics__kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+        margin: 0;
+    }
+
+    .rg-admin-analytics__kpi {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        min-width: 0;
+        margin: -1px 0 0 -1px;
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+        border-top: 1px solid var(--rg-admin-border-default);
+        border-left: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-analytics__kpi-label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__shield {
+        display: inline-flex;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__kpi-value,
+    .rg-admin-analytics__kpi-unit,
+    .rg-admin-analytics__kpi-change,
+    .rg-admin-analytics__kpi-flag {
+        margin: 0;
+    }
+
+    .rg-admin-analytics__kpi-value {
+        font-size: var(--rg-admin-text-stat);
+        line-height: var(--rg-admin-leading-stat);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-tight);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__kpi-unit {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__kpi-change {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__kpi-flag {
+        display: flex;
+        margin-top: 2px;
+    }
+
+    .rg-admin-analytics__pair,
+    .rg-admin-analytics__trio {
+        display: grid;
+        gap: var(--rg-admin-card-gap);
+        align-items: start;
+    }
+
+    .rg-admin-analytics__pair {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+    }
+
+    .rg-admin-analytics__trio {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    }
+
+    /* The funnel: each step's name over its bar, then its people and its two shares. */
+    .rg-admin-analytics__funnel {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-analytics__step {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 120px 70px 70px;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        min-height: 38px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__step:first-child {
+        border-top: 0;
+    }
+
+    .rg-admin-analytics__step--head {
+        min-height: 0;
+        padding-top: 6px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        color: var(--rg-admin-text-tertiary);
+        text-align: right;
+    }
+
+    .rg-admin-analytics__step-name {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        min-width: 0;
+        padding: 6px 0;
+    }
+
+    .rg-admin-analytics__step-label {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-analytics__track {
+        display: block;
+        height: 6px;
+        overflow: hidden;
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-data-track);
+    }
+
+    .rg-admin-analytics__fill {
+        display: block;
+        height: 100%;
+        border-radius: inherit;
+        background: var(--rg-admin-gray-400);
+    }
+
+    .rg-admin-analytics__fill--strong {
+        background: var(--rg-admin-surface-inverse);
+    }
+
+    .rg-admin-analytics__step-count,
+    .rg-admin-analytics__step-rate,
+    .rg-admin-analytics__step-first {
+        text-align: right;
+    }
+
+    .rg-admin-analytics__step-count {
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-analytics__step-rate {
+        font-size: var(--rg-admin-text-micro);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-analytics__step-first {
+        font-size: var(--rg-admin-text-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /*
+     * The chart: a column per bucket, dark where something happened on it, on a scale of round values, with a readout of the
+     * column pointed at, tapped or arrowed to — the busiest one's while none is.
+     */
+    .rg-admin-analytics__readout {
+        margin: 0 0 var(--rg-admin-space-2);
+        min-height: var(--rg-admin-leading-caption);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-strong);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__plot {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        column-gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-analytics__axis {
+        position: relative;
+        height: 180px;
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        color: var(--rg-admin-text-tertiary);
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+    }
+
+    /* As wide as its widest value: the values themselves stand out of the flow. */
+    .rg-admin-analytics__axis-size {
+        visibility: hidden;
+    }
+
+    .rg-admin-analytics__axis-value {
+        position: absolute;
+        right: 0;
+        transform: translateY(50%);
+        white-space: nowrap;
+    }
+
+    .rg-admin-analytics__field {
+        position: relative;
+        height: 180px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        /* A finger dragged across reads the columns; up and down still scrolls the page. */
+        touch-action: pan-y;
+        outline: none;
+    }
+
+    .rg-admin-analytics__field:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-analytics__gridline {
+        position: absolute;
+        left: 0;
+        right: 0;
+        border-top: 1px dashed var(--rg-admin-border-default);
+        pointer-events: none;
+    }
+
+    .rg-admin-analytics__bars {
+        position: relative;
+        display: flex;
+        align-items: flex-end;
+        gap: var(--rg-admin-space-2);
+        height: 100%;
+    }
+
+    .rg-admin-analytics__bars--dense {
+        gap: 3px;
+    }
+
+    .rg-admin-analytics__bar {
+        flex: 1;
+        min-width: 0;
+        min-height: 2px;
+        border-radius: 3px 3px 0 0;
+        background: var(--rg-admin-gray-300);
+        transition: box-shadow 120ms ease, background-color 120ms ease;
+    }
+
+    .rg-admin-analytics__bar--marked {
+        background: var(--rg-admin-surface-inverse);
+    }
+
+    /* An hour still to come counts nobody yet: a dotted foot, never the stub of an hour of nobody. */
+    .rg-admin-analytics__bar--to-come {
+        background: none;
+        border-bottom: 2px dotted var(--rg-admin-border-strong);
+        border-radius: 0;
+    }
+
+    .rg-admin-analytics__bar--chosen {
+        box-shadow: 0 0 0 2px var(--rg-admin-surface-card), 0 0 0 3px var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-analytics__bar--chosen:not(.rg-admin-analytics__bar--marked, .rg-admin-analytics__bar--to-come) {
+        background: var(--rg-admin-gray-500);
+    }
+
+    .rg-admin-analytics__ticks {
+        grid-column: 2;
+        display: flex;
+        justify-content: space-between;
+        margin-top: 6px;
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        color: var(--rg-admin-text-tertiary);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__markers {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-3) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-analytics__marker {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-analytics__marker::before {
+        flex-shrink: 0;
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--rg-admin-surface-inverse);
+        content: '';
+    }
+
+    /*
+     * The sources table: a row filters the whole page. It counts every source whatever is chosen, so the source
+     * the page is narrowed to is lit, with a bar at its start, and the rest set back until pointed at.
+     */
+    .rg-admin-analytics__sources {
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(6, minmax(96px, 1fr)) minmax(150px, 1fr);
+        --rg-admin-table-min-width: 1060px;
+        --rg-admin-table-row-height: 52px;
+    }
+
+    /* With a goal chosen: its column before Human-like. */
+    .rg-admin-analytics__sources--goal {
+        --rg-admin-table-columns: minmax(200px, 1.4fr) repeat(5, minmax(84px, 0.9fr)) minmax(140px, 1.3fr) minmax(92px, 1fr) minmax(150px, 1fr);
+    }
+
+    /* A goal's name is as long as its administrator made it; the whole of it is in the heading's title. */
+    .rg-admin-analytics__goal-name {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .rg-admin-analytics__source-row--pickable {
+        cursor: pointer;
+    }
+
+    .rg-admin-analytics__source-row--selected,
+    .rg-admin-analytics__source-row--selected:not(.rg-admin-table__row--head):hover {
+        background: var(--rg-admin-status-info-bg);
+        box-shadow: inset 3px 0 0 var(--rg-admin-status-info-dot);
+    }
+
+    .rg-admin-analytics__sources-card--lit .rg-admin-analytics__source-row:not(.rg-admin-analytics__source-row--selected) {
+        opacity: 0.45;
+    }
+
+    .rg-admin-analytics__sources-card--lit .rg-admin-analytics__source-row:not(.rg-admin-analytics__source-row--selected):hover,
+    .rg-admin-analytics__sources-card--lit .rg-admin-analytics__source-row:not(.rg-admin-analytics__source-row--selected):focus-within {
+        opacity: 1;
+    }
+
+    .rg-admin-analytics__source-cell {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        padding-left: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-analytics__source {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .rg-admin-analytics__source-name {
+        max-width: 100%;
+        overflow: hidden;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: var(--rg-admin-text-strong);
+        font: inherit;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+        text-align: left;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        cursor: inherit;
+    }
+
+    .rg-admin-analytics__source-name:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+        border-radius: var(--rg-admin-radius-xs);
+    }
+
+    .rg-admin-analytics__source-medium {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__figure {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__count {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-analytics__rate {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__rate--due {
+        color: var(--rg-admin-status-due-fg);
+    }
+
+    .rg-admin-analytics__basis {
+        min-width: 0;
+        padding-right: var(--rg-admin-space-5);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-analytics__basis--quiet {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__sources-total {
+        min-height: 48px;
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__sources-total:not(.rg-admin-table__row--head):hover {
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-analytics__sources-total .rg-admin-analytics__source-cell {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    /* Referral performance and Tracking: a line per figure or setting. */
+    .rg-admin-analytics__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-analytics__line {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        min-height: 36px;
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-analytics__line:first-child {
+        border-top: 0;
+    }
+
+    .rg-admin-analytics__line--setting {
+        min-height: 44px;
+        padding: 6px 0;
+    }
+
+    .rg-admin-analytics__line-label {
+        flex: 1;
+        min-width: 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-analytics__line-value,
+    .rg-admin-analytics__line-rate {
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-analytics__line-value {
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-analytics__line-rate {
+        width: 56px;
+        font-size: var(--rg-admin-text-micro);
+        color: var(--rg-admin-text-tertiary);
+        text-align: right;
+    }
+
+    .rg-admin-analytics__setting {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .rg-admin-analytics__setting-name {
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-analytics__setting-note {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__foot {
+        margin: var(--rg-admin-space-3) 0 0;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-analytics__actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: var(--rg-admin-space-3);
+    }
+
+    /* Data notes: what each one is about, then why. */
+    .rg-admin-analytics__notes {
+        display: flex;
+        flex-direction: column;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-analytics__note {
+        display: flex;
+        gap: 10px;
+        padding: var(--rg-admin-space-2) 0;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-analytics__note:first-child {
+        border-top: 0;
+        padding-top: 0;
+    }
+
+    .rg-admin-analytics__note-icon {
+        flex-shrink: 0;
+        margin-top: 1px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-analytics__note-title {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    /* The sources card: its sorting wraps under the title where both don't fit. */
+    .rg-admin-analytics__sources-card .rg-admin-card__header--aside {
+        flex-wrap: wrap;
+    }
+
+    .rg-admin-analytics__sources-card .rg-admin-card__heading {
+        flex: 1 1 320px;
+    }
+
+    .rg-admin-analytics__sort {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    /* On a phone the tiles take two columns, and the funnel's columns narrow. */
+    @media (max-width: 639.98px) {
+        .rg-admin-analytics__kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .rg-admin-analytics__kpi {
+            padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
+        }
+
+        .rg-admin-analytics__step {
+            grid-template-columns: minmax(0, 1fr) 64px 52px 52px;
+            gap: var(--rg-admin-space-2);
+        }
+
+        .rg-admin-analytics__counted {
+            margin-left: 0;
+        }
+    }
+
+    /*
+     * Site engagement: the tiles as Overview draws them, narrower so nine
+     * fit five to a row, each with the pill of what it counts — people and
+     * accounts on the quiet pill, actions on the warning one; the funnel's
+     * legend names its first column too.
+     */
+    @media (min-width: 640px) {
+        .rg-admin-analytics__kpis--engagement {
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+        }
+    }
+
+    .rg-admin-analytics__kpi-pill {
+        display: flex;
+        margin: 0;
+    }
+
+    .rg-admin-analytics__unit {
+        display: inline-flex;
+        align-items: center;
+        height: 20px;
+        padding: 0 6px;
+        border-radius: var(--rg-admin-radius-sm);
+        background: var(--rg-admin-surface-pill);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-analytics__unit--actions {
+        background: var(--rg-admin-status-warning-bg);
+    }
+
+    .rg-admin-analytics__step--legend > :first-child {
+        text-align: left;
+    }
+
+    /* A part of the step above it — what opened the dialog, a way to start signing up — set in under it, lighter. */
+    .rg-admin-analytics__step--sub {
+        min-height: 30px;
+        border-top-style: dashed;
+    }
+
+    .rg-admin-analytics__step--sub .rg-admin-analytics__step-name {
+        padding: 4px 0 4px var(--rg-admin-space-4);
+    }
+
+    .rg-admin-analytics__step--sub .rg-admin-analytics__step-label,
+    .rg-admin-analytics__step--sub .rg-admin-analytics__step-count {
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+}

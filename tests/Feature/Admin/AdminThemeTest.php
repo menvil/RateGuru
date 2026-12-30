@@ -67,6 +67,28 @@ it('layers the Admin v2 tokens and components on Filament\'s own theme', functio
     }
 });
 
+it('imports every component stylesheet once, each in the components layer', function () {
+    $imported = adminComponentStylesheets();
+    $present = array_values(array_filter(
+        stylesheets(),
+        fn (string $path): bool => str_starts_with($path, 'css/filament/admin/kit/') || str_starts_with($path, 'css/filament/admin/screens/'),
+    ));
+    $sorted = $imported;
+    sort($sorted);
+
+    // A file left out of components.css would drop its rules from the theme without a word.
+    expect($imported)->not->toBeEmpty()
+        ->and($imported)->toBe(array_values(array_unique($imported)))
+        ->and($sorted)->toBe($present);
+
+    // In the components layer, as every Admin v2 rule is: outside it a rule would outrank Filament's utilities.
+    foreach ($imported as $path) {
+        expect((string) file_get_contents(resource_path($path)))
+            ->toStartWith("@layer components {\n", "resources/{$path} does not open the components layer")
+            ->toEndWith("\n}\n", "resources/{$path} does not end with the layer it opened");
+    }
+});
+
 it('keeps admin styling in the compiled theme rather than an inline stylesheet', function () {
     $provider = (string) file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
     $theme = (string) file_get_contents(base_path(ADMIN_THEME_ENTRY));
@@ -98,7 +120,7 @@ it('loads the theme on admin pages through Vite', function () {
 });
 
 it('keeps the theme additive: Admin v2 rules never restyle Filament components', function () {
-    $components = (string) file_get_contents(resource_path('css/filament/admin/components.css'));
+    $components = adminComponentRules();
 
     // Every selector in the component CSS starts from an Admin v2 class.
     preg_match_all('/^\s*([^@\s{}\/*][^{}]*)\{/m', $components, $rules);

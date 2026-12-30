@@ -1,0 +1,151 @@
+@layer components {
+    /* Traffic sources → a campaign's panel: stages, results, targeting, price. */
+    .rg-admin-traffic__stage-cards {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .rg-admin-traffic__stage-card {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 8px 10px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
+        background: var(--rg-admin-surface-card);
+        font: inherit;
+        font-size: var(--rg-admin-text-body);
+        text-align: left;
+        color: var(--rg-admin-text-strong);
+        cursor: pointer;
+    }
+
+    .rg-admin-traffic__stage-card > strong {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+
+    .rg-admin-traffic__stage-card--on {
+        border-color: var(--rg-admin-surface-inverse);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-traffic__kpis {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .rg-admin-traffic__kpis > div {
+        display: flex;
+        flex-direction: column;
+        padding: 8px 10px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
+    }
+
+    .rg-admin-traffic__kpis strong {
+        font-size: var(--rg-admin-text-stat);
+        line-height: var(--rg-admin-leading-stat);
+        font-weight: var(--rg-admin-weight-semibold);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* A source's Blocking pane: the ways to its blocked sites and to its blocks log on one line, and how blocking works in a few numbered steps. */
+    .rg-admin-traffic__block-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 16px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-traffic__block-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 0;
+        padding-left: 18px;
+        list-style: decimal;
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* Why the rule can't block for a source by itself: one reason a line, under the notice's lead. */
+    .rg-admin-traffic__block-why {
+        margin: 4px 0 0;
+        padding-left: 18px;
+        list-style: disc;
+    }
+
+    .rg-admin-traffic__stage-row {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr) 60px 70px 70px 54px;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 8px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+    }
+
+    .rg-admin-traffic__stage-row.rg-admin-traffic__param-row--head {
+        border-top: 0;
+    }
+
+    .rg-admin-traffic__facts-grid {
+        display: grid;
+        grid-template-columns: 110px minmax(0, 1fr);
+        gap: 8px 12px;
+        align-items: center;
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+    }
+
+    .rg-admin-traffic__facts-grid > dt {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-traffic__facts-grid > dd {
+        margin: 0;
+        min-width: 0;
+    }
+
+    .rg-admin-traffic__chip--toggle {
+        height: 26px;
+        padding: 0 8px;
+        background: var(--rg-admin-surface-card);
+        font: inherit;
+        font-size: var(--rg-admin-text-micro);
+        cursor: pointer;
+    }
+
+    .rg-admin-traffic__chip--on {
+        border-color: var(--rg-admin-surface-inverse);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-traffic__price-line {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .rg-admin-traffic__price-line .rg-admin-traffic__money-field {
+        width: 220px;
+    }
+
+    @media (max-width: 600px) {
+        .rg-admin-traffic__stage-cards,
+        .rg-admin-traffic__kpis {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        /* An odd tile left over at the end takes the whole row rather than half of it. */
+        .rg-admin-traffic__kpis > :last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+    }
+}

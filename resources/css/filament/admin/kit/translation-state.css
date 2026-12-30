@@ -1,0 +1,47 @@
+@layer components {
+    /* DOM-01 · Translation field states */
+    .rg-admin-translation-state {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-2);
+        min-width: 0;
+        padding: 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-translation-state--generated {
+        background: var(--rg-admin-status-info-cell);
+    }
+
+    /* Under the field: the badge and its note, as Translation Center puts them. */
+    .rg-admin-translation-state__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        min-height: 24px;
+    }
+
+    .rg-admin-translation-state__note {
+        margin: 0;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-translation-state__foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px var(--rg-admin-space-2);
+    }
+
+    .rg-admin-translation-state__actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+    }
+}
