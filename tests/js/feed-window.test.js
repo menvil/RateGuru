@@ -1,0 +1,444 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { html, load, onCleanup, onScreen, override, stubAlpine } from './support.js';
+
+// jsdom lays nothing out, so the feed is laid out here as a phone would: its items one under another from the page's
+// top, a box as tall as its style says and a card as tall as its data-height, under a screen 800 px tall scrolled to
+// `y`. Only the list's own items have a place; anything else measures nothing.
+const SCREEN = 800;
+
+function layOut(list) {
+    const page = { y: 0 };
+    const height = (item) => (item.hasAttribute('data-feed-kept') ? parseFloat(item.style.height) : Number(item.dataset.height));
+
+    override(window.Element.prototype, 'getBoundingClientRect', function () {
+        const items = [...list.children];
+        const index = items.indexOf(this);
+
+        if (index === -1) {
+            return { top: 0, bottom: 0, height: 0 };
+        }
+
+        const top = items.slice(0, index).reduce((sum, item) => sum + height(item), 0) - page.y;
+
+        return { top, bottom: top + height(this), height: height(this) };
+    });
+    override(window, 'innerHeight', SCREEN);
+    override(window, 'scrollBy', vi.fn((x, y) => (page.y += y)));
+    onScreen(list);
+
+    return page;
+}
+
+const card = (id, { height = 500, inner = '' } = {}) => `<div data-testid="post-card" data-post-id="${id}" wire:key="${id}" data-height="${height}">${inner}</div>`;
+
+// What the cards' own components hold, by post: what Alpine would hand back for each card (rgCardVoting and the
+// card's menu and dialog).
+const idle = () => ({ votePending: false, answerPending: {}, postMenuOpen: false, deleteOpen: false, selected: false });
+
+const ids = (list, which) => [...list.children].filter(which).map((item) => Number(item.dataset.postId ?? item.dataset.feedKept));
+const drawn = (list) => ids(list, (item) => item.dataset.testid === 'post-card');
+const kept = (list) => ids(list, (item) => item.hasAttribute('data-feed-kept'));
+const resting = (list) => ids(list, (item) => item.hasAttribute('data-feed-resting'));
+const box = (list, id) => list.querySelector(`:scope > [data-feed-kept="${id}"]`);
+const cardOf = (list, id) => list.querySelector(`:scope > [data-post-id="${id}"]`);
+const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
+
+// The window's next tasks run: a fake clock fires a timer set for now only once it moves on.
+const tick = () => vi.advanceTimersByTimeAsync(5);
+
+describe('feed-window', () => {
+    let alpine;
+    let feedWindow;
+    let markupOf;
+    let states;
+
+    beforeEach(async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+        alpine = stubAlpine();
+        states = new Map();
+        ({ feedWindow, markupOf } = await load('feed-window'));
+    });
+
+    // A feed of `count` cards of 500 px, Post 0 first, each card with its Alpine state; a card the page puts in again
+    // is started afresh, as Alpine starts it (`started`).
+    function feed(count, { heights = {}, inner = {}, started: startedAs = idle } = {}) {
+        const root = html(`<div data-testid="endless-feed"><div data-posts>${range(0, count - 1).map((id) => card(id, { height: heights[id] ?? 500, inner: inner[id] ?? '' })).join('')}</div></div>`);
+        const list = root.firstElementChild;
+
+        alpine.bind(root, {});
+        [...list.children].forEach((item) => states.set(Number(item.dataset.postId), alpine.bind(item, idle())));
+
+        const started = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+            if (node.dataset?.testid === 'post-card') {
+                states.set(Number(node.dataset.postId), alpine.bind(node, startedAs()));
+            }
+        })));
+        started.observe(list, { childList: true });
+
+        return { list, page: layOut(list) };
+    }
+
+    async function open(list, { near = 2, selection = () => undefined } = {}) {
+        const keeper = feedWindow(list, { near: () => near, selection });
+        onCleanup(() => keeper.stop());
+        await tick();
+
+        return keeper;
+    }
+
+    // The page scrolled to `y`, as the visitor scrolls it, and left there long enough for far cards to be kept out.
+    async function scrollTo(page, y) {
+        page.y = y;
+        window.dispatchEvent(new Event('scroll'));
+        await vi.advanceTimersByTimeAsync(300);
+    }
+
+    describe('which cards are drawn', () => {
+        it('draws the cards on the screen and so many on each side, keeping the rest in boxes', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+
+            await open(list);
+
+            // Posts 15 and 16 are on the screen; two on each side are drawn, and one more before a card is kept out.
+            expect(drawn(list)).toEqual(range(12, 19));
+            expect(kept(list)).toEqual([...range(0, 11), ...range(20, 29)]);
+        });
+
+        it('keeps every post on the page once, in its order', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+
+            await open(list);
+
+            expect(ids(list, () => true)).toEqual(range(0, 29));
+        });
+
+        it('brings the kept cards back as the visitor scrolls near them, and keeps out those left behind', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+
+            await scrollTo(page, 2 * 500);
+
+            expect(drawn(list)).toEqual(range(0, 5));
+            expect(kept(list)).toEqual(range(6, 29));
+        });
+
+        it('puts cards back a few at a time, each few in a task of its own', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            // Each card started takes 6 ms of the clock, as a slow phone's would.
+            let clock = 0;
+            override(performance, 'now', () => (clock += 6));
+
+            page.y = 2 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersToNextTimerAsync();
+
+            // Some of the six it comes to, not all of them in one task: those on the screen first.
+            expect(drawn(list).length).toBeLessThan(8 + 6);
+            expect(drawn(list)).toEqual(expect.arrayContaining([2, 3]));
+
+            // Asked again on the way, it goes on with the same work, not a second one beside it, to every card it comes to.
+            window.dispatchEvent(new Event('scroll'));
+            await tick();
+
+            expect(drawn(list).filter((id) => id < 12)).toEqual(range(0, 5));
+        });
+
+        it('asks nothing anew while the cards on the screen stay the same', async () => {
+            const { list, page } = feed(30);
+            states.get(1).votePending = true;
+            page.y = 15 * 500;
+            await open(list);
+            states.get(1).votePending = false;
+
+            await scrollTo(page, page.y + 100);
+
+            // Its vote answered, the card far up is kept out only when the screen moves on to other cards.
+            expect(drawn(list)).toContain(1);
+
+            await scrollTo(page, page.y + 500);
+
+            expect(drawn(list)).not.toContain(1);
+        });
+
+        it('keeps nothing out while the visitor scrolls, until they stop', async () => {
+            const { list, page } = feed(30);
+            await open(list);
+            expect(drawn(list)).toEqual(range(0, 4));
+
+            page.y = 15 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersByTimeAsync(100);
+
+            // The cards it comes to are back at once; the ones behind wait.
+            expect(drawn(list)).toEqual([...range(0, 4), ...range(13, 18)]);
+
+            await vi.advanceTimersByTimeAsync(200);
+
+            expect(drawn(list)).toEqual(range(13, 18));
+        });
+
+        it('keeps cards out at once, scrolling or not, from a feed grown well past its window', async () => {
+            const { list } = feed(5);
+            const keeper = await open(list);
+
+            window.dispatchEvent(new Event('scroll'));
+            list.insertAdjacentHTML('beforeend', range(5, 44).map((id) => card(id)).join(''));
+            keeper.changed();
+            await tick();
+
+            expect(drawn(list)).toEqual(range(0, 4));
+        });
+
+        it('leaves a feed alone while its layout hides it', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            list.getClientRects = () => [];
+
+            await open(list);
+
+            expect(kept(list)).toEqual([]);
+        });
+
+        it('asks for nothing more once stopped', async () => {
+            const { list, page } = feed(30);
+            const keeper = await open(list);
+
+            keeper.stop();
+            await scrollTo(page, 15 * 500);
+
+            expect(drawn(list)).toEqual(range(0, 4));
+        });
+    });
+
+    describe('a box', () => {
+        it('is as tall as its card, and has a key of its own', async () => {
+            const { list, page } = feed(30, { heights: { 3: 640 } });
+            page.y = 640 + 14 * 500;
+
+            await open(list);
+
+            expect(box(list, 3).style.height).toBe('640px');
+            expect(box(list, 3).getAttribute('wire:key')).toBe('kept-3');
+            expect(box(list, 3).hasAttribute('data-post-id')).toBe(false);
+        });
+
+        it('keeps a copy of its card in a template, as it was left, its components\' state written onto it first', async () => {
+            const { list, page } = feed(30, { inner: { 1: '<button aria-pressed="false">Up</button><div wire:id="save-1" wire:snapshot="first"></div>' } });
+            const save = cardOf(list, 1).querySelector('[wire\\:id]');
+            save.__livewire = { inscribeSnapshotAndEffectsOnElement: () => save.setAttribute('wire:snapshot', 'latest') };
+            cardOf(list, 1).querySelector('button').setAttribute('aria-pressed', 'true');
+            page.y = 15 * 500;
+
+            await open(list);
+
+            const copy = markupOf(box(list, 1));
+            expect(copy).toBeInstanceOf(DocumentFragment);
+            expect(copy.querySelector('button').getAttribute('aria-pressed')).toBe('true');
+            expect(copy.querySelector('[wire\\:id]').getAttribute('wire:snapshot')).toBe('latest');
+            expect(box(list, 1).querySelector('button')).toBeNull();
+        });
+
+        it('gives its card back, as it was, a card the page starts afresh', async () => {
+            const { list, page } = feed(30, { inner: { 1: '<button aria-pressed="false">Up</button>' } });
+            const first = cardOf(list, 1);
+            first.querySelector('button').setAttribute('aria-pressed', 'true');
+            page.y = 15 * 500;
+            await open(list);
+
+            await scrollTo(page, 0);
+
+            const back = cardOf(list, 1);
+            expect(back).not.toBe(first);
+            expect(back.querySelector('button').getAttribute('aria-pressed')).toBe('true');
+            expect(box(list, 1)).toBeNull();
+        });
+
+        it('leaves the page when it holds no card to give back', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            box(list, 10).querySelector('template').content.replaceChildren();
+
+            await scrollTo(page, 10 * 500);
+
+            expect(ids(list, () => true)).not.toContain(10);
+        });
+
+        it('is a card\'s own markup for what is told of it meanwhile, as a drawn card is', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+
+            expect(markupOf(cardOf(list, 15))).toBe(cardOf(list, 15));
+            expect(markupOf(box(list, 1)).firstElementChild.dataset.postId).toBe('1');
+        });
+    });
+
+    describe('a card the visitor is busy with', () => {
+        it.each([
+            ['a vote on its way', (state) => (state.votePending = true)],
+            ['an answer on its way', (state) => (state.answerPending = { looks: true })],
+            ['its menu open', (state) => (state.postMenuOpen = true)],
+            ['its delete confirmation open', (state) => (state.deleteOpen = true)],
+            ['its post open in the panel', (state) => (state.selected = true)],
+        ])('stays drawn far from the screen with %s', async (_, busy) => {
+            const { list, page } = feed(30);
+            busy(states.get(1));
+            page.y = 15 * 500;
+
+            await open(list);
+
+            expect(drawn(list)).toEqual([1, ...range(12, 19)]);
+        });
+
+        it.each([
+            ['the focus', (item) => {
+                item.insertAdjacentHTML('beforeend', '<button>Up</button>');
+                item.querySelector('button').focus();
+            }],
+            ['a request from it on its way', (item) => item.insertAdjacentHTML('beforeend', '<button data-loading="true">Save</button>')],
+            ['a dialog open', (item) => item.insertAdjacentHTML('beforeend', '<div role="dialog"></div>')],
+        ])('stays drawn far from the screen holding %s', async (_, busy) => {
+            const { list, page } = feed(30);
+            busy(cardOf(list, 1));
+            page.y = 15 * 500;
+
+            await open(list);
+
+            expect(drawn(list)).toContain(1);
+        });
+
+        it('is kept out like any other once its dialog is closed', async () => {
+            const { list, page } = feed(30, { inner: { 1: '<div role="dialog" style="display: none;"></div>' } });
+            page.y = 15 * 500;
+
+            await open(list);
+
+            expect(kept(list)).toContain(1);
+        });
+
+        it('is shown open in the panel or not as the page says when it comes back', async () => {
+            const { list, page } = feed(30);
+            let selection;
+            page.y = 15 * 500;
+            await open(list, { selection: () => selection });
+
+            selection = 2;
+            await scrollTo(page, 0);
+
+            expect(states.get(2).selected).toBe(true);
+            expect(states.get(1).selected).toBe(false);
+        });
+
+        it('comes back as it was drawn while the page has not said which post is open', async () => {
+            const { list, page } = feed(30, { started: () => ({ ...idle(), selected: 'as drawn' }) });
+            page.y = 15 * 500;
+            await open(list);
+
+            await scrollTo(page, 0);
+
+            expect(states.get(2).selected).toBe('as drawn');
+        });
+    });
+
+    describe('resting cards', () => {
+        it('lets every drawn card rest, at the height of its content', async () => {
+            const { list, page } = feed(30, { inner: {} });
+            cardOf(list, 16).style.padding = '16px 0';
+            cardOf(list, 16).style.border = '1px solid';
+            page.y = 15 * 500;
+
+            await open(list);
+
+            expect(resting(list)).toEqual(range(12, 19));
+            expect(cardOf(list, 16).style.contentVisibility).toBe('auto');
+            expect(cardOf(list, 16).style.containIntrinsicSize).toBe('auto 466px');
+            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 500px');
+        });
+
+        it('wakes a card by the screen the visitor opens something on, as they press', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+
+            states.get(15).postMenuOpen = true;
+            cardOf(list, 15).dispatchEvent(new Event('click', { bubbles: true }));
+            await tick();
+
+            expect(resting(list)).not.toContain(15);
+            expect(cardOf(list, 15).style.contentVisibility).toBe('');
+            expect(cardOf(list, 15).hasAttribute('style')).toBe(false);
+
+            states.get(15).postMenuOpen = false;
+            cardOf(list, 15).dispatchEvent(new Event('focusin', { bubbles: true }));
+            await tick();
+
+            expect(resting(list)).toContain(15);
+        });
+
+        it('keeps a resting card\'s copy awake, so it comes back drawn in full', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+
+            expect(markupOf(box(list, 1)).firstElementChild.hasAttribute('data-feed-resting')).toBe(false);
+            expect(markupOf(box(list, 1)).firstElementChild.style.contentVisibility).toBe('');
+        });
+
+        it('writes each resting card\'s height anew before wire:navigate keeps the page for Back', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            cardOf(list, 15).dataset.height = '720';
+
+            document.dispatchEvent(new CustomEvent('alpine:navigating'));
+
+            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 720px');
+        });
+    });
+
+    describe('what the visitor looks at', () => {
+        it('stays where it is when a card above it comes back taller than its box was', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            const top = cardOf(list, 15).getBoundingClientRect().top;
+            // A screen turned since the card left: its box is 100 px short of it.
+            box(list, 11).style.height = '400px';
+
+            await scrollTo(page, page.y - 100 - 2 * 500);
+            await scrollTo(page, page.y + 2 * 500);
+
+            expect(window.scrollBy).toHaveBeenCalledWith(0, 100);
+            expect(cardOf(list, 15).getBoundingClientRect().top).toBe(top);
+        });
+
+        it('is not moved where nothing above it changed height', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+
+            await scrollTo(page, 8 * 500);
+
+            expect(window.scrollBy).not.toHaveBeenCalled();
+        });
+    });
+
+    it('is told of cards that came and went', async () => {
+        const { list, page } = feed(10);
+        page.y = 5 * 500;
+        const keeper = await open(list);
+        expect(kept(list)).toEqual([0, 1]);
+
+        list.insertAdjacentHTML('afterbegin', card(99));
+        keeper.changed();
+        await tick();
+
+        expect(kept(list)).toEqual([99, 0, 1, 9]);
+    });
+});

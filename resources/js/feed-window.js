@@ -37,7 +37,8 @@ const AWAKE = 2;
 const KEPT = 'data-feed-kept';
 const RESTING = 'data-feed-resting';
 
-const pause = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
+// A task of its own, after the browser has had its turn to draw and to answer the visitor.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 const isKept = (element) => element.hasAttribute(KEPT);
 
@@ -83,7 +84,8 @@ export function feedWindow(list, { near, selection }) {
     let stopped = false;
     let changed = true;
     let lastFirst = -1;
-    let scrolledAt = 0;
+    // Not scrolled yet: the first cards to keep out need not wait.
+    let scrolledAt = -Infinity;
     // Cards to keep out once the visitor stops scrolling.
     let waiting = false;
 
