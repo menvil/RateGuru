@@ -304,6 +304,28 @@ it('draws only the cards near the screen, and brings one back as it was left', f
     $page->assertNoJavaScriptErrors();
 });
 
+it('leaves the cards off the screen undrawn, and opens a card\'s own dialog over the whole screen', function () {
+    actingAs($author = User::factory()->create());
+    endlessFeedOf(12, $author);
+    $last = Post::query()->where('title', 'Post 12')->sole();
+    $card = "[data-testid=\"post-card\"][data-post-id=\"{$last->id}\"]";
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    scrollFeedTo($page, 12);
+
+    // Every card rests: the browser draws only those on the screen.
+    waitForScript($page, "document.querySelectorAll('[data-feed-resting]').length === ".FEED_CARDS);
+
+    // Its menu opened, the last card is drawn in full, and the delete confirmation inside it covers the screen.
+    $page->script("document.querySelector('{$card}').scrollIntoView({ block: 'center' })");
+    $page->click("{$card} [data-testid=\"post-actions-menu-{$last->id}\"]");
+    waitForScript($page, "document.querySelector('{$card}').hasAttribute('data-feed-resting')", false);
+    $page->click("{$card} [data-testid=\"post-card-delete\"]");
+    waitForScript($page, "(() => { const dialog = document.querySelector('{$card} [role=\"dialog\"]').getBoundingClientRect(); return dialog.width >= innerWidth - 1 && dialog.height >= innerHeight - 1; })()");
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('comes back with the cards it kept, and what the visitor left from in its place', function () {
     endlessFeedOf(20);
     $left = Post::query()->where('title', 'Post 11')->sole();

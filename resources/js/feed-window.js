@@ -3,7 +3,8 @@
 // away gives its place to an empty box of its own height, which keeps a copy of the card in a <template>, where the
 // browser neither styles, lays out nor paints it and no script listens on it. Nothing on the screen moves, and the
 // page has as much to draw, and as many components to tell of a click, at its thousandth post as at its hundredth.
-// As the visitor comes back near, the card is put back from its copy and started as a card the feed brings is.
+// As the visitor comes back near, the card is put back from its copy and started as a card the feed brings is. The
+// cards drawn rest too: the browser skips drawing those off the screen until they near it.
 //
 // The copy is what the card showed when it left: its votes and answers as drawn after the visitor's own, and its Save
 // button as it stood. Livewire writes a component's state onto its element only before wire:navigate keeps a page for
@@ -29,20 +30,37 @@ const BUDGET_MS = 8;
 const SETTLE_MS = 250;
 const OVER = 24;
 
+// The cards next to the screen on each side among which the visitor may open something: one of those that does is
+// drawn in full.
+const AWAKE = 2;
+
 const KEPT = 'data-feed-kept';
+const RESTING = 'data-feed-resting';
 
 const pause = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
 
 const isKept = (element) => element.hasAttribute(KEPT);
 
 /** The post of a card, or of the box keeping it. */
-const postOf =(element) => Number(element.dataset.postId ?? element.getAttribute(KEPT));
+const postOf = (element) =>Number(element.dataset.postId ?? element.getAttribute(KEPT));
 
 /** A card's own markup: the card itself, or the copy a box keeps of it. */
 export const markupOf = (element) => (isKept(element) ? element.querySelector(':scope > template')?.content ?? null : element);
 
+// The height a resting card is given: that of its content, without its padding and border, which the browser adds to
+// it (contain-intrinsic-size).
+function contentHeight(card, height) {
+    const style = getComputedStyle(card);
+
+    return height - ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, side) => sum + (parseFloat(style[side]) || 0), 0);
+}
+
+// A dialog drawn inside a card (x-ui.modal: a post's delete confirmation, a moderator's hide one), open: x-show leaves
+// a closed one hidden by its style.
+const dialogOpen = (card) => [...card.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.style.display !== 'none');
+
 function busy(card) {
-    if (card.contains(document.activeElement) || card.querySelector('[data-loading]') !== null) {
+    if (card.contains(document.activeElement) || card.querySelector('[data-loading]') !== null || dialogOpen(card)) {
         return true;
     }
 
@@ -110,6 +128,8 @@ export function feedWindow(list, { near, selection }) {
             last++;
         }
 
+        rest(first, last);
+
         const from = first - near();
         const to = last + near();
         const slack = Math.max(1, Math.round(near() * SLACK));
@@ -161,6 +181,61 @@ export function feedWindow(list, { near, selection }) {
         return { back, out, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? 0 };
     };
 
+    // A drawn card rests (content-visibility: auto): while it is off the screen the browser neither styles, lays out
+    // nor paints it, and draws it as it nears the screen, by itself. It rests at the height it has, so nothing moves,
+    // and stays found in the page, read out and reached by Tab. Not while the visitor is busy with it: resting, a card
+    // holds what is drawn inside it within its bounds, its delete dialog too, which then covers the card alone.
+    const rest = (first, last) => {
+        const changes = [];
+
+        for (let index = 0; index < items.length; index++) {
+            const item = items[index];
+
+            if (isKept(item)) {
+                continue;
+            }
+
+            const awake = index >= first - AWAKE && index <= last + AWAKE && busy(item);
+            const resting = item.hasAttribute(RESTING);
+
+            if (! awake && ! resting) {
+                changes.push({ item, height: contentHeight(item, item.getBoundingClientRect().height) });
+            } else if (awake && resting) {
+                changes.push({ item, height: null });
+            }
+        }
+
+        // The heights are read above, all before the first change.
+        changes.forEach(({ item, height }) => (height === null ? wake(item) : sleep(item, height)));
+    };
+
+    const sleep = (card, height) => {
+        card.setAttribute(RESTING, '');
+        card.style.containIntrinsicSize = `auto ${height}px`;
+        card.style.contentVisibility = 'auto';
+    };
+
+    const wake = (card) => {
+        card.removeAttribute(RESTING);
+        card.style.removeProperty('content-visibility');
+        card.style.removeProperty('contain-intrinsic-size');
+
+        if (card.getAttribute('style') === '') {
+            card.removeAttribute('style');
+        }
+    };
+
+    // Back finds the page as wire:navigate keeps it, where a resting card is as tall as its style says until it is
+    // drawn: the height each has now, which a card drawn since it began to rest may have changed.
+    const remember = () => {
+        const cards = [...items].filter((item) => item.hasAttribute(RESTING));
+        const heights = cards.map((card) => contentHeight(card, card.getBoundingClientRect().height));
+
+        cards.forEach((card, index) => {
+            card.style.containIntrinsicSize = `auto ${heights[index]}px`;
+        });
+    };
+
     const keep = ({ item: card, height }) => {
         // As wire:navigate has Livewire do before it keeps a page for Back (inscribeSnapshotAndEffectsOnElement):
         // without it a Save button would come back as the page first drew it.
@@ -173,7 +248,11 @@ export function feedWindow(list, { near, selection }) {
         // A key of its own, so the feed drawn again (a post just uploaded) takes the box out, and draws no card into it.
         box.setAttribute('wire:key', `kept-${card.dataset.postId}`);
         box.style.height = `${height}px`;
-        copy.content.append(card.cloneNode(true));
+        const clone = card.cloneNode(true);
+
+        // Put back by the screen, it is drawn in full.
+        wake(clone);
+        copy.content.append(clone);
         box.append(copy);
         card.replaceWith(box);
     };
@@ -289,6 +368,10 @@ export function feedWindow(list, { near, selection }) {
 
     window.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('resize', listChanged, { passive: true });
+    // What the visitor opens on a card, or moves to by Tab, wakes it — before the next press can open its dialog.
+    list.addEventListener('click', listChanged, { capture: true, passive: true });
+    list.addEventListener('focusin', listChanged, { passive: true });
+    document.addEventListener('alpine:navigating', remember);
     listChanged();
 
     return {
@@ -301,6 +384,9 @@ export function feedWindow(list, { near, selection }) {
             clearTimeout(settle);
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
+            list.removeEventListener('click', listChanged, { capture: true });
+            list.removeEventListener('focusin', listChanged);
+            document.removeEventListener('alpine:navigating', remember);
         },
     };
 }
