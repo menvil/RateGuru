@@ -17,12 +17,15 @@ use InvalidArgumentException;
  * Funnels → Unfold the game): how far its people got in the version each
  * started there — the very moments of the step (FunnelQuery::arrivals()), and
  * what the same person did in the same version from there to the end of the
- * funnel's time. A funnel with another step for a round counts the same.
+ * funnel's time.
  *
  * Whoever started several versions there counts in the one they got furthest
- * in, the first of several: everyone is in one, and all of them together are
- * the people of the step. Reads only; every value
- * bound.
+ * in, the first of as far: everyone is in one, and all of them together are
+ * the people of the step. So of a step narrowed to a version, in order, a
+ * round has as many people as a funnel with it for its next step; of any
+ * version it can have fewer, a person counting in one of them alone, and of a
+ * funnel in any order too, which takes a round from before the start as well.
+ * Reads only; every value bound.
  */
 final class FunnelGamesQuery implements RawSqlPersistenceBoundary
 {

@@ -64,12 +64,16 @@
                 <x-admin.ui.button size="sm" variant="ghost" wire:click="showMore" data-testid="game-funnels-more">Show more · {{ number_format($more) }} left</x-admin.ui.button>
             @endif
             <p class="rg-admin-games__note rg-admin-games__card-foot">
-                Of those who entered {{ $range }}.{{ $reads ? '' : ' The steps of the visits are being brought up to date, so nothing can be counted for now.' }}
+                Of those who entered {{ $range }}{{ $latest === null ? '' : ', the latest '.$latest.' of the days chosen: Analytics reads no more at a time' }}.{{ $reads ? '' : ' The steps of the visits are being brought up to date, so nothing can be counted for now.' }}
                 @if ($waiting > 0)
                     <span aria-live="polite">Counting…</span>
                     <span wire:key="game-funnels-read-{{ $asked }}" x-init="$wire.readNext()" hidden></span>
                 @elseif ($readAt !== null)
                     <span data-testid="game-funnels-read-at">Figures read {{ $readAt }} UTC.</span>
+                @endif
+                @if ($reads)
+                    {{-- There while they are counted, or can't be: it goes on where a request that failed left off. --}}
+                    <x-admin.ui.button variant="ghost" size="sm" icon="refresh-cw" wire:click="refreshFigures" wire:loading.attr="disabled" wire:target="refreshFigures" data-testid="game-funnels-refresh">Refresh</x-admin.ui.button>
                 @endif
             </p>
         @endif

@@ -859,8 +859,10 @@ how many got to each of its marks (`GameVersion::scale()`) and to the result
 (`PlaysInside`). A start counts while the funnel would count it: from the moment
 they got to the step until their attempt was over, within the one visit where
 that is the time they have; a round and a result only after a start of the same
-version. So a mark has as many people as a funnel with that round as its next
-step would. The moments of the step's people and of the games are sorted once,
+version. So of a step narrowed to a version, in order, a mark has as many people
+as a funnel with that round as its next step would; of any version it can have
+fewer, each person counting in one of them alone, and of a funnel in any order
+too, which takes a round from before the start as well. The moments of the step's people and of the games are sorted once,
 together: about as long as the funnel's own figures, for 30 days one to two
 seconds on the site measured above.
 
@@ -942,7 +944,8 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
 - **A game's own analytics** lists the funnels with a step in the game
   (`GameFunnels`): of those saved and not archived, the ones narrowed to it
   first, then those of any game, with the figures of the page's days read as
-  the list's are (`ReadsFunnelFigures`). It leads to a funnel's screen and, by
+  the list's are (`ReadsFunnelFigures`) — of more days than Analytics reads at a
+  time (`analytics.max_range_days`), of the latest, which the card says. It leads to a funnel's screen and, by
   `build=game-{id}`, to the editor with the game's start, a round, its result
   and a sign-up begun. Nothing of the game's own figures comes from a funnel.
 - **What each step cost** is there for a funnel only paid visits enter. It is

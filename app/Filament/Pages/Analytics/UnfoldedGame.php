@@ -64,7 +64,7 @@ final readonly class UnfoldedGame
         return 'The same people, followed through this version’s own rounds: '.match (true) {
             $started === $people && $people === 1 => 'the one person at this step.',
             $started === $people => 'all '.number_format($people).' at this step.',
-            default => number_format($started).' of the '.number_format($people).' at this step; the rest got further in another version or game.',
+            default => number_format($started).' of the '.number_format($people).' at this step; the rest count in another version or game, the one they got furthest in.',
         };
     }
 

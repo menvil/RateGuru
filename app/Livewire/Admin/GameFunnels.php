@@ -10,6 +10,8 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\Funnels\FunnelWords;
+use App\Support\Traffic\Reports\ReportPeriod;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -36,12 +38,27 @@ final class GameFunnels extends Component
     #[Locked]
     public int $shown = self::PAGE;
 
+    /** Whether more days were chosen than are counted. */
+    #[Locked]
+    public bool $cut = false;
+
     /** @var list<Funnel>|null */
     private ?array $funnels = null;
 
     public function boot(): void
     {
         abort_unless(GrowthAnalyticsPage::canAccess() && config('analytics.funnels.enabled'), 403);
+    }
+
+    /** The game's page reads longer than Analytics does: of more days than that, the latest are counted. */
+    public function mount(): void
+    {
+        $period = ReportPeriod::read(AnalyticsPeriod::PRESETS, AnalyticsPeriod::DEFAULT, $this->period, $this->from, $this->to, CarbonImmutable::now('UTC')->startOfDay(), (int) config('traffic.retention_days.visits'));
+
+        if ($period->isCustom()) {
+            $from = CarbonImmutable::parse((string) $period->toDay, 'UTC')->subDays((int) config('analytics.max_range_days') - 1)->toDateString();
+            [$this->cut, $this->from] = [$from > $period->fromDay, max($from, (string) $period->fromDay)];
+        }
     }
 
     public function showMore(): void
@@ -66,6 +83,7 @@ final class GameFunnels extends Component
             'rows' => array_map(fn (Funnel $funnel): array => $this->row($funnel, $words, $period, $reads, $days), $listed),
             'more' => count($this->withGames()) - count($listed),
             'range' => $period->range(),
+            'latest' => $this->cut || ($period->preset === ReportPeriod::ALL && $period->days() >= (int) config('analytics.max_range_days')) ? $period->days() : null,
             'reads' => $reads,
             'waiting' => $reads ? count($this->unread($period)) : 0,
             'readAt' => $this->readAt(),

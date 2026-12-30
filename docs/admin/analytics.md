@@ -409,10 +409,13 @@ nothing is kept.
 **The game inside a step.** Under a step where a game was started, **Unfold the
 game** shows how far the same people got in it: round by round, then to the
 result, with what share of those who started that is and where most were lost.
-Each person is counted in one version of a game, the one they got furthest in; choose another
-above the rounds. The rounds are counted as the funnel counts its steps, so a
-round here is what a funnel with that round as its next step would show. The
-step's own figures don't change, and it folds back with **Fold the game**.
+Each person is counted in one version of a game: of those they started at this
+step, the one they got furthest in. Choose another above the rounds. The rounds
+are counted from the step on, for as long as the funnel gives. A funnel with a
+round of one version as its next step shows the same number when its start is
+narrowed to that version; when it isn't, it can show more, because it also
+counts those who went further in another version. The step's own figures don't
+change, and it folds back with **Fold the game**.
 
 **The people of a step.** **Who stopped here** under a step opens those who did
 it and not the next in the time they had; under the last step, those who got to

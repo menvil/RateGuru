@@ -539,7 +539,7 @@ describe('a game unfolded', function () {
         wentThrough($this->five, 'five', 6, [6, 5, 2, 2, 1]);
         wentThrough($this->three, 'three', 4, [4, 4, 3]);
         $screen = funnelScreen($this->funnel, ['inside' => '1'])->assertViewHas('unfolded', ['step' => 1, 'state' => 'reading'])->call('readNext')->assertSee(['Fold the game', 'Inside the game'])->assertDontSee('The same people');
-        $inside = readFunnelScreen($screen)->assertSee(['Fold the game', 'The same people, followed through this version’s own rounds: 6 of the 10 at this step; the rest got further in another version or game.'])->viewData('unfolded');
+        $inside = readFunnelScreen($screen)->assertSee(['Fold the game', 'The same people, followed through this version’s own rounds: 6 of the 10 at this step; the rest count in another version or game, the one they got furthest in.'])->viewData('unfolded');
 
         expect($inside)->toMatchArray(['state' => 'read', 'version' => (string) $this->five->id, 'games' => [['value' => (string) $this->five->id, 'label' => $this->draft['game']->internal_name]]])
             ->and($inside['versions'])->toBe([['value' => (string) $this->three->id, 'label' => $this->three->label().' · 3 rounds'], ['value' => (string) $this->five->id, 'label' => $this->five->label().' · 5 rounds']])

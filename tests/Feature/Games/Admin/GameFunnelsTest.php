@@ -13,7 +13,9 @@ use App\Models\Game;
 use App\Models\User;
 use App\Support\Analytics\Funnels\FunnelStep;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Livewire\Livewire;
 
 /*
@@ -93,6 +95,36 @@ it('reads how many entered and got to the end after it is drawn, of the page’s
 
     // Kept for whoever looks next.
     expect(gameFunnels($this->game)->viewData('rows')[0]['figures'])->toMatchArray(['state' => 'read', 'entered' => '4']);
+});
+
+it('counts the latest days of a stretch longer than Analytics reads, and says so', function () {
+    keptFunnel('To sign-up', [inGame(FunnelStepType::GameStarted, $this->game), FunnelStepType::SignedUp]);
+    moment(1, AnalyticsStep::GameStarted, '10 10:00', ['subject' => $this->game->id]);
+
+    $list = readGameFunnels(gameFunnels($this->game, ['from' => '2026-01-01', 'to' => '2026-11-14']))
+        ->assertSee('Of those who entered 14 Aug — 14 Nov 2026, the latest 93 of the days chosen: Analytics reads no more at a time.');
+    expect($list->viewData('rows')[0])->figures->toMatchArray(['state' => 'read', 'entered' => '1'])->href->toContain('from=2026-08-14', 'to=2026-11-14')
+        ->and($list->viewData('newUrl'))->toContain('from=2026-08-14');
+
+    // As many as it reads, or a stretch it knows by name: nothing to say.
+    gameFunnels($this->game, ['from' => '2026-08-14'])->assertDontSee('the latest');
+    gameFunnels($this->game, ['period' => '30d', 'from' => '', 'to' => ''])->assertSee('01 Nov — 30 Nov 2026')->assertDontSee('the latest');
+});
+
+it('counts again what could not be counted, when asked', function () {
+    keptFunnel('To sign-up', [inGame(FunnelStepType::GameStarted, $this->game), FunnelStepType::SignedUp]);
+    moment(1, AnalyticsStep::GameStarted, '10 10:00', ['subject' => $this->game->id]);
+    $list = gameFunnels($this->game);
+
+    $fails = true;
+    Exceptions::fake();
+    DB::listen(function (QueryExecuted $query) use (&$fails): void {
+        throw_if($fails && str_contains($query->sql, 'analytics_moments'), new RuntimeException('Too long.'));
+    });
+    $list = readGameFunnels($list)->assertSee('Not counted');
+    $fails = false;
+
+    expect(readGameFunnels($list->call('refreshFigures'))->assertDontSee('Not counted')->viewData('rows')[0]['figures'])->toMatchArray(['state' => 'read', 'entered' => '1']);
 });
 
 it('says that there is none, that nothing can be counted for now, and shows a few first', function () {
