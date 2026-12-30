@@ -129,7 +129,7 @@ export function resetVisibility() {
 }
 
 // ResizeObserver, which jsdom lacks: each one made, with what it watches; `resize` tells those watching an element
-// that its size changed, as the browser does after laying the page out.
+// that its size changed, as the browser does after laying the page out, with the size the element measures.
 export function stubResizeObserver() {
     const observers = [];
 
@@ -157,7 +157,7 @@ export function stubResizeObserver() {
         observers,
         resize: (element) => observers
             .filter((observer) => observer.observed.includes(element))
-            .forEach((observer) => observer.callback([{ target: element }])),
+            .forEach((observer) => observer.callback([{ target: element, contentRect: element.getBoundingClientRect() }])),
     };
 }
 

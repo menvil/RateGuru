@@ -58,7 +58,7 @@ describe('feed-window', () => {
     let states;
 
     beforeEach(async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
         alpine = stubAlpine();
         resizing = stubResizeObserver();
         states = new Map();
@@ -410,6 +410,13 @@ describe('feed-window', () => {
             [...list.querySelectorAll('[data-testid="post-card"]')].forEach((item) => (item.dataset.height = '640'));
             resizing.resize(list);
 
+            // Nothing changed within the observer's call, which would have the browser tell it again in the same
+            // frame: the cards are woken in the next one.
+            expect(resting(list)).toEqual(range(12, 19));
+            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 500px');
+
+            await vi.advanceTimersToNextFrame();
+
             expect(resting(list)).toEqual([]);
             expect(cardOf(list, 15).style.contentVisibility).toBe('');
 
@@ -419,16 +426,34 @@ describe('feed-window', () => {
             expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 640px');
         });
 
+        it('wakes nothing once stopped before the next frame', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            const keeper = await open(list);
+            resizing.resize(list);
+
+            page.width = 400;
+            resizing.resize(list);
+            keeper.stop();
+            await vi.advanceTimersByTimeAsync(50);
+
+            expect(resting(list)).toEqual(range(12, 19));
+        });
+
         it('lets the cards rest on while the feed only grows longer', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
             await open(list);
             resizing.resize(list);
 
+            // Taller, as with every card the feed brings, but as wide: the cards rest on at the heights they have.
+            [...list.querySelectorAll('[data-testid="post-card"]')].forEach((item) => (item.dataset.height = '640'));
             list.insertAdjacentHTML('beforeend', card(30));
             resizing.resize(list);
+            await vi.advanceTimersByTimeAsync(50);
 
             expect(resting(list)).toEqual(range(12, 19));
+            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 500px');
         });
 
         it('writes each resting card\'s height anew before wire:navigate keeps the page for Back', async () => {

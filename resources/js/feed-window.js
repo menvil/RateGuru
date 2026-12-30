@@ -372,13 +372,22 @@ export function feedWindow(list, { near, selection }) {
     // every resting card as tall as it was at the old one until the browser draws it again, which it does only as the
     // card nears the screen: a page scrolled to its end would then shrink or grow under the visitor. So each is drawn
     // once at the new width, and rests again (the next plan) at the height it has there.
+    //
+    // Only a change of width, read from what the observer is told: the list grows taller with every card the feed
+    // brings. And never within the observer's call: cards woken there would change the list's size again before the
+    // page is painted, which the browser reports as an error (a ResizeObserver loop). They are woken in the next frame.
     let width = null;
-    const resized = new ResizeObserver(() => {
-        const now = list.getBoundingClientRect().width;
+    let frame = null;
+    const widen = () => {
+        frame = null;
+        [...items].filter((item) => item.hasAttribute(RESTING)).forEach(wake);
+        listChanged();
+    };
+    const resized = new ResizeObserver((entries) => {
+        const now = entries.at(-1).contentRect.width;
 
-        if (width !== null && now !== width) {
-            [...items].filter((item) => item.hasAttribute(RESTING)).forEach(wake);
-            listChanged();
+        if (width !== null && now !== width && frame === null) {
+            frame = requestAnimationFrame(widen);
         }
 
         width = now;
@@ -401,6 +410,7 @@ export function feedWindow(list, { near, selection }) {
             stopped = true;
             clearTimeout(timer);
             clearTimeout(settle);
+            cancelAnimationFrame(frame);
             resized.disconnect();
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
