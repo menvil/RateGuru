@@ -383,6 +383,32 @@ it('renders every supplied rating group in post card for persisted posts', funct
         ->toContain('Confidence');
 });
 
+it('answers a card\'s question through its row: one binding waits and one listener hears all its answers', function () {
+    $post = Post::factory()->published()->create();
+    $group = RatingGroup::factory()->create(['key' => 'confidence', 'label' => 'Confidence']);
+    $options = $group->options()->createMany([
+        ['key' => 'low', 'label' => 'Low', 'sort_order' => 10],
+        ['key' => 'mid', 'label' => 'Mid', 'sort_order' => 20],
+        ['key' => 'high', 'label' => 'High', 'sort_order' => 30],
+    ]);
+    $ratingGroups = new Collection([$group->load('options')]);
+    $this->actingAs(User::factory()->create());
+
+    $page = livewireDom(Blade::render('<x-feed.post-card :post="$post" :rating-groups="$ratingGroups" />', compact('post', 'ratingGroups')));
+    $row = "//*[@data-testid='rating-option-{$post->id}-list']/fieldset";
+    $buttons = collect($page->query($row.'/button'));
+
+    // No group of its own to assistive technology, as the row it replaced.
+    expect($page->query($row)->item(0)?->getAttribute('role'))->toBe('none')
+        ->and($page->query($row)->item(0)?->getAttribute('x-bind:disabled'))->toBe("answerPending['confidence'] === true")
+        ->and($page->query($row)->item(0)?->getAttribute('x-on:click'))->toBe("answerPressed(\$event, 'confidence')")
+        // Each answer names itself by its value, and carries no Alpine of its own.
+        ->and($buttons->map(fn (DOMElement $button): string => $button->getAttribute('value'))->all())->toBe($options->map(fn ($option): string => (string) $option->id)->all())
+        ->and($buttons->filter(fn (DOMElement $button): bool => collect($button->attributes)->contains(fn (DOMAttr $attribute): bool => str_starts_with($attribute->name, 'x-')))->all())->toBe([])
+        ->and(file_get_contents(resource_path('js/post-card.js')))->toContain("closest('button[value]')")
+        ->toContain('this.answerQuestion?.(key, Number(button.value))');
+});
+
 it('renders feed card rating histogram via preloaded state after the current user votes', function () {
     $this->seed(DefaultRatingConfigurationSeeder::class);
 

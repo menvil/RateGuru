@@ -64,6 +64,19 @@ document.addEventListener('alpine:init', () => {
                 voting?.destroy.call(this);
                 stops.forEach((stop) => stop());
             },
+
+            // A question's answers share one listener, on their row (x-voting.rating-options): the button pressed
+            // carries its answer as its value. A disabled one answers nothing; while an answer is on its way, the
+            // row disables them all.
+            answerPressed(event, key) {
+                const button = event.target.closest('button[value]');
+
+                if (button === null || ! event.currentTarget.contains(button) || button.matches(':disabled')) {
+                    return;
+                }
+
+                this.answerQuestion?.(key, Number(button.value));
+            },
         };
     });
 });
