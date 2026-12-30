@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
@@ -142,7 +143,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
 
     $group = RatingGroup::factory()->create();
 
-    expect($scripts(RatingGroupResource::getUrl('edit', ['record' => $group])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditRatingGroup::class]]);
+    expect($scripts(RatingGroupResource::getUrl('edit', ['record' => $group])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditRatingGroup::class]])
+        ->and($scripts(PushNotificationsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PushNotificationsPage::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {

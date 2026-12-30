@@ -19,6 +19,7 @@ use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -85,6 +86,7 @@ class AdminPanelProvider extends PanelProvider
         CreateStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
         EditStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
         EditRatingGroup::class => 'resources/js/admin/pages/rating-group.js',
+        PushNotificationsPage::class => 'resources/js/admin/pages/push-notifications.js',
     ];
 
     public function panel(Panel $panel): Panel

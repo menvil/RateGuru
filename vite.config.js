@@ -19,6 +19,7 @@ export default defineConfig({
                 'resources/js/admin/pages/site-texts.js',
                 'resources/js/admin/pages/studio-plan.js',
                 'resources/js/admin/pages/rating-group.js',
+                'resources/js/admin/pages/push-notifications.js',
             ],
             refresh: true,
         }),
