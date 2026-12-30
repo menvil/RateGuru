@@ -406,6 +406,20 @@ nothing is kept.
 - **What each step costs** is there when only paid visits enter: what their
   clicks cost, by how many got to the step.
 
+**The game inside a step.** Under a step where a game was started, **Unfold the
+game** shows how far the same people got in it: round by round, then to the
+result, with what share of those who started that is and where most were lost.
+Each person is counted in one version of a game: of those they started at this
+step, the one they got furthest in. Choose another above the rounds. The rounds
+are counted from the step on, for as long as the funnel gives. So a round can
+have more people than the one before it: someone went on with a game they had
+begun earlier. A funnel with a round of one version as its next step shows the
+same number when its start is narrowed to that version and its steps are in
+order. Otherwise it can show more: it also counts those who went further in
+another version, and in any order those who answered the round before they
+started. The step's own figures don't change, and it folds back with **Fold the
+game**.
+
 **The people of a step.** **Who stopped here** under a step opens those who did
 it and not the next in the time they had; under the last step, those who got to
 the end.
@@ -425,6 +439,10 @@ the end.
 Counting takes a few seconds on a busy month; the figures are then kept for 10
 minutes for every administrator, and those of the funnels opened last are read
 again before you ask. **Refresh** counts them now.
+
+Funnels with a step in a game are listed under that game's own analytics too,
+**Funnels and goals with this game**; **New funnel with this game** there starts
+one from the game's start to a sign-up.
 
 **Archive** takes a funnel off wherever funnels are picked and keeps its
 figures; **Delete** can be undone from the message that follows. A goal a

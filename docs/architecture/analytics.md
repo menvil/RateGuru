@@ -851,7 +851,25 @@ Of a million people, who they are takes as long as the figures, and so does the
 list; a page of it, the first or the last, a few hundredths of a second, and one
 person as long as a page.
 
-They are shown in a drawer over the funnel's screen (`FunnelPeople`), a
+**The game a step starts, unfolded** (`FunnelGamesQuery`) is about the same
+people again: those who got to the step (`FunnelQuery::arrivals()`), each in
+the one version of a game they started there — of several, the one they got
+furthest in, the first of as far —, so the versions add up to the step. Of each
+version, how many got to each of its marks (`GameVersion::scale()`) and to the
+result (`PlaysInside`). A start counts while the funnel would count it: from
+the moment they got to the step until their attempt was over, within the one
+visit where that is the time they have; a round and a result only after a start
+of the same version, and each by its own moment, never told by a later one: a
+play begun before, in another tab, can be gone on with. Of two games begun in
+one second either can be the one that got there. So of a step narrowed to a
+version, in order, a mark has as many people as a funnel with that round as its
+next step would; of any version it can have fewer, each person counting in one
+of them alone, and of a funnel in any order too, which takes a round from
+before the start as well. The moments of the step's people and of the games are
+sorted once, together: about as long as the funnel's own figures, for 30 days
+one to two seconds on the site measured above.
+
+The people of a step are shown in a drawer over the funnel's screen (`FunnelPeople`), a
 component of its own: drawn at once, then who they are, then the list, each
 kept as the figures are, so another tab, page or value counts only what it has
 not counted yet. What is looked at in it — the step, who, what they are told
@@ -915,6 +933,10 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
   most are lost** is the step from which the largest share of them went
   on no further; a step recorded only since a day inside the period says so, and
   from one not recorded yet as the period before began nothing is compared.
+- **A game unfolded** (`inside` in the address: the step, and the version
+  looked at where it isn't the one most started) stands under its step
+  (`UnfoldedGame`), read after the screen's own figures and kept as they are.
+  While another funnel stands beside this one nothing is unfolded.
 - **A split** (`FunnelQuery::by()`) puts each person under what the visit
   they entered on was — its device, country, source, campaign or landing page —
   so the groups add up to everyone who entered. The first twenty are kept, the
@@ -922,6 +944,13 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
   read, as campaign tags can have — as everyone but those shown. Traffic
   sources splits a goal the same way, by paid source and campaign together
   (`byPaidCampaign()`).
+- **A game's own analytics** lists the funnels with a step in the game
+  (`GameFunnels`): of those saved and not archived, the ones narrowed to it
+  first, then those of any game, with the figures of the page's days read as
+  the list's are (`ReadsFunnelFigures`) — of more days than Analytics reads at a
+  time (`analytics.max_range_days`), of the latest, which the card says. It leads to a funnel's screen and, by
+  `build=game-{id}`, to the editor with the game's start, a round, its result
+  and a sign-up begun. Nothing of the game's own figures comes from a funnel.
 - **What each step cost** is there for a funnel only paid visits enter. It is
   what the clicks of its audience cost on the period's days
   (`FunnelSpendQuery`), whether their page ran or not, by how many got to the

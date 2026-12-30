@@ -289,10 +289,10 @@ it('reads no visit until the page is in a browser, and the tab in a bounded numb
     $narrowed = $queries(['device' => 'mobile', 'country' => 'DE', 'by' => 'country', 'group' => 'authenticated']);
 
     // The shell's filters, the games, the game's versions, its figures now and before — with the game's first sign-in form on a post,
-    // read once — the cards and the periods: never one per row.
-    expect($few)->toBeLessThanOrEqual(49)
-        ->and($many)->toBeLessThanOrEqual(49)
-        ->and($narrowed)->toBeLessThanOrEqual(49)
+    // read once — the cards, the periods and the funnels with the game: never one per row.
+    expect($few)->toBeLessThanOrEqual(50)
+        ->and($many)->toBeLessThanOrEqual(50)
+        ->and($narrowed)->toBeLessThanOrEqual(50)
         ->and($many - $few)->toBeLessThanOrEqual(2);
 });
 

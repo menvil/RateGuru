@@ -1603,8 +1603,9 @@ games' actions (`docs/architecture/games.md`); the operator guide is `docs/admin
   Rounds reached and Results for the chosen version or the busiest one; Break down by version,
   flow, content set, device, country or country group; the traffic periods, each with its data badge — One version,
   No visitors yet, Too early, Enough data, by the rule Experiments follows — a split's source and campaign, and
-  Results. Empty states say there is nothing to measure before a version is published, and nobody of a group in a
-  period. Growth → Analytics → Games draws the same partials from the same view model (`GameAnalyticsView`).
+  Results; last, while Funnels are on, Funnels and goals with this game: the name, the steps as chips, This game or
+  Any game, Entered and Converted, and New funnel with this game. Empty states say there is nothing to measure before
+  a version is published, and nobody of a group in a period. Growth → Analytics → Games draws the same partials from the same view model (`GameAnalyticsView`).
 - **Preview:** as the reference draws it. A band of switches — “Preview mode”; Source (Draft or a version), Content
   set and Flow for a draft; Theme (Dark, Light); View (Mobile, Desktop) and, on a desktop, Display (Browser window,
   Full page); Visitor (Anonymous, Logged in); Language — with Restart, Open and Fullscreen, and before them, for a
@@ -1731,7 +1732,7 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   journey's heading, the timeline (`x-admin.ui.timeline-item`) beside Attribution and Identity.
   Opened from the people of a funnel's step: Back to the funnel over it all, with what became of them there.
 - **Funnels** (while `analytics.funnels.enabled` is on; last of the tabs; `only`, `funnel`, `split`, `with`,
-  `traffic`, `over`, `before`, `people` and `build` in the address): “Funnels and goals” with All or Goals, Start from a template
+  `traffic`, `over`, `before`, `inside`, `people` and `build` in the address): “Funnels and goals” with All or Goals, Start from a template
   and New funnel (primary); each row its name — a goal's behind `target` — the steps as chips with an arrow between
   them, the time they have, who enters, Entered, Converted with its share (“Too early” while everyone still has time)
   and Change; Built-in goals and Archived fold. The editor is a drawer (OVL-02) that asks before it closes with
@@ -1741,6 +1742,10 @@ start. The architecture is `docs/architecture/analytics.md`; the operator guide 
   time hatched, the step most are lost from on the due colour's ground with a line saying how many; on a phone each
   step's figures stand under its bar. Under them the breakdown — Best and Lowest marked where a share is shown — and
   What each step costs. Two funnels stand side by side, or one over the other: ours filled, the other an outline.
+  Unfold the game (ghost, `chevron-down`) under a step that starts one opens Inside the game under its bar: the
+  Game and Version they started, each a choice (FRM-10) where there are several, then a thin bar for each round and
+  the result with its people, share and how many are lost there, the most on the due colour; The whole game leads to
+  the game's own analytics.
   Who stopped here (ghost, `users`) under a step opens its people in the widest drawer (OVL-02): Stopped after this
   step or Got to the end, each with its count; a sentence with their share; Who they are on the segmented track, each
   value a row to press — its bar, people, share, and how often it stops here, the highest on the due colour; The
