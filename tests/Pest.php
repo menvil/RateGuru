@@ -975,6 +975,33 @@ function stylesheets(): array
 }
 
 /**
+ * The administration's component stylesheets — the kit's building blocks and
+ * the screens' own rules — by their path under resources/, in the order
+ * components.css imports them, which is the order their rules apply in.
+ *
+ * @return list<string>
+ */
+function adminComponentStylesheets(): array
+{
+    preg_match_all(
+        "/^@import\s+'\.\/([^']+)';$/m",
+        (string) file_get_contents(resource_path('css/filament/admin/components.css')),
+        $imports,
+    );
+
+    return array_map(fn (string $path): string => 'css/filament/admin/'.$path, $imports[1]);
+}
+
+/** Every rule of the administration's component stylesheets, one file after another in the order they apply. */
+function adminComponentRules(): string
+{
+    return implode("\n", array_map(
+        fn (string $path): string => (string) file_get_contents(resource_path($path)),
+        adminComponentStylesheets(),
+    ));
+}
+
+/**
  * The lowest PHP release the hosts may run — PHP_MIN_VERSION, as
  * install-bootstrap-runtime declares it. Read from the script so the runtime
  * installer's fixtures and Composer's PHP requirement follow one number when

@@ -1,0 +1,139 @@
+@layer components {
+    /*
+     * An iPhone as the reference draws it: 402 × 820, radius 48, the island, the status bar and the home indicator,
+     * drawn at --rg-admin-games-phone-scale (0.7463, 300 wide, unless the screen sets it); the site's screen sits
+     * below the 54px status bar and above the 34px home area.
+     */
+    .rg-admin-games__phone {
+        --rg-admin-games-phone-ground: var(--rg-admin-gray-100);
+        --rg-admin-games-phone-ink: var(--rg-admin-gray-950);
+
+        flex: none;
+        width: calc(402px * var(--rg-admin-games-phone-scale, 0.7463));
+        height: calc(820px * var(--rg-admin-games-phone-scale, 0.7463));
+        margin: 0 auto;
+    }
+
+    .rg-admin-games__phone--dark {
+        --rg-admin-games-phone-ground: var(--rg-admin-gray-950);
+        --rg-admin-games-phone-ink: var(--rg-admin-gray-0);
+    }
+
+    .rg-admin-games__phone-device {
+        position: relative;
+        width: 402px;
+        height: 820px;
+        overflow: hidden;
+        border-radius: 48px;
+        background: var(--rg-admin-games-phone-ground);
+        box-shadow: 0 40px 80px color-mix(in srgb, var(--rg-admin-gray-950) 18%, transparent), 0 0 0 1px color-mix(in srgb, var(--rg-admin-gray-950) 12%, transparent);
+        transform: scale(var(--rg-admin-games-phone-scale, 0.7463));
+        transform-origin: 0 0;
+    }
+
+    .rg-admin-games__phone-island {
+        position: absolute;
+        z-index: 3;
+        top: 11px;
+        left: 50%;
+        width: 126px;
+        height: 37px;
+        border-radius: 24px;
+        background: var(--rg-admin-gray-950);
+        transform: translateX(-50%);
+    }
+
+    .rg-admin-games__phone-status {
+        position: absolute;
+        z-index: 2;
+        top: 0;
+        right: 0;
+        left: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 154px;
+        padding: 21px 24px 19px;
+        color: var(--rg-admin-games-phone-ink);
+    }
+
+    .rg-admin-games__phone-time,
+    .rg-admin-games__phone-signals {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        justify-content: center;
+        height: 22px;
+    }
+
+    .rg-admin-games__phone-time {
+        padding-top: 1.5px;
+        font-family: -apple-system, 'SF Pro', system-ui, sans-serif;
+        font-size: 17px;
+        line-height: 22px;
+        font-weight: 590;
+    }
+
+    .rg-admin-games__phone-signals {
+        gap: 7px;
+        padding-top: 1px;
+    }
+
+    .rg-admin-games__phone-screen {
+        position: absolute;
+        top: 54px;
+        left: 0;
+        display: block;
+        width: 402px;
+        height: 732px;
+        border: 0;
+        background: var(--rg-admin-games-phone-ground);
+    }
+
+    .rg-admin-games__phone-home {
+        position: absolute;
+        z-index: 3;
+        bottom: 8px;
+        left: 50%;
+        width: 139px;
+        height: 5px;
+        border-radius: 100px;
+        background: color-mix(in srgb, var(--rg-admin-games-phone-ink) 25%, transparent);
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+
+    .rg-admin-games__phone--dark .rg-admin-games__phone-home {
+        background: color-mix(in srgb, var(--rg-admin-games-phone-ink) 70%, transparent);
+    }
+
+    .rg-admin-games__live-theme {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: var(--rg-admin-space-2);
+        margin-top: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-games__live-theme + .rg-admin-games__live-theme {
+        margin-top: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-games__live-note {
+        margin-top: var(--rg-admin-space-2);
+        text-align: center;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-games__round {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-card-gap);
+        min-width: 0;
+    }
+
+    .rg-admin-games__sets {
+        position: relative;
+    }
+}

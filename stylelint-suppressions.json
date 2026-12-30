@@ -53,23 +53,6 @@
       "count": 2
     }
   },
-  "resources/css/filament/admin/components.css": {
-    "color-no-hex": {
-      "count": 15
-    },
-    "declaration-property-value-keyword-no-deprecated": {
-      "count": 2
-    },
-    "function-disallowed-list": {
-      "count": 7
-    },
-    "no-duplicate-selectors": {
-      "count": 13
-    },
-    "property-no-deprecated": {
-      "count": 4
-    }
-  },
   "resources/css/filament/admin/theme.css": {
     "color-no-hex": {
       "count": 1
@@ -77,6 +60,90 @@
   },
   "resources/css/site/sheet.css": {
     "color-no-hex": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/kit/feedback.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/kit/fields.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/kit/foundations.css": {
+    "property-no-deprecated": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/kit/shell.css": {
+    "no-duplicate-selectors": {
+      "count": 1
+    },
+    "property-no-deprecated": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/kit/toasts.css": {
+    "function-disallowed-list": {
+      "count": 3
+    }
+  },
+  "resources/css/filament/admin/screens/media-diagnostics.css": {
+    "property-no-deprecated": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/screens/posts.css": {
+    "color-no-hex": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/screens/site-texts.css": {
+    "no-duplicate-selectors": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/screens/ui-kit-page.css": {
+    "declaration-property-value-keyword-no-deprecated": {
+      "count": 2
+    }
+  },
+  "resources/css/filament/admin/screens/analytics/funnel.css": {
+    "property-no-deprecated": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/screens/engagement/signals-levels-and-medals.css": {
+    "color-no-hex": {
+      "count": 12
+    }
+  },
+  "resources/css/filament/admin/screens/games/analytics-filters.css": {
+    "no-duplicate-selectors": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/screens/games/flow.css": {
+    "no-duplicate-selectors": {
+      "count": 3
+    }
+  },
+  "resources/css/filament/admin/screens/studio/comment-dialog.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "resources/css/filament/admin/screens/traffic-sources/common.css": {
+    "color-no-hex": {
+      "count": 2
+    },
+    "no-duplicate-selectors": {
       "count": 1
     }
   }

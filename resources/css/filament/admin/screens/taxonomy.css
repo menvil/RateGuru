@@ -1,0 +1,162 @@
+@layer components {
+    /* Categories and Tags screens (ManageCategories, ManageTags): the name cell, the slug and the drawer */
+    .rg-admin-taxonomy__name {
+        display: block;
+        overflow: hidden;
+        color: var(--rg-admin-text-strong);
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+        text-decoration: none;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-taxonomy__name:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .rg-admin-taxonomy__name:focus-visible {
+        border-radius: var(--rg-admin-radius-xs);
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    /* An inactive category reads as one, beside its Inactive badge. */
+    .rg-admin-taxonomy__name--off {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-taxonomy__chips {
+        margin-top: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-taxonomy__slug {
+        overflow: hidden;
+        color: var(--rg-admin-text-secondary);
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-taxonomy__figure {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-taxonomy__footer {
+        margin: 0;
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-taxonomy__form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-5);
+        padding: var(--rg-admin-space-5);
+    }
+
+    /* Sort order beside Active; on a phone-wide drawer, one under the other. */
+    .rg-admin-taxonomy__pair {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-taxonomy__pair > .rg-admin-switch-field {
+        flex: 1 1 180px;
+    }
+
+    .rg-admin-taxonomy__languages {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-top: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-taxonomy__translations {
+        margin: 0;
+        padding: 0;
+        overflow: hidden;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+        list-style: none;
+    }
+
+    .rg-admin-taxonomy__translation {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 6px var(--rg-admin-space-3);
+    }
+
+    .rg-admin-taxonomy__translation + .rg-admin-taxonomy__translation {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-taxonomy__translation-flag {
+        flex-shrink: 0;
+        width: 20px;
+        font-size: 15px;
+        line-height: 1;
+    }
+
+    .rg-admin-taxonomy__translation-language {
+        flex-shrink: 0;
+        width: 92px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /*
+     * A name or a translation in a right-to-left language, in one of the
+     * administration's left-to-right lists: read right to left, cut at its
+     * own end, but kept to the list's left edge like every other row, so a
+     * column of names stays straight.
+     */
+    .rg-admin-languages__names [dir="rtl"],
+    .rg-admin-rating-group__language-name[dir="rtl"],
+    .rg-admin-taxonomy__translation-language[dir="rtl"],
+    .rg-admin-taxonomy__translation-value[dir="rtl"] {
+        text-align: left;
+    }
+
+    .rg-admin-taxonomy__translation-value {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-taxonomy__translation-value--fallback {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-taxonomy__translate {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+    }
+
+    .rg-admin-taxonomy__translate .rg-admin-hint {
+        flex: 1;
+    }
+
+    /* Pushes Cancel and Save right; Delete, when there is one, stays left. */
+    .rg-admin-taxonomy__spacer {
+        flex: 1;
+    }
+}

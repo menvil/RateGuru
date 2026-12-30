@@ -34,8 +34,8 @@ export function registerStudioPlanStores(Alpine) {
 }
 
 // Whether a link is complete enough to send: a web address with a dotted host, its port and a punycode or non-Latin
-// name included. The server holds it to the real rules.
-export const completeLink = (url) => /^https?:\/\/[^\s/?#:]+\.[^\s/?#:.]{2,}(?::\d{1,5})?(?:[/?#]\S*)?$/i.test(url);
+// name included, or with a server's bare address. The server holds it to the real rules.
+export const completeLink = (url) => /^https?:\/\/(?:\d{1,3}(?:\.\d{1,3}){3}|\[[\da-f:.]+\]|[^\s/?#:]+\.[^\s/?#:.]{2,})(?::\d{1,5})?(?:[/?#]\S*)?$/i.test(url);
 
 // What a chosen file is, by what the browser says it is, as the upload form tells one: a photo, or a video or GIF the
 // media queue takes.

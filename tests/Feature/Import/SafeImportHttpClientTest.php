@@ -162,6 +162,21 @@ it('follows a public-to-public redirect and returns the final response', functio
         ->and($transport->calls)->toHaveCount(2);
 });
 
+it('follows a redirect between https and plain http, and still refuses one to a private address over either', function () {
+    $transport = new ScriptedImportHttpTransport([
+        new ImportTransportResponse(301, ['location' => 'http://cdn.good.example/final'], ''),
+        new ImportTransportResponse(200, [], 'final body'),
+        new ImportTransportResponse(302, ['location' => 'http://private.example/secret'], ''),
+    ]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    $response = app(SafeImportHttpClient::class)->get('https://good.example/start');
+
+    expect([$response->body, $response->finalUrl])->toBe(['final body', 'http://cdn.good.example/final'])
+        ->and(fn () => app(SafeImportHttpClient::class)->get('http://good.example/page'))->toThrow(UnsafeImportUrlException::class)
+        ->and($transport->calls)->toHaveCount(3);
+});
+
 it('rejects a redirect to a private IPv4 address, without ever calling the transport for that hop', function () {
     $transport = new ScriptedImportHttpTransport([
         new ImportTransportResponse(302, ['location' => 'https://private.example/secret'], ''),

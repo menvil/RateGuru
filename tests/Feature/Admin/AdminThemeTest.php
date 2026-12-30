@@ -43,6 +43,55 @@ const ADMIN_THEME_ENTRY = 'resources/css/filament/admin/theme.css';
  * The colour an Admin v2 token resolves to, following var() references through
  * tokens.css, as a lowercase #rrggbb.
  */
+/**
+ * What an admin component stylesheet has outside the one components layer it
+ * must be: null when the file is that layer alone, the first block opening at
+ * its start and closing at its end; otherwise what lies outside. Braces in
+ * comments and strings are not counted.
+ */
+function adminStylesheetOutsideItsLayer(string $css): ?string
+{
+    $opening = "@layer components {\n";
+
+    if (! str_starts_with($css, $opening)) {
+        return 'the file does not open with the components layer';
+    }
+
+    $depth = 1;
+    $length = strlen($css);
+
+    for ($at = strlen($opening); $at < $length; $at++) {
+        $character = $css[$at];
+
+        if ($character === '/' && ($css[$at + 1] ?? '') === '*') {
+            $end = strpos($css, '*/', $at + 2);
+            $at = $end === false ? $length : $end + 1;
+
+            continue;
+        }
+
+        if ($character === '"' || $character === "'") {
+            for ($at++; $at < $length && $css[$at] !== $character; $at++) {
+                if ($css[$at] === '\\') {
+                    $at++;
+                }
+            }
+
+            continue;
+        }
+
+        if ($character === '{') {
+            $depth++;
+        } elseif ($character === '}' && --$depth === 0) {
+            $after = substr($css, $at + 1);
+
+            return trim($after) === '' ? null : 'after the layer closes: '.substr(trim($after), 0, 60);
+        }
+    }
+
+    return 'the layer is never closed';
+}
+
 function adminThemeTokenColour(string $token): string
 {
     $tokens = (string) file_get_contents(resource_path('css/filament/admin/tokens.css'));
@@ -98,6 +147,39 @@ it('layers the Admin v2 tokens and components on Filament\'s own theme', functio
         expect(realpath(dirname(base_path(ADMIN_THEME_ENTRY)).'/'.$import))->not->toBeFalse("{$import} does not exist");
     }
 });
+
+it('imports every component stylesheet once, each in the components layer', function () {
+    $imported = adminComponentStylesheets();
+    $present = array_values(array_filter(
+        stylesheets(),
+        fn (string $path): bool => str_starts_with($path, 'css/filament/admin/kit/') || str_starts_with($path, 'css/filament/admin/screens/'),
+    ));
+    $sorted = $imported;
+    sort($sorted);
+
+    // A file left out of components.css would drop its rules from the theme without a word.
+    expect($imported)->not->toBeEmpty()
+        ->and($imported)->toBe(array_values(array_unique($imported)))
+        ->and($sorted)->toBe($present);
+
+    // In the components layer, as every Admin v2 rule is: outside it a rule would outrank Filament's utilities.
+    foreach ($imported as $path) {
+        expect(adminStylesheetOutsideItsLayer((string) file_get_contents(resource_path($path))))
+            ->toBeNull("resources/{$path} has CSS outside the components layer it opens");
+    }
+});
+
+it('finds CSS left outside the components layer, however it sits there', function (string $css, bool $outside) {
+    expect(adminStylesheetOutsideItsLayer($css) !== null)->toBe($outside);
+})->with([
+    'all of it in the layer' => ["@layer components {\n    .rg-admin-a { color: var(--a); }\n}\n", false],
+    'a brace in a comment or a string' => ["@layer components {\n    /* } */\n    .rg-admin-a::after { content: '}'; }\n}\n", false],
+    'a rule after the layer' => ["@layer components {\n    .rg-admin-a { color: var(--a); }\n}\n.rg-admin-b { color: var(--b); }\n}\n", true],
+    'a one-line rule after the layer' => ["@layer components {\n    .rg-admin-a { color: var(--a); }\n}\n.rg-admin-b{}\n", true],
+    'a second layer block' => ["@layer components {\n    .rg-admin-a { color: var(--a); }\n}\n@layer components {\n    .rg-admin-b { color: var(--b); }\n}\n", true],
+    'a rule before the layer' => [".rg-admin-b { color: var(--b); }\n@layer components {\n    .rg-admin-a { color: var(--a); }\n}\n", true],
+    'a layer never closed' => ["@layer components {\n    .rg-admin-a { color: var(--a); }\n", true],
+]);
 
 it('keeps admin styling in the compiled theme rather than an inline stylesheet', function () {
     $provider = (string) file_get_contents(app_path('Providers/Filament/AdminPanelProvider.php'));
@@ -206,7 +288,7 @@ it('registers in the admin\'s scripts the components the kit\'s fields name', fu
 });
 
 it('keeps the theme additive: Admin v2 rules never restyle Filament components', function () {
-    $components = (string) file_get_contents(resource_path('css/filament/admin/components.css'));
+    $components = adminComponentRules();
 
     // Every selector in the component CSS starts from an Admin v2 class.
     preg_match_all('/^\s*([^@\s{}\/*][^{}]*)\{/m', $components, $rules);

@@ -52,6 +52,11 @@ class OpenGraphImportAdapter
                 break;
             }
 
+            // Named over https too, the same picture is taken there: a site
+            // may answer for it over https alone.
+            $secure = (string) preg_replace('~^http://~i', 'https://', $candidate);
+            $candidate = in_array($secure, $metadata->imageCandidates, true) ? $secure : $candidate;
+
             try {
                 $this->validator->validate($candidate);
                 $imageUrl = $candidate;

@@ -216,7 +216,7 @@ it('draws no clear button on a search field that does not ask for one', function
 });
 
 it('shows the clear button only while the field holds text', function () {
-    $css = (string) file_get_contents(resource_path('css/filament/admin/components.css'));
+    $css = adminComponentRules();
 
     expect($css)->toContain(".rg-admin-search__control:placeholder-shown ~ .rg-admin-search__clear {\n        display: none;\n    }");
 });

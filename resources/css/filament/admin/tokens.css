@@ -7,9 +7,10 @@
  * --rg-admin- prefix: the admin is its own design system and never reads the
  * public --rg-* tokens, nor they these.
  *
- * Declaring tokens changes nothing on its own. Only the .rg-admin-* classes in
- * components.css read them, so the existing Filament screens keep their look
- * until each one is migrated.
+ * Declaring tokens changes nothing on its own. Only the .rg-admin-* classes of
+ * the component stylesheets (components.css and the kit/ and screens/ files it
+ * imports) read them, so the existing Filament screens keep their look until
+ * each one is migrated.
  */
 :root {
     /* Palette. Ink and greys carry the interface; colour only means a status. */

@@ -1,0 +1,171 @@
+@layer components {
+    /* Traffic sources → Sources: the sections, a source's line. */
+    .rg-admin-traffic__source-section {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 6px 16px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-overline);
+        letter-spacing: 0.02em;
+    }
+
+    .rg-admin-traffic__source-section > span {
+        display: inline-flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* The spend method is the longest line ("Price in each click · per 1000 clicks"); the row fits a 1280px screen beside the sidebar, and the method wraps onto a second line where its column is too narrow. */
+    .rg-admin-traffic__source-line {
+        display: grid;
+        grid-template-columns: 28px minmax(180px, 1.4fr) minmax(150px, 1fr) minmax(200px, 1.5fr) 150px 32px 72px;
+        gap: 10px;
+        align-items: center;
+        padding: 9px 16px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+        color: var(--rg-admin-text-strong);
+    }
+
+    /* In a source's line the method wraps onto a second line rather than losing its unit ("per 1000 clicks") on narrower screens. */
+    .rg-admin-traffic__source-line .rg-admin-traffic__method-name > span {
+        white-space: normal;
+    }
+
+    .rg-admin-traffic__source-sign {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-sm);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-traffic__source-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    /* A long name ends in an ellipsis, so the status badge after it stays whole. */
+    .rg-admin-traffic__source-title .rg-admin-traffic__text-button {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        font-size: var(--rg-admin-text-body);
+        text-decoration: none;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-traffic__source-count {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .rg-admin-traffic__source-empty {
+        padding: 8px 16px;
+    }
+
+    @media (max-width: 1000px) {
+        .rg-admin-traffic__source-line {
+            grid-template-columns: 28px minmax(0, 1fr) auto;
+        }
+
+        .rg-admin-traffic__source-line > :nth-child(3),
+        .rg-admin-traffic__source-line > :nth-child(4),
+        .rg-admin-traffic__source-line > :nth-child(5),
+        .rg-admin-traffic__source-line > :nth-child(6) {
+            display: none;
+        }
+    }
+
+    /* Traffic sources → Logs: a line of each log, the table as wide as its columns, scrolled inside its panel. */
+    .rg-admin-traffic__perf-grid--log {
+        min-width: 1010px;
+    }
+
+    .rg-admin-traffic__perf-grid--wide-log {
+        min-width: 1270px;
+    }
+
+    .rg-admin-traffic__log-line {
+        display: grid;
+        gap: 10px;
+        align-items: start;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-traffic__log-line.rg-admin-traffic__perf-row--head > * {
+        white-space: nowrap;
+        text-align: left;
+    }
+
+    /* A note that is a cell of its own sits on the line of the cells beside it. */
+    .rg-admin-traffic__log-line > .rg-admin-traffic__note,
+    .rg-admin-traffic__click > .rg-admin-traffic__note {
+        line-height: var(--rg-admin-leading-body);
+    }
+
+    /* Visitor is as wide as a journey ID, "visitor_" and eight hex digits in the monospaced caption. */
+    .rg-admin-traffic__log-line--postbacks {
+        grid-template-columns: 70px 110px 136px minmax(220px, 1.4fr) 120px minmax(260px, 2fr) 150px 96px;
+    }
+
+    /* Worth is wide enough for the longest way it was arrived at, "Leaning on the level above". */
+    .rg-admin-traffic__log-line--milestones {
+        grid-template-columns: 70px 140px 136px minmax(220px, 1.5fr) 180px minmax(180px, 1fr);
+    }
+
+    .rg-admin-traffic__log-line--blocks {
+        grid-template-columns: 70px 140px minmax(240px, 1.6fr) 180px minmax(220px, 1.4fr);
+    }
+
+    /* Spend is wide enough for an amount under a cent to its eighth decimal, "$0.00000012". */
+    .rg-admin-traffic__log-line--clicks {
+        grid-template-columns: 70px 140px 136px 140px 180px minmax(180px, 1.2fr) minmax(180px, 1.2fr) 100px;
+    }
+
+    .rg-admin-traffic__log-line--failed {
+        background: var(--rg-admin-status-danger-bg);
+    }
+
+    .rg-admin-traffic__log-request {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-traffic__path {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 4px 0 0;
+        padding: 6px 8px;
+        border-radius: var(--rg-admin-radius-sm);
+        background: var(--rg-admin-surface-sunken);
+        list-style: none;
+        font-size: var(--rg-admin-text-caption);
+    }
+
+    .rg-admin-traffic__path > li {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+    }
+
+    /* A journey ID is read whole: never broken across lines, beside a path's label or in its column. */
+    .rg-admin-traffic__journey {
+        flex: none;
+        white-space: nowrap;
+    }
+}

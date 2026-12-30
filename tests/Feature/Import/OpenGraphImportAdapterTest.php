@@ -87,7 +87,7 @@ it('rejects og image url that is unsafe', function () {
     expect($preview->hasImage())->toBeFalse();
 });
 
-it('takes the https twin of an http og:image the import may not fetch', function () {
+it('takes the https twin of an http og:image', function () {
     Http::fake([
         'example.com/page' => Http::response(
             '<head><meta property="og:image" content="http://example.com/photo.jpg"><meta property="og:image:secure_url" content="https://example.com/photo.jpg"></head>',
@@ -103,7 +103,7 @@ it('takes the https twin of an http og:image the import may not fetch', function
 it('takes a second og:image, in Open Graph\'s array form, when the first is one the import may not fetch', function () {
     Http::fake([
         'example.com/page' => Http::response(
-            '<head><meta property="og:image" content="http://example.com/a.jpg"><meta property="og:image" content="https://example.com/b.jpg"></head>',
+            '<head><meta property="og:image" content="http://192.168.1.1/a.jpg"><meta property="og:image" content="https://example.com/b.jpg"></head>',
             200,
             ['Content-Type' => 'text/html']
         ),
@@ -111,6 +111,19 @@ it('takes a second og:image, in Open Graph\'s array form, when the first is one 
 
     expect(app(OpenGraphImportAdapter::class)->preview('https://example.com/page')->imageUrl)
         ->toBe('https://example.com/b.jpg');
+});
+
+it('keeps a page\'s own picture over plain http before another it names over https — a logo', function () {
+    Http::fake([
+        'example.com/photo/1' => Http::response(
+            '<head><meta property="og:image" content="/photos/1.jpg"><meta name="twitter:image" content="https://cdn.example.com/logo.png"></head>',
+            200,
+            ['Content-Type' => 'text/html']
+        ),
+    ]);
+
+    expect(app(OpenGraphImportAdapter::class)->preview('http://example.com/photo/1')->imageUrl)
+        ->toBe('http://example.com/photos/1.jpg');
 });
 
 it('gives the image candidates one lookup budget, and shows the preview without an image past it', function () {
