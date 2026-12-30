@@ -419,22 +419,24 @@ final class GameMetricsQuery implements RawSqlPersistenceBoundary
      */
     public function afterResult(GameMetricsScope $scope, array $versionIds, CarbonImmutable $now): array
     {
+        [$until, $bindings] = self::minutesAfter('MIN(game_events.occurred_at)', self::ON_SITE_MINUTES);
         $seen = $this->attemptEvents($scope)
             ->where('game_events.type', GameEventType::ResultViewed->value)
             ->whereIn('game_attempts.version_id', $versionIds)
             ->groupBy('game_events.attempt_id', 'game_attempts.version_id', 'game_attempts.visitor_hash', 'game_attempts.user_id')
             ->select('game_events.attempt_id', 'game_attempts.version_id', 'game_attempts.visitor_hash', 'game_attempts.user_id')
-            ->selectRaw('MIN(game_events.id) AS seen_id, MIN(game_events.occurred_at) AS seen_at', []);
-        [$within, $bindings] = self::minutesAfter('seen.seen_at', self::ON_SITE_MINUTES);
+            ->selectRaw("MIN(game_events.id) AS seen_id, MIN(game_events.occurred_at) AS seen_at, {$until} AS until_at", $bindings);
+        // Joined within the half hour alone: not every play somebody ever came back for.
         $first = fn (Closure $join, bool $inner): Builder => GameEvent::query()->fromSub(clone $seen, 'seen')
             ->join('game_events as done', $join, type: $inner ? 'inner' : 'left')
             ->where('seen.seen_at', '<', $now->subMinutes(self::ON_SITE_MINUTES))
             ->groupBy('seen.attempt_id', 'seen.version_id')
             ->select('seen.attempt_id', 'seen.version_id')
-            ->selectRaw("MIN(CASE WHEN done.occurred_at <= {$within} THEN done.id END) AS done_id", $bindings);
+            ->selectRaw('MIN(done.id) AS done_id', []);
         $own = $first(fn (JoinClause $join): JoinClause => $join
             ->on('done.attempt_id', '=', 'seen.attempt_id')
             ->on('done.id', '>', 'seen.seen_id')
+            ->on('done.occurred_at', '<=', 'seen.until_at')
             // Only these days' of the game, as in attemptEvents(): not every event ever recorded.
             ->where('done.game_id', $scope->gameId)
             ->where('done.occurred_at', '>=', $scope->from)
@@ -444,6 +446,7 @@ final class GameMetricsQuery implements RawSqlPersistenceBoundary
         $again = fn (string $whose): Builder => $first(fn (JoinClause $join): JoinClause => $join
             ->on("done.{$whose}", '=', "seen.{$whose}")
             ->on('done.id', '>', 'seen.seen_id')
+            ->on('done.occurred_at', '<=', 'seen.until_at')
             ->where('done.game_id', $scope->gameId)
             ->where('done.occurred_at', '>=', $scope->from)
             ->where('done.type', GameEventType::Started->value), true);

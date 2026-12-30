@@ -157,6 +157,31 @@ it('says from when on results are kept, where the period begins before', functio
     gameStepsPage($this->draft)->assertDontSee('Results are kept for')->set('period', 'all')->assertSee('Results are kept for 400 days');
 });
 
+it('says so of one version alone too, whose results are gone while its rounds are not', function () {
+    gamePlay($this->first, 'ann', $this->at, 5, true);
+    GameEvent::query()->delete();
+
+    $page = gameStepsPage($this->draft)->set('version', (string) $this->first->id)->set('period', 'all');
+
+    expect($page->viewData('steps'))->toBeNull()
+        ->and($page->viewData('after'))->toBeNull()
+        ->and($page->viewData('focus')['seen']['count'])->toBe('0')
+        ->and($page->viewData('focus')['note'])->toEndWith('Results are kept for 400 days: of plays longer ago only the rounds are known.');
+});
+
+it('takes what is done half an hour after the result, and nothing a second later', function () {
+    foreach (['ann' => 1800, 'bob' => 1801] as $who => $seconds) {
+        // Five answers and the result: six seconds from the start.
+        gamePlay($this->first, $who, $this->at, 5, true);
+        gamePlay($this->first, $who, $this->at->addSeconds(6 + $seconds), 1);
+    }
+
+    gamePlay($this->first, 'cid', $this->at, 5, true, [1800 => GameEventType::ShareClicked]);
+    gamePlay($this->first, 'dan', $this->at, 5, true, [1801 => GameEventType::ShareClicked]);
+
+    expect(didAfter($this->first)[$this->first->id])->toEqualCanonicalizing(['replay' => 1, 'share' => 1, 'left' => 2]);
+});
+
 it('colours a difference only once it is unlikely to be chance', function () {
     $second = versionOfRounds($this->draft, 5);
     foreach (range(1, 40) as $play) {
