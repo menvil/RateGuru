@@ -237,6 +237,13 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/FunnelPeopleQueryTest.php]
                 status: approved
             -
+                class: App\Queries\Analytics\FunnelGamesQuery
+                methods: [selectRaw]
+                reason: 'How far the people of a funnel''s step got in the version of a game each started there is told of all of them in one read: the moments they got to the step (FunnelQuery) sorted once together with the moments of the games, the end of each start''s time carried to the rounds and the result after it (MAX(…) OVER (PARTITION BY … ORDER BY …)), then the furthest of each person and version (MAX(CASE WHEN … THEN … END)) and the one version each counts in (ROW_NUMBER() OVER (…)) — portable, every value bound and every column named by the query; joined instead, a planner that can''t tell how many people got there looks each of them up on its own.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/FunnelGamesQueryTest.php]
+                status: approved
+            -
                 class: App\Queries\Analytics\FunnelSpendQuery
                 methods: [selectRaw]
                 reason: 'What the paid clicks of who enters a funnel cost, and how much of it is an estimate, are summed in one statement (SUM(v.spend) and SUM(CASE WHEN … THEN v.spend END)), so a click whose estimate is settled meanwhile is counted once in both — portable, the flag bound and every column named by the query.'

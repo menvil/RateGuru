@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Analytics;
 
 use App\Enums\AnalyticsDimension;
 use App\Queries\Analytics\AnalyticsRollupGate;
+use App\Queries\Analytics\FunnelGamesQuery;
 use App\Queries\Analytics\FunnelPeopleQuery;
 use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Analytics\FunnelSpendQuery;
@@ -14,6 +15,7 @@ use App\Support\Analytics\Funnels\FunnelCrowdList;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelSplit;
+use App\Support\Analytics\Funnels\PlaysInside;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Str;
@@ -21,15 +23,17 @@ use RuntimeException;
 
 /**
  * The figures of a funnel in a period, in the one before it and split by who
- * entered, what those people cost, and who the people of each step are, each
- * kept for a few minutes once read (AnalyticsReadCache): by what the funnel counts and the days, not by the
- * funnel, so an editor's preview and the list, or two funnels that count the
+ * entered, what those people cost, how far they got in the game a step
+ * starts, and who the people of each step are, each kept for a few minutes
+ * once read (AnalyticsReadCache): by what the funnel counts and the days, not
+ * by the funnel, so an editor's preview and the list, or two funnels that count the
  * same, read them once. Counting takes seconds on a busy site: whoever shows
  * many asks what is kept first (find()) and reads the rest one at a time
  * (read()).
  *
  * @phpstan-import-type Kept from FunnelFigures
  * @phpstan-import-type Counts from FunnelSplit
+ * @phpstan-import-type Kept from PlaysInside as Plays
  *
  * @phpstan-type Sources array{sources: array<string, Kept>, rest: Kept, all: Kept}
  * @phpstan-type Split array{rows: list<array{value: string|null, figures: Kept}>, rest: Kept|null, others: int, more: bool}
@@ -50,6 +54,8 @@ final readonly class FunnelReadings
 
     private const string SPEND = 'funnel-spend';
 
+    private const string INSIDE = 'funnel-inside';
+
     private const string PEOPLE = 'funnel-people';
 
     private const string CROWD = 'funnel-crowd';
@@ -57,7 +63,7 @@ final readonly class FunnelReadings
     /** The last time the figures were asked for afresh, by a name of its own: who the people are is kept by it, so it is counted anew as well. */
     private const string REFRESHED = 'funnel-refreshed';
 
-    public function __construct(private FunnelQuery $funnels, private FunnelSpendQuery $spend, private FunnelPeopleQuery $people, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache, private int $most = self::MOST_VALUES) {}
+    public function __construct(private FunnelQuery $funnels, private FunnelSpendQuery $spend, private FunnelPeopleQuery $people, private FunnelGamesQuery $games, private AnalyticsRollupGate $gate, private AnalyticsReadCache $cache, private int $most = self::MOST_VALUES) {}
 
     /**
      * The figures as they are kept.
@@ -154,6 +160,22 @@ final readonly class FunnelReadings
         $read = $this->remember(self::SPEND, self::spendState($audience, $period), $since, fn (): array => $this->spend->of($audience, $period) ?? []);
 
         return $read === null ? null : self::spendReading($read);
+    }
+
+    /** @return array{plays: PlaysInside, readAt: CarbonImmutable}|null what is kept of how far the people of a step got in the game it starts (inside()) */
+    public function findInside(FunnelDefinition $funnel, AnalyticsPeriod $period, int $step, ?CarbonImmutable $since = null): ?array
+    {
+        $kept = $this->kept(self::INSIDE, self::insideState($funnel, $period, $step), $since);
+
+        return $kept === null ? null : self::insideReading($kept);
+    }
+
+    /** @return array{plays: PlaysInside, readAt: CarbonImmutable}|null how far the people of a step that starts a game got in it, of every version at once (FunnelGamesQuery) */
+    public function inside(FunnelDefinition $funnel, AnalyticsPeriod $period, int $step, ?CarbonImmutable $since = null): ?array
+    {
+        $read = $this->remember(self::INSIDE, self::insideState($funnel, $period, $step), $since, fn (): array => ($this->games->inside($funnel, $period, $step) ?? throw self::stopped())->toArray());
+
+        return $read === null ? null : self::insideReading($read);
     }
 
     /**
@@ -345,6 +367,18 @@ final readonly class FunnelReadings
 
     /**
      * @param  array{data: array<array-key, mixed>, readAt: CarbonImmutable}  $kept
+     * @return array{plays: PlaysInside, readAt: CarbonImmutable}
+     */
+    private static function insideReading(array $kept): array
+    {
+        /** @var Plays $plays */
+        $plays = $kept['data'];
+
+        return ['plays' => PlaysInside::fromArray($plays), 'readAt' => $kept['readAt']];
+    }
+
+    /**
+     * @param  array{data: array<array-key, mixed>, readAt: CarbonImmutable}  $kept
      * @return array{people: FunnelSplit, readAt: CarbonImmutable}
      */
     private static function peopleReading(array $kept): array
@@ -377,6 +411,12 @@ final readonly class FunnelReadings
     private static function state(FunnelDefinition $funnel, AnalyticsPeriod $of): array
     {
         return ['counts' => $funnel->toArray(), 'days' => [$of->fromDay, $of->toDay], 'soFar' => $of->arrivedBefore !== null];
+    }
+
+    /** @return array<string, mixed> the steps after it change nothing of it */
+    private static function insideState(FunnelDefinition $funnel, AnalyticsPeriod $period, int $step): array
+    {
+        return [...self::state($funnel->upTo(max(FunnelDefinition::FEWEST_STEPS, $step)), $period), 'step' => $step];
     }
 
     /** @return array<string, mixed> */

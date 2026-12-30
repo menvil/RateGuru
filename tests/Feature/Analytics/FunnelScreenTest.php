@@ -12,6 +12,8 @@ use App\Livewire\Admin\FunnelList;
 use App\Livewire\Admin\FunnelScreen;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
+use App\Models\GameVersion;
+use App\Models\ProjectSettings;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficSource;
 use App\Models\User;
@@ -81,13 +83,13 @@ it('opens from the list, named in the address with what is looked at in it', fun
     $mine = keptFunnel('Mine');
     $other = keptFunnel('Other');
     $page = fn (array $query): mixed => Livewire::withQueryParams(['tab' => 'funnels', ...$query])->test(GrowthAnalyticsPage::class)->call('load');
-    $shown = fn (mixed $page): array => array_intersect_key($page->viewData('data'), ['funnel' => 1, 'split' => 1, 'with' => 1, 'traffic' => 1, 'over' => 1, 'before' => 1]);
-    $none = ['funnel' => '', 'split' => '', 'with' => '', 'traffic' => '', 'over' => false, 'before' => false];
+    $shown = fn (mixed $page): array => array_intersect_key($page->viewData('data'), ['funnel' => 1, 'split' => 1, 'with' => 1, 'traffic' => 1, 'over' => 1, 'before' => 1, 'inside' => 1]);
+    $none = ['funnel' => '', 'split' => '', 'with' => '', 'traffic' => '', 'over' => false, 'before' => false, 'inside' => ''];
 
     $opened = $page([])->assertSeeLivewire(FunnelList::class)->assertDontSeeLivewire(FunnelScreen::class)
         ->dispatch('open-funnel', id: (string) $mine->id)->assertSeeLivewire(FunnelScreen::class)->assertDontSeeLivewire(FunnelList::class)
         ->dispatch('look-at-funnel', split: 'device')->dispatch('look-at-funnel', before: '1')->dispatch('look-at-funnel', with: (string) $other->id)->dispatch('look-at-funnel', traffic: 'paid', over: '1');
-    expect($shown($opened))->toBe(['funnel' => (string) $mine->id, 'split' => 'device', 'with' => (string) $other->id, 'traffic' => 'paid', 'over' => true, 'before' => true]);
+    expect($shown($opened))->toBe(['funnel' => (string) $mine->id, 'split' => 'device', 'with' => (string) $other->id, 'traffic' => 'paid', 'over' => true, 'before' => true, 'inside' => '']);
 
     // The other one put away, how both were looked at goes with it.
     expect($shown($opened->dispatch('look-at-funnel', with: '')))->toBe([...$none, 'funnel' => (string) $mine->id, 'split' => 'device', 'before' => true]);
@@ -510,4 +512,110 @@ it('is nobody’s who may not open Analytics', function () {
     }
 
     expect($funnel->fresh()->isArchived())->toBeFalse()->and($funnel->fresh()->trashed())->toBeFalse();
+});
+
+/** So many people who start the version on 10 November, so many of whom answer each of its rounds in turn, the last of them seeing the result. */
+function wentThrough(GameVersion $version, string $name, int $started, array $answered): void
+{
+    $of = ['subject' => $version->game_id, 'version_id' => $version->id];
+
+    for ($person = 1; $person <= $started; $person++) {
+        moment(browserKey($name.$person), AnalyticsStep::GameStarted, '10 10:00', $of);
+
+        foreach ($answered as $index => $people) {
+            if ($person <= $people) {
+                moment(browserKey($name.$person), AnalyticsStep::RoundAnswered, '10 10:0'.($index + 1), [...$of, 'detail' => (string) ($index + 1)]);
+            }
+        }
+
+        if ($person <= (array_last($answered) ?? 0)) {
+            moment(browserKey($name.$person), AnalyticsStep::ResultSeen, '10 10:09', [...$of, 'detail' => 's3']);
+        }
+    }
+}
+
+describe('a game unfolded', function () {
+    beforeEach(function () {
+        ProjectSettings::factory()->create();
+        $this->draft = publishableGameDraft(5);
+        $this->five = liveGame($this->draft);
+        $this->three = versionOfRounds($this->draft, 3);
+        $this->funnel = keptFunnel('Played', [FunnelStepType::GameStarted, FunnelStepType::SignedUp]);
+    });
+
+    it('is offered at a step that starts a game, once somebody got there', function () {
+        $funnel = keptFunnel('Into a game', [FunnelStepType::Landed, FunnelStepType::GameStarted, FunnelStepType::GameFinished]);
+        $screen = readFunnelScreen(funnelScreen($funnel));
+        expect($screen->viewData('unfolds'))->toBe([]);
+        $screen->assertDontSee('Unfold the game');
+
+        wentThrough($this->five, 'p', 3, [3, 2, 1, 1, 1]);
+        moment(browserKey('p1'), AnalyticsStep::Arrived, '10 09:59');
+        $this->travel(1)->minutes();
+        $screen = readFunnelScreen($screen->call('refreshFigures'))->assertSee('Unfold the game')->assertDontSee('Inside the game');
+        expect($screen->viewData('unfolds'))->toBe([2])->and($screen->viewData('unfolded'))->toBeNull();
+    });
+
+    it('shows how far the same people got in the version most of them started, and in another chosen', function () {
+        wentThrough($this->five, 'five', 6, [6, 5, 2, 2, 1]);
+        wentThrough($this->three, 'three', 4, [4, 4, 3]);
+        $screen = funnelScreen($this->funnel, ['inside' => '1'])->assertViewHas('unfolded', ['step' => 1, 'state' => 'reading'])->call('readNext')->assertSee(['Fold the game', 'Inside the game'])->assertDontSee('The same people');
+        $inside = readFunnelScreen($screen)->assertSee(['Fold the game', 'The same people, followed through this version’s own rounds: 6 of the 10 at this step; the rest got further in another version or game.'])->viewData('unfolded');
+
+        expect($inside)->toMatchArray(['state' => 'read', 'version' => (string) $this->five->id, 'games' => [['value' => (string) $this->five->id, 'label' => $this->draft['game']->internal_name]]])
+            ->and($inside['versions'])->toBe([['value' => (string) $this->three->id, 'label' => $this->three->label().' · 3 rounds'], ['value' => (string) $this->five->id, 'label' => $this->five->label().' · 5 rounds']])
+            ->and(array_column($inside['rows'], 'label'))->toBe(['Started', 'Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Got to the result'])
+            ->and(array_column($inside['rows'], 'people'))->toBe(['6', '6', '5', '2', '2', '1', '1'])
+            ->and(array_column($inside['rows'], 'share'))->toBe(['100.0%', '100.0%', '83.3%', '33.3%', '33.3%', '16.7%', '16.7%'])
+            ->and(array_column($inside['rows'], 'lost'))->toBe([null, null, '−1', '−3', null, '−1', null])
+            ->and(array_column($inside['rows'], 'most', 'key'))->toMatchArray(['mark-3' => true, 'mark-2' => false])
+            ->and($inside['href'])->toContain('/analytics')->toContain('version='.$this->five->id)->toContain('from=2026-11-08');
+
+        // Counted already: another version is shown at once.
+        $other = funnelScreen($this->funnel, ['inside' => '1-'.$this->three->id])->viewData('unfolded');
+        expect($other['version'])->toBe((string) $this->three->id)->and(array_column($other['rows'], 'people'))->toBe(['4', '4', '4', '3', '3']);
+
+        // One nobody here started is no version to look at.
+        expect(funnelScreen($this->funnel, ['inside' => '1-999999'])->viewData('unfolded')['version'])->toBe((string) $this->five->id);
+    });
+
+    it('leads from one game to another where the step is any', function () {
+        $draft = publishableGameDraft(4);
+        $other = liveGame($draft);
+        wentThrough($this->five, 'one', 2, [2, 2, 2, 2, 2]);
+        wentThrough($other, 'two', 3, [1, 1, 1, 0]);
+        $inside = readFunnelScreen(funnelScreen($this->funnel, ['inside' => '1']))->viewData('unfolded');
+
+        expect($inside['games'])->toBe([['value' => (string) $other->id, 'label' => $draft['game']->internal_name], ['value' => (string) $this->five->id, 'label' => $this->draft['game']->internal_name]])
+            ->and($inside['game'])->toBe((string) $other->id)->and(array_column($inside['versions'], 'value'))->toBe([(string) $other->id]);
+    });
+
+    it('says so when it can’t be counted, or when what they played is no longer there', function () {
+        wentThrough($this->five, 'p', 3, [3, 2, 1, 1, 1]);
+        moment(browserKey('q'), AnalyticsStep::GameStarted, '10 10:00', ['subject' => 999, 'version_id' => 999]);
+        $gone = keptFunnel('Gone', [FunnelStep::of(FunnelStepType::GameStarted, ['game' => 999]), FunnelStepType::SignedUp]);
+        expect(readFunnelScreen(funnelScreen($gone, ['inside' => '1']))->assertSee('no longer there')->viewData('unfolded'))->toBe(['step' => 1, 'state' => 'gone']);
+
+        Exceptions::fake();
+        DB::listen(fn (QueryExecuted $query) => str_contains($query->sql, 'furthest') ? throw new RuntimeException('Too long.') : null);
+        readFunnelScreen(funnelScreen($this->funnel, ['inside' => '1']))->assertSee(['It couldn’t be counted.', 'Got to the end'])->assertViewHas('unfolded', ['step' => 1, 'state' => 'failed']);
+        Exceptions::assertReported(RuntimeException::class);
+    });
+
+    it('is of one funnel by itself, and named in the address', function () {
+        readMoments();
+        $page = fn (array $query): mixed => Livewire::withQueryParams(['tab' => 'funnels', 'funnel' => (string) $this->funnel->id, ...$query])->test(GrowthAnalyticsPage::class)->call('load');
+
+        $page([])->dispatch('look-at-funnel', inside: '1')->assertSet('inside', '1')->dispatch('look-at-funnel', inside: '1-'.$this->three->id)->assertSet('inside', '1-'.$this->three->id)
+            ->dispatch('look-at-funnel', split: 'device')->assertSet('inside', '1-'.$this->three->id)
+            ->dispatch('look-at-funnel', with: (string) keptFunnel('Other')->id)->assertSet('inside', '');
+
+        foreach (['0', '1-', '1-0', 'x', '12', ['1']] as $unreadable) {
+            $page(['inside' => $unreadable])->assertSet('inside', '');
+        }
+
+        // A step that starts no game has nothing to unfold.
+        expect(funnelScreen($this->funnel, ['inside' => '2'])->viewData('unfolded'))->toBeNull()
+            ->and(funnelScreen($this->funnel, ['inside' => '7'])->viewData('unfolded'))->toBeNull();
+    });
 });

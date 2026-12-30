@@ -23,8 +23,8 @@ use Livewire\Attributes\Url;
  * screens and its editor ask the page for: whether goals alone are listed;
  * the funnel whose screen is open and what is looked at in it — what who
  * entered is split by, the period before, the funnel it is compared with, of
- * whose traffic and how both are drawn, and the people of one of its steps
- * (FunnelPeople) —; and the funnel whose editor is open. Each is a component
+ * whose traffic and how both are drawn, the game unfolded in one of its
+ * steps, and the people of one of them (FunnelPeople) —; and the funnel whose editor is open. Each is a component
  * of its own, so nothing typed or counted there reads the page again. A
  * journey opened from the people keeps all of it, for the way back.
  */
@@ -71,6 +71,10 @@ trait BuildsFunnels
     #[Url(except: '')]
     public mixed $before = '';
 
+    /** Funnels: the step of the one open whose game is unfolded, by its number, and with a dash the version looked at when one was chosen; none while it is empty. */
+    #[Url(except: '')]
+    public mixed $inside = '';
+
     /**
      * Funnels: the people of a step looked at over the screen of the one
      * open, as FunnelPeopleChoice reads it; none while it is empty. Journeys
@@ -93,19 +97,20 @@ trait BuildsFunnels
     #[On('open-funnel')]
     public function openFunnel(mixed $id = ''): void
     {
-        [$this->funnel, $this->split, $this->with, $this->traffic, $this->over, $this->before, $this->people] = [$id, '', '', '', '', '', []];
+        [$this->funnel, $this->split, $this->with, $this->traffic, $this->over, $this->before, $this->inside, $this->people] = [$id, '', '', '', '', '', '', []];
         $this->normalize();
     }
 
     /** What is looked at on its screen, each as it is given; what isn't stays as it was. */
     #[On('look-at-funnel')]
-    public function lookAtFunnel(mixed $split = null, mixed $with = null, mixed $traffic = null, mixed $over = null, mixed $before = null, mixed $people = null): void
+    public function lookAtFunnel(mixed $split = null, mixed $with = null, mixed $traffic = null, mixed $over = null, mixed $before = null, mixed $inside = null, mixed $people = null): void
     {
         $this->split = $split ?? $this->split;
         $this->with = $with ?? $this->with;
         $this->traffic = $traffic ?? $this->traffic;
         $this->over = $over ?? $this->over;
         $this->before = $before ?? $this->before;
+        $this->inside = $inside ?? $this->inside;
         $this->people = $people ?? $this->people;
         [$this->cameBackFrom, $this->lookedFor] = ['', ''];
         $this->normalize();
@@ -244,6 +249,8 @@ trait BuildsFunnels
         $this->traffic = $this->with !== '' && is_string($this->traffic) && isset(FunnelScreen::TRAFFIC[$this->traffic]) ? $this->traffic : '';
         $this->over = $this->with !== '' && in_array($this->over, [true, 1, '1'], true) ? '1' : '';
         $this->before = $this->funnel !== '' && in_array($this->before, [true, 1, '1'], true) ? '1' : '';
+        // Two funnels compared have no steps of their own on screen.
+        $this->inside = $this->funnel !== '' && $this->with === '' && preg_match('/^[1-9](-[1-9]\d{0,17})?$/D', is_int($this->inside) || is_string($this->inside) ? (string) $this->inside : '') === 1 ? (string) $this->inside : '';
         $this->people = $this->funnel === '' ? [] : $people?->toArray() ?? [];
         $this->build = $this->tab === 'funnels' && $known ? $build : '';
         $this->builtFor = str_starts_with($this->build, 'as-') && is_array($this->builtFor) ? rescue(fn (): array => self::inAddress(FunnelAudience::fromArray($this->builtFor)), [], report: false) : [];
