@@ -142,6 +142,7 @@ it('takes the page’s width, no figure running into the one beside it', functio
 
 it('has a source on one line wherever the smaller cards stand beside it', function (int $width, bool $beside) {
     $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
+    waitForScript($page, "document.querySelector('.rg-admin-traffic__source-row:not(.rg-admin-games__value-row--head)') !== null");
 
     expect($page->script(<<<'JS'
         (() => {
