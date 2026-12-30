@@ -21,14 +21,7 @@
         @if ($row['broken'] !== null)
             <span class="rg-admin-funnels__broken">{{ $row['broken'] }}</span>
         @else
-            <span class="rg-admin-funnels__steps">
-                @foreach ($row['steps'] as $step)
-                    @unless ($loop->first)
-                        <x-admin.ui.icon name="arrow-right" :size="12" class="rg-admin-funnels__to" />
-                    @endunless
-                    <span class="rg-admin-funnels__step" title="{{ $step['line'] }}">{{ $step['name'] }}@if ($step['of'] !== null)<span class="rg-admin-funnels__step-of">{{ $step['of'] }}</span>@endif</span>
-                @endforeach
-            </span>
+            @include('livewire.admin.funnel-list.steps', ['steps' => $row['steps']])
         @endif
     </div>
     <div class="rg-admin-table__cell rg-admin-funnels__text" role="cell">{{ $row['order'] }}</div>

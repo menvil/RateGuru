@@ -19121,3 +19121,30 @@ function gamePlay(GameVersion $version, string|User $who, CarbonImmutable $at, i
 
     return $attempt;
 }
+
+/**
+ * So many people who start the version at a moment — at 10:00 of 10 November
+ * 2026 where none is given —, so many of whom answer each of its rounds in
+ * turn, a minute apart, the last of them seeing the result.
+ *
+ * @param  list<int>  $answered
+ */
+function wentThrough(GameVersion $version, string $name, int $started, array $answered, ?CarbonImmutable $at = null): void
+{
+    $at ??= CarbonImmutable::parse('2026-11-10 10:00', 'UTC');
+    $of = ['subject' => $version->game_id, 'version_id' => $version->id];
+
+    for ($person = 1; $person <= $started; $person++) {
+        moment(browserKey($name.$person), AnalyticsStep::GameStarted, $at, $of);
+
+        foreach ($answered as $index => $people) {
+            if ($person <= $people) {
+                moment(browserKey($name.$person), AnalyticsStep::RoundAnswered, $at->addMinutes($index + 1), [...$of, 'detail' => (string) ($index + 1)]);
+            }
+        }
+
+        if ($person <= (array_last($answered) ?? 0)) {
+            moment(browserKey($name.$person), AnalyticsStep::ResultSeen, $at->addMinutes(count($answered) + 1), [...$of, 'detail' => 's3']);
+        }
+    }
+}

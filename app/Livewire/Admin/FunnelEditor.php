@@ -18,6 +18,7 @@ use App\Filament\Pages\Analytics\FunnelChoices;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\EngagementMedal;
 use App\Models\Funnel;
+use App\Models\Game;
 use App\Models\User;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Support\Analytics\AnalyticsFilter;
@@ -27,6 +28,7 @@ use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelName;
+use App\Support\Analytics\Funnels\FunnelOfGame;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\Funnels\FunnelStepDraft;
 use App\Support\Geo\Countries;
@@ -59,7 +61,7 @@ final class FunnelEditor extends Component
     /** @var Audience everyone, whoever they are and wherever from */
     private const array EVERYONE = ['traffic' => '', 'source' => '', 'campaign' => '', 'device' => '', 'country' => '', 'landing' => '', 'landing_id' => '', 'new_only' => ''];
 
-    /** What is asked to be built: `new`, an ID, `copy-{id}`, `from-{template}` or `as-{start}`. */
+    /** What is asked to be built: `new`, an ID, `copy-{id}`, `from-{template}`, `game-{id}` or `as-{start}`. */
     #[Locked]
     public string $build = 'new';
 
@@ -131,6 +133,7 @@ final class FunnelEditor extends Component
         match (true) {
             str_starts_with($build, 'from-') => $this->startFrom(FunnelTemplate::from(substr($build, 5))),
             str_starts_with($build, 'as-') => $this->startAs(FunnelStart::from(substr($build, 3)), FunnelAudience::fromArray($who)),
+            str_starts_with($build, 'game-') => $this->startWith(Game::query()->findOrFail((int) substr($build, 5))),
             str_starts_with($build, 'copy-') => $this->copy(Funnel::query()->findOrFail((int) substr($build, 5))),
             $build === 'new' => $this->start(),
             default => $this->draw(Funnel::query()->whereNull('built_in')->findOrFail((int) $build)),
@@ -341,6 +344,15 @@ final class FunnelEditor extends Component
         $this->fillFrom($counts, self::freeName($start->name($campaign)), false);
     }
 
+    /** From a game's own page: what its latest version is asked (FunnelOfGame). */
+    private function startWith(Game $game): void
+    {
+        $latest = $game->versions()->first();
+
+        $this->origin = 'From the page of “'.$game->internal_name.'”';
+        $this->fillFrom(FunnelOfGame::toSignUp((int) $game->id, $latest?->scale(), (int) $latest?->round_count), self::freeName(FunnelOfGame::name($game->internal_name)), false);
+    }
+
     private function copy(Funnel $funnel): void
     {
         $this->origin = 'A copy of “'.$funnel->name.'”';
@@ -513,7 +525,8 @@ final class FunnelEditor extends Component
     /** The name given, or the first free after it. */
     private static function freeName(string $name): string
     {
-        return FunnelName::free($name, Funnel::query()->pluck('name'));
+        // As it will be kept, or a name taken already would look free.
+        return FunnelName::free(FunnelName::tidy($name), Funnel::query()->pluck('name'));
     }
 
     private function admin(): User

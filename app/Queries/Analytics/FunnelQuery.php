@@ -350,6 +350,38 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * Every moment somebody got to a step at, a row each: the person, the
+     * moment, and until when the time of an attempt that got there then
+     * lasts, the latest of several — or, of one visit, its session, which is
+     * all the time there is. The later one is, the later its time ends, or as
+     * late. Everyone people() counts at the step has one. Null until the
+     * moments can be read.
+     *
+     * @param  int  $step  from 1
+     * @return Builder<AnalyticsMoment>|null person_key, got_at, and until_at or session_id
+     */
+    public function arrivals(FunnelDefinition $funnel, AnalyticsPeriod $period, int $step): ?Builder
+    {
+        if (! $this->gate->readsMoments()) {
+            return null;
+        }
+
+        // The steps after it say nothing of who got to it.
+        $funnel = $funnel->upTo(max(FunnelDefinition::FEWEST_STEPS, $step));
+        $ordered = $funnel->order === FunnelOrder::InOrder;
+        $days = $funnel->window->days();
+        $of = $days === null ? ['r.person_key', 'r.session_id'] : ['r.person_key'];
+        $got = $ordered && $step === 1 ? 'r.t' : 'r.x'.$step;
+        $rows = AnalyticsMoment::query()
+            ->fromSub($ordered ? $this->inOrder($funnel, $period, [], null) : $this->eachInAnyOrder($funnel, $period), 'r')
+            ->where('r.depth', '>=', $step)
+            ->groupBy([...$of, $got])
+            ->select([...$of, $got.' as got_at']);
+
+        return $days === null ? $rows : $rows->selectRaw('MAX(r.t) + ? AS until_at', [$days * self::DAY]);
+    }
+
+    /**
      * The same, each time somebody got to the end once: by the last begun of
      * the attempts it ends. Of two starts before one end the later brought
      * it, as of two visits the later is credited with a goal.
@@ -483,6 +515,22 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
         return self::through($this->rows($funnel, $period, [], $persons), $levels)
             ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', 'depth', 'done_at']));
+    }
+
+    /**
+     * Each moment of any step with how far the attempt beginning there got,
+     * and the moment each of its steps was done.
+     *
+     * @return Builder<AnalyticsMoment> person_key, t, x1 …, depth, and last_t and session_id of one visit
+     */
+    private function eachInAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period): Builder
+    {
+        $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, []));
+        $steps = array_map(fn (int $step): string => 'x'.$step, range(1, count($funnel->steps)));
+        $each = implode('', array_map(fn (string $at): string => $at === 'x1' ? '' : ", q.{$at}", $steps));
+
+        return self::through($this->rows($funnel, $period, [], null), self::fromEachMoment($funnel, $kept, $each))
+            ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 't', ...self::last($funnel), ...$steps, 'reached as depth']));
     }
 
     /**
@@ -730,10 +778,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         return 'q.t DESC, q.place DESC, '.(self::overlap($funnel) ? 'q.reach DESC, ' : '').'q.id DESC';
     }
 
-    /** @return list<string> the column of the last thing done in a visit, where an attempt is one visit's */
+    /** @return list<string> the session and the last thing done in it, where an attempt is one visit's */
     private static function last(FunnelDefinition $funnel): array
     {
-        return $funnel->window === FunnelWindow::Visit ? ['last_t'] : [];
+        return $funnel->window === FunnelWindow::Visit ? ['last_t', 'session_id'] : [];
     }
 
     /**
@@ -792,7 +840,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      *
      * @return array{0: string, 1: string}
      */
-    private static function reach(FunnelDefinition $funnel, AnalyticsPeriod $period): array
+    public static function reach(FunnelDefinition $funnel, AnalyticsPeriod $period): array
     {
         $days = ($funnel->window->days() ?? 1) + self::DAYS_BESIDE;
         $before = $funnel->order === FunnelOrder::AnyOrder ? $days : self::DAYS_BESIDE;

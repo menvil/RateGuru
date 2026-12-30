@@ -24497,6 +24497,11 @@
         --rg-admin-table-min-width: 1040px;
     }
 
+    .rg-admin-games__funnels {
+        --rg-admin-table-columns: minmax(180px, 1.1fr) minmax(256px, 2fr) 92px 84px 104px;
+        --rg-admin-table-min-width: 780px;
+    }
+
     .rg-admin-funnels__row--built-in {
         background: var(--rg-admin-surface-sunken);
     }
@@ -25614,6 +25619,7 @@
     }
 
     .rg-admin-funnel__step--lost {
+        display: flow-root;
         background: var(--rg-admin-status-warning-bg);
         box-shadow: inset 3px 0 0 var(--rg-admin-status-warning-dot);
     }
@@ -25819,6 +25825,98 @@
         margin-top: 2px;
     }
 
+    .rg-admin-funnel__inside {
+        margin: 0 var(--rg-admin-space-5) 14px 50px;
+        padding: 10px 14px 8px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-funnel__inside-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+    }
+
+    .rg-admin-funnel__inside-head b {
+        font-weight: var(--rg-admin-weight-medium);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-funnel__inside-title {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnel__inside-link {
+        margin-left: auto;
+    }
+
+    .rg-admin-funnel__inside-text {
+        max-width: 720px;
+        margin: 6px 0 8px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 18px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel__inside-skeleton {
+        margin: 10px 0;
+    }
+
+    .rg-admin-funnel__marks {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-funnel__mark {
+        display: grid;
+        grid-template-columns: 128px minmax(0, 1fr) 64px 60px 60px;
+        align-items: center;
+        column-gap: 12px;
+        padding: 5px 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-funnel__mark-track {
+        display: flex;
+        height: 7px;
+    }
+
+    .rg-admin-funnel__mark-people,
+    .rg-admin-funnel__mark-share,
+    .rg-admin-funnel__mark-lost {
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    .rg-admin-funnel__mark-people {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-funnel__mark-share {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnel__mark-lost {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel__mark--most .rg-admin-funnel__mark-lost {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-status-due-fg);
+    }
+
     .rg-admin-funnel__clip {
         display: block;
         overflow: hidden;
@@ -25993,6 +26091,22 @@
 
         .rg-admin-funnel__about {
             padding-inline: var(--rg-admin-space-4);
+        }
+
+        .rg-admin-funnel__inside {
+            margin-left: var(--rg-admin-space-4);
+            margin-right: var(--rg-admin-space-4);
+        }
+
+        /* The bar has a line of its own under the figures. */
+        .rg-admin-funnel__mark {
+            grid-template-columns: minmax(0, 1fr) 52px 54px 48px;
+            gap: 4px 8px;
+        }
+
+        .rg-admin-funnel__mark-track {
+            grid-row: 2;
+            grid-column: 1 / -1;
         }
 
         .rg-admin-funnel__head,
