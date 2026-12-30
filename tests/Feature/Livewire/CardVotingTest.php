@@ -64,8 +64,11 @@ it('draws no voting component on a card: a list of cards carries one voting for 
         expect($html)->toContain('data-testid="post-upvote-button-'.$post->id.'"')
             ->toContain('data-testid="rating-voting-type-'.$post->id.'"')
             ->toContain('data-testid="rating-voting-attribute-'.$post->id.'"')
-            ->toContain('rgCardVoting('.$post->id.')');
+            ->toContain('rgPostCard('.$post->id.', false)');
     }
+
+    // The card's data keeps its votes (card-voting.js), for the post it names.
+    expect(file_get_contents(resource_path('js/post-card.js')))->toContain('window.rgCardVoting(postId)');
 })->with([
     'the feed' => [fn () => route('feed')],
     'a profile' => [fn () => route('profile.show', 'card_lister')],
@@ -183,7 +186,7 @@ it('answers a question for a member, drawing the answers so far: two sides for t
         ->assertDispatched('rating-voted.'.$post->id.'.attribute', postId: $post->id, groupKey: 'attribute')
         ->assertReturned(fn (string $html): bool => ! str_contains($html, '-results"')
             && livewireDom($html)->query("//*[@data-testid='rating-option-{$post->id}-{$attribute->id}']//*[@aria-current='true']")->length === 1
-            && ! str_contains($html, 'answerQuestion('));
+            && ! str_contains($html, 'answerPressed('));
 
     expect(RatingVote::query()->where('user_id', $member->id)->count())->toBe(2);
 });
@@ -203,7 +206,7 @@ it('refuses an answer on a post no longer published, drawing its question bare u
         ->assertReturned(fn (string $html): bool => str_contains($html, 'data-testid="rating-voting-type-'.$post->id.'"')
             && str_contains($html, e(__('ui.post.unavailable')))
             && ! str_contains($html, '-results"')
-            && ! str_contains($html, 'answerQuestion(')
+            && ! str_contains($html, 'answerPressed(')
             && livewireDom($html)->query("//button[@data-testid='rating-option-{$post->id}-{$second->id}'][@disabled]")->length === 1);
 
     expect(RatingVote::query()->sole()->rating_option_id)->toBe($first->id);
@@ -218,7 +221,7 @@ it('refuses an answer from another of the post\'s questions', function () {
         ->call('answer', $post->id, 'type', $attribute->id)
         ->assertNotDispatched('rating-voted.'.$post->id.'.type')
         ->assertReturned(fn (string $html): bool => str_contains($html, e(__('ui.voting.option_unavailable')))
-            && str_contains($html, 'answerQuestion(')
+            && str_contains($html, 'answerPressed(')
             && ! str_contains($html, '-results"'));
 
     expect(RatingVote::query()->exists())->toBeFalse();
@@ -248,7 +251,7 @@ it('asks a guest to sign in on an answer, saying why under the question', functi
         ->assertNotDispatched('post-vote-error')
         ->assertNotDispatched('rating-voted.'.$post->id.'.type')
         ->assertReturned(fn (string $html): bool => str_contains($html, e(__('ui.voting.sign_in_to_vote')))
-            && str_contains($html, 'answerQuestion(')
+            && str_contains($html, 'answerPressed(')
             && ! str_contains($html, '-results"'));
 
     expect(RatingVote::query()->exists())->toBeFalse();

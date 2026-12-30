@@ -23,17 +23,11 @@
     variant="{{ $selected ? 'selected-post' : 'post' }}"
     data-testid="post-card"
     data-post-id="{{ $post->id }}"
-    {{-- Its votes kept by the card itself (rgCardVoting, card-voting.js): no component of their own. --}}
-    x-data="{ {{ $post->exists ? '...rgCardVoting('.$post->id.'),' : '' }} postMenuOpen: false, deleteOpen: false, postVoteError: '', menuId: $id('post-actions-menu'), selected: {{ $selected ? 'true' : 'false' }} }"
-    {{-- The card of the post open in the drawer is marked as the selection
-         happens, without the list being drawn again for it. --}}
-    x-on:post-selected.window="selected = $event.detail.postId === {{ $post->exists ? $post->id : 'null' }}"
-    x-on:clear-selected-post.window="selected = false"
+    {{-- The card's own state, and the page's events it hears — the post open in the drawer, a vote refused or cast,
+         Escape, another menu opening — in rgPostCard (post-card.js); its votes kept by the card itself (rgCardVoting,
+         card-voting.js), no component of their own. --}}
+    x-data="rgPostCard({{ $post->exists ? $post->id : 'null' }}, {{ $selected ? 'true' : 'false' }})"
     x-bind:class="{ 'border-rg-accent shadow-rgSelected': selected, 'border-rg-border': ! selected }"
-    x-on:post-vote-error.window="if ($event.detail.postId === {{ $post->exists ? $post->id : 'null' }}) postVoteError = $event.detail.message"
-    x-on:post-voted.window="if ($event.detail.postId === {{ $post->exists ? $post->id : 'null' }}) postVoteError = ''"
-    x-on:keydown.escape.window="postMenuOpen = false"
-    x-on:dropdown-opened.window="if ($event.detail !== menuId) postMenuOpen = false"
     {{-- A click anywhere on the card opens the post, its title's link's
          too — Enter on that link is a click on it. The controls inside keep
          their own clicks (.stop). The card holds links and buttons, so it is

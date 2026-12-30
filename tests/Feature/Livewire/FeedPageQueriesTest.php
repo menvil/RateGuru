@@ -101,11 +101,12 @@ it('names each card\'s vote listeners for its own post, never the vote of any po
     foreach ($posts as $post) {
         $card = "//*[@data-testid='post-card'][@data-post-id='{$post->id}']";
 
-        expect($page->query($card)->item(0)?->getAttribute('x-data'))->toContain('rgCardVoting('.$post->id.')')
+        expect($page->query($card)->item(0)?->getAttribute('x-data'))->toBe('rgPostCard('.$post->id.', false)')
             ->and(collect($page->query($card.'//*[@data-card-question]'))->map(fn (DOMElement $question): string => $question->getAttribute('data-card-question'))->all())->toBe(['type', 'mood']);
     }
 
-    expect(file_get_contents(resource_path('js/card-voting.js')))
+    expect(file_get_contents(resource_path('js/post-card.js')))->toContain('window.rgCardVoting(postId)')
+        ->and(file_get_contents(resource_path('js/card-voting.js')))
         ->toContain('`post-voted.${postId}`')
         ->toContain('`rating-voted.${postId}.${key}`');
 
