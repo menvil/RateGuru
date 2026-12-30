@@ -1,0 +1,28 @@
+@layer components {
+    /* Glossary: the term's fields side by side where they fit, one under another on a phone. */
+    .rg-admin-glossary__form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: var(--rg-admin-space-4);
+        align-items: start;
+    }
+
+    .rg-admin-glossary__actions {
+        display: flex;
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-glossary__list-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-glossary__note {
+        color: var(--rg-admin-text-secondary);
+    }
+}

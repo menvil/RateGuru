@@ -40,7 +40,7 @@ Production builds the same design with Laravel, Filament, Livewire, Blade, Alpin
 |---|---|
 | Filament theme entry | `resources/css/filament/admin/theme.css` (registered with `->viteTheme()`) |
 | Tokens | `resources/css/filament/admin/tokens.css` (`--rg-admin-*`) |
-| Component CSS | `resources/css/filament/admin/components.css` (`.rg-admin-*`) |
+| Component CSS | `resources/css/filament/admin/components.css` (`.rg-admin-*`), which imports the building blocks from `kit/` and each screen's own rules from `screens/`, one subject to a file |
 | Blade components | `resources/views/components/admin/ui/*` (`x-admin.ui.*`) |
 | Live developer kit | `/admin/dev/ui-kit` (`App\Filament\Pages\AdminUiKit`), local and testing only |
 

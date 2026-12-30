@@ -1,0 +1,146 @@
+@layer components {
+    /* LAY-01 · Page header */
+    .rg-admin-page-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--rg-admin-space-6) 32px;
+        padding: 22px var(--rg-admin-page-gutter) var(--rg-admin-space-5);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-page-header__title {
+        margin: 0;
+        font-size: var(--rg-admin-text-title);
+        line-height: var(--rg-admin-leading-title);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-tight);
+    }
+
+    .rg-admin-page-header__description {
+        max-width: 640px;
+        margin: 6px 0 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        color: var(--rg-admin-text-secondary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-stats {
+        display: flex;
+        margin: 0;
+    }
+
+    .rg-admin-stat {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        padding: 0 var(--rg-admin-space-6);
+        border-left: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-stat:first-child {
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .rg-admin-stat:last-child {
+        padding-right: 0;
+    }
+
+    .rg-admin-stat__label {
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-stat__value {
+        margin: 0;
+        font-size: var(--rg-admin-text-stat);
+        line-height: var(--rg-admin-leading-stat);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-tight);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .rg-admin-page-header__text {
+        flex: 1 1 320px;
+        min-width: 0;
+        max-width: 640px;
+    }
+
+    /*
+     * On a phone the stats stay on one line, the width shared between them:
+     * a label wraps between words, never inside one, and the figures line up
+     * at the bottom. Only a screen too narrow even for that takes two columns.
+     */
+    @media (max-width: 639.98px) {
+        .rg-admin-stats {
+            display: grid;
+            grid-auto-columns: minmax(min-content, 1fr);
+            grid-auto-flow: column;
+            width: 100%;
+        }
+
+        .rg-admin-stat {
+            justify-content: space-between;
+            padding: 0 10px;
+        }
+
+        .rg-admin-stat__label {
+            white-space: normal;
+        }
+    }
+
+    @media (max-width: 359.98px) {
+        .rg-admin-stats {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-auto-flow: row;
+            gap: var(--rg-admin-space-3) var(--rg-admin-space-6);
+        }
+
+        .rg-admin-stat,
+        .rg-admin-stat:first-child,
+        .rg-admin-stat:last-child {
+            padding: 0;
+            border-left: 0;
+        }
+    }
+
+    /*
+     * A screen drawn in Admin v2. Filament's <main> carries .rg-admin-main
+     * (the page's $maxContentWidth), so the screen takes the whole main
+     * column: the LAY-01 header band runs edge to edge under the top bar and
+     * the content sits on the app ground with the page gutter.
+     */
+    .rg-admin-main {
+        max-width: none;
+        padding: 0;
+    }
+
+    .rg-admin-screen {
+        min-height: calc(100dvh - var(--rg-admin-topbar-height));
+        background: var(--rg-admin-surface-app);
+    }
+
+    .rg-admin-screen__body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-4);
+        min-width: 0;
+        padding: var(--rg-admin-space-5) var(--rg-admin-page-gutter) var(--rg-admin-page-gutter);
+    }
+
+    @media (max-width: 639.98px) {
+        .rg-admin-screen {
+            --rg-admin-page-gutter: var(--rg-admin-space-4);
+        }
+    }
+}

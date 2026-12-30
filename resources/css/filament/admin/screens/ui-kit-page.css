@@ -1,0 +1,666 @@
+@layer components {
+    /* Dev UI kit page (/admin/dev/ui-kit) */
+    .rg-admin-kit {
+        min-height: 100vh;
+        background: var(--rg-admin-surface-app);
+    }
+
+    .rg-admin-kit__layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        min-height: 100vh;
+    }
+
+    .rg-admin-kit__index {
+        display: none;
+    }
+
+    .rg-admin-kit__main {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-5);
+        min-width: 0;
+        max-width: 1120px;
+        padding: var(--rg-admin-space-6) var(--rg-admin-space-4) 96px;
+    }
+
+    @media (min-width: 860px) {
+        .rg-admin-kit__layout {
+            grid-template-columns: 248px minmax(0, 1fr);
+        }
+
+        .rg-admin-kit__index {
+            position: sticky;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: auto;
+            border-right: 1px solid var(--rg-admin-border-default);
+            background: var(--rg-admin-surface-card);
+        }
+
+        .rg-admin-kit__main {
+            padding: 40px 40px 96px;
+        }
+
+        .rg-admin-kit__search--narrow {
+            display: none;
+        }
+    }
+
+    .rg-admin-kit__index-head {
+        padding: var(--rg-admin-space-5) var(--rg-admin-space-5) 14px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-kit__index-title {
+        margin: 0;
+        font-size: var(--rg-admin-text-workspace);
+        line-height: 22px;
+        font-weight: var(--rg-admin-weight-semibold);
+        letter-spacing: var(--rg-admin-tracking-ui);
+    }
+
+    .rg-admin-kit__index-subtitle {
+        margin: 0;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__index-search {
+        padding: 14px 14px var(--rg-admin-space-1);
+    }
+
+    .rg-admin-kit__index-nav {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 14px;
+        padding: var(--rg-admin-space-2) 10px var(--rg-admin-space-6);
+    }
+
+    .rg-admin-kit__index-group {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-kit__index-label {
+        padding: 6px 10px;
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline-wide);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__index-link {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 32px;
+        padding: 0 10px;
+        border-radius: var(--rg-admin-radius-item);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        text-decoration: none;
+    }
+
+    .rg-admin-kit__index-link:hover {
+        background: var(--rg-admin-surface-hover);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-kit__index-link:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .rg-admin-kit__index-id {
+        flex-shrink: 0;
+        width: 52px;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-overline);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__index-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-kit__empty {
+        padding: var(--rg-admin-space-2) 10px;
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__header {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding-bottom: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-kit__overline {
+        margin: 0;
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline-wide);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__title {
+        margin: 0;
+        font-size: 32px;
+        line-height: 40px;
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-tight);
+    }
+
+    .rg-admin-kit__lead {
+        max-width: 760px;
+        margin: 0;
+        font-size: var(--rg-admin-text-ui);
+        line-height: 24px;
+        color: var(--rg-admin-text-secondary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-kit__search--narrow {
+        max-width: 420px;
+        margin-top: 6px;
+    }
+
+    .rg-admin-kit__facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    }
+
+    .rg-admin-kit__fact {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+    }
+
+    .rg-admin-kit__fact + .rg-admin-kit__fact {
+        border-left: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-kit__fact-value {
+        margin: 0;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-semibold);
+        word-break: break-all;
+    }
+
+    .rg-admin-kit__fact-note {
+        margin: 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-kit__source-component {
+        color: var(--rg-admin-status-success-fg);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-kit__source-primitive {
+        color: var(--rg-admin-text-secondary);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-kit__group {
+        padding-top: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-kit__group-title {
+        margin: 0;
+        font-size: var(--rg-admin-text-stat);
+        line-height: var(--rg-admin-leading-stat);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-tight);
+    }
+
+    .rg-admin-kit__group-description {
+        margin: 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 20px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-kit__spec {
+        scroll-margin-top: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-kit__spec-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 18px var(--rg-admin-space-5) var(--rg-admin-space-4);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-kit__spec-id {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        height: 26px;
+        margin-top: -1px;
+        padding: 0 var(--rg-admin-space-2);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-sm);
+        background: var(--rg-admin-surface-pill);
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        font-weight: var(--rg-admin-weight-semibold);
+        letter-spacing: 0.02em;
+        text-decoration: none;
+    }
+
+    .rg-admin-kit__spec-id:hover {
+        border-color: var(--rg-admin-border-strong);
+    }
+
+    .rg-admin-kit__spec-id:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-kit__spec-heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rg-admin-kit__spec-title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: var(--rg-admin-space-1) 10px;
+    }
+
+    .rg-admin-kit__spec-name {
+        margin: 0;
+        font-size: var(--rg-admin-text-workspace);
+        line-height: 24px;
+        font-weight: var(--rg-admin-weight-semibold);
+        letter-spacing: var(--rg-admin-tracking-ui);
+    }
+
+    .rg-admin-kit__spec-source {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__spec-source--component {
+        color: var(--rg-admin-status-success-fg);
+    }
+
+    .rg-admin-kit__spec-purpose {
+        margin: 2px 0 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 20px;
+        color: var(--rg-admin-text-secondary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-kit__specimen {
+        overflow-x: auto;
+        padding: var(--rg-admin-space-6) var(--rg-admin-space-5);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-kit__spec-details {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    }
+
+    .rg-admin-kit__spec-column {
+        min-width: 0;
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5) 18px;
+    }
+
+    .rg-admin-kit__spec-column + .rg-admin-kit__spec-column {
+        border-left: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-kit__spec-table {
+        margin: var(--rg-admin-space-2) 0 0;
+    }
+
+    .rg-admin-kit__spec-row {
+        display: grid;
+        grid-template-columns: 132px minmax(0, 1fr);
+        gap: var(--rg-admin-space-3);
+        padding: 6px 0;
+    }
+
+    .rg-admin-kit__spec-row + .rg-admin-kit__spec-row {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-kit__spec-key {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-kit__spec-value {
+        margin: 0;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-caption);
+        word-break: break-word;
+    }
+
+    .rg-admin-kit__code {
+        max-height: 300px;
+        margin: var(--rg-admin-space-2) 0 0;
+        overflow: auto;
+        padding: var(--rg-admin-space-3) 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-sunken);
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-caption);
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    .rg-admin-kit__rules {
+        padding: 14px var(--rg-admin-space-5) var(--rg-admin-space-4);
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-kit__rule-list {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-2) 0 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-kit__rule {
+        display: flex;
+        gap: 10px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 20px;
+    }
+
+    .rg-admin-kit__rule .rg-admin-icon {
+        margin-top: 3px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Specimen helpers: frames and captions around live components */
+    .rg-admin-kit__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--rg-admin-space-5) var(--rg-admin-space-7);
+    }
+
+    .rg-admin-kit__row--center {
+        align-items: center;
+    }
+
+    .rg-admin-kit__stack {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-kit__item {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-kit__item--center {
+        align-items: center;
+    }
+
+    .rg-admin-kit__chain {
+        max-width: 448px;
+        padding: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-kit__item--wide {
+        flex: 1 1 100%;
+        align-items: stretch;
+    }
+
+    .rg-admin-kit__caption {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* OVL-01 specimen: a card per level that opens its live example */
+    .rg-admin-kit__demo {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-3);
+        width: 250px;
+        padding: 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+        font-family: var(--rg-admin-font-sans);
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .rg-admin-kit__demo:hover {
+        border-color: var(--rg-admin-border-strong);
+    }
+
+    .rg-admin-kit__demo:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-kit__demo .rg-admin-dialog__icon {
+        width: 32px;
+        height: 32px;
+    }
+
+    .rg-admin-kit__demo-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .rg-admin-kit__demo-title {
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-kit__demo-note {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__demo-open {
+        margin-top: 6px;
+        font-size: var(--rg-admin-text-micro);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-kit__labelled {
+        display: grid;
+        grid-template-columns: 90px minmax(0, 1fr);
+        align-items: center;
+        gap: var(--rg-admin-space-4);
+    }
+
+    .rg-admin-kit__labelled--wide {
+        grid-template-columns: 120px minmax(0, 1fr);
+        align-items: baseline;
+    }
+
+    .rg-admin-kit__wrap {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-kit__frame {
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-kit__frame--clip {
+        overflow: hidden;
+    }
+
+    .rg-admin-kit__grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-kit__grid--wide {
+        grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+
+    .rg-admin-kit__swatch {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-1);
+        width: 92px;
+    }
+
+    .rg-admin-kit__swatch-chip {
+        height: 40px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+    }
+
+    .rg-admin-kit__swatch-name,
+    .rg-admin-kit__swatch-hex {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+    }
+
+    .rg-admin-kit__swatch-hex {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__status-swatch {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: var(--rg-admin-space-3);
+        border-radius: var(--rg-admin-radius-lg);
+    }
+
+    .rg-admin-kit__status-swatch-name {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-kit__status-swatch-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: var(--rg-admin-radius-full);
+    }
+
+    .rg-admin-kit__shape {
+        width: 52px;
+        height: 40px;
+        border: 1px solid var(--rg-admin-border-strong);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-kit__elevation {
+        width: 72px;
+        height: 40px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-kit__space {
+        border-radius: 3px;
+        background: var(--rg-admin-surface-inverse);
+        opacity: 0.85;
+    }
+
+    .rg-admin-kit__icon-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-kit__icon-cell {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        padding: var(--rg-admin-space-3) 6px 10px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-kit__icon-name {
+        font-family: var(--rg-admin-font-mono);
+        font-size: 10px;
+        line-height: 14px;
+        text-align: center;
+        word-break: break-all;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-kit__type-sample {
+        margin: 0;
+    }
+
+    .rg-admin-kit__shell {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-6);
+    }
+
+    .rg-admin-kit__shell .rg-admin-sidebar,
+    .rg-admin-kit__shell .rg-admin-rail {
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+    }
+
+    .rg-admin-kit__shell .rg-admin-sidebar {
+        overflow: hidden;
+    }
+}

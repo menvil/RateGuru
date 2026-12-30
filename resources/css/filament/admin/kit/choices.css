@@ -1,0 +1,225 @@
+@layer components {
+    /* FRM-08 · Segmented control: two to four exclusive options on one track */
+    .rg-admin-segmented {
+        display: inline-flex;
+        flex-shrink: 0;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-pill);
+    }
+
+    .rg-admin-segmented__option {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--rg-admin-space-2);
+        height: var(--rg-admin-control-sm);
+        padding: 0 var(--rg-admin-space-3);
+        border: 0;
+        border-radius: var(--rg-admin-radius-item);
+        background: transparent;
+        color: var(--rg-admin-text-secondary);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-regular);
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition:
+            background-color var(--rg-admin-transition-fast),
+            color var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-segmented--compact .rg-admin-segmented__option {
+        height: 28px;
+        font-size: var(--rg-admin-text-caption);
+    }
+
+    .rg-admin-segmented__option:hover:not([aria-checked='true']):not(:disabled) {
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-segmented__option:disabled {
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
+    /* Checked: raised and heavier, not only a different colour. */
+    .rg-admin-segmented__option[aria-checked='true'] {
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-segmented__option:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .rg-admin-segmented__label {
+        display: inline-flex;
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .rg-admin-segmented__label::after {
+        content: attr(data-label);
+        height: 0;
+        overflow: hidden;
+        visibility: hidden;
+        font-weight: var(--rg-admin-weight-medium);
+        user-select: none;
+        pointer-events: none;
+    }
+
+    /* FRM-09 · Radio cards: exclusive choices that each need a line of explanation */
+    .rg-admin-radio-cards {
+        display: grid;
+        grid-template-columns: repeat(var(--rg-admin-radio-cards-columns, 2), minmax(0, 1fr));
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-radio-card {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 6px;
+        padding: var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-card);
+        background: var(--rg-admin-surface-card);
+        color: inherit;
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .rg-admin-radio-card:hover {
+        border-color: var(--rg-admin-border-strong);
+    }
+
+    .rg-admin-radio-card[aria-checked='true'] {
+        border-color: var(--rg-admin-surface-inverse);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-radio-card:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-radio-card__head {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        width: 100%;
+    }
+
+    .rg-admin-radio-card__ring {
+        flex-shrink: 0;
+        width: 16px;
+        height: 16px;
+        border: 1px solid var(--rg-admin-border-strong);
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-radio-card[aria-checked='true'] .rg-admin-radio-card__ring {
+        border: 5px solid var(--rg-admin-surface-inverse);
+    }
+
+    .rg-admin-radio-card__label {
+        color: var(--rg-admin-text-strong);
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-radio-card__help {
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+    }
+
+    @media (max-width: 479px) {
+        .rg-admin-radio-cards {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    /* FRM-10 · Filter dropdown: “Field: value” and a menu of values */
+    .rg-admin-filter-dropdown {
+        position: relative;
+        flex-shrink: 0;
+    }
+
+    .rg-admin-filter-dropdown__trigger {
+        font-weight: var(--rg-admin-weight-regular);
+    }
+
+    .rg-admin-filter-dropdown__trigger .rg-admin-icon {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-filter-dropdown__menu {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 50;
+        width: 240px;
+        max-width: calc(100vw - 32px);
+        overflow-y: auto;
+    }
+
+    .rg-admin-filter-dropdown__menu--up {
+        top: auto;
+        bottom: calc(100% + 6px);
+    }
+
+    .rg-admin-filter-dropdown__item {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: var(--rg-admin-menu-item-height);
+        padding: 0 10px;
+        border: 0;
+        border-radius: var(--rg-admin-radius-item);
+        background: transparent;
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        text-align: left;
+        cursor: pointer;
+    }
+
+    .rg-admin-filter-dropdown__item:hover,
+    .rg-admin-filter-dropdown__item:focus-visible {
+        outline: none;
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-filter-dropdown__item:focus-visible {
+        box-shadow: inset 0 0 0 2px var(--rg-admin-focus-ring);
+    }
+
+    .rg-admin-filter-dropdown__label {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rg-admin-filter-dropdown__count {
+        font-size: var(--rg-admin-text-micro);
+        color: var(--rg-admin-text-tertiary);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+
+    .rg-admin-filter-dropdown__item[aria-checked='false'] .rg-admin-filter-dropdown__check {
+        visibility: hidden;
+    }
+}
