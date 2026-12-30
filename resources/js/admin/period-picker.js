@@ -1,4 +1,4 @@
-import { panelRoom } from './filter-dropdown.js';
+import { placePanel, windowBars } from './placement.js';
 
 /*
  * The period picker of the report pages (filament.pages.elements.period-picker): a trigger opening one panel with the
@@ -13,21 +13,9 @@ export const periodPicker = () => ({
         this.open = true;
         this.$nextTick(() => this.place(this.$refs.trigger, this.$refs.panel));
     },
-    // Under the trigger, or over it when the room under it is too short and the room over it longer; never taller than
-    // the room it opens into, scrolling inside instead, whatever it comes to hold while open — as the filter menu.
+    // Under the trigger, or over it, between the window's bars, as the filter menu (placePanel).
     place(trigger, panel) {
-        const box = trigger.getBoundingClientRect();
-        const bars = {
-            ceiling: Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom)),
-            floor: Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top)),
-        };
-
-        panel.style.maxHeight = '';
-        // Its own most height, where its stylesheet sets one.
-        const most = parseFloat(getComputedStyle(panel).maxHeight) || Infinity;
-        const { upward, maxHeight } = panelRoom(box, bars, panel.offsetHeight, most);
-        this.upward = upward;
-        panel.style.maxHeight = `${maxHeight}px`;
+        this.upward = placePanel(trigger, panel, windowBars());
     },
     close(returnFocus) {
         if (! this.open) {

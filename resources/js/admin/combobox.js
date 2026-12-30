@@ -1,3 +1,5 @@
+import { windowBars } from './placement.js';
+
 // Whether an option's lower-cased search text holds what is typed in the search: every option does while it is empty.
 export function matchesTerm(term, search) {
     const needle = term.trim().toLowerCase();
@@ -55,13 +57,7 @@ export const combobox = (config) => ({
         return Object.values(this.searches).some((search) => this.matches(search));
     },
     place() {
-        const box = this.$refs.trigger.getBoundingClientRect();
-        const bars = {
-            ceiling: Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom)),
-            floor: Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top)),
-        };
-
-        Object.assign(this, listRoom(box, bars, this.$refs.list.querySelectorAll('[role=option]').length));
+        Object.assign(this, listRoom(this.$refs.trigger.getBoundingClientRect(), windowBars(), this.$refs.list.querySelectorAll('[role=option]').length));
     },
     show() {
         this.place();

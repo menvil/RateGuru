@@ -1,3 +1,5 @@
+import { windowBars } from './placement.js';
+
 // What the date field and the date range field (x-admin.ui.date-time-field, x-admin.ui.date-range-field) count
 // with. A moment is a wall-clock time in the field's time zone, counted in milliseconds as if it were UTC, so there
 // is no daylight saving to step over; a day is the moment its wall-clock day starts. Nothing here reads the page.
@@ -109,15 +111,6 @@ export function momentAway(at, now) {
     }
 
     return seconds < 0 ? { text: `${span} ago · in the past`, past: true } : { text: `in ${span}`, past: false };
-}
-
-// Where the window's room starts and ends between the bars kept at its top and foot ([data-admin-ceiling],
-// [data-admin-floor]).
-export function windowBars() {
-    return {
-        ceiling: Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom)),
-        floor: Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top)),
-    };
 }
 
 // The room a calendar hanging from a field has: between the bars kept at the window's top and foot

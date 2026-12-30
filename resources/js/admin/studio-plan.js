@@ -1,4 +1,4 @@
-import { windowBars } from './calendar.js';
+import { windowBars } from './placement.js';
 
 /*
  * The browser's half of a publication's editor (CreateStudioPlan, EditStudioPlan, filament.pages.studio-plan): the
