@@ -1166,6 +1166,34 @@ clearly differ or that there was too little to tell. `SampleRatioCheck` checks
 the assignments against the shares (chi-square, untested below five expected
 visitors a version) and flags a split that looks off below p < 0.001.
 
+**By any goal.** Under a period's table `PeriodGoals` compares its versions by a
+goal of Analytics → Funnels, whichever the flow has. `FunnelDefinition::fromGame()`
+asks the goal of the game's players: a landing, the game seen and the start of
+any game or of any version of this one become the start of this one, whatever
+else the goal begins with comes after it, and what is asked of a play of any
+game is asked of this one until the player goes on to another. `PeriodGoalQuery`
+takes the starts `FunnelQuery` says ended in the goal and the period's plays, each
+by the visit it was begun on and the second it began — which is what its start
+was recorded as — and counts the period's assignments whose plays are among both,
+each once: so the rate is of the same visitors as every other figure of the
+period, a play after its end among them. Each time the goal was reached counts
+for one play, the last begun before it (`FunnelQuery::finishedLast()`), as it
+does for one visit in Traffic sources: what one play brought is never another's,
+though both were on one visit or in two periods. `PeriodComparison` tells the difference and how sure it is by the
+same rule. The two are brought together by a union grouped by visit and second,
+no join: no engine can tell how many plays end in the goal, and one that expects
+a few looks each up on its own. The starts are read a day beyond the plays on
+both sides, as a paid visit's day is its network's, and as many days after as the
+goal gives, for a later play to take what is its own. A play begun on no recorded
+visit has no moments and reaches nothing. `PeriodGoalQuery::untold()` refuses, with the reason,
+a period longer than `analytics.max_range_days` and one that began before what
+the goal counts is kept from (`traffic.retention_days.visit_details` of what is
+done with posts, `games.retention_days.events` of plays): guests' votes go sooner
+than members', so what is left would favour whichever version signs up more.
+The count is made once a goal is chosen, after the page is drawn, and kept as
+the tabs' figures are (`PeriodGoalReadings`, `AnalyticsReadCache`) by what the
+goal counts; the page keeps the goal in its address.
+
 Delete period hides an ended period (`game_traffic_periods.hidden_at`,
 `HideGameTrafficPeriodAction`): Experiments stops listing it and offering it in
 the period switcher, its own address shows it with "Hidden from Experiments",
