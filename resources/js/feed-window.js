@@ -90,7 +90,8 @@ export function feedWindow(list, { near, selection }) {
     // What to put back, nearest the screen first, and what to keep out, farthest first, with the heights of those —
     // read before anything changes, so the page is laid out once for them all.
     const plan = () => {
-        if (items.length === 0) {
+        // A feed not on the page as it is drawn (a layout that hides it) has no screen to measure against.
+        if (items.length === 0 || list.getClientRects().length === 0) {
             return null;
         }
 
@@ -253,7 +254,7 @@ export function feedWindow(list, { near, selection }) {
             running = false;
         }
 
-        if (waiting) {
+        if (waiting && ! stopped) {
             later();
         }
     };
