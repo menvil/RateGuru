@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { gamePreview, previewDevice, stageScale } from '../../../resources/js/admin/game-preview.js';
-import { component, html, settle, sized, stubResizeObserver, watcher } from '../support.js';
+import { alpineScope, component, html, settle, sized, stubResizeObserver, watcher } from '../support.js';
 
 // The game's page in the frame, as far as Preview reads it: its root, with the step on screen.
 const gamePage = ({ theme = 'dark', step = 'intro' } = {}) => html(`<div data-theme="${theme}"><div data-testid="game-page" data-step="${step}"></div></div>`);
@@ -173,6 +173,28 @@ describe('a game’s Preview', () => {
             data.apply();
 
             expect(data.theme).toBeNull();
+        });
+
+        it('keeps its observer to itself inside the page’s own x-data, and lets the one before go as before', () => {
+            // Preview's `this` merged with the page's scope around it, as Alpine merges them: a property Preview does
+            // not declare is written to the page's.
+            const page = {};
+            const { data: own } = preview({ frame: frameOf(gamePage({ step: 'intro' })) });
+            const data = alpineScope(own, page);
+
+            data.apply();
+
+            const first = own.observer;
+            expect(first).toBeInstanceOf(MutationObserver);
+            expect(Object.keys(page)).toEqual([]);
+
+            const disconnect = vi.spyOn(first, 'disconnect');
+            own.$refs.frame = frameOf(gamePage({ step: 'start' }));
+            data.apply();
+
+            expect(disconnect).toHaveBeenCalledOnce();
+            expect(own.observer).not.toBe(first);
+            expect([data.step, Object.keys(page)]).toEqual(['start', []]);
         });
 
         it('keeps the theme chosen for the next page the frame loads', () => {
