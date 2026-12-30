@@ -260,23 +260,23 @@
                                 </label>
                                 <label class="rg-admin-field">
                                     <span class="rg-admin-label">Send</span>
-                                    <select class="rg-admin-traffic__select" wire:model="draft.rules.{{ $index }}.goal_step" wire:key="rule-{{ $index }}-steps-{{ $goalId }}" aria-label="Send" @disabled(($editor['goals']['stops'][$goalId] ?? []) === [])>
+                                    <select class="rg-admin-traffic__select" wire:model="draft.rules.{{ $index }}.goal_step" wire:key="rule-{{ $index }}-steps-{{ $goalId }}" aria-label="Send" @if ($field('rules.'.$index.'.goal_step') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-step-error-{{ $index }}" @endif @disabled(($editor['goals']['stops'][$goalId] ?? []) === [])>
                                         <option value="">When it is reached</option>
                                         @foreach ($editor['goals']['stops'][$goalId] ?? [] as $step => $name)
                                             <option value="{{ $step }}">{{ $name }}</option>
                                         @endforeach
                                     </select>
-                                    @if ($field('rules.'.$index.'.goal_step') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger">{{ $field('rules.'.$index.'.goal_step') }}</span>@endif
+                                    @if ($field('rules.'.$index.'.goal_step') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger" id="rg-admin-rule-step-error-{{ $index }}">{{ $field('rules.'.$index.'.goal_step') }}</span>@endif
                                 </label>
                                 <label class="rg-admin-field">
                                     <span class="rg-admin-label">For</span>
-                                    <select class="rg-admin-traffic__select" wire:model="draft.rules.{{ $index }}.campaign_id" aria-label="For">
+                                    <select class="rg-admin-traffic__select" wire:model="draft.rules.{{ $index }}.campaign_id" aria-label="For" @if ($field('rules.'.$index.'.campaign_id') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-campaign-error-{{ $index }}" @endif>
                                         <option value="">Every campaign</option>
                                         @foreach ($editor['goals']['campaigns'] as $id => $name)
                                             <option value="{{ $id }}">{{ $name }}</option>
                                         @endforeach
                                     </select>
-                                    @if ($field('rules.'.$index.'.campaign_id') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger">{{ $field('rules.'.$index.'.campaign_id') }}</span>@endif
+                                    @if ($field('rules.'.$index.'.campaign_id') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger" id="rg-admin-rule-campaign-error-{{ $index }}">{{ $field('rules.'.$index.'.campaign_id') }}</span>@endif
                                 </label>
                             </div>
                             @if (($editor['goals']['late'][$goalId] ?? null) !== null)

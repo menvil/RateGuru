@@ -3,6 +3,7 @@
 namespace App\Actions\Traffic;
 
 use App\Actions\Traffic\Concerns\LocksTrafficRecords;
+use App\Enums\BuiltInGoal;
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficConnector;
@@ -218,9 +219,10 @@ final class SaveTrafficSourceAction
             }
 
             $seen = [];
+            $text = fn (mixed $value): string => is_scalar($value) ? trim((string) $value) : '';
 
             foreach ($rules as $index => $rule) {
-                $template = trim((string) ($rule['url_template'] ?? ''));
+                $template = $text($rule['url_template'] ?? '');
 
                 if ((bool) ($rule['enabled'] ?? false)) {
                     foreach (PostbackTemplate::violations($template) as $problem) {
@@ -229,7 +231,7 @@ final class SaveTrafficSourceAction
                 }
 
                 // The goal code as it is saved, trimmed.
-                $key = implode('|', [$rule['event'] ?? '', ...self::isOfGoal($rule) ? [$rule['goal_id'] ?? '', $rule['campaign_id'] ?? ''] : [], trim((string) ($rule['goal_code'] ?? '')), $template]);
+                $key = implode('|', [$text($rule['event'] ?? ''), ...self::isOfGoal($rule) ? [$text($rule['goal_id'] ?? ''), $text($rule['campaign_id'] ?? '')] : [], $text($rule['goal_code'] ?? ''), $template]);
 
                 if (in_array($key, $seen, true)) {
                     $validator->errors()->add("rules.{$index}.url_template", 'Another rule already sends this address for this event.');
@@ -319,6 +321,7 @@ final class SaveTrafficSourceAction
      */
     private function holdGoals(?TrafficSource $existing, array $rules): void
     {
+        $accounts = array_find($rules, fn (array $rule): bool => ($rule['event'] ?? '') === TrafficEvent::Account->value && (bool) ($rule['enabled'] ?? false)) !== null;
         $rules = array_filter($rules, self::isOfGoal(...));
 
         if ($rules === []) {
@@ -344,6 +347,8 @@ final class SaveTrafficSourceAction
                 $problems["rules.{$index}.goal_step"] = 'The goal has no such step on the way any more. Choose again when it is sent.';
             } elseif ($campaign !== 0 && ! in_array($campaign, $campaigns, true)) {
                 $problems["rules.{$index}.campaign_id"] = 'This campaign isn’t the source’s. Choose another.';
+            } elseif ($enabled && $accounts && $goal->built_in === BuiltInGoal::Account) {
+                $problems["rules.{$index}.goal_id"] = '“'.TrafficEvent::Account->label().'” tells of every account already: one postback for one account. Switch one of the two off.';
             } elseif ($enabled) {
                 foreach ($on as $other) {
                     if ($other['goal'] === $goal->id && ($other['campaign'] === 0 || $campaign === 0 || $other['campaign'] === $campaign)) {

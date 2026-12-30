@@ -458,12 +458,15 @@ not sent, and the editor says so before the rule is saved. One that ends in a
 confirmed account has the seven days after the window an account has.
 
 - **What a click is told of once**: no two rules that are on can be of one
-  goal and the same clicks. A click told at a step on the way isn't told again
-  at the end.
+  goal and the same clicks, nor the site's own Account goal beside a rule of
+  "New account confirmed". A click told at a step on the way isn't told again
+  at the end. A time told of for one click isn't told of for another of the same
+  person, should the first no longer count — its visitor signed in to an account
+  they had, and is known since.
 - **From when on** (`told_since`): from the moment the rule is switched on,
   turned to another goal, step or campaign, or its goal is saved with other
-  steps. What was reached before is never told. The place kept is forgotten
-  while no rule is on.
+  steps. What was reached before is never told, nor what is found over seven
+  days after it was reached. The place kept is forgotten while no rule is on.
 - **`{value}`**: the goal's price in the visit's own set, or what the visit is
   worth so far where it has none or is told at a step on the way. `{event}` is
   `funnel_goal`; `{goal_code}` tells one goal from another.

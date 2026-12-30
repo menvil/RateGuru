@@ -315,6 +315,7 @@ final class FunnelList extends Component
             'goal' => $funnel->is_goal,
             'builtIn' => $funnel->built_in !== null,
             'archived' => $funnel->isArchived(),
+            'told' => $networks !== [],
             'meta' => ($funnel->built_in !== null ? 'Counts when '.$funnel->built_in->reached() : 'Saved '.$funnel->updated_at->format('d M Y'))
                 .($campaigns === [] ? '' : ' · Goal of '.count($campaigns).' '.Str::plural('campaign', count($campaigns)))
                 .($networks === [] ? '' : ' · '.Str::plural('Postback', count($networks)).' to '.implode(', ', $networks))

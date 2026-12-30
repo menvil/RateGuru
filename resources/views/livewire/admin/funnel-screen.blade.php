@@ -72,9 +72,9 @@
                     @if (! $funnel['builtIn'])
                         <x-admin.ui.row-menu id="rg-admin-funnel-more" :label="'More actions for '.$funnel['name']" data-testid="funnel-more">
                             @if ($funnel['archived'])
-                                <x-admin.ui.menu-item icon="archive-restore" wire:click="unarchive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Take out of the archive</x-admin.ui.menu-item>
+                                <x-admin.ui.menu-item icon="archive-restore" :hint="$funnel['networks'] !== null ? 'Its postbacks stay off' : null" wire:click="unarchive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Take out of the archive</x-admin.ui.menu-item>
                             @else
-                                <x-admin.ui.menu-item icon="archive" hint="Kept to be read, offered nowhere" wire:click="archive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Archive</x-admin.ui.menu-item>
+                                <x-admin.ui.menu-item icon="archive" :hint="'Kept to be read, offered nowhere'.($funnel['networks'] !== null ? '; its postbacks are switched off' : '')" wire:click="archive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Archive</x-admin.ui.menu-item>
                             @endif
                             <div class="rg-admin-menu__separator" role="separator"></div>
                             <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$funnel['keptFor'] !== null" :hint="$funnel['keptFor']" wire:click="delete({{ $funnel['id'] }}, {{ $funnel['version'] }})">Delete</x-admin.ui.menu-item>

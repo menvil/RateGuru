@@ -12,6 +12,7 @@ use App\Enums\BuiltInGoal;
 use App\Enums\FunnelOrder;
 use App\Enums\FunnelStepType;
 use App\Enums\TrafficEvent;
+use App\Enums\TrafficKnownReason;
 use App\Enums\TrafficPostbackSkip;
 use App\Enums\TrafficPostbackStatus;
 use App\Enums\TrafficSourceStatus;
@@ -19,6 +20,7 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Livewire\Admin\FunnelList;
 use App\Livewire\Admin\FunnelScreen;
+use App\Models\AnalyticsMoment;
 use App\Models\AnalyticsRollupState;
 use App\Models\Funnel;
 use App\Models\Game;
@@ -26,11 +28,16 @@ use App\Models\TrafficCampaign;
 use App\Models\TrafficConversion;
 use App\Models\TrafficPostback;
 use App\Models\TrafficPostbackRule;
+use App\Models\TrafficPriceSet;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
+use App\Models\TrafficVisitGoal;
 use App\Models\User;
+use App\Support\Analytics\Funnels\FunnelStep;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 
@@ -220,6 +227,94 @@ it('tells of a goal the worth of the visit has counted already', function () {
     expect(tellGoals())->toBe(1);
 });
 
+it('tells of a goal whose times share what they counted, recorded already', function () {
+    $thrice = keptFunnel('Three votes', [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])], ['is_goal' => true]);
+    priceGoals([$thrice->id => '0.10']);
+    goalChances(array_fill_keys(Funnel::query()->where('is_goal', true)->pluck('id')->all(), ['opened' => 0.1]));
+    countByGoals();
+    tellsOf($thrice);
+    $click = clickThatDid('ann', '20 11:00', []);
+
+    foreach ([1, 2, 3] as $minute) {
+        moment(browserKey('ann'), AnalyticsStep::PostVoted, '20 11:0'.$minute, ['visit_id' => $click->id, 'subject' => $minute]);
+    }
+
+    app()->forgetScopedInstances();
+    app(RecordGoalsReachedAction::class)->handle(microtime(true) + 10);
+
+    expect(TrafficVisitGoal::query()->where('visit_id', $click->id)->where('goal_id', $thrice->id)->exists())->toBeTrue()
+        ->and(tellGoals())->toBe(1);
+});
+
+it('tells once of what one person did, whichever click it is credited to', function () {
+    tellsOf($this->voters);
+    clickThatDid('ann', '20 10:30', []);
+    $later = clickThatDid('ann', '20 11:00', [AnalyticsStep::PostVoted]);
+    clickThatDid('bob', '20 11:00', []);
+    expect(tellGoals())->toBe(1)->and(TrafficConversion::query()->sole()->visit_id)->toBe($later->id);
+
+    // They sign in to an account they had: the click told is a known visitor's, and the vote falls to the one before.
+    $later->forceFill(['known' => true, 'known_reason' => TrafficKnownReason::Login])->save();
+    moment(browserKey('ann'), AnalyticsStep::PostOpened, '20 11:30', ['visit_id' => $later->id]);
+    moment(browserKey('bob'), AnalyticsStep::PostVoted, '20 11:01');
+
+    // Somebody else's vote of the same second is told of.
+    expect(tellGoals())->toBe(1)
+        ->and(TrafficPostback::query()->count())->toBe(2)
+        ->and(TrafficConversion::query()->whereIn('visit_id', TrafficVisit::query()->where('visitor_hash', $later->visitor_hash)->select('id'))->count())->toBe(1);
+});
+
+it('tells each source’s clicks by its own postback, worth the country’s share of the price', function () {
+    priceGoals([$this->voters->id => '0.10']);
+    $theirs = TrafficSource::factory()->create(['name' => 'Another']);
+    $silent = TrafficSource::factory()->create(['name' => 'No postback']);
+    tellsOf($this->voters, ['goal_code' => 'OURS', 'url_template' => 'https://pb.example.com/?g={goal_code}&v={value}&id={click_id}']);
+    tellsOf($this->voters, ['goal_code' => 'THEIRS', 'source_id' => $theirs->id, 'url_template' => 'https://pb.example.com/?g={goal_code}&v={value}&id={click_id}']);
+    clickThatDid('ann', '20 11:00', [AnalyticsStep::PostVoted], ['worth_percent' => 50]);
+    clickThatDid('bob', '20 11:00', [AnalyticsStep::PostVoted], ['source_id' => $theirs->id]);
+    clickThatDid('cat', '20 11:00', [AnalyticsStep::PostVoted], ['source_id' => $silent->id]);
+
+    expect(tellGoals())->toBe(2)
+        ->and(TrafficPostback::query()->orderBy('id')->pluck('url', 'source_id')->all())->toBe([
+            $this->source->id => 'https://pb.example.com/?g=OURS&v=0.05&id={click_id}',
+            $theirs->id => 'https://pb.example.com/?g=THEIRS&v=0.1&id={click_id}',
+        ]);
+});
+
+it('tells of an account at the price of one', function () {
+    tellsOf(builtIn(BuiltInGoal::Account));
+    clickThatDid('ann', '20 11:00', [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed]);
+
+    expect(tellGoals())->toBe(1)
+        ->and((float) TrafficConversion::query()->sole()->value)->toBe((float) TrafficPriceSet::current()->account_price)->toBeGreaterThan(0.0);
+});
+
+it('tells nothing by a postback switched off while the goals were looked for', function () {
+    $rule = tellsOf($this->voters);
+    clickThatDid('ann', '20 11:00', [AnalyticsStep::PostVoted]);
+    TrafficVisit::retrieved(fn () => TrafficPostbackRule::query()->whereKey($rule->id)->update(['enabled' => false, 'told_since' => null]));
+
+    expect(tellGoals())->toBe(0)->and(TrafficConversion::query()->exists())->toBeFalse();
+});
+
+it('looks no further back than what may still be told of, however long the postback is on', function () {
+    tellsOf($this->voters, ['told_since' => CarbonImmutable::parse('2026-10-01')]);
+    $old = clickThatDid('ann', '02 11:00', [AnalyticsStep::PostVoted]);
+    clickThatDid('bob', '12 11:00', [AnalyticsStep::PostVoted]);
+    $lately = clickThatDid('cat', '14 11:00', [AnalyticsStep::PostVoted]);
+    $fails = true;
+    DB::listen(function (QueryExecuted $query) use (&$fails): void {
+        throw_if($fails && str_contains($query->sql, 'reached_at'), new RuntimeException('Too long.'));
+    });
+
+    // Where it begins, as nothing is told yet.
+    tellGoals();
+    expect(AnalyticsRollupState::current()->goals_told_to)->toBe((int) AnalyticsMoment::query()->where('visit_id', $old->id)->max('id'));
+
+    $fails = false;
+    expect(tellGoals())->toBe(1)->and(TrafficConversion::query()->pluck('visit_id')->all())->toBe([$lately->id]);
+});
+
 it('goes on without a goal that can no longer be counted, and tells the others', function () {
     $broken = keptFunnel('Broken', attributes: ['is_goal' => true, 'definition' => ['steps' => 'none']]);
     tellsOf($broken);
@@ -278,6 +373,21 @@ it('lets one postback a click tell of one goal', function () {
         ->and(whyNotSaved($goal, [...$goal, 'url_template' => $second, 'enabled' => false]))->toBe([]);
 });
 
+it('tells of an account by its goal or by its event, not by both', function () {
+    $account = ['goal_id' => builtIn(BuiltInGoal::Account)->id];
+    $event = ['event' => 'account', 'url_template' => 'https://pb.example.com/account?id={click_id}'];
+
+    expect(whyNotSaved($event, $account)['rules.1.goal_id'])->toContain('one postback for one account')
+        ->and(whyNotSaved([...$event, 'enabled' => false], $account))->toBe([])
+        ->and(whyNotSaved($event, [...$account, 'enabled' => false]))->toBe([])
+        ->and(whyNotSaved($event, ['goal_id' => $this->voters->id]))->toBe([]);
+});
+
+it('refuses a goal or a campaign that is no number', function () {
+    expect(whyNotSaved(['goal_id' => [$this->voters->id]]))->toHaveKey('rules.0.goal_id')
+        ->and(whyNotSaved(['goal_id' => $this->voters->id, 'campaign_id' => ['1']]))->toHaveKey('rules.0.campaign_id');
+});
+
 it('switches the postbacks of a goal off as it is archived, and never on by itself', function () {
     $rule = tellsOf($this->voters);
     app(ArchiveFunnelAction::class)->handle($this->admin, $this->voters->id);
@@ -295,8 +405,8 @@ it('keeps a goal a network has a postback of', function () {
     expect(fn () => app(DeleteFunnelAction::class)->handle($this->admin, $this->voters->id))->toThrow(CannotManageTrafficException::class, 'has a postback to “PopAds”')
         ->and(fn () => $saved(false))->toThrow(CannotManageTrafficException::class, 'has a postback to “PopAds”');
 
-    Livewire::test(FunnelList::class)->assertSee('Postback to PopAds');
-    Livewire::test(FunnelScreen::class, ['funnelId' => $this->voters->id])->assertSee('Postback to “PopAds”');
+    Livewire::test(FunnelList::class)->assertSee('Postback to PopAds')->assertSee('offered nowhere; its postbacks are switched off');
+    Livewire::test(FunnelScreen::class, ['funnelId' => $this->voters->id])->assertSee('Postback to “PopAds”')->assertSee('offered nowhere; its postbacks are switched off');
 });
 
 it('tells by the new steps from the moment a goal is changed, and keeps the step a postback is sent at', function () {

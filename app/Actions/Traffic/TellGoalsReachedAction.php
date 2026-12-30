@@ -5,6 +5,7 @@ namespace App\Actions\Traffic;
 use App\Actions\Traffic\Concerns\LooksThroughNewSteps;
 use App\Enums\TrafficEvent;
 use App\Exceptions\Analytics\InvalidFunnelException;
+use App\Models\AnalyticsMoment;
 use App\Models\TrafficConversion;
 use App\Models\TrafficPostbackRule;
 use App\Models\TrafficVisit;
@@ -26,8 +27,9 @@ use Throwable;
  * chances are counted (TrafficGoalSampleQuery) — the steps, their order and
  * the time are the goal's own. A rule of a step before the last is told of
  * the goal as far as that step. What was reached before the rule was switched
- * on, or before the goal was changed, is never told. Nothing is read while no
- * rule is on.
+ * on, or before the goal was changed, is never told; nor what a network heard
+ * of for another click of the same person, whichever click it is credited to
+ * by now. Nothing is read while no rule is on.
  */
 final class TellGoalsReachedAction
 {
@@ -58,7 +60,8 @@ final class TellGoalsReachedAction
         $since = array_merge([], ...array_map(fn (array $asked): array => array_map(fn (TrafficPostbackRule $rule): ?CarbonImmutable => $rule->told_since, $asked['rules']), $wanted));
         $found = 0;
 
-        $this->lookThrough('goals_told_to', 'goals_tell_tries', $since === [] ? null : min($since), $deadline, function (array $people) use ($wanted, $now, &$found): ?array {
+        // Nothing older is told of, however long ago the first of the rules was switched on.
+        $this->lookThrough('goals_told_to', 'goals_tell_tries', $since === [] ? null : max(min($since), $now->subDays(self::FOUND_WITHIN_DAYS)), $deadline, function (array $people) use ($wanted, $now, &$found): ?array {
             $failed = [];
 
             foreach ($wanted as ['goal' => $goal, 'rules' => $rules]) {
@@ -131,7 +134,7 @@ final class TellGoalsReachedAction
             $at = CarbonImmutable::createFromTimestamp($brought[$click->id]['first'], 'UTC');
             $rule = array_find($rules, fn (TrafficPostbackRule $rule): bool => $rule->source_id === $click->source_id && $rule->isFor($click->campaign_id));
 
-            if ($rule === null || $at->lessThan($lately)) {
+            if ($rule === null || $at->lessThan($lately) || $at->lessThan($rule->told_since)) {
                 continue;
             }
 
@@ -140,7 +143,7 @@ final class TellGoalsReachedAction
                 // As it is by now: switched off, or on again from later, while the goals were looked for.
                 $on = TrafficPostbackRule::query()->whereKey($rule->id)->where('enabled', true)->where('goal_id', $goalId)->where('told_since', '<=', $at)->first();
 
-                if ($visit === null || $on === null || TrafficConversion::query()->where('visit_id', $visit->id)->where('goal_key', $goalId)->exists()) {
+                if ($visit === null || $on === null || TrafficConversion::query()->where('visit_id', $visit->id)->where('goal_key', $goalId)->exists() || self::isTold($visit, $goalId, $at)) {
                     return 0;
                 }
 
@@ -151,5 +154,21 @@ final class TellGoalsReachedAction
         }
 
         return $found;
+    }
+
+    /**
+     * Whether this very time was told of for another click of the same
+     * person: it was credited to that one until it no longer counted — a
+     * click whose visitor then signed in to an account they had is a known
+     * visitor's.
+     */
+    private static function isTold(TrafficVisit $visit, int $goalId, CarbonImmutable $at): bool
+    {
+        $others = TrafficConversion::query()->where('goal_id', $goalId)->where('occurred_at', $at)->where('visit_id', '!=', $visit->id)->pluck('visit_id')->all();
+
+        return $others !== [] && (
+            TrafficVisit::query()->whereIn('id', $others)->where('visitor_hash', $visit->visitor_hash)->exists()
+            || AnalyticsMoment::query()->whereIn('visit_id', $others)->whereIn('person_key', AnalyticsMoment::query()->where('visit_id', $visit->id)->select('person_key'))->exists()
+        );
     }
 }
