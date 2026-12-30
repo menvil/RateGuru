@@ -24,8 +24,9 @@ use Symfony\Component\Finder\Finder;
  *
  * The public site is everything a visitor or a reader is served: every Blade
  * view but the administration's, every stylesheet of resources/css but the
- * administration's (publicStylesheets()), and resources/js. The
- * administration stays in English and left to right.
+ * administration's (publicStylesheets()), and every script of resources/js
+ * but the administration's (resources/js/admin). The administration stays in
+ * English and left to right.
  */
 
 /**
@@ -397,12 +398,12 @@ function physicalDirectionPublicViews(): array
     return $views;
 }
 
-/** @return array<string, string> the public scripts, by their path under resources/js */
+/** @return array<string, string> the public scripts, by their path under resources/js: the administration's (admin/) left out */
 function physicalDirectionPublicScripts(): array
 {
     $scripts = [];
 
-    foreach (Finder::create()->files()->in(resource_path('js'))->name('*.js')->sortByName() as $file) {
+    foreach (Finder::create()->files()->in(resource_path('js'))->exclude('admin')->name('*.js')->sortByName() as $file) {
         $scripts[str_replace('\\', '/', $file->getRelativePathname())] = $file->getContents();
     }
 

@@ -3,7 +3,7 @@
      * Streaks (EngagementStreaksPage): the header band with its figures, what
      * makes a day count, the freezes and the reminder in flush cards side by
      * side, and the Loyalty medals a streak earns. One draft, saved from the
-     * top bar; the browser counts the unsaved changes (filament.pages.editor.script).
+     * top bar; the browser counts the unsaved changes (resources/js/admin/editor.js).
      */
     use App\Support\Engagement\StreakSettings;
 
@@ -17,8 +17,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges($wire.data, $wire.saved)"
     x-on:beforeunload.window="if (rgAdminEditorChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-streaks-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-streaks-title" class="rg-admin-page-header__title">Streaks</h1>

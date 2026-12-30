@@ -140,23 +140,7 @@
                                 class="rg-admin-studio__votes-chips"
                                 role="radiogroup"
                                 aria-label="Spread the posted comments' votes over"
-                                x-data="{
-                                    move(to) {
-                                        const radios = [...$el.querySelectorAll('[role=radio]')]
-                                        const at = Math.max(0, radios.findIndex((radio) => radio.getAttribute('aria-checked') === 'true'))
-                                        const next = radios[to === 'first' ? 0 : (to === 'last' ? radios.length - 1 : (at + to + radios.length) % radios.length)]
-
-                                        if (next.disabled || next.getAttribute('aria-checked') === 'true') return
-
-                                        // The focus follows the choice once it is drawn — unless it went elsewhere
-                                        // meanwhile; a request that failed leaves it where it is, and the choice as it was.
-                                        $wire.set('postedSpread', Number(next.dataset.value)).then(() => {
-                                            if ($el.contains(document.activeElement) || document.activeElement === document.body) {
-                                                $el.querySelector('[role=radio][aria-checked=true]')?.focus()
-                                            }
-                                        }, () => {})
-                                    },
-                                }"
+                                x-data="rgAdminStudioPostedSpread"
                                 x-on:keydown.arrow-right.prevent="move(1)"
                                 x-on:keydown.arrow-down.prevent="move(1)"
                                 x-on:keydown.arrow-left.prevent="move(-1)"
@@ -237,23 +221,7 @@
                             class="rg-admin-studio__votes-chips"
                             role="radiogroup"
                             aria-label="Priority of {{ $breakdown['label'] }}"
-                            x-data="{
-                                move(to) {
-                                    const radios = [...$el.querySelectorAll('[role=radio]')]
-                                    const at = Math.max(0, radios.findIndex((radio) => radio.getAttribute('aria-checked') === 'true'))
-                                    const next = radios[to === 'first' ? 0 : (to === 'last' ? radios.length - 1 : (at + to + radios.length) % radios.length)]
-
-                                    if (next.disabled || next.getAttribute('aria-checked') === 'true') return
-
-                                    // The focus follows the choice once it is drawn — unless it went elsewhere
-                                    // meanwhile; a request that failed leaves it where it is, and the choice as it was.
-                                    $wire.setPriority(@js($breakdown['id']), next.dataset.value).then(() => {
-                                        if ($el.contains(document.activeElement) || document.activeElement === document.body) {
-                                            $el.querySelector('[role=radio][aria-checked=true]')?.focus()
-                                        }
-                                    }, () => {})
-                                },
-                            }"
+                            x-data="rgAdminStudioCommentPriority({ id: @js($breakdown['id']) })"
                             x-on:keydown.arrow-right.prevent="move(1)"
                             x-on:keydown.arrow-down.prevent="move(1)"
                             x-on:keydown.arrow-left.prevent="move(-1)"

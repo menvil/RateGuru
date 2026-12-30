@@ -20,6 +20,10 @@
     closes once the figure has moved, as the row menu does; a cell the list
     drops lets go of its listeners. A screen reader reads the card as the
     figure's description.
+
+    What it does is the screen's script's (rgAdminTrafficFlaggedCell,
+    resources/js/admin/traffic-flagged-cell.js, which the panel loads on
+    Traffic sources).
 --}}
 @php
     $counted ??= true;
@@ -33,69 +37,7 @@
     data-testid="traffic-site-flagged"
     @if ($flags !== [])
         tabindex="0"
-        x-data="{
-            id: null,
-            hovered: false,
-            focused: false,
-            leaving: null,
-            at: null,
-            // Declared here, so Alpine keeps it on this cell rather than on the page's component, every cell's in turn.
-            onMove: null,
-            get open() {
-                return this.hovered || this.focused
-            },
-            init() {
-                this.id = this.$id('flag-tip')
-                this.onMove = () => this.anchor() !== this.at && this.dismiss()
-                this.$watch('open', (open) => open ? this.listen() : this.unlisten())
-            },
-            destroy() {
-                this.unlisten()
-                clearTimeout(this.leaving)
-            },
-            point() {
-                clearTimeout(this.leaving)
-                this.hovered = true
-            },
-            unpoint() {
-                clearTimeout(this.leaving)
-                this.leaving = setTimeout(() => this.hovered = false, 150)
-            },
-            anchor() {
-                const box = this.$el.getBoundingClientRect()
-
-                return `${Math.round(box.top)} ${Math.round(box.right)}`
-            },
-            listen() {
-                this.at = this.anchor()
-                window.addEventListener('scroll', this.onMove, true)
-                window.addEventListener('resize', this.onMove)
-                this.$nextTick(() => this.place())
-            },
-            unlisten() {
-                window.removeEventListener('scroll', this.onMove, true)
-                window.removeEventListener('resize', this.onMove)
-            },
-            dismiss() {
-                clearTimeout(this.leaving)
-                this.hovered = false
-                this.focused && this.$el.blur()
-            },
-            place() {
-                const tip = document.getElementById(this.id)
-                const cell = this.$el.getBoundingClientRect()
-                const ceiling = Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom))
-                const floor = Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top))
-                const height = tip.offsetHeight
-                const under = floor - 8 - (cell.bottom + 6)
-                const over = cell.top - 6 - (ceiling + 8)
-                const below = height <= under || (height > over && under >= over)
-                const top = below ? cell.bottom + 6 : cell.top - 6 - height
-
-                tip.style.top = `${Math.round(Math.max(ceiling + 8, Math.min(top, floor - 8 - height)))}px`
-                tip.style.left = `${Math.round(Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, cell.right - tip.offsetWidth)))}px`
-            },
-        }"
+        x-data="rgAdminTrafficFlaggedCell"
         x-id="['flag-tip']"
         x-bind:aria-describedby="id"
         x-on:pointerenter="$event.pointerType === 'mouse' && point()"

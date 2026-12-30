@@ -1,21 +1,15 @@
 @php
+    /*
+     * The index is searched in the browser (rgAdminUiKit,
+     * resources/js/admin/admin-ui-kit.js, which the panel loads on this
+     * page): the page passes it every element's search text.
+     */
     $allSearch = collect($groups)->pluck('search')->flatten()->all();
 @endphp
 
 <div
     class="rg-admin rg-admin-kit"
-    x-data="{
-        q: '',
-        all: @js($allSearch),
-        matches(text) {
-            const needle = this.q.trim().toLowerCase();
-
-            return needle === '' || text.toLowerCase().includes(needle);
-        },
-        get anyMatch() {
-            return this.all.some((text) => this.matches(text));
-        },
-    }"
+    x-data="rgAdminUiKit({ all: @js($allSearch) })"
 >
     <div class="rg-admin-kit__layout">
         <aside class="rg-admin-kit__index" aria-label="Dev UI kit index">

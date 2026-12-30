@@ -4,7 +4,7 @@
      * name, the slug — locked once a version has been published — the
      * description and the cover, stored the moment it is chosen; beside them
      * an example round of the game's mechanic. The browser counts what is
-     * unsaved against `saved` (filament.pages.editor.script) and asks before
+     * unsaved against `saved` (resources/js/admin/editor.js) and asks before
      * the page is left with unsaved changes.
      */
     $draft = '{ gameTitle: $wire.gameTitle, internalName: $wire.internalName, gameSlug: $wire.gameSlug, gameDescription: $wire.gameDescription }';
@@ -16,8 +16,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges({{ $draft }}, $wire.saved); $store.adminEditor.blocked = $wire.stale || $wire.gone"
     x-on:beforeunload.window="if (rgAdminEditorChanges({{ $draft }}, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     @if ($header !== null)
         @include('filament.pages.games.editor-header', ['header' => $header])
     @endif

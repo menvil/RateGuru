@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { html, jsonResponse, load, meta, override, settle, stubAlpine, stubFetch } from './support.js';
+import { ANDROID_AGENT, IPHONE_AGENT, html, jsonResponse, load, meta, override, pushBrowser, settle, stubAlpine, stubFetch, subscriptionWith } from './support.js';
 
 const TODAY = '2026-12-30';
 const SEEN_KEY = 'rg.push.seen';
@@ -7,44 +7,11 @@ const OPENED_KEY = 'rg.app.opened';
 const INSTALLED_KEY = 'rg.app.installed';
 const DAY = 86_400_000;
 
-const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
-const ANDROID = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
 const MAC_SAFARI = (version) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version}.0 Safari/605.1.15`;
 const MAC_CHROME = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
-// The site's key as a page names it (base64url), and the bytes the browser keeps of it.
+// The site's key as a page names it (base64url).
 const PUBLIC_KEY = 'AQID';
-const keyBuffer = (bytes) => new Uint8Array(bytes).buffer;
-
-const subscriptionWith = (bytes = [1, 2, 3]) => ({
-    toJSON: () => ({ endpoint: 'https://push.example/1', keys: { auth: 'auth-1', p256dh: 'p-1' } }),
-    options: { applicationServerKey: keyBuffer(bytes) },
-    unsubscribe: vi.fn(async () => true),
-});
-
-// A browser that can get notifications, with the answer to its own question, the subscription it has and the
-// service worker that keeps it.
-function pushBrowser({ permission = 'granted', answer = 'granted', subscription = null, agent = ANDROID, standalone = false, touch = 0 } = {}) {
-    const pushManager = { getSubscription: vi.fn(async () => subscription), subscribe: vi.fn(async () => subscriptionWith()) };
-    const worker = { pushManager };
-    const serviceWorker = {
-        register: vi.fn(async () => worker),
-        ready: Promise.resolve(worker),
-        getRegistration: vi.fn(async () => worker),
-        controller: { postMessage: vi.fn() },
-    };
-    const notification = { permission, requestPermission: vi.fn(async () => (notification.permission = answer)) };
-
-    override(navigator, 'serviceWorker', serviceWorker);
-    override(navigator, 'userAgent', agent);
-    override(navigator, 'platform', agent === IPHONE ? 'iPhone' : 'Linux');
-    override(navigator, 'maxTouchPoints', touch);
-    vi.stubGlobal('PushManager', class {});
-    vi.stubGlobal('Notification', notification);
-    vi.stubGlobal('matchMedia', (query) => ({ matches: query === '(display-mode: standalone)' && standalone }));
-
-    return { serviceWorker, pushManager, notification };
-}
 
 const calls = (fetch, url) => fetch.mock.calls.filter(([called]) => called === url).map(([, init]) => JSON.parse(init.body));
 
@@ -84,10 +51,10 @@ describe('push', () => {
         });
 
         it.each([
-            ['an iPhone in Safari', { agent: IPHONE }, true],
+            ['an iPhone in Safari', { agent: IPHONE_AGENT }, true],
             ['an iPad that says it is a Mac', { agent: MAC_SAFARI(18), touch: 5 }, true],
-            ['an iPhone opened from the Home Screen', { agent: IPHONE, standalone: true }, false],
-            ['an Android phone', { agent: ANDROID }, false],
+            ['an iPhone opened from the Home Screen', { agent: IPHONE_AGENT, standalone: true }, false],
+            ['an Android phone', { agent: ANDROID_AGENT }, false],
         ])('says %s must first be added to the Home Screen: %s', async (_, browser, needs) => {
             pushBrowser(browser);
             override(navigator, 'platform', browser.touch ? 'MacIntel' : navigator.platform);
@@ -535,7 +502,7 @@ describe('push', () => {
         });
 
         it('shows an iPhone how to add the site, with the hand-over code in the manifest', async () => {
-            pushBrowser({ permission: 'default', agent: IPHONE });
+            pushBrowser({ permission: 'default', agent: IPHONE_AGENT });
             vi.stubGlobal('Notification', undefined);
             delete window.Notification;
             html('<link rel="manifest" href="/manifest.webmanifest" data-rg-manifest>', document.head);
@@ -637,8 +604,8 @@ describe('push', () => {
         };
 
         it.each([
-            ['unsupported', { agent: ANDROID }],
-            ['home-screen', { agent: IPHONE }],
+            ['unsupported', { agent: ANDROID_AGENT }],
+            ['home-screen', { agent: IPHONE_AGENT }],
         ])('says %s where the browser cannot get notifications', async (state, browser) => {
             pushBrowser(browser);
             vi.stubGlobal('PushManager', undefined);
@@ -765,8 +732,8 @@ describe('push', () => {
         };
 
         it.each([
-            [ANDROID, 'android'],
-            [IPHONE, 'ios'],
+            [ANDROID_AGENT, 'android'],
+            [IPHONE_AGENT, 'ios'],
             [MAC_CHROME, 'desktop'],
         ])('tells the kind of device', async (agent, platform) => {
             pushBrowser({ agent });
@@ -779,7 +746,7 @@ describe('push', () => {
             [MAC_SAFARI(26), true],
             [MAC_SAFARI(18), false],
             [MAC_CHROME, false],
-            [IPHONE, false],
+            [IPHONE_AGENT, false],
         ])('tells Safari on a Mac that can add the site to the Dock', async (agent, can) => {
             pushBrowser({ agent });
             override(navigator, 'platform', 'MacIntel');
@@ -833,7 +800,7 @@ describe('push', () => {
         });
 
         it('asks the site whether this person has the app on this kind of device', async () => {
-            pushBrowser({ agent: IPHONE });
+            pushBrowser({ agent: IPHONE_AGENT });
             const fetch = stubFetch({ installed: true });
             await loadPush();
 
@@ -930,7 +897,7 @@ describe('push', () => {
             });
 
             it('shows an iPhone how to add the site', async () => {
-                pushBrowser({ agent: IPHONE });
+                pushBrowser({ agent: IPHONE_AGENT });
                 offer();
                 stubFetch((url) => (url === '/app/handover' ? jsonResponse({ code: 'H4ND' }) : jsonResponse({ installed: false })));
                 html('<link rel="manifest" href="/manifest.webmanifest" data-rg-manifest>', document.head);
@@ -944,7 +911,7 @@ describe('push', () => {
             });
 
             it('is not offered beside the asking window on an iPhone, which asks the same there', async () => {
-                pushBrowser({ agent: IPHONE });
+                pushBrowser({ agent: IPHONE_AGENT });
                 offer();
                 await loadPush();
                 expect(installing().stopWatching).toEqual(expect.any(Function));

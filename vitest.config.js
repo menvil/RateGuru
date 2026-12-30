@@ -15,18 +15,29 @@ export default defineConfig({
         coverage: {
             provider: 'v8',
             include: ['resources/js/**/*.js'],
-            // Being rebuilt now — the feed and its cards, and the admin's scripts — and tested with that work: counted
-            // from the change that brings their tests.
-            exclude: ['resources/js/endless-feed.js', 'resources/js/card-voting.js', 'resources/js/admin/**'],
+            // Being rebuilt now — the feed and its cards — and tested with that work: counted from the change that
+            // brings their tests.
+            exclude: ['resources/js/endless-feed.js', 'resources/js/card-voting.js'],
             reporter: ['text', 'json-summary'],
             reportsDirectory: 'coverage/js',
-            // What the suite has reached, rounded down: CI fails a change that takes it lower. Raised as tests are
-            // added, never lowered.
+            // CI fails a change that takes coverage under these. Keyed by glob: numbers at this level Vitest checks
+            // against every file, the admin's included, whatever a glob holds those to.
             thresholds: {
-                statements: 96,
-                branches: 90,
-                functions: 95,
-                lines: 97,
+                // The site's scripts outside the admin, taken together: what they have reached, rounded down. Raised
+                // as tests are added, never lowered.
+                '!resources/js/admin/**': {
+                    statements: 96,
+                    branches: 90,
+                    functions: 95,
+                    lines: 97,
+                },
+                // The admin's scripts, each file on its own, so that one well tested never makes up for another: a
+                // floor for every one of them, a new one included.
+                'resources/js/admin/**': {
+                    perFile: true,
+                    lines: 80,
+                    branches: 80,
+                },
             },
         },
     },

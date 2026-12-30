@@ -1,6 +1,36 @@
 <?php
 
+use App\Filament\Pages\AdminUiKit;
+use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementSignalsPage;
+use App\Filament\Pages\GrowthAnalyticsPage;
+use App\Filament\Pages\LanguagesPage;
+use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
+use App\Filament\Pages\SiteTextsPage;
+use App\Filament\Pages\StudioSampleLibrary;
+use App\Filament\Pages\TrafficSourcesPage;
+use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Resources\Categories\CategoryResource;
+use App\Filament\Resources\Categories\Pages\ManageCategories;
+use App\Filament\Resources\Games\GameResource;
+use App\Filament\Resources\Games\Pages\EditGameContent;
+use App\Filament\Resources\Games\Pages\EditGameFlow;
+use App\Filament\Resources\Games\Pages\PreviewGame;
+use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
+use App\Filament\Resources\RatingGroups\RatingGroupResource;
+use App\Filament\Resources\Reports\Pages\ListReports;
+use App\Filament\Resources\Reports\ReportResource;
+use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
+use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
+use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Filament\Resources\Tags\Pages\ManageTags;
+use App\Filament\Resources\Tags\TagResource;
+use App\Models\RatingGroup;
 use App\Models\User;
+use App\Providers\Filament\AdminPanelProvider;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 
 /**
  * The admin panel's custom Filament theme: one compiled Vite entry that layers
@@ -92,7 +122,8 @@ it('builds the admin theme alongside the application assets', function () {
     expect($input[1] ?? '')
         ->toContain("'resources/css/app.css'")
         ->toContain("'resources/js/app.js'")
-        ->toContain("'".ADMIN_THEME_ENTRY."'");
+        ->toContain("'".ADMIN_THEME_ENTRY."'")
+        ->toContain("'".AdminPanelProvider::SCRIPTS."'");
 });
 
 it('layers the Admin v2 tokens and components on Filament\'s own theme', function () {
@@ -109,6 +140,7 @@ it('layers the Admin v2 tokens and components on Filament\'s own theme', functio
         '../../../../app/Filament/**/*',
         '../../../../resources/views/filament/**/*',
         '../../../../resources/views/components/admin/**/*',
+        '../../../../resources/js/admin/**/*',
     ]);
 
     foreach ($imports[1] as $import) {
@@ -177,6 +209,82 @@ it('loads the theme on admin pages through Vite', function () {
         ->assertOk()
         ->assertSee('http://vite.test/'.ADMIN_THEME_ENTRY, false)
         ->assertDontSee("input[type='file']:not(:disabled)::file-selector-button", false));
+});
+
+it('loads the admin\'s own scripts on every admin page through Vite', function () {
+    // As the theme above: through a dev server the page names the entry it loads, and carries none of its code.
+    $html = throughViteDevServer(fn (): string => $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertOk()->getContent());
+
+    expect(substr_count($html, '<script type="module" src="http://vite.test/'.AdminPanelProvider::SCRIPTS.'"'))->toBe(1)
+        ->and($html)->not->toContain("Alpine.data('rgAdminDateTimeField'");
+});
+
+it('loads a screen\'s own script on that screen alone, beside the admin\'s', function () {
+    $admin = User::factory()->admin()->create();
+    $scripts = fn (string $url): array => throughViteDevServer(function () use ($admin, $url): array {
+        preg_match_all('#<script type="module" src="http://vite\.test/(resources/js/admin/[^"]+)"#', $this->actingAs($admin)->get($url)->assertOk()->getContent(), $found);
+
+        return $found[1];
+    });
+
+    expect($scripts('/admin'))->toBe([AdminPanelProvider::SCRIPTS])
+        ->and($scripts(TranslationCenterPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[TranslationCenterPage::class]])
+        ->and($scripts(SiteTextsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[SiteTextsPage::class]])
+        ->and($scripts(StudioPlanResource::getUrl('create')))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[CreateStudioPlan::class]])
+        ->and(AdminPanelProvider::PAGE_SCRIPTS[EditStudioPlan::class])->toBe(AdminPanelProvider::PAGE_SCRIPTS[CreateStudioPlan::class]);
+
+    // Each is built.
+    $config = (string) file_get_contents(base_path('vite.config.js'));
+
+    foreach (array_unique(AdminPanelProvider::PAGE_SCRIPTS) as $entry) {
+        expect($config)->toContain("'{$entry}'")
+            ->and(base_path($entry))->toBeFile();
+    }
+
+    $group = RatingGroup::factory()->create();
+
+    expect($scripts(RatingGroupResource::getUrl('edit', ['record' => $group])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditRatingGroup::class]])
+        ->and($scripts(PushNotificationsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PushNotificationsPage::class]])
+        ->and($scripts(TrafficSourcesPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[TrafficSourcesPage::class]])
+        ->and($scripts(GameResource::getUrl('flow', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameFlow::class]])
+        ->and($scripts(EngagementMedalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementMedalsPage::class]])
+        ->and($scripts(CategoryResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class]])
+        ->and($scripts(TagResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class]])
+        ->and($scripts(LanguagesPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]])
+        // One search over the rows of all three.
+        ->and(array_unique([AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class], AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class], AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]]))->toHaveCount(1)
+        ->and($scripts(EngagementSignalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementSignalsPage::class]])
+        ->and($scripts(GameResource::getUrl('content', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameContent::class]])
+        ->and($scripts(GameResource::getUrl('preview', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PreviewGame::class]])
+        ->and($scripts(ProjectSettingsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ProjectSettingsPage::class]])
+        ->and($scripts(GrowthAnalyticsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[GrowthAnalyticsPage::class]])
+        ->and($scripts(ReportResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ListReports::class]])
+        ->and($scripts(StudioSampleLibrary::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[StudioSampleLibrary::class]])
+        ->and($scripts(AdminUiKit::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[AdminUiKit::class]]);
+});
+
+it('registers every Alpine component an admin view names', function () {
+    $sources = fn (string $directory, string $pattern): string => collect(Finder::create()->files()->in($directory)->name($pattern))
+        ->map(fn (SplFileInfo $file): string => $file->getContents())->implode("\n");
+    $views = $sources(resource_path('views'), '*.blade.php');
+
+    preg_match_all('/x-data="(rgAdmin[A-Za-z]+)\b/', $views, $named);
+    preg_match_all("/Alpine\\.data\\('(rgAdmin[A-Za-z]+)'/", $sources(resource_path('js/admin'), '*.js')."\n".$views, $registered);
+
+    expect($named[1])->not->toBeEmpty()
+        ->and(array_values(array_diff(array_unique($named[1]), $registered[1])))->toBe([]);
+});
+
+it('registers in the admin\'s scripts the components the kit\'s fields name', function () {
+    expect((string) file_get_contents(base_path(AdminPanelProvider::SCRIPTS)))
+        // What an editor page counts its unsaved changes with: its bindings call these by name.
+        ->toContain('window.rgAdminEditorChanges = savedValuesChanged;')
+        ->toContain('window.rgAdminEditorListChanges = valuesChanged;')
+        ->toContain('registerEditorStore(Alpine);')
+        ->toContain("Alpine.data('rgAdminDateTimeField', dateTimeField)")
+        ->toContain("Alpine.data('rgAdminDateRangeField', dateRangeField)")
+        ->and((string) file_get_contents(resource_path('views/components/admin/ui/date-time-field.blade.php')))->toContain('x-data="rgAdminDateTimeField({')
+        ->and((string) file_get_contents(resource_path('views/components/admin/ui/date-range-field.blade.php')))->toContain('x-data="rgAdminDateRangeField({');
 });
 
 it('keeps the theme additive: Admin v2 rules never restyle Filament components', function () {

@@ -3,7 +3,9 @@
      * Every medal in one table (TBL-01), by collection: its name — a link to
      * its editor — and key, the collection, how it is given, its condition in
      * words, how many members have it and the status. The status tabs, the
-     * search and the collection filter run in the browser over these rows.
+     * search and the collection filter run in the browser over these rows
+     * (rgAdminEngagementMedals, resources/js/admin/engagement-medals.js, which
+     * the panel loads on this screen).
      */
     $columns = '--rg-admin-table-columns: minmax(220px, 1.3fr) 110px 100px minmax(240px, 1.7fr) 130px 104px; --rg-admin-table-min-width: 960px';
     $total = count($rows);
@@ -35,41 +37,11 @@
     <div
         class="rg-admin-screen__body"
         wire:ignore
-        x-data="{
+        x-data="rgAdminEngagementMedals({
             status: @js($status),
             query: @js($query),
             collection: @js($collection),
-            rows: [],
-            init() {
-                ['status', 'query', 'collection'].forEach((key) => this.$watch(key, () => this.remember()))
-            },
-            get needle() {
-                return this.query.trim().toLowerCase()
-            },
-            matches(row) {
-                return (this.status === 'all' || row.status === this.status)
-                    && (this.needle === '' || row.search.includes(this.needle))
-                    && (this.collection === '' || row.collection === this.collection)
-            },
-            get shown() {
-                return this.rows.filter((row) => this.matches(row)).length
-            },
-            remember() {
-                const url = new URL(location.href)
-                const values = { status: this.status === 'all' ? '' : this.status, q: this.query.trim(), collection: this.collection }
-
-                Object.entries(values).forEach(([key, value]) => value === '' ? url.searchParams.delete(key) : url.searchParams.set(key, value))
-
-                if (url.href !== location.href) {
-                    history.replaceState(history.state, '', url)
-                }
-            },
-            clear() {
-                this.query = ''
-                this.collection = ''
-                this.$nextTick(() => document.getElementById('rg-admin-engagement-medals-search')?.focus())
-            },
-        }"
+        })"
     >
         <nav aria-label="Status">
             <ul class="rg-admin-tabs">

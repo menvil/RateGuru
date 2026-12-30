@@ -7,6 +7,21 @@ import { vi } from 'vitest';
 export async function load(name) {
     vi.resetModules();
 
+    return loaded(name);
+}
+
+// A module as the scripts loaded since have it — the one they imported, not one of its own — to compare what they
+// registered with what it exports.
+export function loaded(name) {
+    // Vite follows a path made of variables one folder deep: the admin's folders are named here.
+    if (name.startsWith('admin/pages/')) {
+        return import(`../../resources/js/admin/pages/${name.slice('admin/pages/'.length)}.js`);
+    }
+
+    if (name.startsWith('admin/')) {
+        return import(`../../resources/js/admin/${name.slice('admin/'.length)}.js`);
+    }
+
     return import(`../../resources/js/${name}.js`);
 }
 
@@ -148,9 +163,10 @@ export function stubResizeObserver() {
             this.observed = this.observed.filter((observed) => observed !== element);
         }
 
-        disconnect() {
+        // A spy as well, for a test that a script let its observer go.
+        disconnect = vi.fn(() => {
             this.observed = [];
-        }
+        });
     });
 
     return {
@@ -164,6 +180,19 @@ export function stubResizeObserver() {
 // jsdom lays nothing out, so nothing is on screen: this element is, with the size given.
 export function onScreen(element, { width = 100, height = 20 } = {}) {
     element.getClientRects = () => [{ width, height }];
+
+    return element;
+}
+
+// Where an element is on screen, as getBoundingClientRect says it: every side not given is 0, as jsdom has them all.
+export const box = (rect) => () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...rect });
+
+// The sizes jsdom leaves at 0 — offsetHeight, offsetWidth, clientWidth… — or an offsetParent it has none of, as given;
+// a script may still set one, as it sets scrollTop.
+export function sized(element, sizes) {
+    for (const [name, value] of Object.entries(sizes)) {
+        Object.defineProperty(element, name, { configurable: true, writable: true, value });
+    }
 
     return element;
 }
@@ -189,6 +218,18 @@ export function jsonResponse(body, { status = 200 } = {}) {
     return new Response(body === undefined ? '' : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
+// A request still on its way: the promise it answers with, settled when the test says.
+export function later() {
+    let resolve;
+    let reject;
+    const promise = new Promise((done, fail) => {
+        resolve = done;
+        reject = fail;
+    });
+
+    return { promise, resolve, reject };
+}
+
 // A fetch that answers each call with the next answer given, the last one again once they run out: a Response, a
 // function of the request, or an Error to fail with.
 export function stubFetch(...answers) {
@@ -206,6 +247,43 @@ export function stubFetch(...answers) {
     vi.stubGlobal('fetch', fetch);
 
     return fetch;
+}
+
+// Two phones as their browsers name themselves.
+export const IPHONE_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+export const ANDROID_AGENT = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+
+// The bytes the browser keeps of a key, and a subscription made with the key of those bytes.
+export const keyBuffer = (bytes) => new Uint8Array(bytes).buffer;
+
+export const subscriptionWith = (bytes = [1, 2, 3]) => ({
+    toJSON: () => ({ endpoint: 'https://push.example/1', keys: { auth: 'auth-1', p256dh: 'p-1' } }),
+    options: { applicationServerKey: keyBuffer(bytes) },
+    unsubscribe: vi.fn(async () => true),
+});
+
+// A browser that can get notifications, with the answer to its own question, the subscription it has and the
+// service worker that keeps it.
+export function pushBrowser({ permission = 'granted', answer = 'granted', subscription = null, agent = ANDROID_AGENT, standalone = false, touch = 0 } = {}) {
+    const pushManager = { getSubscription: vi.fn(async () => subscription), subscribe: vi.fn(async () => subscriptionWith()) };
+    const worker = { pushManager };
+    const serviceWorker = {
+        register: vi.fn(async () => worker),
+        ready: Promise.resolve(worker),
+        getRegistration: vi.fn(async () => worker),
+        controller: { postMessage: vi.fn() },
+    };
+    const notification = { permission, requestPermission: vi.fn(async () => (notification.permission = answer)) };
+
+    override(navigator, 'serviceWorker', serviceWorker);
+    override(navigator, 'userAgent', agent);
+    override(navigator, 'platform', agent === IPHONE_AGENT ? 'iPhone' : 'Linux');
+    override(navigator, 'maxTouchPoints', touch);
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', notification);
+    vi.stubGlobal('matchMedia', (query) => ({ matches: query === '(display-mode: standalone)' && standalone }));
+
+    return { serviceWorker, pushManager, notification };
 }
 
 // What a request sent as a form carried, by name.
@@ -226,16 +304,85 @@ export function component(data, magics = {}) {
     });
 }
 
+// $watch as a component is given it: what each property is watched with, called when the test says the property
+// changed — Alpine calls it on the next tick of a change, which a test makes when it means to.
+export function watcher() {
+    const watching = {};
+
+    return {
+        $watch: (name, callback) => {
+            (watching[name] ??= []).push(callback);
+        },
+        changed: (name, value) => (watching[name] ?? []).forEach((callback) => callback(value)),
+        watched: () => Object.keys(watching),
+    };
+}
+
+// What a component's methods get as `this` from Alpine: its own data merged with the data of every x-data around it,
+// innermost first, as Alpine merges them. A property is read from the first that has it; one set goes to the first
+// that has it — or, when none does, to the outermost, which every component inside it shares.
+export function alpineScope(...stack) {
+    const holds = (data, name) => {
+        for (let object = data; object !== null && object !== Object.prototype; object = Object.getPrototypeOf(object)) {
+            if (Object.prototype.hasOwnProperty.call(object, name)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    const scope = new Proxy({}, {
+        has: (_, name) => stack.some((data) => Reflect.has(data, name)),
+        get: (_, name) => {
+            const data = stack.find((one) => Reflect.has(one, name));
+
+            return data === undefined ? undefined : Reflect.get(data, name, scope);
+        },
+        set: (_, name, value) => {
+            const data = stack.find((one) => holds(one, name)) ?? stack.at(-1);
+            const own = Object.getOwnPropertyDescriptor(data, name);
+
+            if (own?.get && own?.set) {
+                own.set.call(scope, value);
+
+                return true;
+            }
+
+            return Reflect.set(data, name, value);
+        },
+    });
+
+    return scope;
+}
+
+// The admin's toasts a component raised through its $dispatch (rg-admin-toast), each as its event's detail.
+export const toastsOf = (dispatch) => dispatch.mock.calls.filter(([name]) => name === 'rg-admin-toast').map(([, detail]) => detail);
+
 // window.Alpine as the scripts use it: Alpine.data registers a component's factory, Alpine.$data reads an element's
-// data, as given with `bind`.
+// data, as given with `bind`; Alpine.store makes a store, or reads one, and Alpine.directive registers a directive's
+// handler, drawn during a clone as at any other time.
 export function stubAlpine() {
     const factories = {};
     const data = new WeakMap();
+    const stores = {};
+    const directives = {};
 
     window.Alpine = {
         data: (name, factory) => {
             factories[name] = factory;
         },
+        store: (name, value) => {
+            if (value === undefined) {
+                return stores[name];
+            }
+
+            stores[name] = value;
+        },
+        directive: (name, handler) => {
+            directives[name] = handler;
+        },
+        skipDuringClone: (handler) => handler,
         $data: (element) => {
             for (let node = element; node; node = node.parentElement) {
                 if (data.has(node)) {
@@ -249,6 +396,8 @@ export function stubAlpine() {
 
     return {
         factories,
+        stores,
+        directives,
         bind: (element, value) => {
             data.set(element, value);
 

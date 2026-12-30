@@ -34,6 +34,10 @@
      * for assistive technology only, where a column header or a settings
      * row says it on screen; an `aria-describedby` given joins the field's
      * own hint or error.
+     *
+     * What it does is the admin script's (rgAdminNumberStepper,
+     * resources/js/admin/number-stepper.js): the stepper passes it its min
+     * and max.
      */
     $describedBy = collect([
         $attributes->get('aria-describedby'),
@@ -56,36 +60,7 @@
     <div class="rg-admin-stepper-field__row">
         <div
             @class(['rg-admin-stepper', 'rg-admin-stepper--invalid' => $error !== null])
-            x-data="{
-                min: @js($min),
-                max: @js($max),
-                // Focused by a click: the click's mouseup would put the caret
-                // in and lose the selection focusing made, so that one is held.
-                justFocused: false,
-                // The last whole number the field held, as wire:model last saw it.
-                kept: null,
-                // The value a change last reported, for a listener that hears
-                // only changes and never the input events kept follows.
-                committed: null,
-                whole(text) {
-                    return /^-?\d+$/.test(String(text).trim())
-                },
-                restore(input) {
-                    input.value = this.kept ?? input.defaultValue
-                },
-                step(by) {
-                    const input = this.$refs.input
-                    const current = Number.parseInt(input.value, 10)
-                    let next = (Number.isNaN(current) ? (this.min ?? 0) : current) + by
-
-                    if (this.min !== null) next = Math.max(this.min, next)
-                    if (this.max !== null) next = Math.min(this.max, next)
-
-                    input.value = String(next)
-                    input.dispatchEvent(new Event('input', { bubbles: true }))
-                    input.dispatchEvent(new Event('change', { bubbles: true }))
-                },
-            }"
+            x-data="rgAdminNumberStepper({ min: @js($min), max: @js($max) })"
         >
             <button type="button" class="rg-admin-stepper__button" aria-label="Decrease {{ $name }}" title="Decrease {{ $name }}" x-on:click="step(-1)" @disabled($disabled)>
                 <x-admin.ui.icon name="minus" :size="14" />

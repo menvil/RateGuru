@@ -651,8 +651,11 @@ it('takes the version a Save draft or a save of the post votes moved, so its own
 
 it('draws in the page\'s Discussion step, its cards beside the Discussion settings, the breakdown beside the tree, the voters on its tab, and a new publication asks for its draft first', function () {
     Livewire::test(EditStudioPlan::class, ['record' => $this->plan->id])->call('goToStep', 'discussion')
-        ->assertSeeHtml('wire:name="admin.studio-plan-discussion-votes-editor" wire:key="studio-plan-discussion-votes-'.$this->plan->id.'"')
-        ->assertSeeHtml("window.Alpine.store('rgCommentVotes', { nodes: {}, selected: null, unsaved: false, status: null, generating: false })");
+        ->assertSeeHtml('wire:name="admin.studio-plan-discussion-votes-editor" wire:key="studio-plan-discussion-votes-'.$this->plan->id.'"');
+
+    // The store its parts share, made by the editor's script.
+    expect((string) file_get_contents(resource_path('js/admin/studio-plan.js')))
+        ->toContain("Alpine.store('rgCommentVotes', { nodes: {}, selected: null, unsaved: false, status: null, generating: false });");
 
     discussionEditor($this->plan)->assertSeeHtmlInOrder([
         'Discussion settings',

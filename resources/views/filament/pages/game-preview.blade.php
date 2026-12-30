@@ -10,6 +10,10 @@
      * is recorded. A published version still active of a live or paused game
      * has Copy test link: the game's public page playing it for seven days,
      * recording nothing.
+     *
+     * What it does is the screen's script's (rgAdminGamePreview,
+     * resources/js/admin/game-preview.js, which the panel loads on this
+     * screen): the page passes it the view and the display it is drawn with.
      */
     $view = $device === 'mobile' ? 'mobile' : 'desktop';
     $display = $device === 'page' ? 'page' : 'window';
@@ -17,56 +21,8 @@
 
 <div
     class="rg-admin rg-admin-screen rg-admin-games"
-    x-data="{
-        fs: false,
-        theme: null,
-        step: null,
-        view: @js($view),
-        display: @js($display),
-        scale: 1,
-        restart() {
-            this.$refs.frame.src = this.$refs.frame.src
-        },
-        apply() {
-            const root = this.$refs.frame?.contentDocument?.documentElement
-
-            if (! root) {
-                return
-            }
-
-            this.theme ??= root.dataset.theme === 'dark' ? 'dark' : 'light'
-            root.dataset.theme = this.theme
-
-            // Journey marks the step on screen as the frame moves through the flow.
-            const read = () => { this.step = root.querySelector('[data-testid=game-page]')?.dataset.step || null }
-            read()
-            this.observer?.disconnect()
-            this.observer = new MutationObserver(read)
-            this.observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-step'] })
-        },
-        fit() {
-            const stage = this.$refs.stage
-
-            if (! stage) {
-                return
-            }
-
-            const scale = Math.max(0.2, Math.min(1, (stage.clientWidth - 48) / (this.view === 'mobile' ? 402 : 1000)))
-
-            if (Math.abs(scale - this.scale) > 0.001) {
-                this.scale = scale
-            }
-        },
-    }"
-    x-init="
-        $watch('theme', () => apply())
-        $watch('view', (value) => { fit(); $wire.set('device', value === 'mobile' ? 'mobile' : (display === 'page' ? 'page' : 'desktop')) })
-        $watch('display', (value) => $wire.set('device', value === 'page' ? 'page' : 'desktop'))
-        // Fitted on the next frame, so the frame's new size never feeds back into the same observation.
-        new ResizeObserver(() => requestAnimationFrame(() => fit())).observe($refs.body)
-        // A frame that finished before this page's scripts ran has fired its load already, and nothing would read it.
-        if ($refs.frame?.contentDocument?.readyState === 'complete' && $refs.frame.contentWindow.location.href !== 'about:blank') apply()
-    "
+    x-data="rgAdminGamePreview({ view: @js($view), display: @js($display) })"
+    x-init="start()"
     x-on:keydown.escape.window="fs = false"
 >
     @include('filament.pages.games.editor-header', ['header' => $header])

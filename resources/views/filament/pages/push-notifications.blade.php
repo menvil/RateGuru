@@ -2,8 +2,9 @@
     /*
      * Growth → Notifications: the mode, the VAPID keys and the
      * administrator's own devices. Everything shown is PushNotificationsPage's
-     * view data; the subscription itself is the browser's, made by the script
-     * below and handed to the page.
+     * view data; the subscription itself is the browser's, made by
+     * rgAdminPushDevice (resources/js/admin/push-device.js, which the panel
+     * loads on this screen) and handed to the page.
      */
     $columns = '--rg-admin-table-columns: minmax(200px, 1.4fr) 150px 150px 120px; --rg-admin-table-min-width: 640px';
     $testColumns = '--rg-admin-table-columns: minmax(180px, 1.2fr) 130px 130px 130px 130px; --rg-admin-table-min-width: 720px';
@@ -137,6 +138,4 @@
             @endif
         @endif
     </div>
-
-    @include('filament.pages.push-notifications.device-script')
 </div>

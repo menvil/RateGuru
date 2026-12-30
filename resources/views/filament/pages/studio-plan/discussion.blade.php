@@ -18,20 +18,9 @@
     Generate strip, and whether a change can't be saved, which the step's
     Back, Continue and steps ask about before leaving — and, from the discussion
     editor, whether a generation is on its way, while which the Timing tab
-    moves no comment. Registered
-    once, before Alpine starts; a re-render keeps the registration.
+    moves no comment. Made by the
+    editor's script, resources/js/admin/studio-plan.js, before Alpine starts.
 --}}
-<script>
-    (() => {
-        const register = () => {
-            if (! window.Alpine.store('rgCommentVotes')) {
-                window.Alpine.store('rgCommentVotes', { nodes: {}, selected: null, unsaved: false, status: null, generating: false })
-            }
-        }
-
-        window.Alpine ? register() : document.addEventListener('alpine:init', register)
-    })()
-</script>
 @if ($planId === 0)
     <x-admin.ui.card title="Discussion">
         <x-admin.ui.empty-state icon="message-square" title="No draft yet" :heading-level="3">
