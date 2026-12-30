@@ -56,6 +56,10 @@ final class PeriodGoals extends Component
     #[Locked]
     public ?array $reached = null;
 
+    /** What the goal counted when it was read, so that what was read is never shown as of a goal changed meanwhile. */
+    #[Locked]
+    public string $counted = '';
+
     #[Locked]
     public string $readAt = '';
 
@@ -100,6 +104,12 @@ final class PeriodGoals extends Component
         abort_if($period === null, 404);
         [$counts, $why] = $goal === null ? [null, null] : self::counts($goal, $period);
 
+        $asked = $counts === null ? '' : self::mark($counts);
+
+        if ($this->counted !== $asked) {
+            $this->forget();
+        }
+
         if ($counts !== null && $this->reached === null && ! $this->failed) {
             $this->read(false);
         }
@@ -116,6 +126,7 @@ final class PeriodGoals extends Component
                 ! $gate->readsMoments() => 'waiting',
                 default => 'reading',
             },
+            'asked' => $asked,
             'about' => $counts === null ? null : self::about($counts, $period),
             'late' => $counts === null ? [] : FunnelWords::recordedLate($counts, rescue(fn (): array => app(FunnelQuery::class)->recordedSince($counts), []), $period->started_at->utc()->toDateString()),
             'rows' => $this->reached === null ? [] : $this->rows($period, $metrics),
@@ -134,6 +145,8 @@ final class PeriodGoals extends Component
             return;
         }
 
+        $this->counted = self::mark($counts);
+
         try {
             $read = app(PeriodGoalReadings::class)->reached($period, $counts, $count, $since);
         } catch (Throwable $failure) {
@@ -150,7 +163,12 @@ final class PeriodGoals extends Component
 
     private function forget(): void
     {
-        [$this->reached, $this->readAt, $this->failed] = [null, '', false];
+        [$this->reached, $this->counted, $this->readAt, $this->failed] = [null, '', '', false];
+    }
+
+    private static function mark(FunnelDefinition $counts): string
+    {
+        return md5((string) json_encode($counts->toArray()));
     }
 
     private function chosen(CampaignGoalsQuery $goals): ?Funnel
