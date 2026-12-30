@@ -49,7 +49,7 @@ describe('the date range field', () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
-        observers = stubResizeObserver();
+        ({ observers } = stubResizeObserver());
     });
 
     describe('what it counts with', () => {

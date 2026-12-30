@@ -38,7 +38,7 @@ describe('a game’s Preview', () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
-        observers = stubResizeObserver();
+        ({ observers } = stubResizeObserver());
     });
 
     describe('what it counts with', () => {

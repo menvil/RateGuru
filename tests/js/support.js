@@ -163,9 +163,10 @@ export function stubResizeObserver() {
             this.observed = this.observed.filter((observed) => observed !== element);
         }
 
-        disconnect() {
+        // A spy as well, for a test that a script let its observer go.
+        disconnect = vi.fn(() => {
             this.observed = [];
-        }
+        });
     });
 
     return {
@@ -194,30 +195,6 @@ export function sized(element, sizes) {
     }
 
     return element;
-}
-
-// ResizeObserver, which jsdom lacks: every one made, with what it observes, for the test to tell of a resize.
-export function stubResizeObserver() {
-    const observers = [];
-
-    vi.stubGlobal('ResizeObserver', class {
-        constructor(callback) {
-            this.callback = callback;
-            this.observed = [];
-            this.disconnect = vi.fn();
-            observers.push(this);
-        }
-
-        observe(element) {
-            this.observed.push(element);
-        }
-
-        unobserve(element) {
-            this.observed = this.observed.filter((observed) => observed !== element);
-        }
-    });
-
-    return observers;
 }
 
 export function html(markup, into = document.body) {
