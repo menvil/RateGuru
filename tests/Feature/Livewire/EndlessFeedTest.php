@@ -309,6 +309,16 @@ it('tells the page a post\'s count of comments, for its card alone', function ()
     $feed->dispatch('comment-created', postId: $posts[4])->assertNotDispatched('post-comments-counted');
 });
 
+it('hears which post the panel opens and closes, for the cards it brings back near the screen', function () {
+    feedOf(4);
+
+    // A card far from the screen waits in a box and hears nothing meanwhile (resources/js/feed-window.js): the feed
+    // keeps the open post for it, as each card hears it.
+    expect(Livewire::test(PostFeed::class)->html())
+        ->toContain('x-on:post-selected.window="selection = $event.detail.postId"')
+        ->toContain('x-on:clear-selected-post.window="selection = null"');
+});
+
 it('carries a member\'s own controls on the cards it goes on with', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
     $member = User::factory()->create();

@@ -11,7 +11,9 @@ use function Pest\Laravel\actingAs;
  * The endless feed in a browser (docs/architecture/performance.md, "The
  * endless feed"): nearing its end brings the next posts, which work as the
  * first ones do; what is on the page stays as it was; and leaving the feed
- * and coming back finds it where it was left.
+ * and coming back finds it where it was left. Only the cards near the screen
+ * are drawn; one far from it waits in a box of its height, and comes back as
+ * it was left.
  */
 
 beforeEach(function () {
@@ -41,6 +43,18 @@ const FEED_IDS_ONCE = "(() => { const ids = [...document.querySelectorAll('[data
 const FEED_FAILURE_TOLD = "document.querySelector('[data-testid=\"toast-container\"]').textContent.includes('The site is temporarily unavailable.')";
 
 const TO_THE_END = 'window.scrollTo(0, document.body.scrollHeight)';
+
+/** How many posts the feed has shown: those drawn, and those kept in boxes while far from the screen. */
+const FEED_SHOWN = 'Alpine.$data(document.querySelector(\'[data-testid="endless-feed"]\')).$wire.shown.length';
+
+/** Every post shown once on the page, drawn or kept, in the order the feed showed them. */
+const FEED_ALL_IN_ORDER = 'JSON.stringify([...document.querySelector(\'[data-testid="endless-feed"] [x-ref="posts"]\').children].map((item) => Number(item.dataset.postId ?? item.dataset.feedKept))) === JSON.stringify(Alpine.$data(document.querySelector(\'[data-testid="endless-feed"]\')).$wire.shown)';
+
+/** Draws only this many cards on each side of the screen, so that a short feed keeps some in boxes (feed-window.js). */
+function narrowFeedWindow(mixed $page, int $near): void
+{
+    $page->script('Alpine.$data(document.querySelector(\'[data-testid="endless-feed"]\')).near = '.$near);
+}
 
 /** How far down the screen a post's card is, to the nearest ten pixels. */
 function cardOnScreen(mixed $page, string $title): int
@@ -245,6 +259,80 @@ it('goes on again by itself when a hidden post is put back at its end', function
     $post->forceFill(['status' => PostStatus::Published])->save();
     $page->script("Livewire.dispatch('post-moderated', { postId: {$post->id}, action: 'restored' })");
     waitForScript($page, FEED_CARDS, 6);
+
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws only the cards near the screen, and brings one back as it was left', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
+    actingAs(User::factory()->create());
+    endlessFeedOf(20);
+    $post = Post::query()->where('title', 'Post 2')->sole();
+    $card = "[data-testid=\"post-card\"][data-post-id=\"{$post->id}\"]";
+    $up = "{$card} [data-testid=\"post-upvote-button-{$post->id}\"]";
+    $kept = "document.querySelector('[data-feed-kept=\"{$post->id}\"]')";
+    $saved = "document.querySelector('{$card} [wire\\\\:name=\"posts.save-post-button\"] button')?.getAttribute('aria-pressed')";
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    narrowFeedWindow($page, 1);
+
+    $page->click($up);
+    waitForScript($page, "document.querySelector('{$up}').getAttribute('aria-pressed')", 'true');
+    $page->click("{$card} [wire\\:name=\"posts.save-post-button\"] button");
+    waitForScript($page, $saved, 'true');
+
+    // On to the feed's end, far from Post 2, which waits in a box meanwhile.
+    waitForScript($page, '('.TO_THE_END.', '.FEED_SHOWN.')', 20, 20.0);
+    waitForScript($page, "{$kept} !== null");
+
+    expect($page->script(FEED_CARDS))->toBeLessThan(20)
+        ->and($page->script(FEED_ALL_IN_ORDER))->toBeTrue();
+
+    // Near it again: drawn with its vote and its save as they were, and its controls answer as before.
+    $page->script("{$kept}.scrollIntoView({ block: 'center' })");
+    waitForScript($page, "document.querySelector('{$up}')?.getAttribute('aria-pressed')", 'true');
+    waitForScript($page, $saved, 'true');
+
+    $page->click("{$card} [wire\\:name=\"posts.save-post-button\"] button");
+    waitForScript($page, $saved, 'false');
+    // The other arrow takes the vote back.
+    $page->click("{$card} [data-testid=\"post-downvote-button-{$post->id}\"]");
+    waitForScript($page, "document.querySelector('{$up}').getAttribute('aria-pressed')", 'false');
+
+    expect($page->script(FEED_ALL_IN_ORDER))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});
+
+it('comes back with the cards it kept, and what the visitor left from in its place', function () {
+    endlessFeedOf(20);
+    $left = Post::query()->where('title', 'Post 11')->sole();
+    $card = "document.querySelector('[data-testid=\"post-card\"][data-post-id=\"{$left->id}\"]')";
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    narrowFeedWindow($page, 1);
+    waitForScript($page, '('.TO_THE_END.', '.FEED_SHOWN.' >= 12)', true, 20.0);
+    waitForScript($page, "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]')).loading === false");
+    waitForScript($page, "document.querySelectorAll('[data-feed-kept]').length > 0");
+
+    // Its card, or the box keeping it, to the middle of the screen: drawn there.
+    $page->script("document.querySelector('[data-post-id=\"{$left->id}\"], [data-feed-kept=\"{$left->id}\"]').scrollIntoView({ block: 'center' })");
+    waitForScript($page, "{$card} !== null");
+    $before = cardOnScreen($page, 'Post 11');
+
+    // A card's author, followed without a page load, and back.
+    $page->script("{$card}.querySelector('a[href*=\"/u/\"]').click()");
+    waitForScript($page, "document.querySelector('[data-testid=\"profile-page\"]') !== null");
+    $page->script('history.back()');
+    waitForScript($page, "document.querySelector('[data-testid=\"endless-feed\"]') !== null");
+
+    // As wide a window as by default again: every card it kept is drawn, those above the one left from too, and that
+    // one stays where the visitor saw it.
+    waitForScript($page, FEED_CARDS.' === '.FEED_SHOWN);
+    expect(abs(cardOnScreen($page, 'Post 11') - $before))->toBeLessThanOrEqual(1)
+        ->and($page->script(FEED_ALL_IN_ORDER))->toBeTrue();
+
+    scrollFeedTo($page, 20);
 
     expect($page->script(FEED_IDS_ONCE))->toBeTrue();
     $page->assertNoJavaScriptErrors();
