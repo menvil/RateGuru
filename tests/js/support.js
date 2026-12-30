@@ -256,6 +256,44 @@ export function watcher() {
     };
 }
 
+// What a component's methods get as `this` from Alpine: its own data merged with the data of every x-data around it,
+// innermost first, as Alpine merges them. A property is read from the first that has it; one set goes to the first
+// that has it — or, when none does, to the outermost, which every component inside it shares.
+export function alpineScope(...stack) {
+    const holds = (data, name) => {
+        for (let object = data; object !== null && object !== Object.prototype; object = Object.getPrototypeOf(object)) {
+            if (Object.prototype.hasOwnProperty.call(object, name)) {
+                return true;
+            }
+        }
+
+        return false;
+    };
+
+    const scope = new Proxy({}, {
+        has: (_, name) => stack.some((data) => Reflect.has(data, name)),
+        get: (_, name) => {
+            const data = stack.find((one) => Reflect.has(one, name));
+
+            return data === undefined ? undefined : Reflect.get(data, name, scope);
+        },
+        set: (_, name, value) => {
+            const data = stack.find((one) => holds(one, name)) ?? stack.at(-1);
+            const own = Object.getOwnPropertyDescriptor(data, name);
+
+            if (own?.get && own?.set) {
+                own.set.call(scope, value);
+
+                return true;
+            }
+
+            return Reflect.set(data, name, value);
+        },
+    });
+
+    return scope;
+}
+
 // The admin's toasts a component raised through its $dispatch (rg-admin-toast), each as its event's detail.
 export const toastsOf = (dispatch) => dispatch.mock.calls.filter(([name]) => name === 'rg-admin-toast').map(([, detail]) => detail);
 

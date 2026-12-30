@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { menuPlacement, rowMenu } from '../../../resources/js/admin/row-menu.js';
-import { box, component, html, sized } from '../support.js';
+import { alpineScope, box, component, html, sized } from '../support.js';
 
 const WINDOW = { innerWidth: 1024, innerHeight: 768 };
 
@@ -210,6 +210,67 @@ describe('a row’s menu', () => {
 
             expect(data.expanded).toBe(false);
             expect(document.activeElement).not.toBe(button);
+        });
+    });
+
+    describe('two on one page', () => {
+        // Two menus inside the page's own x-data, as on every admin page, each `this` merged with that outer scope
+        // as Alpine merges it.
+        const twoMenus = () => {
+            const page = {};
+            const [one, two] = [menuAt({ top: 100, bottom: 130, right: 900 }), menuAt({ top: 300, bottom: 330, right: 900 })];
+
+            return {
+                page,
+                one: { ...one, data: alpineScope(component(rowMenu(), { $refs: one.refs }), page) },
+                two: { ...two, data: alpineScope(component(rowMenu(), { $refs: two.refs }), page) },
+            };
+        };
+
+        // The second's button is clicked while the first is open: its own click opens it, then the click reaches the
+        // page and closes the first as a click outside it.
+        const openTheSecond = ({ one, two }) => {
+            one.data.show();
+            two.data.show();
+            one.data.close(false);
+        };
+
+        it('keep their state to themselves, nothing of it on the page’s scope', () => {
+            const menus = twoMenus();
+
+            openTheSecond(menus);
+
+            expect(Object.keys(menus.page)).toEqual([]);
+        });
+
+        it('close the second on a scroll that moves its button, once the first has closed', () => {
+            const menus = twoMenus();
+            openTheSecond(menus);
+
+            menus.two.button.getBoundingClientRect = box({ top: 260, bottom: 290, right: 900 });
+            scroll();
+
+            expect(menus.two.data.expanded).toBe(false);
+            expect(menus.two.menu.hidden).toBe(true);
+        });
+
+        it('close the second on a resize once the first has closed', () => {
+            const menus = twoMenus();
+            openTheSecond(menus);
+
+            window.dispatchEvent(new Event('resize'));
+
+            expect(menus.two.data.expanded).toBe(false);
+        });
+
+        it('keep the second open on a scroll that moves only the first one’s button', () => {
+            const menus = twoMenus();
+            openTheSecond(menus);
+
+            menus.one.button.getBoundingClientRect = box({ top: 60, bottom: 90, right: 900 });
+            scroll();
+
+            expect(menus.two.data.expanded).toBe(true);
         });
     });
 });

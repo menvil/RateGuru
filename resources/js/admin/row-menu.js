@@ -23,6 +23,11 @@ export function menuPlacement(box, height, width, { innerWidth, innerHeight }) {
  */
 export const rowMenu = () => ({
     expanded: false,
+    // Declared here, so Alpine keeps them on this menu rather than on the page's component, where every menu's would
+    // take the place of the last one's: the open menu's listeners, and where its button was when it opened.
+    onScroll: null,
+    onResize: null,
+    anchor: null,
     items() {
         return [...this.$refs.menu.querySelectorAll('[role=menuitem]')];
     },
