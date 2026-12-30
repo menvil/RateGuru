@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-/** The first thing a play did once its result was seen; Left where that was nothing at all for half an hour. */
+/** The first thing a play did once it got to its result; Left where that was none of these for half an hour. */
 enum AfterResult: string
 {
     case Post = 'post';
@@ -16,7 +16,7 @@ enum AfterResult: string
     case Email = 'email';
     case Left = 'left';
 
-    /** The events that are something done; a step entered, only the Duel's: the others follow the result by themselves. */
+    /** Those of a play's own events; a step gone on to is none of them, but for the Duel: what is done there is. */
     public const array EVENTS = [
         GameEventType::Exit, GameEventType::PostOpened, GameEventType::ShareClicked, GameEventType::TitleShared,
         GameEventType::RegistrationCtaClicked, GameEventType::SavePromptClicked, GameEventType::EmailCaptured,
@@ -32,7 +32,8 @@ enum AfterResult: string
             GameEventType::RegistrationCtaClicked, GameEventType::SavePromptClicked => self::SignUp,
             GameEventType::EmailCaptured => self::Email,
             GameEventType::StepViewed => self::Duel,
-            GameEventType::Replay => self::Replay,
+            // Another play begun: by Play Again, or from the game's first screen.
+            GameEventType::Started => self::Replay,
             default => self::Left,
         };
     }

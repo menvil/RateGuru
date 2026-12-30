@@ -90,13 +90,18 @@ and no screen has to know of it. A scale says nothing of how a result is judged.
 
 `GameStepsView` compares the versions with the most plays in the window, up to
 three, by it: `GameMetricsQuery::reachOf()` (attempts by the rounds they
-answered) and `resultsSeen()`, over the attempts each started. Differences from
-the first version are coloured by `TwoProportionTest`, 95 % confidence with 10
-or more on each. `afterResult()` finds the first thing each attempt did after
-its first `result_viewed`, within 30 minutes: an event of `AfterResult::EVENTS`
-of its own, or the Duel entered, or a `replay` — which the attempt begun by Play
-Again records, so it is found by the person. Attempts whose result was seen
-within the last 30 minutes are left out, as they may still do something.
+answered) and `resultsSeen()`, over the attempts each started. A difference from
+the first version is coloured from 95 % confidence, by how many plays there
+are rather than by how many got there (`TwoProportionTest::differ()`), so a
+fall to nobody shows. `afterResult()` finds the first thing each attempt did
+after its first `result_viewed` — written as the result's step is entered,
+whether it is shown or asks for an account first — within 30 minutes: an event
+of `AfterResult::EVENTS` of its own, or the Duel entered, or another attempt of
+the game begun: by the same browser, or by the account a guest was in by then,
+whose next play is an account's. Attempts that got there within the last 30
+minutes are left out, as they may still do something. An `exit` to a post is
+written by a step that opens the post by itself too
+(`GameVersion::opensPostByItself()`), and the card says so.
 
 ### Duels in Analytics
 

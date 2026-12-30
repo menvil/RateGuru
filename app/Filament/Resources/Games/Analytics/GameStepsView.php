@@ -39,8 +39,10 @@ final class GameStepsView
     public function read(GameMetricsScope $scope, Collection $versions, array $byVersion): array
     {
         $started = collect($byVersion)->map(fn (GameFunnel $funnel): int => $funnel->started)
-            ->filter(fn (int $plays, int|string $id): bool => $plays > 0 && $versions->has((int) $id))->sortDesc();
-        // Those with the most plays, the earliest first: what the others are compared with.
+            ->filter(fn (int $plays, int|string $id): bool => $plays > 0 && $versions->has((int) $id))
+            // Of as many plays the latest, as the version Rounds reached is of (GameAnalyticsView::busiest()).
+            ->sortByDesc(fn (int $plays, int|string $id): array => [$plays, (int) $versions->get((int) $id)?->number]);
+        // The earliest first: what the others are compared with.
         $shown = array_values($versions->only($started->keys()->take(self::VERSIONS)->all())->sortBy('number')->all());
 
         if ($shown === []) {
@@ -54,8 +56,8 @@ final class GameStepsView
 
         return [
             'seen' => $seen,
-            'compared' => count($shown) < 2 ? null : $this->compared($shown, $plays, $this->metrics->reachOf($scope, $ids), $seen, $left),
-            'after' => $seen === [] ? null : $this->after($shown, $this->metrics->afterResult($scope, $ids, CarbonImmutable::now()), $left),
+            'compared' => count($shown) < 2 ? null : $this->compared($shown, $plays, $this->metrics->reachOf($scope, $ids), $seen, self::left($left).self::kept($scope)),
+            'after' => $seen === [] ? null : $this->after($shown, $this->metrics->afterResult($scope, $ids, CarbonImmutable::now()), $scope, self::left($left).self::kept($scope)),
         ];
     }
 
@@ -66,7 +68,7 @@ final class GameStepsView
      * @param  array<int, int>  $seen
      * @return array{versions: Shown, way: list<Row>|null, marks: list<Row>, each: string, note: string}
      */
-    private function compared(array $shown, array $plays, array $reach, array $seen, int $left): array
+    private function compared(array $shown, array $plays, array $reach, array $seen, string $besides): array
     {
         $marks = array_map(fn (GameVersion $version): int => $version->round_count, $shown);
         $halfway = array_map(fn (GameVersion $version): ?int => $version->scale()->halfway($version->round_count), $shown);
@@ -77,7 +79,7 @@ final class GameStepsView
             'cells' => self::cells(array_map(fn (int $index): ?int => $got($index), array_keys($shown)), $plays),
         ];
         $first = $row('started', 'Started', null, fn (int $index): int => $plays[$index]);
-        $last = $row('result', 'Saw the result', null, fn (int $index): int => $seen[$shown[$index]->id] ?? 0);
+        $last = $row('result', 'Got to the result', null, fn (int $index): int => $seen[$shown[$index]->id] ?? 0);
 
         return [
             'versions' => array_map(fn (GameVersion $version, int $played): array => [
@@ -97,34 +99,57 @@ final class GameStepsView
                 $last,
             ],
             'each' => $shown[0]->scale()->each(),
-            'note' => 'Of the plays each version began in this period, how many got so far. The difference is from '.$shown[0]->label().', in percentage points, and coloured once it is unlikely to be chance; versions are a fair comparison only inside one traffic period.'
-                .self::left($left),
+            'note' => 'Of the plays each version began in this period, how many got so far. '.self::difference($shown[0], 'coloured').$besides,
         ];
     }
 
     /**
      * @param  list<GameVersion>  $shown
      * @param  array<int, array<string, int>>  $did
-     * @return array{versions: Shown, rows: list<Row>, note: string}
+     * @return array{versions: Shown, rows: list<Row>, note: string}|null none of them long enough ago to tell
      */
-    private function after(array $shown, array $did, int $left): array
+    private function after(array $shown, array $did, GameMetricsScope $scope, string $besides): ?array
     {
         $seen = array_map(fn (GameVersion $version): int => array_sum($did[$version->id] ?? []), $shown);
+
+        if (array_sum($seen) === 0) {
+            return null;
+        }
+
+        $byThemselves = array_map(fn (GameVersion $version): string => $version->label(), array_filter($shown, fn (GameVersion $version): bool => $version->opensPostByItself($scope->audience)));
+        $notes = [
+            AfterResult::Post->value => $byThemselves === [] ? null : implode(', ', $byThemselves).(count($byThemselves) === 1 ? ' opens' : ' open').' it by itself',
+            AfterResult::Left->value => 'None of these for half an hour',
+        ];
         $rows = [];
 
         foreach (AfterResult::cases() as $act) {
             $counts = array_map(fn (GameVersion $version): int => $did[$version->id][$act->value] ?? 0, $shown);
 
             if ($act === AfterResult::Left || array_sum($counts) > 0) {
-                $rows[] = ['key' => $act->value, 'label' => $act->label(), 'sub' => $act === AfterResult::Left ? 'Nothing for half an hour' : null, 'cells' => self::cells($counts, $seen)];
+                $rows[] = ['key' => $act->value, 'label' => $act->label(), 'sub' => $notes[$act->value] ?? null, 'cells' => self::cells($counts, $seen)];
             }
         }
 
         return [
-            'versions' => array_map(fn (GameVersion $version, int $of): array => ['label' => $version->label(), 'sub' => number_format($of).' saw it'], $shown, $seen),
+            'versions' => array_map(fn (GameVersion $version, int $of): array => ['label' => $version->label(), 'sub' => number_format($of).' '.str('play')->plural($of)], $shown, $seen),
             'rows' => $rows,
-            'note' => 'The first thing each play did once its result was seen, as a share of those that saw it over half an hour ago: together they are 100%.'.self::left($left),
+            'note' => 'The first thing each play did once it got to its result, of those that did over half an hour ago: together they are 100%.'
+                .(count($shown) === 1 ? '' : ' '.self::difference($shown[0], 'in bold')).$besides,
         ];
+    }
+
+    private static function difference(GameVersion $first, string $marked): string
+    {
+        return 'The difference is from '.$first->label().', in percentage points, and '.$marked.' once it is unlikely to be chance; versions are a fair comparison only inside one traffic period.';
+    }
+
+    /** What a play did is kept for less long than the play. */
+    private static function kept(GameMetricsScope $scope): string
+    {
+        $days = (int) config('games.retention_days.events');
+
+        return $scope->from->greaterThanOrEqualTo(CarbonImmutable::now()->subDays($days)) ? '' : ' Results are kept for '.$days.' days: of plays longer ago only the rounds are known.';
     }
 
     private static function left(int $versions): string
@@ -149,7 +174,7 @@ final class GameStepsView
             // Nothing to compare where one of the two has no share, nor where everyone began.
             $none = $index === 0 || $share($index) === null || $share(0) === null || $counts[$index] === $of[$index] && $counts[0] === $of[0];
             $change = $none ? null : FunnelReport::points($share($index), $share(0));
-            $sure = $change !== null && TwoProportionTest::compare($of[$index], $counts[$index], $of[0], $counts[0])['verdict'] === 'leader';
+            $sure = $change !== null && TwoProportionTest::differ($of[$index], $counts[$index], $of[0], $counts[0]);
 
             return [
                 'share' => $share($index) === null ? FunnelReport::NONE : number_format(100 * $share($index), 1).'%',

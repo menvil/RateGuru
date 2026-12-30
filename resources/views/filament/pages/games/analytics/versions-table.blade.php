@@ -26,8 +26,8 @@
                         <div class="rg-admin-table__meta">{{ $row['sub'] }}</div>
                     @endif
                 </div>
-                <div class="rg-admin-table__cell" role="cell" aria-hidden="true">
-                    <span class="rg-admin-games__version-bars">
+                <div class="rg-admin-table__cell" role="cell">
+                    <span class="rg-admin-games__version-bars" aria-hidden="true">
                         @foreach ($row['cells'] as $index => $cell)
                             <span @class(['rg-admin-games__bar', 'rg-admin-games__bar--none' => $cell === null])><span class="rg-admin-games__version-key--{{ $index + 1 }}" style="width: {{ $cell['bar'] ?? 0 }}%"></span></span>
                         @endforeach

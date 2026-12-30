@@ -179,8 +179,8 @@
                                 <div class="rg-admin-table__meta">{{ $step['hint'] }}</div>
                             @endif
                         </div>
-                        <div class="rg-admin-table__cell" role="cell" aria-hidden="true">
-                            <span class="rg-admin-games__bar"><span style="width: {{ $step['bar'] }}%"></span></span>
+                        <div class="rg-admin-table__cell" role="cell">
+                            <span class="rg-admin-games__bar" aria-hidden="true"><span style="width: {{ $step['bar'] }}%"></span></span>
                         </div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $step['count'] }}</div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">
@@ -257,7 +257,7 @@
                             </li>
                         @endforeach
                         <li class="rg-admin-games__meter" data-testid="game-analytics-result-seen">
-                            <span class="rg-admin-games__meter-label"><span class="rg-admin-games__mechanic-name">Saw the result</span></span>
+                            <span class="rg-admin-games__meter-label"><span class="rg-admin-games__mechanic-name">Got to the result</span></span>
                             <span class="rg-admin-games__bar" aria-hidden="true"><span style="width: {{ $focus['seen']['bar'] }}%"></span></span>
                             <span class="rg-admin-games__meter-value">{{ $focus['seen']['reached'] }}</span>
                             <span class="rg-admin-games__note rg-admin-games__meter-extra">{{ $focus['seen']['count'] }}</span>

@@ -33,3 +33,17 @@ it('reads a row’s rates and its worth against its spend', function () {
         ->and($row->accountRate())->toEqualWithDelta(4 / 70, 1e-12)
         ->and((new ReportFigures)->roi())->toBeNull();
 });
+
+it('tells shares apart by how many they are of, not by how many got there', function (array $of, bool $differ) {
+    expect(TwoProportionTest::differ(...$of))->toBe($differ)
+        ->and(TwoProportionTest::differ($of[2], $of[3], $of[0], $of[1]))->toBe($differ);
+})->with([
+    'a fall to almost nobody' => [[60, 60, 60, 9], true],
+    'a fall to nobody' => [[40, 20, 40, 0], true],
+    'as many' => [[60, 30, 60, 30], false],
+    'everyone of both' => [[60, 60, 60, 60], false],
+    'nobody of either' => [[60, 0, 60, 0], false],
+    'too few to tell' => [[6, 6, 6, 0], false],
+    'none on one side' => [[60, 30, 0, 0], false],
+    'a little' => [[2000, 40, 2000, 30], false],
+]);

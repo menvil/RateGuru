@@ -19002,20 +19002,25 @@ function versionOfRounds(array $draft, int $rounds): GameVersion
 }
 
 /**
- * A guest's play of the version (its browser by a name), begun at a moment:
- * the first so many rounds answered, one a second, the result seen a second
- * after where it was, and what it did since, each so many seconds after the
- * result — an event, or an event and where it led or what it was of.
+ * A play of the version by a guest (their browser by a name) or a member,
+ * begun at a moment: the first so many rounds answered, one a second, the
+ * result got to a second after, and what it did, each so many seconds after
+ * the result — or before it —: an event, or an event and where it led or what
+ * it was of.
  *
  * @param  array<int, GameEventType|array{0: GameEventType, 1: string}>  $did
  */
-function gamePlay(GameVersion $version, string $browser, CarbonImmutable $at, int $answered = 0, bool $saw = false, array $did = []): GameAttempt
+function gamePlay(GameVersion $version, string|User $who, CarbonImmutable $at, int $answered = 0, bool $saw = false, array $did = []): GameAttempt
 {
-    $guest = ['audience' => GameAudience::Anonymous, 'visitor_hash' => hash('sha256', $browser)];
+    $guest = $who instanceof User
+        ? ['audience' => GameAudience::Authenticated, 'user_id' => $who->id, 'visitor_hash' => null]
+        : ['audience' => GameAudience::Anonymous, 'user_id' => null, 'visitor_hash' => hash('sha256', $who)];
     $attempt = GameAttempt::factory()->create(['version_id' => $version->id, ...$guest, 'started_at' => $at, 'last_activity_at' => $at]);
     $event = fn (GameEventType $type, CarbonImmutable $when, ?string $where = null) => (new GameEvent)->forceFill([
         'game_id' => $version->game_id, 'version_id' => $version->id, 'attempt_id' => $attempt->id, ...$guest, 'type' => $type, 'step_type' => $where, 'occurred_at' => $when,
     ])->save();
+
+    $event(GameEventType::Started, $at);
 
     foreach (range(0, $answered) as $round) {
         $round === $answered ?: GameAnswer::query()->forceCreate([
@@ -19024,7 +19029,8 @@ function gamePlay(GameVersion $version, string $browser, CarbonImmutable $at, in
     }
 
     $seenAt = $at->addSeconds($answered + 1);
-    $saw && $event(GameEventType::ResultViewed, $seenAt, GameFlowStepType::FullResult->value);
+    $did += $saw ? [0 => [GameEventType::ResultViewed, GameFlowStepType::FullResult->value]] : [];
+    ksort($did);
 
     foreach ($did as $after => $act) {
         [$type, $where] = is_array($act) ? $act : [$act, null];

@@ -151,6 +151,12 @@ class GameVersion extends Model
         return array_values(array_filter(GameOnwardKind::cases(), fn (GameOnwardKind $way): bool => in_array($way, $ways, true)));
     }
 
+    /** Whether a step that can send a visitor of the audience to a post (reachedBy()) takes them there by itself, with nothing pressed. */
+    public function opensPostByItself(GameAudience $audience): bool
+    {
+        return array_any($this->read()->flowSteps(), fn (FlowStepDraft $step): bool => $step->sendsToPost() && self::reachedBy($step, $audience) && (bool) $step->setting('auto_open'));
+    }
+
     /**
      * Whether a step that can send a visitor of the audience to a post
      * (reachedBy()) asks them to answer rating groups there.
