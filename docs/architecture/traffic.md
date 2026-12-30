@@ -297,8 +297,11 @@ one above until an administrator switches it. It is there only while
   so switching adds a set like any change of a price: every visit goes on being
   counted as when it came, the history of the prices says who switched and when,
   and switching back is the same step the other way. Every other save carries it
-  over. By goals only once each goal with a price has a chance as it is now
-  (`SliceWorthQuery::uncounted()`). Whatever values something in force asks
+  over — but a price saved by a release from before the switch, while a rollback
+  runs one: that set counts by accounts, and the switch is to be made again. By
+  goals only once each goal with a price was counted as it is now
+  (`SliceWorthQuery::uncounted()`); one with nothing to count it from yet is
+  named in the question, being worth nothing until there is. Whatever values something in force asks
   `SliceWorthQuery` for the way its set counts, and gets a `SliceWorth`: a visit
   and its postbacks by the visit's own set (`TrafficVisitWorth`), a game's pages
   and Value by the current one. With `analytics.funnels.enabled` off, or no run
@@ -309,14 +312,18 @@ one above until an administrator switches it. It is there only while
   visitor is worth nothing.
 - **A visit** (`GoalVisitValue`). So far: an account with its first post and its
   return by the visit's own marks, as above, and the price of any other goal it
-  brought. Still to come: of the goals it hasn't brought, before an account the
-  best of the steps it reached, each chance less the part the visit's age has
-  used up — taken from how soon accounts are confirmed, for every goal: nothing
-  else is known of how soon they come — and nothing once the visit is closed;
-  after an account, what an account leads on to, each goal while it has time. So
-  a goal of three months a visit brings after it is closed is counted when it
-  comes, and expected no longer until then. A settled visit tells its network the
-  best step it reached with the goals it brought in full.
+  brought. Still to come: of the goals it hasn't brought and still has time
+  for, before an account the best of the steps it reached, each chance less the
+  part the visit's age has used up — taken from how soon accounts are confirmed,
+  for every goal: nothing else is known of how soon they come — and nothing once
+  the visit is closed; after an account, what an account leads on to. So a goal
+  of three months a visit brings after it is closed is counted when it comes, and
+  expected no longer until then. A settled visit tells its network the best step
+  it reached with the goals it brought in full, and never less than those. Every
+  night the visits with an account or a goal they brought are gone over for as
+  long as any goal can take, so what funnels switched off for a while took from
+  them is given back; Analytics is told of a day it no longer reads each night
+  only when what a visit brought changed or nothing more is expected of it.
 - **What a visit brought** (`RecordGoalsReachedAction`, `traffic_visit_goals`).
   `analytics:refresh-visits` looks, right after it wrote the moments, at everyone
   who took a step since the last time (`analytics_rollup_states.goals_recorded_to`)
@@ -324,7 +331,16 @@ one above until an administrator switches it. It is there only while
   chances are, once and for good, with the first time it was reached; the visit's
   worth follows at once. Only of visits whose own set counts by goals and gives
   that goal a price. Its price taken off, a goal can be deleted; what it brought is
-  still worth what the visit's set says.
+  still worth what the visit's set says. Where two times can share what they
+  counted, as two threes of votes can, only those begun since the last recorded
+  of that person are looked at, so votes no longer kept never make others count
+  twice. While a goal fails, the others are recorded and the same moments are
+  looked through again, for half an hour (`goals_record_tries`); then it goes on
+  without them.
+- **The chances it is made of** are counted for every goal a set in use gives a
+  price (`PricedGoalsQuery::inUse()`): one that lost its price goes on being
+  counted for the visits that came while it had one. A run a goal can't be counted
+  for has that goal's chances of the run before.
 
 - **Prices** (`PricedGoalsQuery`). Three goals take the prices a set always has
   (`BuiltInGoal::price()`): Account confirmed the account's, a source's own
@@ -2245,7 +2261,11 @@ Record site visits is on, on every page of the site it records. No consent is
 asked for it, so Record site visits ships off and switching it on is the
 owner's decision. No IP address is kept: only a keyed hash on the click's
 details, for 90 days. A visit keeps its session's source, campaign, creative,
-landing and campaign tags for as long as the visit, 400 days; an account's
+landing and campaign tags for as long as the visit, 400 days, and, where the
+worth counts by goals, which goals with a price it brought and when
+(`traffic_visit_goals`) — of a goal narrowed to one post, then, that the browser
+opened or voted on that post, longer than its other posts are kept: give a price
+to such a goal only where that is meant; an account's
 attribution keeps the source key and the device of the visit it is credited
 to — a network and its class or a paid source, mobile or desktop — for as
 long as the attribution. The posts a

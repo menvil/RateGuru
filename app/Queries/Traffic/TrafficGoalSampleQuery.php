@@ -91,12 +91,15 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
 
     /**
      * The visits these people brought a goal by, matured or not, credited as
-     * in the sample, each with the moment it first did.
+     * in the sample, each with the moment it first did. Where times can share
+     * what they counted, only those since the last recorded of a person
+     * (TrafficVisitGoal): with the votes of the first of them no longer kept,
+     * a walk along them all would count others, and theirs again.
      *
      * @param  non-empty-list<int>  $persons
      * @return array<int, int>|null by visit; null until the moments can be read
      */
-    public function broughtBy(FunnelDefinition $goal, array $persons, CarbonImmutable $now): ?array
+    public function broughtBy(int $goalId, FunnelDefinition $goal, array $persons, CarbonImmutable $now): ?array
     {
         $finished = $this->funnels->finished($goal, self::period($now), array_map(fn (int $person): array => [$person, $person], $persons));
 
@@ -104,9 +107,22 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             return null;
         }
 
-        return self::times($finished, $this->sample->visits($now)->select('id'), $goal)
+        return self::times($finished, $this->sample->visits($now)->select('id'), $goal, FunnelQuery::canShare($goal) ? self::lastRecorded($goalId, $persons) : [])
             ->groupBy('e.visit_id')->select('e.visit_id')->selectRaw('MIN(e.done_at) AS reached_at', [])
             ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->visit_id => (int) $row->reached_at])->all();
+    }
+
+    /**
+     * @param  non-empty-list<int>  $persons
+     * @return array<int, int> when each of them last reached the goal, of the times recorded of a visit
+     */
+    private static function lastRecorded(int $goalId, array $persons): array
+    {
+        return AnalyticsMoment::query()->whereIn('analytics_moments.person_key', $persons)
+            ->join('traffic_visit_goals AS g', 'g.visit_id', '=', 'analytics_moments.visit_id')
+            ->where('g.goal_id', $goalId)
+            ->groupBy('analytics_moments.person_key')->select('analytics_moments.person_key')->selectRaw('MAX(g.reached_at) AS last_at', [])
+            ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->person_key => CarbonImmutable::parse((string) $row->last_at, 'UTC')->getTimestamp()])->all();
     }
 
     /** The days whose moments a goal is counted from. */
@@ -122,9 +138,10 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      *
      * @param  Builder<AnalyticsMoment>  $finished
      * @param  Builder<TrafficVisit>  $visits  those that can bring a goal, by id
+     * @param  array<int, int>  $since  of these people only the times begun since then
      * @return Builder<AnalyticsMoment> read as "e": visit_id, the visit it counts for, and done_at
      */
-    private static function times(Builder $finished, Builder $visits, FunnelDefinition $goal): Builder
+    private static function times(Builder $finished, Builder $visits, FunnelDefinition $goal, array $since = []): Builder
     {
         $each = AnalyticsMoment::query()
             ->fromSub($finished, 'f')
@@ -132,6 +149,10 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             ->select(['f.person_key', 'f.visit_id', 'f.began_at', 'f.done_at'])
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY f.person_key, f.done_at ORDER BY f.began_at DESC, f.id DESC) AS latest', []);
         $times = AnalyticsMoment::query()->fromSub($each, 'e')->where('e.latest', 1);
+
+        foreach ($since as $person => $at) {
+            $times->where(fn (Builder $either): Builder => $either->where('e.person_key', '!=', $person)->orWhere('e.began_at', self::after($goal), $at));
+        }
 
         return FunnelQuery::canShare($goal) ? self::timesApart($times, $goal) : $times;
     }
@@ -145,6 +166,12 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
         $kept = array_any($goal->steps, FunnelQuery::isKeptWithPosts(...)) ? (int) config('traffic.retention_days.visit_details') : TrafficChanceSampleQuery::DAYS;
 
         return GoalTime::days($goal) >= min($kept, TrafficChanceSampleQuery::DAYS);
+    }
+
+    /** How a time has to begin against the end of the one before to share nothing with it. */
+    private static function after(FunnelDefinition $goal): string
+    {
+        return $goal->order === FunnelOrder::InOrder ? '>=' : '>';
     }
 
     /**
@@ -162,7 +189,7 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      */
     private static function timesApart(Builder $times, FunnelDefinition $goal): Builder
     {
-        $after = $goal->order === FunnelOrder::InOrder ? '>=' : '>';
+        $after = self::after($goal);
         $anew = 'place % '.self::TURNS.' = 0';
         $times = $times->select(['e.person_key', 'e.visit_id', 'e.began_at', 'e.done_at'])
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS place, LAG(e.done_at) OVER (PARTITION BY e.person_key ORDER BY e.done_at) AS done_before', [])

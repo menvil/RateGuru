@@ -163,13 +163,13 @@ final class StepWorthComparison extends Component
     private function notes(array $read, bool $everything): array
     {
         $waiting = $failed = $never = $empty = $thin = [];
+        $isFromBefore = true;
 
         foreach ($read['goals'] as $at => $priced) {
-            if (($read['latest']->goals[$priced->goal->id] ?? null) !== $priced->goal->lock_version) {
-                [$version, $times] = $read['latest']->goals_failed[$priced->goal->id] ?? [null, 0];
-
-                if ($version === $priced->goal->lock_version && $times >= WorkOutGoalChancesAction::TRIES) {
+            if ($read['latest'] === null || ! $read['latest']->hasCounted($priced->goal)) {
+                if (($read['latest']?->timesFailed($priced->goal) ?? 0) >= WorkOutGoalChancesAction::TRIES) {
                     $failed[] = $priced->goal->name;
+                    $isFromBefore = $isFromBefore && isset($read['counted'][$priced->goal->id]);
                 } else {
                     $waiting[] = $priced->goal->name;
                 }
@@ -187,7 +187,7 @@ final class StepWorthComparison extends Component
         return array_values(array_filter([
             // With nothing counted at all, the table says so itself.
             $waiting === [] || $read['run'] === null ? null : ['tone' => 'info', 'text' => self::named($waiting).' '.(count($waiting) === 1 ? 'is' : 'are').' being counted: it takes a few minutes after a change, and what is shown of '.(count($waiting) === 1 ? 'it' : 'them').' until then is from before.'],
-            $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight.'],
+            $failed === [] ? null : ['tone' => 'warning', 'text' => self::named($failed).' couldn’t be counted. Another try is made tonight'.($isFromBefore ? ', and what is shown of '.(count($failed) === 1 ? 'it' : 'them').' until then is from before.' : '.')],
             $never === [] ? null : ['tone' => 'warning', 'text' => self::named($never).' can’t be counted: by the time a visit had all the time '.(count($never) === 1 ? 'it gives' : 'they give').', what tells it was reached isn’t kept any more. A shorter time limit in Analytics → Funnels solves it.'],
             $empty === [] ? null : ['tone' => 'info', 'text' => 'Nothing to count '.self::named($empty).' from yet: that takes visits two weeks old or more, from days when every step of it was recorded, with all the time it gives behind them.'],
             $thin === [] ? null : ['tone' => 'warning', 'text' => 'Fewer than 30 visits '.($everything ? 'brought ' : 'of this slice brought ').self::named($thin).($everything ? ': those chances can still move a lot.' : ': those chances lean on the level above, the source, then the game, then the whole site.')],

@@ -16,10 +16,10 @@ use Carbon\CarbonImmutable;
  * goal it brought, times its group's share — an account, its first post and
  * its return by the visit's own marks, any other by what was recorded of it
  * (TrafficVisitGoal). Still to come (`value_expected`), of the goals it
- * hasn't brought: before an account the best of the steps it reached, less
- * the part of each chance its age has used up, as an account's is; after one,
- * what an account leads on to, each goal while it has time; nothing once the
- * visit is closed. A known visitor's visit is worth a sign-in or nothing.
+ * hasn't brought, each while it has time: before an account the best of the
+ * steps it reached, less the part of each chance its age has used up, as an
+ * account's is, and nothing once the visit is closed; after one, what an
+ * account leads on to. A known visitor's visit is worth a sign-in or nothing.
  */
 final class GoalVisitValue
 {
@@ -39,12 +39,7 @@ final class GoalVisitValue
             return ['real' => TrafficMoney::stored($signedIn ? $prices->login($percent) : 0), 'expected' => TrafficMoney::stored(0)];
         }
 
-        $real = $visit->account_at === null ? BigDecimal::zero() : $prices->earned($visit->post_published_at !== null, $visit->returned_at !== null, $percent);
-
-        foreach ($brought as $price) {
-            $real = $real->plus(self::share($price, 1.0, $percent));
-        }
-
+        $real = self::earned($visit, $prices, $brought);
         $open = array_filter($goals, fn (PricedGoal $goal): bool => ! isset($brought[$goal->goal->id]) && self::isOpen($visit, $goal, $now));
         $toCome = function (string $step, float $spent) use ($open, $prices, $tables, $slice, $percent): BigDecimal {
             $sum = BigDecimal::zero();
@@ -79,9 +74,32 @@ final class GoalVisitValue
         return ['real' => TrafficMoney::stored($real), 'expected' => TrafficMoney::stored($expected)];
     }
 
-    /** Whether the visit can still bring a goal it hasn't: with an account, while the goal has time; before one, until the visit is closed. */
+    /**
+     * What a visitor nobody knew brought so far: an account, its first post
+     * and its return, and every goal recorded of the visit.
+     *
+     * @param  WorthPrices  $prices  of the visit's own set, for its source
+     * @param  array<int, string>  $brought  the price of each goal recorded of it, by goal
+     */
+    public static function earned(TrafficVisit $visit, WorthPrices $prices, array $brought): BigDecimal
+    {
+        $percent = (int) $visit->worth_percent;
+        $earned = $visit->account_at === null ? BigDecimal::zero() : $prices->earned($visit->post_published_at !== null, $visit->returned_at !== null, $percent);
+
+        foreach ($brought as $price) {
+            $earned = $earned->plus(self::share($price, 1.0, $percent));
+        }
+
+        return $earned;
+    }
+
+    /** Whether the visit can still bring a goal it hasn't: an account and what comes with one, before there is one, until the visit is closed; any other, while the goal has time. */
     private static function isOpen(TrafficVisit $visit, PricedGoal $goal, CarbonImmutable $now): bool
     {
+        if (! $goal->isMarkedOnVisit()) {
+            return $now->lessThan(($visit->holds_until ?? $visit->arrived_at)->addDays(max(1, self::days($goal))));
+        }
+
         if ($visit->account_at === null) {
             return true;
         }
@@ -89,10 +107,9 @@ final class GoalVisitValue
         $signedUp = $visit->signup_at ?? $visit->account_at;
 
         return match ($goal->goal->built_in?->price()) {
-            'account_price' => false,
             'post_bonus' => $visit->post_published_at === null && $now->lessThan($signedUp->addDays(VisitValue::POST_BONUS_DAYS)),
             'returned_bonus' => $visit->returned_at === null && $now->lessThan($signedUp->addDays(VisitValue::RETURN_BONUS_DAYS)),
-            default => $now->lessThan(($visit->holds_until ?? $visit->arrived_at)->addDays(max(1, self::days($goal)))),
+            default => false,
         };
     }
 

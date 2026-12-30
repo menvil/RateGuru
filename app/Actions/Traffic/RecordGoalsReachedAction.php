@@ -11,12 +11,12 @@ use App\Models\TrafficVisit;
 use App\Models\TrafficVisitGoal;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Traffic\PricedGoalsQuery;
-use App\Queries\Traffic\TrafficChanceSampleQuery;
 use App\Queries\Traffic\TrafficGoalSampleQuery;
 use App\Services\Traffic\TrafficVisitWorth;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Records the goals with a price each visit brought (TrafficVisitGoal), for
@@ -27,12 +27,17 @@ use Illuminate\Support\Facades\DB;
  * they reached is credited as the chances are counted (TrafficGoalSampleQuery).
  * A goal is recorded of a visit once, and stays though a visit since would be
  * credited instead. How far it got is kept, so a pass cut short goes on from
- * there. Nothing is read while no visit counts by goals.
+ * there; and one a goal couldn't be asked in is made again, the other goals
+ * recorded all the same, until it was tried for half an hour: then it goes on
+ * without. Nothing is read while no visit counts by goals.
  */
 final class RecordGoalsReachedAction
 {
     /** How many of the moments written since are looked through at a time. */
     private const int MOMENTS = 5000;
+
+    /** How many passes in a row the same moments are looked through while a goal fails: one a minute. */
+    public const int TRIES = 30;
 
     /** How many people a goal is asked of at a time. */
     private const int PEOPLE = 200;
@@ -53,19 +58,25 @@ final class RecordGoalsReachedAction
         }
 
         $now = CarbonImmutable::now();
-        $sets = $this->setsInUse($now);
+        $sets = $this->goals->countingSets($now);
         $wanted = $this->wanted($sets);
         $state = AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID);
-        $after = $state->value('goals_recorded_to');
+        $kept = $state->first(['goals_recorded_to', 'goals_record_tries']);
+        $after = $kept?->goals_recorded_to;
 
         if ($wanted === []) {
             // Begun anew once visits count by goals again: what was done in between isn't theirs.
-            $after === null ?: $state->update(['goals_recorded_to' => null]);
+            $after === null ?: $state->update(['goals_recorded_to' => null, 'goals_record_tries' => 0]);
 
             return 0;
         }
 
-        $after = (int) ($after ?? self::before($sets[0]->created_at));
+        if ($after === null) {
+            $after = self::before($sets[0]->created_at);
+            $state->update(['goals_recorded_to' => $after]);
+        }
+
+        $tries = $kept->goals_record_tries ?? 0;
         $recorded = 0;
 
         do {
@@ -75,31 +86,32 @@ final class RecordGoalsReachedAction
                 break;
             }
 
+            $failed = [];
+
             foreach ($moments->pluck('person_key')->map(fn (mixed $person): int => (int) $person)->unique()->values()->chunk(self::PEOPLE) as $people) {
                 foreach ($wanted as $goalId => ['goal' => $goal, 'sets' => $of]) {
-                    $recorded += $this->record($goalId, $of, $this->sample->broughtBy($goal, array_values($people->all()), $now) ?? [], $now);
+                    try {
+                        $recorded += $this->record($goalId, $of, $this->sample->broughtBy($goalId, $goal, array_values($people->all()), $now) ?? [], $now);
+                    } catch (Throwable $failure) {
+                        $failed[$goalId] ??= $failure;
+                    }
                 }
             }
 
+            array_map(report(...), $failed);
+
+            if ($failed !== [] && ++$tries < self::TRIES) {
+                $state->update(['goals_record_tries' => $tries]);
+
+                break;
+            }
+
+            $tries = 0;
             $after = (int) $moments->last()->id;
-            $state->update(['goals_recorded_to' => $after]);
+            $state->update(['goals_recorded_to' => $after, 'goals_record_tries' => 0]);
         } while ($moments->count() === self::MOMENTS && microtime(true) < $deadline);
 
         return $recorded;
-    }
-
-    /**
-     * The sets that count by goals a visit of the days a goal is counted from
-     * can have come under, the oldest first.
-     *
-     * @return list<TrafficPriceSet>
-     */
-    private function setsInUse(CarbonImmutable $now): array
-    {
-        $since = (int) TrafficPriceSet::query()->where('created_at', '<=', $now->subDays(TrafficChanceSampleQuery::DAYS))->max('id');
-
-        return array_values(TrafficPriceSet::query()->where('by_goals', true)->where('id', '>=', $since)->orderBy('id')->get()
-            ->filter(fn (TrafficPriceSet $set): bool => $set->countsByGoals())->all());
     }
 
     /**
@@ -166,10 +178,10 @@ final class RecordGoalsReachedAction
         return $recorded;
     }
 
-    /** The last moment before those of a day on. */
+    /** The last moment before those of a day on — of the day before, too: a network's own day can be behind. */
     private static function before(CarbonImmutable $at): int
     {
-        $first = AnalyticsMoment::query()->where('day', '>=', $at->utc()->toDateString())->min('id');
+        $first = AnalyticsMoment::query()->where('day', '>=', $at->utc()->subDay()->toDateString())->min('id');
 
         return $first === null ? (int) AnalyticsMoment::query()->max('id') : (int) $first - 1;
     }

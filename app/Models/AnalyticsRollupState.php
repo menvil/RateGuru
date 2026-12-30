@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $moments_refreshed_at
  * @property string|null $moments_of
  * @property int|null $goals_recorded_to
+ * @property int $goals_record_tries
  */
 class AnalyticsRollupState extends Model
 {
@@ -72,6 +73,7 @@ class AnalyticsRollupState extends Model
             'moments_filled_at' => 'immutable_datetime',
             'moments_refreshed_at' => 'immutable_datetime',
             'goals_recorded_to' => 'integer',
+            'goals_record_tries' => 'integer',
         ];
     }
 

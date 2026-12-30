@@ -17,6 +17,7 @@
     $draft = fn (mixed $amount): string => is_string($amount) && preg_match('/^\d+(\.\d+)?$/', $amount) === 1 ? $brief($amount) : '—';
     $share = fn (?float $rate): string => $rate === null ? '—' : \App\Filament\Resources\Games\Pages\GameValue::percent($rate);
     $grouped = collect($groups)->flatMap(fn (array $group): array => array_values(array_filter(array_map('trim', explode(',', (string) $group['countries'])))))->map(fn (string $code): string => strtoupper($code))->all();
+    $named = fn (array $names): string => collect($names)->map(fn (string $name): string => '“'.$name.'”')->join(', ', ' and ');
 @endphp
 
 <div class="rg-admin-games__value">
@@ -173,13 +174,13 @@
                 <header class="rg-admin-games__value-card-head">
                     <h3 class="rg-admin-games__value-card-title">What the worth counts <span class="rg-admin-games__value-tag">{{ $goals['counting']['goals'] ? 'By goals' : 'By accounts' }}</span></h3>
                     @if ($goals['counting']['goals'])
-                        <p class="rg-admin-games__note">Since {{ $goals['counting']['since']?->format('j M H:i') }} UTC a visit is worth the goals with a price it brought and may still bring, each by its own chance. Reports, the games’ pages and the value postbacks send follow it. Visits that came before keep counting by accounts.</p>
+                        <p class="rg-admin-games__note">Since {{ $goals['counting']['since']?->format('j M H:i') }} UTC a visit is worth the goals with a price it brought and may still bring, each by its own chance. Reports, the games’ pages and the value postbacks send follow it. A visit goes on counting as when it came.</p>
                     @else
                         <p class="rg-admin-games__note">Now a step is worth the chance of a confirmed account times what one brings. It can count by goals instead: the chance of each goal with a price times that price, added up. The table below shows what that changes. Reports, the games’ pages and the value postbacks send would follow it.</p>
                     @endif
                 </header>
                 @if ($goals['counting']['waiting'] !== [])
-                    <x-admin.ui.inline-notice tone="info" data-testid="traffic-value-counting-waits">Not possible yet: no chance is counted of {{ collect($goals['counting']['waiting'])->map(fn (string $name): string => '“'.$name.'”')->join(', ', ' and ') }}. That takes a few minutes after a change, or until tonight after a count that failed.</x-admin.ui.inline-notice>
+                    <x-admin.ui.inline-notice tone="info" data-testid="traffic-value-counting-waits">Not possible yet: no chance is counted of {{ $named($goals['counting']['waiting']) }}. That takes a few minutes after a change, or until tonight after a count that failed.</x-admin.ui.inline-notice>
                 @endif
                 <div class="rg-admin-traffic__rule-actions">
                     <x-admin.ui.button size="sm" :disabled="$goals['counting']['waiting'] !== []" wire:click="askCounting" data-testid="traffic-value-count-by">{{ $goals['counting']['goals'] ? 'Count by accounts again' : 'Count by goals' }}</x-admin.ui.button>
@@ -190,9 +191,12 @@
             @if ($asksCounting)
                 <x-admin.ui.confirm-dialog id="rg-admin-traffic-counting" title="{{ $goals['counting']['goals'] ? 'Count by accounts again?' : 'Count the worth by goals?' }}" tone="warning" x-on:dismiss="$wire.closeCounting()">
                     @if ($goals['counting']['goals'])
-                        Every visit from now on is worth the chance of a confirmed account times what one brings, and a postback of it sends that value. Visits that came while goals counted keep counting by them. Postbacks already sent keep their value.
+                        Every visit from now on is worth the chance of a confirmed account times what one brings, and a postback of it sends that value. Visits that came before keep counting as when they came. Postbacks already sent keep their value.
                     @else
-                        Every visit from now on is worth the goals with a price it brings, each by its own chance, and a postback of it sends that value: a network that bids by value can start to spend differently. Visits that came before keep counting by accounts. Postbacks already sent keep their value.
+                        Every visit from now on is worth the goals with a price it brings, each by its own chance, and a postback of it sends that value: a network that bids by value can start to spend differently. Visits that came before keep counting as when they came. Postbacks already sent keep their value.
+                        @if ($goals['counting']['empty'] !== [])
+                            There is nothing to count {{ $named($goals['counting']['empty']) }} from yet: worth $0 until there is.
+                        @endif
                     @endif
                     <x-slot:actions>
                         <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>

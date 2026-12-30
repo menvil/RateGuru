@@ -82,9 +82,7 @@ final class TrafficVisitWorth
         $curve = $this->worth->curve($worth->run);
 
         if ($worth->goals !== null) {
-            $brought = array_intersect_key($this->setOf($visit)->goalPrices(), array_flip($this->broughtBy($visit)));
-
-            return GoalVisitValue::of($visit, $worth->slice, $worth->goals, $prices, $brought, self::signedIn($visit), $reached, $worth->tables, $curve, $now);
+            return GoalVisitValue::of($visit, $worth->slice, $worth->goals, $prices, $this->pricesOfGoals($visit, $this->broughtBy($visit)), self::signedIn($visit), $reached, $worth->tables, $curve, $now);
         }
 
         return VisitValue::of(
@@ -118,7 +116,8 @@ final class TrafficVisitWorth
      * account, once it has one; the sign-in, once the visitor signed in to an
      * account they already had — a known visitor's, never told to a network,
      * but worth what its `value_real` says. A goal the visit brought already
-     * counts in full. What a settled visit tells its network.
+     * counts in full, and never less than all it brought. What a settled
+     * visit tells its network.
      *
      * @return array{value: BigDecimal, basis: TrafficValueBasis, step: string|null}
      */
@@ -138,7 +137,7 @@ final class TrafficVisitWorth
         if ($outcome !== null) {
             $worth = $slice->step($outcome, $prices, (int) $visit->worth_percent, (bool) $visit->known, brought: $brought);
 
-            return ['value' => $worth['value'], 'basis' => $worth['basis'], 'step' => $outcome];
+            return $this->atLeastBrought($visit, ['value' => $worth['value'], 'basis' => $worth['basis'], 'step' => $outcome], $brought);
         }
 
         $best = ['value' => BigDecimal::zero(), 'basis' => TrafficValueBasis::None, 'step' => null];
@@ -153,7 +152,26 @@ final class TrafficVisitWorth
             }
         }
 
-        return $best;
+        return $this->atLeastBrought($visit, $best, $brought);
+    }
+
+    /**
+     * A step's worth, or what the visit brought where that is more: by a value
+     * set by hand below it, or a goal deleted since.
+     *
+     * @param  array{value: BigDecimal, basis: TrafficValueBasis, step: string|null}  $worth
+     * @param  list<int>  $brought
+     * @return array{value: BigDecimal, basis: TrafficValueBasis, step: string|null}
+     */
+    private function atLeastBrought(TrafficVisit $visit, array $worth, array $brought): array
+    {
+        if ($brought === [] || $visit->known || $worth['step'] === null) {
+            return $worth;
+        }
+
+        $earned = GoalVisitValue::earned($visit, $this->pricesOf($visit), $this->pricesOfGoals($visit, $brought));
+
+        return $earned->isGreaterThan($worth['value']) ? [...$worth, 'value' => $earned, 'basis' => TrafficValueBasis::Outcome] : $worth;
     }
 
     /** Whether the visitor turned out to have an account and signed in to it after arriving, rather than being known as they came. */
@@ -199,6 +217,15 @@ final class TrafficVisitWorth
     private function broughtBy(TrafficVisit $visit): array
     {
         return TrafficVisitGoal::query()->where('visit_id', $visit->id)->pluck('goal_id')->all();
+    }
+
+    /**
+     * @param  list<int>  $goals
+     * @return array<int, string> the price of each in the visit's own set
+     */
+    private function pricesOfGoals(TrafficVisit $visit, array $goals): array
+    {
+        return array_intersect_key($this->setOf($visit)->goalPrices(), array_flip($goals));
     }
 
     private function setOf(TrafficVisit $visit): TrafficPriceSet

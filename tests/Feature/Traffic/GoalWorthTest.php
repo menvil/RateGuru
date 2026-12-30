@@ -573,7 +573,7 @@ it('says what the newest run couldn’t count, over the figures of the one befor
         'goals_failed' => $priced->mapWithKeys(fn (Funnel $goal): array => [$goal->id => [$goal->lock_version, 3]])->all(),
     ]);
 
-    Livewire::test(StepWorthComparison::class)->assertSee('couldn’t be counted. Another try is made tonight')->assertSee('from 40 visits of this slice');
+    Livewire::test(StepWorthComparison::class)->assertSee('couldn’t be counted. Another try is made tonight, and what is shown of them until then is from before')->assertSee('from 40 visits of this slice');
 });
 
 it('says what an account is paid by the source chosen, and by all of them on average', function () {

@@ -254,7 +254,7 @@ final class GameValue extends Page
                 StepLabels::PLAYING => ['Playing', 'Every play goes through these. The further a visitor gets, the likelier an account.'],
                 StepLabels::AFTER_THE_RESULT => ['After the result', 'What the visitor does on the result and on the steps after it.'],
                 StepLabels::ON_THE_SITE => ['On the site', 'What they do on the post or in the feed that the flow sends them to.'],
-                StepLabels::ACCOUNTS => ['Accounts', 'Signed up is worth the share that go on to confirm. Confirmed is what an account brings. Signing in to an existing account is worth its own price: not a new user, but someone we had already coming back. Both prices are set for the whole site; a paid source can have an account price of its own.'],
+                StepLabels::ACCOUNTS => ['Accounts', ($data['goals'] === null ? 'Signed up is worth the share that go on to confirm.' : 'Signed up is worth each goal with a price by the share that go on to reach it.').' Confirmed is what an account brings. Signing in to an existing account is worth its own price: not a new user, but someone we had already coming back. Both prices are set for the whole site; a paid source can have an account price of its own.'],
             ],
             'rows' => $rows,
             'basis' => $this->basis($game, $data, $visited, $groups),

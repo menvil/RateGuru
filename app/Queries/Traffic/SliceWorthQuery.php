@@ -40,6 +40,20 @@ final class SliceWorthQuery
         return array_values(array_filter($this->goals->in($set), fn (PricedGoal $priced): bool => ($counted[$priced->goal->id] ?? null) !== $priced->goal->lock_version));
     }
 
+    /**
+     * The goals with a price that were counted, with nothing to count them
+     * from: worth nothing until there is.
+     *
+     * @return list<PricedGoal>
+     */
+    public function withoutChances(TrafficPriceSet $set): array
+    {
+        $run = $this->lastGoalRun();
+        $has = $run === null ? [] : TrafficGoalChance::query()->where('run_id', $run->id)->where('slice_key', Slice::site()->key())->where('step', 'opened')->pluck('goal_id')->all();
+
+        return $run === null ? [] : array_values(array_filter($this->goals->in($set), fn (PricedGoal $priced): bool => isset($run->goals[$priced->goal->id]) && ! in_array($priced->goal->id, $has, true)));
+    }
+
     public function of(TrafficPriceSet $set, Slice $slice): SliceWorth
     {
         return $this->ofRuns($set, $slice, $set->countsByGoals() ? $this->lastGoalRun() : null, fn (): ?TrafficChanceRun => $this->worth->lastRun());

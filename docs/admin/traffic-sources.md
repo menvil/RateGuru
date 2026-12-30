@@ -72,8 +72,8 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    puts it in force: every visit from then on is worth the goals it brings and
    may still bring, and reports, the games' pages and the `{value}` of postbacks
    follow. A network that bids by value can start to spend differently, so look
-   at the differences first. Visits that came before keep counting by accounts,
-   and postbacks already sent keep their value. **Count by accounts again** takes
+   at the differences first. Visits that came before keep counting as when they
+   came, and postbacks already sent keep their value. **Count by accounts again** takes
    it back the same way, for the visits from then on. Until a goal with a price
    has been counted, the button waits and says for which. Both changes stand in
    **Price changes** with who made them.

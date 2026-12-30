@@ -278,8 +278,9 @@ final class SaveTrafficPricesAction
 
     /**
      * Whether what comes from now on is worth what the goals with a price make
-     * it, or the chance of an account. By goals only once a chance of each of
-     * them was counted: a goal without one would be worth nothing.
+     * it, or the chance of an account. By goals only once each of them was
+     * counted as it is now: one that wasn't would be worth nothing, and so is
+     * one with nothing to count it from yet — which Value says before asking.
      *
      * @throws CannotManageTrafficException
      */
