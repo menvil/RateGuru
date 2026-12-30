@@ -2,8 +2,8 @@
 
 namespace App\Livewire\Admin;
 
-use App\Enums\BuiltInGoal;
 use App\Enums\GoalPostbackOutcome;
+use App\Enums\TrafficEvent;
 use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Analytics\InvalidFunnelException;
@@ -21,6 +21,7 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelWords;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Postbacks\GoalPostback;
+use App\Support\Traffic\Postbacks\GoalPostbackTally;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
@@ -106,7 +107,7 @@ final class GoalPostbacks extends Component
         $rules = $query->rules($goal->id)->all();
         $outcomes = $query->outcomes($goal->id, $period->start(), $period->end(), $now);
         $latest = $query->latest($goal->id, self::LATEST);
-        $accounts = $goal->built_in === BuiltInGoal::Account ? $query->toldOfAccounts() : [];
+        $accounts = GoalPostback::isToldBy(TrafficEvent::Account, $goal) ? $query->toldOfAccounts() : [];
 
         return [
             'rows' => $this->rows($goal, $rules, $outcomes),
@@ -129,28 +130,10 @@ final class GoalPostbacks extends Component
      */
     private function rows(Funnel $goal, array $rules, array $outcomes): array
     {
-        // A click none was sent of doesn't say which it was of: of two it could be, one on, and then one for its campaign alone.
-        usort($rules, fn (TrafficPostbackRule $one, TrafficPostbackRule $other): int => [$one->source_id, ! $one->enabled, $one->campaign_id === null, $one->id] <=> [$other->source_id, ! $other->enabled, $other->campaign_id === null, $other->id]);
-        $counted = [];
-
-        foreach ($outcomes as $outcome) {
-            $rule = array_find($rules, fn (TrafficPostbackRule $rule): bool => $rule->source_id === $outcome['source'] && $rule->isFor($outcome['campaign']) && ($outcome['status'] === null || $rule->id === $outcome['rule']));
-            $key = $rule === null ? 'was-'.$outcome['source'] : (string) $rule->id;
-            $of = GoalPostbackOutcome::of($outcome['skip'], $outcome['status'], $outcome['longAgo']);
-            $counted[$key][$of->value] = ($counted[$key][$of->value] ?? 0) + $outcome['clicks'];
-        }
-
-        $figures = fn (string $key): array => [
-            'key' => $key,
-            'reached' => array_sum($counted[$key] ?? []),
-            'sent' => $counted[$key][GoalPostbackOutcome::Sent->value] ?? 0,
-            'waiting' => $counted[$key][GoalPostbackOutcome::Waiting->value] ?? 0,
-            'late' => $counted[$key][GoalPostbackOutcome::Late->value] ?? 0,
-            'notSent' => $counted[$key][GoalPostbackOutcome::NotSent->value] ?? 0,
-            'forgotten' => $counted[$key][GoalPostbackOutcome::Forgotten->value] ?? 0,
-        ];
+        $tally = GoalPostbackTally::of($rules, $outcomes);
         $rows = array_map(fn (TrafficPostbackRule $rule): array => [
-            ...$figures((string) $rule->id),
+            'key' => (string) $rule->id,
+            ...$tally->ofRule($rule->id),
             'campaign' => $rule->campaign?->label() ?? 'Every campaign',
             'network' => (string) $rule->source?->name,
             'state' => match (true) {
@@ -162,12 +145,12 @@ final class GoalPostbacks extends Component
             'code' => $rule->goal_code,
             'takes' => self::takes($goal, $rule),
             'href' => self::editor($rule->source_id, $goal->id, $rule->campaign_id),
-        ], $rules);
-        $gone = array_values(array_filter(array_map(strval(...), array_keys($counted)), fn (string $key): bool => str_starts_with($key, 'was-')));
-        $names = $gone === [] ? [] : TrafficSource::query()->whereKey(array_map(fn (string $key): int => (int) substr($key, 4), $gone))->pluck('name', 'id')->all();
+        ], $tally->rules);
+        $gone = $tally->ofNone();
+        $names = $gone === [] ? [] : TrafficSource::query()->whereKey(array_keys($gone))->pluck('name', 'id')->all();
 
-        foreach ($gone as $key) {
-            $rows[] = [...$figures($key), 'campaign' => 'No longer told', 'network' => (string) ($names[(int) substr($key, 4)] ?? ''), 'state' => null, 'when' => null, 'code' => null, 'takes' => null, 'href' => null];
+        foreach ($gone as $source => $clicks) {
+            $rows[] = ['key' => 'was-'.$source, ...$clicks, 'campaign' => 'No longer told', 'network' => (string) ($names[$source] ?? ''), 'state' => null, 'when' => null, 'code' => null, 'takes' => null, 'href' => null];
         }
 
         return $rows;

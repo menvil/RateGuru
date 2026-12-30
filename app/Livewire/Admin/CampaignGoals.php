@@ -2,7 +2,6 @@
 
 namespace App\Livewire\Admin;
 
-use App\Enums\BuiltInGoal;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficEvent;
 use App\Enums\TrafficSourceStatus;
@@ -29,6 +28,7 @@ use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelReport;
 use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -429,7 +429,7 @@ final class CampaignGoals extends Component
     {
         $on = ($this->on ??= app(GoalPostbacksQuery::class)->on())->where('source_id', $sourceId);
         $of = match (true) {
-            $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::FunnelGoal ? $rule->goal_id === $goal->id && $rule->isFor($campaignId) : $rule->event === TrafficEvent::Account && $goal->built_in === BuiltInGoal::Account) => 'goal',
+            $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::FunnelGoal ? $rule->goal_id === $goal->id && $rule->isFor($campaignId) : GoalPostback::isToldBy($rule->event, $goal)) => 'goal',
             $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::Goal) => 'game',
             default => 'nothing',
         };

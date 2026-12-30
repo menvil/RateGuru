@@ -3,7 +3,6 @@
 namespace App\Actions\Traffic;
 
 use App\Actions\Traffic\Concerns\LocksTrafficRecords;
-use App\Enums\BuiltInGoal;
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficConnector;
@@ -347,7 +346,7 @@ final class SaveTrafficSourceAction
                 $problems["rules.{$index}.goal_step"] = 'The goal has no such step on the way any more. Choose again when it is sent.';
             } elseif ($campaign !== 0 && ! in_array($campaign, $campaigns, true)) {
                 $problems["rules.{$index}.campaign_id"] = 'This campaign isn’t the source’s. Choose another.';
-            } elseif ($enabled && $accounts && $goal->built_in === BuiltInGoal::Account) {
+            } elseif ($enabled && $accounts && GoalPostback::isToldBy(TrafficEvent::Account, $goal)) {
                 $problems["rules.{$index}.goal_id"] = '“'.TrafficEvent::Account->label().'” tells of every account already: one postback for one account. Switch one of the two off.';
             } elseif ($enabled) {
                 foreach ($on as $other) {

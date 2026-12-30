@@ -13,7 +13,6 @@ use App\Actions\Traffic\SaveTrafficPricesAction;
 use App\Actions\Traffic\SaveTrafficSettingsAction;
 use App\Actions\Traffic\SaveTrafficSourceAction;
 use App\Actions\Traffic\SendTestPostbackAction;
-use App\Enums\BuiltInGoal;
 use App\Enums\GeoEdition;
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficCampaignDetail;
@@ -44,6 +43,7 @@ use App\Services\Traffic\Postbacks\PostbackAttempt;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Geo\Countries;
 use App\Support\Traffic\Blocking\BlockRule;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use App\Support\Traffic\Presets\SourceDefaults;
 use App\Support\Traffic\Reports\ReportPeriod;
 use App\Support\Traffic\Reports\SiteZoneList;
@@ -751,7 +751,7 @@ final class TrafficSourcesPage extends Page
         // Every account is told of by the site's own milestone too, and not by both.
         $has = $goal !== null && array_any($this->draft['rules'], fn (array $rule): bool => $rule['event'] === TrafficEvent::FunnelGoal->value
             ? (int) $rule['goal_id'] === $goal->id && ($goal->isArchived() || in_array((int) $rule['campaign_id'], [0, $campaignId], true))
-            : $goal->built_in === BuiltInGoal::Account && $rule['event'] === TrafficEvent::Account->value);
+            : ($event = TrafficEvent::tryFrom((string) $rule['event'])) !== null && GoalPostback::isToldBy($event, $goal));
 
         // Of a goal archived there is only what is there already, to be removed.
         if ($goal === null || ! $isTheirs || ($goal->isArchived() && ! $has)) {

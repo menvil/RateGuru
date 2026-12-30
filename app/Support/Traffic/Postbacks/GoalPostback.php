@@ -2,8 +2,10 @@
 
 namespace App\Support\Traffic\Postbacks;
 
+use App\Enums\BuiltInGoal;
 use App\Enums\FunnelOrder;
 use App\Enums\FunnelStepType;
+use App\Enums\TrafficEvent;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Models\Funnel;
 use App\Queries\Users\UnconfirmedAccountsQuery;
@@ -26,6 +28,12 @@ final class GoalPostback
         }
 
         return $counts->order === FunnelOrder::InOrder && count($counts->steps) > 2 ? range(2, count($counts->steps) - 1) : [];
+    }
+
+    /** Whether the site's own milestone tells of the goal as well, so its network isn't told by both: of an account, whoever confirmed one. */
+    public static function isToldBy(TrafficEvent $event, Funnel $goal): bool
+    {
+        return $event === TrafficEvent::Account && $goal->built_in === BuiltInGoal::Account;
     }
 
     /** Whether what ends it is an account confirmed, which counts for a click some days after its window too. */
