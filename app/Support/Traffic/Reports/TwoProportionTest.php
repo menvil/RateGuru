@@ -62,9 +62,10 @@ final class TwoProportionTest
             return false;
         }
 
-        $pooled = ($xA + $xB) / ($nA + $nB);
+        [$all, $got] = [$nA + $nB, $xA + $xB];
 
-        return min($nA, $nB) * min($pooled, 1 - $pooled) >= self::MIN_EXPECTED && self::confidence($nA, $xA, $nB, $xB) >= self::SURE;
+        // In whole numbers, so that exactly as many as it takes are enough.
+        return min($nA, $nB) * min($got, $all - $got) >= self::MIN_EXPECTED * $all && self::confidence($nA, $xA, $nB, $xB) >= self::SURE;
     }
 
     /** How sure it is that the shares are not the same, from 0 to 1. */

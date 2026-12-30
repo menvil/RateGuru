@@ -34,7 +34,7 @@ final class GameStepsView
     /**
      * @param  Collection<int, GameVersion>  $versions  the game's, by id
      * @param  array<int|string, GameFunnel>  $byVersion  their funnels in the scope
-     * @return array{seen: array<int, int>, compared: array{versions: Shown, way: list<Row>|null, marks: list<Row>, each: string, note: string}|null, after: array{versions: Shown, rows: list<Row>, note: string}|null}
+     * @return array{seen: array<int, int>, kept: string, compared: array{versions: Shown, way: list<Row>|null, marks: list<Row>, each: string, note: string}|null, after: array{versions: Shown, rows: list<Row>, note: string}|null}
      */
     public function read(GameMetricsScope $scope, Collection $versions, array $byVersion): array
     {
@@ -46,7 +46,7 @@ final class GameStepsView
         $shown = array_values($versions->only($started->keys()->take(self::VERSIONS)->all())->sortBy('number')->all());
 
         if ($shown === []) {
-            return ['seen' => [], 'compared' => null, 'after' => null];
+            return ['seen' => [], 'kept' => self::kept($scope), 'compared' => null, 'after' => null];
         }
 
         $ids = array_map(fn (GameVersion $version): int => (int) $version->id, $shown);
@@ -56,6 +56,7 @@ final class GameStepsView
 
         return [
             'seen' => $seen,
+            'kept' => self::kept($scope),
             'compared' => count($shown) < 2 ? null : $this->compared($shown, $plays, $this->metrics->reachOf($scope, $ids), $seen, self::left($left).self::kept($scope)),
             'after' => $seen === [] ? null : $this->after($shown, $this->metrics->afterResult($scope, $ids, CarbonImmutable::now()), $scope, self::left($left).self::kept($scope)),
         ];
