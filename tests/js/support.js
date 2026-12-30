@@ -7,6 +7,12 @@ import { vi } from 'vitest';
 export async function load(name) {
     vi.resetModules();
 
+    return loaded(name);
+}
+
+// A module as the scripts loaded since have it — the one they imported, not one of its own — to compare what they
+// registered with what it exports.
+export function loaded(name) {
     // Vite follows a path made of variables one folder deep: the admin's folders are named here.
     if (name.startsWith('admin/pages/')) {
         return import(`../../resources/js/admin/pages/${name.slice('admin/pages/'.length)}.js`);
