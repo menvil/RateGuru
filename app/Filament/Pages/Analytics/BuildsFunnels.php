@@ -34,7 +34,7 @@ trait BuildsFunnels
     #[Url(except: '')]
     public mixed $only = '';
 
-    /** Funnels: the funnel whose editor is open — `new`, its id, `copy-{id}` for a copy of one, `from-{template}` for one started from a template, or `as-{start}` for a card or a row of another tab as one (FunnelStart) — or none. */
+    /** Funnels: the funnel whose editor is open — `new`, its id, `copy-{id}` for a copy of one, `from-{template}` for one started from a template, `game-{id}` for one with that game, or `as-{start}` for a card or a row of another tab as one (FunnelStart) — or none. */
     #[Url(except: '')]
     public mixed $build = '';
 
@@ -238,7 +238,7 @@ trait BuildsFunnels
         // A journey opened from the people of a step keeps the way back to them.
         $open = $this->tab === 'funnels' || ($this->tab === 'journeys' && $this->who !== '' && $people !== null && isset(self::tabs()['funnels']));
         $build = is_int($this->build) || is_string($this->build) ? (string) $this->build : '';
-        $known = preg_match('/^(new|(copy-)?[1-9]\d{0,17})$/D', $build) === 1
+        $known = preg_match('/^(new|((copy|game)-)?[1-9]\d{0,17})$/D', $build) === 1
             || (str_starts_with($build, 'from-') && FunnelTemplate::tryFrom(substr($build, 5)) !== null)
             || (str_starts_with($build, 'as-') && FunnelStart::tryFrom(substr($build, 3)) !== null);
 

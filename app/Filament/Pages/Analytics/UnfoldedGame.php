@@ -98,7 +98,7 @@ final readonly class UnfoldedGame
             'label' => $way[$key][0],
             'people' => number_format($way[$key][1]),
             'width' => round($share($way[$key][1]), 2),
-            'share' => $reached['started'] === 0 ? FunnelReport::NONE : number_format($share($way[$key][1]), 1).'%',
+            'share' => $reached['started'] < max(1, $fewest) ? FunnelReport::NONE : number_format($share($way[$key][1]), 1).'%',
             'lost' => $lost[$key] === 0 ? null : '−'.number_format($lost[$key]),
             'most' => $key === $most,
         ], array_keys($way));

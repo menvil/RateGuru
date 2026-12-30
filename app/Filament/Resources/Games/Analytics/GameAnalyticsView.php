@@ -9,6 +9,7 @@ use App\Enums\GameOnwardKind;
 use App\Enums\TrafficDevice;
 use App\Filament\Pages\Experiments\ExperimentsView;
 use App\Filament\Pages\ExperimentsPage;
+use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Resources\Games\GameResource;
 use App\Models\Game;
@@ -189,6 +190,8 @@ final class GameAnalyticsView
             'window' => $window->name,
             'gameId' => (int) $game->id,
             'gameTitle' => $game->title,
+            // The same days, where the funnels with this game are listed under the figures (GameFunnels).
+            'funnelDays' => config('analytics.funnels.enabled') && GrowthAnalyticsPage::canAccess() ? array_filter($window->links) : null,
         ];
     }
 

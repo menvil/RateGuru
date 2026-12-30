@@ -303,6 +303,14 @@ the card before it. **Rounds reached** of one version ends with those who got
 to the result. Results are kept for 400 days: of plays longer ago only the
 rounds are known, and the cards say so.
 
+**Funnels and goals with this game** lists the funnels built on Growth →
+Analytics → Funnels that have a step of this game, or of any game: how many
+entered in the days chosen above and how many got to the end. They belong
+there, not to the game, and the figures above need none; the version, group,
+device and country chosen above don't apply to them. Click a name to open the
+funnel, or **New funnel with this game** to follow people beyond the game: to a
+sign-up, a post or a return.
+
 The same analytics, with a chooser of the games not archived, is Growth →
 Analytics → **Games** (docs/admin/analytics.md), read for the period and device
 chosen there. Growth → Analytics also follows a game's visitors from the page

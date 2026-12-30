@@ -4,6 +4,7 @@ namespace App\Filament\Pages\Analytics;
 
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\Funnel;
+use App\Models\Game;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\Funnels\FunnelPeopleChoice;
 
@@ -48,9 +49,13 @@ final class FunnelsTab implements AnalyticsTab
         ];
     }
 
-    /** Whether there is what the address asks to edit or copy: nothing opens for a funnel deleted since, nor for editing a goal of the site's own. */
+    /** Whether there is what the address asks to edit, copy or build with: nothing opens for a funnel or a game deleted since, nor for editing a goal of the site's own. */
     private static function canBuild(string $build): bool
     {
+        if (str_starts_with($build, 'game-')) {
+            return Game::query()->whereKey((int) substr($build, 5))->exists();
+        }
+
         if (preg_match('/^(copy-)?(\d+)$/D', $build, $of) !== 1) {
             return $build !== '';
         }

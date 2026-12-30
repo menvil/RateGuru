@@ -18,6 +18,7 @@ use App\Filament\Pages\Analytics\FunnelChoices;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\EngagementMedal;
 use App\Models\Funnel;
+use App\Models\Game;
 use App\Models\User;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Support\Analytics\AnalyticsFilter;
@@ -31,6 +32,7 @@ use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\Funnels\FunnelStepDraft;
 use App\Support\Geo\Countries;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -59,7 +61,7 @@ final class FunnelEditor extends Component
     /** @var Audience everyone, whoever they are and wherever from */
     private const array EVERYONE = ['traffic' => '', 'source' => '', 'campaign' => '', 'device' => '', 'country' => '', 'landing' => '', 'landing_id' => '', 'new_only' => ''];
 
-    /** What is asked to be built: `new`, an ID, `copy-{id}`, `from-{template}` or `as-{start}`. */
+    /** What is asked to be built: `new`, an ID, `copy-{id}`, `from-{template}`, `game-{id}` or `as-{start}`. */
     #[Locked]
     public string $build = 'new';
 
@@ -131,6 +133,7 @@ final class FunnelEditor extends Component
         match (true) {
             str_starts_with($build, 'from-') => $this->startFrom(FunnelTemplate::from(substr($build, 5))),
             str_starts_with($build, 'as-') => $this->startAs(FunnelStart::from(substr($build, 3)), FunnelAudience::fromArray($who)),
+            str_starts_with($build, 'game-') => $this->startWith(Game::query()->findOrFail((int) substr($build, 5))),
             str_starts_with($build, 'copy-') => $this->copy(Funnel::query()->findOrFail((int) substr($build, 5))),
             $build === 'new' => $this->start(),
             default => $this->draw(Funnel::query()->whereNull('built_in')->findOrFail((int) $build)),
@@ -339,6 +342,23 @@ final class FunnelEditor extends Component
 
         $this->origin = $start->origin($who);
         $this->fillFrom($counts, self::freeName($start->name($campaign)), false);
+    }
+
+    /** From a game's own page: from its start to a sign-up, by way of the third round of its latest version — the middle one of a game that short — and the result. */
+    private function startWith(Game $game): void
+    {
+        $in = fn (FunnelStepType $type, array $narrowed = []): FunnelStep => FunnelStep::of($type, ['game' => (int) $game->id, ...$narrowed]);
+        $latest = $game->versions()->first();
+        $halfway = $latest?->scale()->halfway($latest->round_count);
+
+        $this->origin = 'From the page of “'.$game->internal_name.'”';
+        // Cut as a campaign's name is: what it is the start of is still said.
+        $this->fillFrom(new FunnelDefinition(array_values(array_filter([
+            $in(FunnelStepType::GameStarted),
+            $halfway === null ? null : $in(FunnelStepType::RoundReached, ['at' => min(3, $halfway)]),
+            $in(FunnelStepType::ResultSeen),
+            FunnelStep::of(FunnelStepType::SignedUp),
+        ]))), self::freeName(Str::limit($game->internal_name, 99, '…').' → sign-up'), false);
     }
 
     private function copy(Funnel $funnel): void

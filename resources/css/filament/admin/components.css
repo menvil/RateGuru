@@ -24444,6 +24444,11 @@
         --rg-admin-table-min-width: 1040px;
     }
 
+    .rg-admin-games__funnels {
+        --rg-admin-table-columns: minmax(180px, 1.1fr) minmax(256px, 2fr) 92px 84px 104px;
+        --rg-admin-table-min-width: 780px;
+    }
+
     .rg-admin-funnels__row--built-in {
         background: var(--rg-admin-surface-sunken);
     }

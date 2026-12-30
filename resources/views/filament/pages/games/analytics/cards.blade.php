@@ -14,7 +14,8 @@
      * flow, content set, device, country or group, and the traffic periods —
      * of one version, those it had a share in, with its own figures — each
      * with whether its versions can be compared yet and the way to its
-     * results in Growth → Experiments. Before a version is published, and
+     * results in Growth → Experiments — and the funnels of Analytics with a
+     * step in the game. Before a version is published, and
      * while nobody of the group came, it says so instead.
      */
 @endphp
@@ -385,4 +386,8 @@
             </ul>
         @endif
     </x-admin.ui.card>
+@endif
+
+@if ($funnelDays !== null)
+    <livewire:admin.game-funnels :game-id="$gameId" :period="$funnelDays['period'] ?? ''" :from="$funnelDays['from'] ?? ''" :to="$funnelDays['to'] ?? ''" :key="'game-funnels-'.$gameId.' '.implode(' ', $funnelDays)" />
 @endif

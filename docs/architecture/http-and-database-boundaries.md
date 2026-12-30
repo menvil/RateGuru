@@ -99,6 +99,12 @@ The reviewed boundaries are:
   `FunnelQuery`'s one row a person, how many of each source, device, country
   and landing page together got to every step and how many of them went no
   further (`SUM(CASE WHEN …)`, grouped by the four), in one read.
+- `FunnelGamesQuery` for the game a step of a funnel starts, unfolded: the
+  moments `FunnelQuery`'s people got to the step, sorted once together with
+  the moments of the games (`UNION ALL`), the time each start has carried to
+  the rounds and the result after it (`MAX(…) OVER (PARTITION BY … ORDER BY
+  …)`), then the furthest of each person and version (`MAX(CASE WHEN …)`) and
+  the one version each counts in (`ROW_NUMBER()`), in one read.
 - `FunnelSpendQuery` for what the paid clicks of who enters a funnel cost: the
   whole and the part of it that is an estimate (`SUM(CASE WHEN …)`), in one
   statement.
