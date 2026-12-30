@@ -8,6 +8,7 @@ use App\Jobs\RunMediaAuditJob;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Queries\Media\MediaProcessingQuery;
+use App\Services\Media\MediaLifecycleService;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -110,7 +111,8 @@ it('tells the videos that failed in the last day apart by what to do about them'
 
     $videos = app(MediaProcessingQuery::class)->videos();
 
-    expect([$videos->failedDownloads, $videos->failedProcessing, $videos->refused, $videos->failed()])->toBe([2, 2, 1, 5]);
+    expect([$videos->failedDownloads, $videos->failedProcessing, $videos->refused, $videos->failed()])->toBe([2, 2, 1, 5])
+        ->and($videos->lastFailedAt?->toDateTimeString())->toBe('2026-12-30 12:00:00');
 });
 
 it('counts the pictures still without a copy, and stuck past every attempt at making them', function () {
@@ -131,6 +133,37 @@ it('counts the pictures still without a copy, and stuck past every attempt at ma
         ->and($photos->stuckSince?->toDateTimeString())->toBe('2026-12-30 11:40:00');
 });
 
+it('counts the wait of a picture tried again from then, however old it is', function () {
+    MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(3), 'metadata' => ['retried_at' => secondsAgo(120)]]);
+
+    $photos = app(MediaProcessingQuery::class)->photos();
+
+    expect([$photos->waiting, $photos->stuck])->toBe([1, 0])
+        ->and($photos->waitingSince?->toDateTimeString())->toBe('2026-12-30 11:58:00');
+});
+
+it('takes how long a picture took from the copies made in one go, not from those of a kind added later', function () {
+    $picture = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(3)]);
+    MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'created_at' => now()->subDays(3)->addSeconds(5)]);
+    MediaVariant::factory()->named(MediaVariantName::PostFeed960)->create(['media_asset_id' => $picture->id, 'created_at' => now()]);
+
+    $photos = app(MediaProcessingQuery::class)->photos();
+
+    expect($photos->usualSeconds)->toBe(5)
+        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-27 12:00:05');
+
+    // Made long after it came, and only then: that is how long it took.
+    $late = MediaAsset::factory()->postImage()->create(['created_at' => now()->subHours(2)]);
+    MediaVariant::factory()->create(['media_asset_id' => $late->id, 'created_at' => now()->subHour()]);
+    expect(app(MediaProcessingQuery::class)->photos()->lastDoneAt?->toDateTimeString())->toBe('2026-12-30 11:00:00');
+});
+
+it('counts no failed video its author has deleted since, which moves its row\'s time', function () {
+    videoUpload(MediaStatus::Failed, 9_000, attributes: ['path' => MediaLifecycleService::WITHDRAWN_DIRECTORY.'/media/post-videos/a.mp4']);
+
+    expect(app(MediaProcessingQuery::class)->videos()->failed())->toBe(0);
+});
+
 it('waits for no copy of a picture none is ever made of', function () {
     // Too small for the smallest an avatar has, a format copies are not made in, and a video.
     MediaAsset::factory()->avatar()->dimensions(100, 100)->create();
@@ -145,7 +178,7 @@ it('waits for no copy of a picture none is ever made of', function () {
 });
 
 it('counts the pictures that got their copies in the last day, and how long they usually take', function () {
-    foreach ([[10, 4], [20, 6], [60 * 30, 8]] as [$minutesAgo, $seconds]) {
+    foreach ([[60 * 30, 8], [20, 6], [10, 4]] as [$minutesAgo, $seconds]) {
         $picture = MediaAsset::factory()->postImage()->create(['created_at' => now()->subMinutes($minutesAgo)]);
 
         foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed960] as $i => $name) {
@@ -159,7 +192,16 @@ it('counts the pictures that got their copies in the last day, and how long they
 
     expect($photos->done)->toBe(2)
         ->and($photos->usualSeconds)->toBe(6)
-        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-29 06:00:08');
+        ->and($photos->lastDoneAt?->toDateTimeString())->toBe('2026-12-30 11:50:04');
+
+    // Waited out a stopped worker, and ready only now; and one given another copy long after its first.
+    $late = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(3)]);
+    MediaVariant::factory()->create(['media_asset_id' => $late->id, 'created_at' => now()->subMinute()]);
+    $old = MediaAsset::factory()->postImage()->create(['created_at' => now()->subDays(3)]);
+    MediaVariant::factory()->create(['media_asset_id' => $old->id, 'created_at' => now()->subDays(3)]);
+    MediaVariant::factory()->named(MediaVariantName::PostFeed960)->create(['media_asset_id' => $old->id, 'created_at' => now()->subMinute()]);
+
+    expect(app(MediaProcessingQuery::class)->photos()->done)->toBe(3);
 });
 
 it('counts a picture whose copies failed once however often they did, and none that is gone', function () {
@@ -173,10 +215,10 @@ it('counts a picture whose copies failed once however often they did, and none t
     insertFailedJobRow(RunMediaAuditJob::class, serialize(new RunMediaAuditJob));
     insertFailedJobRow(GenerateMediaVariantsJob::class, null);
 
-    expect(app(MediaProcessingQuery::class)->photos()->failedProcessing)->toBe(1);
+    expect(app(MediaProcessingQuery::class)->photos())->failedProcessing->toBe(1)->lastFailedAt->toDateTimeString()->toBe('2026-12-30 12:00:00');
 
     Carbon::setTestNow(now()->addHours(25));
-    expect(app(MediaProcessingQuery::class)->photos()->failedProcessing)->toBe(0);
+    expect(app(MediaProcessingQuery::class)->photos())->failedProcessing->toBe(0)->lastFailedAt->toBeNull();
 });
 
 it('asks as much however many uploads there are', function () {
@@ -191,14 +233,19 @@ it('asks as much however many uploads there are', function () {
 
         return $asked;
     };
-    $few = $count();
-
-    foreach (range(1, 5) as $i) {
-        videoUpload(MediaStatus::Processing, $i);
-        videoUpload(MediaStatus::Failed, $i);
-        videoUpload(MediaStatus::Ready, $i, ['processed_at' => secondsAgo(1)]);
+    $upload = function (int $minutesAgo): void {
+        videoUpload(MediaStatus::Processing, $minutesAgo);
+        videoUpload(MediaStatus::Failed, $minutesAgo);
+        videoUpload(MediaStatus::Ready, $minutesAgo, ['processed_at' => secondsAgo(1)]);
         MediaVariant::factory()->create();
         MediaAsset::factory()->postImage()->create();
+        insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob(MediaAsset::factory()->postImage()->create()->id)));
+    };
+    $upload(1);
+    $few = $count();
+
+    foreach (range(2, 6) as $minutesAgo) {
+        $upload($minutesAgo);
     }
 
     expect($count())->toBe($few);

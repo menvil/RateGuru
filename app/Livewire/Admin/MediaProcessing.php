@@ -26,9 +26,9 @@ final class MediaProcessing extends Component
     /** Seconds between reads while the block is on screen. */
     public const int POLL_SECONDS = 30;
 
-    /** The failures the previous read counted; null before the first. */
+    /** The failures the previous read found: how many, and when the last ones were; null before the first. */
     #[Locked]
-    public ?int $failuresShown = null;
+    public ?string $failuresShown = null;
 
     public function boot(): void
     {
@@ -44,7 +44,7 @@ final class MediaProcessing extends Component
     {
         $videos = $query->videos();
         $photos = $query->photos();
-        $failures = $videos->failed() + $photos->failed();
+        $failures = implode('|', [$videos->failed(), $videos->lastFailedAt?->getTimestamp(), $photos->failed(), $photos->lastFailedAt?->getTimestamp()]);
 
         if ($this->failuresShown !== null && $this->failuresShown !== $failures) {
             $this->dispatch('media-failures-changed');

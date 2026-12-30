@@ -9,15 +9,19 @@ use App\Exceptions\Media\CannotRetryUploadException;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\FailedJob;
 use App\Models\MediaAsset;
+use App\Models\User;
 use App\Queries\Media\FailedUploadsQuery;
 use App\Services\Media\FailedMediaJobReader;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\VideoAssetProcessor;
 use App\Services\Media\VideoOriginal;
+use App\Support\Media\FailedUpload;
 use App\Support\Media\MediaAssetMetadata;
 use App\Support\Media\VideoProcessingQueue;
 use App\Support\Observability\DomainLogger;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Throwable;
 
 /**
@@ -43,7 +47,19 @@ final readonly class RetryFailedUploadAction
     ) {}
 
     /** @throws CannotRetryUploadException */
-    public function handle(int $assetId): void
+    public function handle(User $admin, int $assetId): void
+    {
+        if (! Gate::forUser($admin)->allows('view-media-diagnostics')) {
+            throw CannotRetryUploadException::becauseUserIsNotAllowed();
+        }
+
+        $type = $this->toRetry($assetId)->asset->media_type;
+        $type === MediaType::Image ? $this->makeCopiesAgain($assetId) : $this->processAgain($assetId);
+
+        $this->logger->info('media.upload_retried', ['media_asset_id' => $assetId, 'media_type' => $type->value, 'actor_id' => $admin->id]);
+    }
+
+    private function toRetry(int $assetId): FailedUpload
     {
         $upload = $this->failed->find($assetId) ?? throw CannotRetryUploadException::becauseItHasNotFailed();
 
@@ -51,48 +67,50 @@ final readonly class RetryFailedUploadAction
             throw CannotRetryUploadException::becauseOf($upload->whyNotRetried);
         }
 
-        $upload->asset->media_type === MediaType::Image
-            ? $this->makeCopiesAgain($assetId)
-            : $this->processAgain($upload->asset, fromLink: $upload->cause === MediaFailureCause::Download);
-
-        $this->logger->info('media.upload_retried', ['media_asset_id' => $assetId, 'media_type' => $upload->asset->media_type->value]);
+        return $upload;
     }
 
-    private function processAgain(MediaAsset $asset, bool $fromLink): void
+    private function processAgain(int $assetId): void
     {
-        if (! $fromLink && ! $this->storage->exists(VideoOriginal::of($asset) ?? new MediaLocation($asset->disk, $asset->path))) {
-            throw CannotRetryUploadException::becauseItsFileIsGone();
-        }
-
-        // The lock a run holds: one that failed the asset a moment ago may not have finished with it.
-        $lock = VideoAssetProcessor::lockFor((int) $asset->id);
+        // A run that failed it a moment ago may not have finished with it, and media:sweep-videos deletes an old
+        // failure's files under the same lock: what it is now is asked once it is held.
+        $lock = VideoAssetProcessor::lockFor($assetId);
 
         if (! $lock->get()) {
             throw CannotRetryUploadException::becauseItCouldNotBeQueued();
         }
 
         try {
-            // First what says since when it waits: Processing before that would read as stuck.
-            MediaAssetMetadata::change((int) $asset->id, function (array $metadata): array {
-                unset($metadata['processing_started_at'], $metadata['files_removed_at']);
+            $upload = $this->toRetry($assetId);
+            $fromLink = $upload->cause === MediaFailureCause::Download;
 
-                return [...$metadata, 'retried_at' => now()->toIso8601ZuluString()];
+            if (! $fromLink) {
+                $this->assertItsFileIsThere($upload->asset);
+            }
+
+            // Together: Processing without since when it waits would read as stuck.
+            $changed = DB::transaction(function () use ($assetId): bool {
+                $changed = MediaAsset::query()
+                    ->whereKey($assetId)
+                    ->where('status', MediaStatus::Failed)
+                    ->update(['status' => MediaStatus::Processing, 'processing_error' => null]);
+
+                return $changed === 1 && MediaAssetMetadata::change($assetId, function (array $metadata): array {
+                    unset($metadata['processing_started_at'], $metadata['files_removed_at']);
+
+                    return [...$metadata, 'retried_at' => now()->toIso8601ZuluString()];
+                });
             });
-
-            $changed = MediaAsset::query()
-                ->whereKey($asset->id)
-                ->where('status', MediaStatus::Failed)
-                ->update(['status' => MediaStatus::Processing, 'processing_error' => null]);
         } finally {
             $lock->release();
         }
 
-        if ($changed !== 1) {
+        if (! $changed) {
             throw CannotRetryUploadException::becauseItHasNotFailed();
         }
 
         try {
-            $this->queue->start((int) $asset->id, $fromLink);
+            $this->queue->start($assetId, $fromLink);
         } catch (Throwable $exception) {
             // Failed again by then, and so listed again.
             report($exception);
@@ -101,15 +119,26 @@ final readonly class RetryFailedUploadAction
         }
     }
 
+    private function assertItsFileIsThere(MediaAsset $video): void
+    {
+        try {
+            $isThere = $this->storage->exists(VideoOriginal::of($video) ?? new MediaLocation($video->disk, $video->path));
+        } catch (Throwable $exception) {
+            report($exception);
+
+            throw CannotRetryUploadException::becauseTheStorageDoesNotAnswer();
+        }
+
+        if (! $isThere) {
+            throw CannotRetryUploadException::becauseItsFileIsGone();
+        }
+    }
+
     private function makeCopiesAgain(int $assetId): void
     {
-        $failures = [];
-
-        foreach ($this->failedJobs->recentMediaJobFailures() as $job) {
-            if ($job->jobClass === GenerateMediaVariantsJob::class && $job->mediaAssetId === $assetId) {
-                $failures[] = $job->uuid;
-            }
-        }
+        $failures = $this->failedJobs->variantFailureUuids($assetId);
+        // It waits from now, not from when it first came.
+        MediaAssetMetadata::change($assetId, fn (array $metadata): array => [...$metadata, 'retried_at' => now()->toIso8601ZuluString()]);
 
         try {
             GenerateMediaVariantsJob::dispatch($assetId);

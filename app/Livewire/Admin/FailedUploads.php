@@ -12,6 +12,7 @@ use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Support\ModerationListFormat;
 use App\Jobs\RunMediaAuditJob;
 use App\Models\MediaAsset;
+use App\Models\User;
 use App\Queries\Media\FailedUploadsQuery;
 use App\Services\Media\FailedMediaJobReader;
 use App\Services\Media\FailedMediaJobRecord;
@@ -58,7 +59,7 @@ final class FailedUploads extends Component
     public function retry(int $assetId, RetryFailedUploadAction $retry): void
     {
         try {
-            $retry->handle($assetId);
+            $retry->handle(self::admin(), $assetId);
         } catch (CannotRetryUploadException $exception) {
             $this->toast($exception->getMessage(), 'error');
 
@@ -80,7 +81,7 @@ final class FailedUploads extends Component
             }
 
             try {
-                $retry->handle((int) $upload->asset->id);
+                $retry->handle(self::admin(), (int) $upload->asset->id);
                 $started++;
             } catch (CannotRetryUploadException) {
                 $refused++;
@@ -175,6 +176,14 @@ final class FailedUploads extends Component
         return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) && $host !== ''
             ? ['url' => $url, 'host' => (string) preg_replace('/^www\./', '', strtolower($host))]
             : null;
+    }
+
+    private static function admin(): User
+    {
+        $user = auth()->user();
+        abort_unless($user instanceof User, 403);
+
+        return $user;
     }
 
     private function toast(string $message, string $tone = 'success'): void

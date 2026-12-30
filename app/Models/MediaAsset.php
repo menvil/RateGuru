@@ -93,7 +93,7 @@ class MediaAsset extends Model
                 ->orWhere('metadata->retried_at', '<=', CarbonImmutable::instance($cutoff)->toIso8601ZuluString()));
     }
 
-    /** Since when a video still Processing has waited: since it arrived, or since an administrator had it tried again. */
+    /** Since when an upload waits, or waited, to be made ready: since it arrived, or since an administrator had it tried again. */
     public function waitingSince(): CarbonImmutable
     {
         $retried = $this->metadata['retried_at'] ?? null;

@@ -86,33 +86,67 @@ final class VideoMediaSweeper
             ->where('status', MediaStatus::Failed)
             ->whereNull('metadata->files_removed_at')
             ->where('updated_at', '<=', $this->retentionCutoff())
-            ->with('variants')
+            ->select('id')
             ->chunkById(200, function ($assets) use (&$removed): void {
                 foreach ($assets as $asset) {
-                    $locations = [new MediaLocation($asset->disk, $asset->path)];
-                    $original = VideoOriginal::of($asset);
-
-                    if ($original !== null) {
-                        $locations[] = $original;
+                    if ($this->removeFilesOfFailed((int) $asset->id)) {
+                        $removed++;
                     }
-
-                    foreach ($asset->variants as $variant) {
-                        $locations[] = new MediaLocation($variant->disk, $variant->path);
-                    }
-
-                    $all = array_reduce($locations, fn (bool $carry, MediaLocation $location): bool => $this->delete($asset, $location, 'failed_file') && $carry, true);
-
-                    if (! $all) {
-                        continue;
-                    }
-
-                    $asset->variants()->delete();
-                    MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): array => [...$metadata, 'files_removed_at' => now()->toIso8601ZuluString()]);
-                    $removed++;
                 }
             });
 
         return $removed;
+    }
+
+    /**
+     * Under the processor's own lock, which an administrator's retry takes
+     * too, and only as the upload is once it is held: one tried again since
+     * it was found — perhaps ready, and on a published post, by now — keeps
+     * its files.
+     */
+    private function removeFilesOfFailed(int $assetId): bool
+    {
+        $lock = VideoAssetProcessor::lockFor($assetId);
+
+        if (! $lock->get()) {
+            return false;
+        }
+
+        try {
+            $asset = MediaAsset::query()
+                ->with('variants')
+                ->whereKey($assetId)
+                ->where('status', MediaStatus::Failed)
+                ->whereNull('metadata->files_removed_at')
+                ->where('updated_at', '<=', $this->retentionCutoff())
+                ->first();
+
+            if ($asset === null) {
+                return false;
+            }
+
+            $locations = [new MediaLocation($asset->disk, $asset->path)];
+            $original = VideoOriginal::of($asset);
+
+            if ($original !== null) {
+                $locations[] = $original;
+            }
+
+            foreach ($asset->variants as $variant) {
+                $locations[] = new MediaLocation($variant->disk, $variant->path);
+            }
+
+            if (! array_reduce($locations, fn (bool $carry, MediaLocation $location): bool => $this->delete($asset, $location, 'failed_file') && $carry, true)) {
+                return false;
+            }
+
+            $asset->variants()->delete();
+            MediaAssetMetadata::change($assetId, fn (array $metadata): array => [...$metadata, 'files_removed_at' => now()->toIso8601ZuluString()]);
+
+            return true;
+        } finally {
+            $lock->release();
+        }
     }
 
     /** @return int the uploads failed for having waited past every retry */

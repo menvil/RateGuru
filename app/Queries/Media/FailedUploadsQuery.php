@@ -4,18 +4,16 @@ namespace App\Queries\Media;
 
 use App\Enums\MediaFailureCause;
 use App\Enums\MediaStatus;
-use App\Enums\MediaType;
 use App\Enums\PostStatus;
 use App\Enums\StudioPlanStatus;
-use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Services\Media\FailedMediaJobReader;
-use App\Services\Media\FailedMediaJobRecord;
 use App\Support\Media\FailedUpload;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The uploads that were not made ready: videos and GIFs that failed, and
@@ -31,99 +29,146 @@ final readonly class FailedUploadsQuery
     /** At most this many of either: a list to act on, not a history. */
     public const int LIMIT = 50;
 
-    public function __construct(private FailedMediaJobReader $failedJobs) {}
+    public function __construct(
+        private FailedCopiesQuery $failedCopies,
+        private FailedMediaJobReader $failedJobs,
+    ) {}
 
     /** @return list<FailedUpload> the last to fail first */
     public function recent(): array
     {
-        $videos = $this->failedVideos()
-            ->where('updated_at', '>=', now()->subDays(self::DAYS))
+        $since = now()->subDays(self::DAYS);
+        $videos = MediaProcessingQuery::failedVideos()
+            ->with('owner:id,username')
+            ->where('updated_at', '>=', $since)
             ->orderByDesc('updated_at')
             ->orderByDesc('id')
             ->limit(self::LIMIT)
-            ->get()
-            ->all();
-        $jobs = $this->failedCopies();
-        $pictures = MediaAsset::query()->with('owner:id,username')->whereKey(array_keys($jobs))->get()->all();
-        $uploads = $this->described([...$videos, ...$pictures], $jobs);
+            ->get();
 
+        $failures = $this->failedCopies->since($since);
+        uasort($failures, fn (array $one, array $other): int => $other['at'] <=> $one['at']);
+
+        $uploads = [...$this->describedVideos($videos), ...$this->describedPictures(array_slice($failures, 0, self::LIMIT, preserve_keys: true))];
         usort($uploads, fn (FailedUpload $one, FailedUpload $other): int => [$other->failedAt, $other->asset->id] <=> [$one->failedAt, $one->asset->id]);
 
         return $uploads;
     }
 
-    /** One of them, however long ago it failed; null for an upload that did not. */
+    /** One of them, however many failed since; null for an upload that did not fail, or was made ready. */
     public function find(int $assetId): ?FailedUpload
     {
-        $video = $this->failedVideos()->whereKey($assetId)->first();
+        $videos = MediaProcessingQuery::failedVideos()->with('owner:id,username')->whereKey($assetId)->get();
 
-        if ($video !== null) {
-            return $this->described([$video], [])[0];
-        }
-
-        $jobs = array_intersect_key($this->failedCopies(), [$assetId => true]);
-        $picture = $jobs === [] ? null : MediaAsset::query()->with('owner:id,username')->find($assetId);
-
-        return $picture === null ? null : $this->described([$picture], $jobs)[0];
-    }
-
-    /** @return Builder<MediaAsset> */
-    private function failedVideos(): Builder
-    {
-        return MediaAsset::query()
-            ->with('owner:id,username')
-            ->whereIn('media_type', [MediaType::Video, MediaType::Animation])
-            ->where('status', MediaStatus::Failed);
-    }
-
-    /** @return array<int, FailedMediaJobRecord> each picture's last failure, by its asset id */
-    private function failedCopies(): array
-    {
-        return collect($this->failedJobs->recentMediaJobFailures())
-            ->filter(fn (FailedMediaJobRecord $job): bool => $job->jobClass === GenerateMediaVariantsJob::class && $job->mediaAssetId !== null)
-            // Newest first, and a picture may have failed more than once.
-            ->unique('mediaAssetId')
-            ->keyBy('mediaAssetId')
-            ->all();
+        return $videos->isNotEmpty()
+            ? $this->describedVideos($videos)[0]
+            : ($this->describedPictures($this->failedCopies->since(now()->subDays(self::DAYS), $assetId))[0] ?? null);
     }
 
     /**
-     * @param  list<MediaAsset>  $assets
-     * @param  array<int, FailedMediaJobRecord>  $jobs
+     * @param  Collection<int, MediaAsset>  $videos
      * @return list<FailedUpload>
      */
-    private function described(array $assets, array $jobs): array
+    private function describedVideos(Collection $videos): array
     {
-        $ids = array_map(fn (MediaAsset $asset): int => (int) $asset->id, $assets);
-        $posts = Post::query()->with('user:id,username')->whereIn('image_asset_id', $ids)->orderBy('id')->get(['id', 'user_id', 'title', 'status', 'image_asset_id'])->keyBy('image_asset_id');
-        $plans = StudioPlan::query()->whereIn('image_asset_id', $ids)->orderBy('id')->get(['id', 'title', 'status', 'image_asset_id'])->keyBy('image_asset_id');
+        [$posts, $plans] = $this->shownBy($videos);
+        $again = $this->postedAgain($videos);
 
-        return array_map(function (MediaAsset $asset) use ($jobs, $posts, $plans): FailedUpload {
-            $job = $jobs[$asset->id] ?? null;
-            $post = $posts->get($asset->id);
-            $plan = $plans->get($asset->id);
-
-            return new FailedUpload(
-                asset: $asset,
-                cause: $job !== null ? MediaFailureCause::Processing : MediaProcessingQuery::causeOf($asset),
-                reason: $job !== null ? $job->exceptionSummary : ($asset->processing_error ?? 'No reason was recorded.'),
-                failedAt: CarbonImmutable::instance($job !== null ? $job->failedAt : ($asset->updated_at ?? now())),
-                whyNotRetried: $job !== null ? null : self::whyNotRetried($asset, $post, $plan),
-                post: $post,
-                plan: $plan,
-            );
-        }, $assets);
+        return array_values($videos->map(fn (MediaAsset $video): FailedUpload => new FailedUpload(
+            asset: $video,
+            cause: MediaProcessingQuery::causeOf($video),
+            reason: $video->processing_error ?? 'No reason was recorded.',
+            failedAt: CarbonImmutable::instance($video->updated_at ?? now()),
+            whyNotRetried: self::whyNotRetried($video, $posts->get($video->id), $plans->get($video->id), $again[$video->id] ?? null),
+            post: $posts->get($video->id),
+            plan: $plans->get($video->id),
+        ))->all());
     }
 
-    private static function whyNotRetried(MediaAsset $video, ?Post $post, ?StudioPlan $plan): ?string
+    /**
+     * @param  array<int, array{uuid: string, at: CarbonImmutable}>  $failures
+     * @return list<FailedUpload>
+     */
+    private function describedPictures(array $failures): array
+    {
+        $pictures = MediaAsset::query()->with('owner:id,username')->whereKey(array_keys($failures))->get();
+        [$posts, $plans] = $this->shownBy($pictures);
+        $reasons = $this->failedJobs->reasons(array_column($failures, 'uuid'));
+
+        return array_values($pictures->map(fn (MediaAsset $picture): FailedUpload => new FailedUpload(
+            asset: $picture,
+            cause: MediaFailureCause::Processing,
+            reason: $reasons[$failures[$picture->id]['uuid']] ?? 'No reason was recorded.',
+            failedAt: $failures[$picture->id]['at'],
+            whyNotRetried: null,
+            post: $posts->get($picture->id),
+            plan: $plans->get($picture->id),
+        ))->all());
+    }
+
+    /**
+     * @param  Collection<int, MediaAsset>  $assets
+     * @return array{Collection<int, Post>, Collection<int, StudioPlan>} each by the asset it shows
+     */
+    private function shownBy(Collection $assets): array
+    {
+        return [
+            Post::query()->with('user')->whereIn('image_asset_id', $assets->modelKeys())->orderBy('id')->get(['id', 'user_id', 'title', 'status', 'image_asset_id'])->keyBy('image_asset_id'),
+            StudioPlan::query()->whereIn('image_asset_id', $assets->modelKeys())->orderBy('id')->get(['id', 'title', 'status', 'image_asset_id'])->keyBy('image_asset_id'),
+        ];
+    }
+
+    /**
+     * The post each video's author made of it since, asked by its file or by
+     * its link: told that it failed, they were asked to upload it again.
+     *
+     * @param  Collection<int, MediaAsset>  $videos
+     * @return array<int, int> the later post's id, by the failed video's
+     */
+    private function postedAgain(Collection $videos): array
+    {
+        $files = $videos->pluck('source_sha256')->filter()->unique()->values()->all();
+        $links = $videos->map(fn (MediaAsset $video): ?string => $video->takenFrom())->filter()->unique()->values()->all();
+
+        if ($files === [] && $links === []) {
+            return [];
+        }
+
+        $later = MediaAsset::query()
+            ->whereIn('owner_user_id', $videos->pluck('owner_user_id')->unique()->all())
+            ->whereIn('status', [MediaStatus::Ready, MediaStatus::Processing])
+            ->where(fn (Builder $same) => $same->whereIn('source_sha256', $files)->orWhereIn('metadata->origin->link', $links))
+            ->get(['id', 'owner_user_id', 'source_sha256', 'metadata']);
+        // Also one a moderator turned down: publishing it from here would undo that.
+        $posts = Post::query()->whereIn('image_asset_id', $later->modelKeys())->where('status', '!=', PostStatus::Deleted)->orderBy('id')->pluck('id', 'image_asset_id');
+        $again = [];
+
+        foreach ($videos as $video) {
+            $other = $later->first(fn (MediaAsset $other): bool => $other->id > $video->id
+                && $other->owner_user_id === $video->owner_user_id
+                && $posts->has($other->id)
+                && (($video->source_sha256 !== null && $other->source_sha256 === $video->source_sha256) || ($video->takenFrom() !== null && $other->takenFrom() === $video->takenFrom())));
+
+            if ($other !== null) {
+                $again[(int) $video->id] = (int) $posts->get($other->id);
+            }
+        }
+
+        return $again;
+    }
+
+    private static function whyNotRetried(MediaAsset $video, ?Post $post, ?StudioPlan $plan, ?int $postedAgain): ?string
     {
         $cause = MediaProcessingQuery::causeOf($video);
+        $draft = $post?->status === PostStatus::Draft;
 
         return match (true) {
             $cause === MediaFailureCause::Refused => 'The file breaks the upload rules: it needs another file.',
             // A post that has left its draft, or a plan done with, waits for nothing.
-            $post?->status !== PostStatus::Draft && ! in_array($plan?->status, [StudioPlanStatus::Draft, StudioPlanStatus::Approved, StudioPlanStatus::Running], true) => 'Nothing waits for it any more.',
+            ! $draft && ! in_array($plan?->status, [StudioPlanStatus::Draft, StudioPlanStatus::Approved, StudioPlanStatus::Running], true) => 'Nothing waits for it any more.',
             $cause === MediaFailureCause::Processing && isset($video->metadata['files_removed_at']) => 'Its file is no longer kept: it needs to be uploaded again.',
+            $draft && $postedAgain !== null => "Its author has posted it again since: post #{$postedAgain}.",
+            $draft && $post->user?->canCreateContent() !== true => 'Its author may not post now, so it would stay a draft.',
             default => null,
         };
     }

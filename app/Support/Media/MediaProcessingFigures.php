@@ -17,6 +17,7 @@ final readonly class MediaProcessingFigures
      * @param  int  $done  made ready in the last MediaProcessingQuery::WINDOW_HOURS
      * @param  ?CarbonImmutable  $lastDoneAt  the last one made ready, however long ago
      * @param  int  $refused  failed in the same time because the file breaks the upload rules
+     * @param  ?CarbonImmutable  $lastFailedAt  the last of those failures
      * @param  ?int  $usualSeconds  the median wait of the last ones made ready; null before the first
      */
     public function __construct(
@@ -31,6 +32,7 @@ final readonly class MediaProcessingFigures
         public int $failedDownloads,
         public int $failedProcessing,
         public int $refused,
+        public ?CarbonImmutable $lastFailedAt,
         public ?int $usualSeconds,
     ) {}
 

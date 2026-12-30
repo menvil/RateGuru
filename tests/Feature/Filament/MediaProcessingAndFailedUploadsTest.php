@@ -2,6 +2,7 @@
 
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
+use App\Enums\UserRole;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Jobs\ImportVideoAssetJob;
@@ -52,6 +53,17 @@ it('shows both blocks on the page, and to nobody but an administrator', function
     'member' => [fn () => User::factory()->create(), false],
 ]);
 
+it('asks again on every request whether the viewer still may', function () {
+    [, $asset] = draftVideoPost(User::factory()->create(), MediaStatus::Failed);
+    $list = Livewire::test(FailedUploads::class);
+    $block = Livewire::test(MediaProcessing::class);
+    auth()->user()->forceFill(['role' => UserRole::Moderator])->save();
+
+    $list->call('retry', $asset->id)->assertForbidden();
+    $block->call('$refresh')->assertForbidden();
+    expect($asset->refresh()->status)->toBe(MediaStatus::Failed);
+});
+
 it('says calmly that nothing waits or failed', function () {
     expect(processingTile('videos', 'In progress'))->toBe(['0', '', 'Nothing waits'])
         ->and(processingTile('videos', 'Stuck'))->toBe(['0', '', 'None waits longer than 3h'])
@@ -92,6 +104,13 @@ it('has the list read again when the failures it counts change, and not before',
     $block = Livewire::test(MediaProcessing::class)->assertNotDispatched('media-failures-changed');
     $block->call('$refresh')->assertNotDispatched('media-failures-changed');
 
+    $first = MediaAsset::factory()->create(['media_type' => MediaType::Video, 'status' => MediaStatus::Failed]);
+    $block->call('$refresh')->assertDispatched('media-failures-changed');
+    $block->call('$refresh')->assertNotDispatched('media-failures-changed');
+
+    // As many as before, and another one.
+    Carbon::setTestNow(now()->addMinute());
+    $first->delete();
     MediaAsset::factory()->create(['media_type' => MediaType::Video, 'status' => MediaStatus::Failed]);
     $block->call('$refresh')->assertDispatched('media-failures-changed');
 });

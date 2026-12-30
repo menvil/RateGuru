@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Media\RetryFailedUploadAction;
+use App\Actions\Posts\FinalizePostMediaAction;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostStatus;
@@ -10,13 +11,19 @@ use App\Jobs\ImportVideoAssetJob;
 use App\Jobs\ProcessVideoAssetJob;
 use App\Jobs\RunMediaAuditJob;
 use App\Models\MediaAsset;
+use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
+use App\Notifications\VideoPostProcessedNotification;
 use App\Queries\Media\FailedUploadsQuery;
+use App\Queries\Media\MediaProcessingQuery;
+use App\Services\Media\MediaLifecycleService;
+use App\Services\Media\MediaStorage;
 use App\Services\Media\VideoAssetProcessor;
 use App\Services\Media\VideoMediaSweeper;
 use Illuminate\Contracts\Bus\Dispatcher;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -52,7 +59,7 @@ function failedVideoPost(User $author, array $metadata = [], array $attributes =
 
 function retryUpload(MediaAsset $asset): MediaAsset
 {
-    app(RetryFailedUploadAction::class)->handle((int) $asset->id);
+    app(RetryFailedUploadAction::class)->handle(User::factory()->admin()->create(), (int) $asset->id);
 
     return $asset->refresh();
 }
@@ -107,7 +114,7 @@ it('refuses what trying again is no use for, says why, and changes nothing', fun
     $asset = $upload($this->author);
     $before = $asset->refresh()->getAttributes();
 
-    expect(fn () => app(RetryFailedUploadAction::class)->handle((int) $asset->id))->toThrow(CannotRetryUploadException::class, $why)
+    expect(fn () => app(RetryFailedUploadAction::class)->handle(User::factory()->admin()->create(), (int) $asset->id))->toThrow(CannotRetryUploadException::class, $why)
         ->and($asset->refresh()->getAttributes())->toBe($before);
     Queue::assertNothingPushed();
 })->with([
@@ -125,10 +132,153 @@ it('refuses what trying again is no use for, says why, and changes nothing', fun
 
         return $asset;
     }, 'Nothing waits for it'],
+    'one whose author may not post' => [fn () => failedVideoPost(User::factory()->banned()->create()), 'may not post now'],
+    'one its author deleted since' => [fn (User $author) => failedVideoPost($author, attributes: ['path' => MediaLifecycleService::WITHDRAWN_DIRECTORY.'/media/post-videos/x.mp4']), 'isn’t failed any more'],
     'one that is ready' => [fn (User $author) => draftVideoPost($author, MediaStatus::Ready)[1], 'isn’t failed any more'],
     'one being processed' => [fn (User $author) => draftVideoPost($author, MediaStatus::Processing)[1], 'isn’t failed any more'],
     'a picture whose copies were made' => [fn () => MediaAsset::factory()->postImage()->create(), 'isn’t failed any more'],
 ]);
+
+it('is for administrators alone, whoever calls it', function (Closure $user) {
+    $asset = failedVideoPost($this->author);
+    $picture = MediaAsset::factory()->postImage()->create();
+    insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob($picture->id)));
+
+    foreach ([$asset->id, $picture->id] as $id) {
+        expect(fn () => app(RetryFailedUploadAction::class)->handle($user(), $id))->toThrow(CannotRetryUploadException::class, 'nothing was changed');
+    }
+
+    expect($asset->refresh()->status)->toBe(MediaStatus::Failed)
+        ->and(DB::table('failed_jobs')->count())->toBe(1);
+    Queue::assertNothingPushed();
+})->with([
+    'a moderator' => [fn () => User::factory()->moderator()->create()],
+    'the author' => [fn () => User::factory()->create()],
+]);
+
+it('leaves what one retry wrote alone when another came too late', function () {
+    $asset = failedVideoPost($this->author);
+    $first = retryUpload($asset)->metadata['retried_at'];
+    Carbon::setTestNow(now()->addMinutes(5));
+
+    expect(fn () => retryUpload($asset))->toThrow(CannotRetryUploadException::class, 'isn’t failed any more')
+        ->and($asset->refresh()->metadata['retried_at'])->toBe($first);
+    Queue::assertPushed(ProcessVideoAssetJob::class, 1);
+});
+
+it('keeps the files of a video tried again while the sweep of old failures runs', function () {
+    // Failed long enough ago for its files to go, and found by the sweep just before it is tried again.
+    $asset = failedVideoPost($this->author, attributes: ['updated_at' => now()->subDays(8)]);
+    $other = failedVideoPost($this->author, attributes: ['updated_at' => now()->subDays(8)]);
+    config(['media.lifecycle.video_original_retention_days' => 7]);
+    $tried = false;
+    DB::listen(function (QueryExecuted $query) use ($asset, &$tried): void {
+        if (! $tried && str_contains($query->sql, 'files_removed_at') && str_contains($query->sql, 'limit 200')) {
+            $tried = true;
+            retryUpload($asset);
+        }
+    });
+
+    expect(app(VideoMediaSweeper::class)->removeFailedFiles())->toBe(1)
+        ->and($tried)->toBeTrue()
+        ->and($asset->refresh()->status)->toBe(MediaStatus::Processing)
+        ->and($asset->metadata)->not->toHaveKey('files_removed_at')
+        ->and($other->refresh()->metadata)->toHaveKey('files_removed_at');
+    Storage::disk('local')->assertExists($asset->path);
+    Storage::disk('local')->assertMissing($other->path);
+});
+
+it('leaves a failed video\'s files alone while a run or a retry holds it', function () {
+    $asset = failedVideoPost($this->author, attributes: ['updated_at' => now()->subDays(8)]);
+    $lock = VideoAssetProcessor::lockFor($asset->id);
+    $lock->get();
+
+    try {
+        expect(app(VideoMediaSweeper::class)->removeFailedFiles())->toBe(0);
+    } finally {
+        $lock->release();
+    }
+
+    expect(app(VideoMediaSweeper::class)->removeFailedFiles())->toBe(1);
+});
+
+it('publishes the draft of a video made ready the second time, and tells its author that alone', function () {
+    $author = User::factory()->trusted()->create();
+    $asset = failedVideoPost($author, ['failure_notified_at' => '2026-12-01T00:05:00Z']);
+    $post = Post::query()->where('image_asset_id', $asset->id)->sole();
+    retryUpload($asset);
+
+    // It fails once more, unheard; then it is tried again and comes out.
+    (new ProcessVideoAssetJob($asset->id))->failed(new RuntimeException('no space'));
+    Notification::assertNothingSent();
+    retryUpload($asset);
+    $asset->forceFill(['status' => MediaStatus::Ready])->save();
+    app(FinalizePostMediaAction::class)->ready($asset);
+
+    expect($post->refresh()->status)->toBe(PostStatus::Published);
+    Notification::assertSentToTimes($author, VideoPostProcessedNotification::class, 1);
+});
+
+it('never publishes what its author has posted again since', function (array $first, array $second, bool $retried, ?PostStatus $status = PostStatus::Published) {
+    $asset = failedVideoPost($this->author, attributes: $first);
+    [$post] = draftVideoPost($this->author, MediaStatus::Ready, attributes: ['status' => $status]);
+    MediaAsset::query()->findOrFail($post->image_asset_id)->forceFill($second)->save();
+
+    expect(app(FailedUploadsQuery::class)->find($asset->id)?->whyNotRetried)
+        ->toBe($retried ? null : "Its author has posted it again since: post #{$post->id}.");
+})->with(function () {
+    $link = fn (string $url): array => ['metadata' => ['origin' => ['link' => $url]]];
+    $file = ['source_sha256' => str_repeat('a', 64)];
+
+    return [
+        'the same file' => [$file, $file, false],
+        'the same link' => [$link('https://videos.example/1'), $link('https://videos.example/1'), false],
+        'the same file, turned down by a moderator' => [$file, $file, false, PostStatus::Rejected],
+        'the same file, deleted by its author again' => [$file, $file, true, PostStatus::Deleted],
+        'another file' => [$file, ['source_sha256' => str_repeat('b', 64)], true],
+        'another link' => [$link('https://videos.example/1'), $link('https://videos.example/2'), true],
+        'nothing known of either' => [[], [], true],
+    ];
+});
+
+it('minds neither another author\'s post of the same file nor one made before', function () {
+    $file = ['source_sha256' => str_repeat('a', 64)];
+    [, $before] = draftVideoPost($this->author, MediaStatus::Ready, attributes: ['status' => PostStatus::Published]);
+    $before->forceFill($file)->save();
+    $asset = failedVideoPost($this->author, attributes: $file);
+    [, $theirs] = draftVideoPost(User::factory()->create(), MediaStatus::Ready, attributes: ['status' => PostStatus::Published]);
+    $theirs->forceFill($file)->save();
+
+    expect(app(FailedUploadsQuery::class)->find($asset->id)?->canRetry())->toBeTrue();
+});
+
+it('says so when the storage does not answer, and changes nothing', function () {
+    $asset = failedVideoPost($this->author);
+    $storage = Mockery::mock(MediaStorage::class);
+    $storage->shouldReceive('exists')->andThrow(new RuntimeException('timed out'));
+    app()->instance(MediaStorage::class, $storage);
+
+    expect(fn () => retryUpload($asset))->toThrow(CannotRetryUploadException::class, 'The storage doesn’t say')
+        ->and($asset->refresh()->status)->toBe(MediaStatus::Failed);
+    // Given back: the next try is not told to wait.
+    $lock = VideoAssetProcessor::lockFor($asset->id);
+    expect($lock->get())->toBeTrue();
+    $lock->release();
+});
+
+it('finds a picture\'s failures however many others failed since, and mistakes no other id for its', function () {
+    $picture = MediaAsset::factory()->postImage()->create();
+    insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob($picture->id)), failedAt: now()->subDays(2)->toDateTimeString());
+
+    foreach (range(1, 51) as $i) {
+        insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob((int) ($i.$picture->id))));
+    }
+
+    app(RetryFailedUploadAction::class)->handle(User::factory()->admin()->create(), $picture->id);
+
+    Queue::assertPushed(GenerateMediaVariantsJob::class, 1);
+    expect(DB::table('failed_jobs')->count())->toBe(51);
+});
 
 it('waits for a run that has not let go of the video yet', function () {
     $asset = failedVideoPost($this->author);
@@ -166,12 +316,28 @@ it('makes a picture\'s copies by a fresh job and forgets its failed ones, never 
         insertFailedJobRow(RunMediaAuditJob::class, serialize(new RunMediaAuditJob)),
     ];
 
-    app(RetryFailedUploadAction::class)->handle($picture->id);
+    app(RetryFailedUploadAction::class)->handle(User::factory()->admin()->create(), $picture->id);
 
     Queue::assertPushed(GenerateMediaVariantsJob::class, 1);
     Queue::assertPushed(GenerateMediaVariantsJob::class, fn (GenerateMediaVariantsJob $job): bool => $job->mediaAssetId === $picture->id && ! $job->force);
-    expect(DB::table('failed_jobs')->orderBy('id')->pluck('uuid')->all())->toBe($kept)
+    expect($picture->refresh()->metadata)->toHaveKey('retried_at')
+        ->and(DB::table('failed_jobs')->orderBy('id')->pluck('uuid')->all())->toBe($kept)
         ->and(app(FailedUploadsQuery::class)->find($picture->id))->toBeNull();
+});
+
+it('lists no picture that has got its copies since, some other way', function () {
+    Carbon::setTestNow('2026-12-30 12:00:00');
+    [$mended, $partly] = MediaAsset::factory()->postImage()->count(2)->create();
+    foreach ([$mended, $partly] as $picture) {
+        insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob($picture->id)), failedAt: now()->subHour()->toDateTimeString());
+    }
+    MediaVariant::factory()->create(['media_asset_id' => $mended->id, 'created_at' => now()->subMinutes(10)]);
+    // One copy, made before the rest failed.
+    MediaVariant::factory()->create(['media_asset_id' => $partly->id, 'created_at' => now()->subMinutes(61)]);
+
+    expect(array_map(fn ($upload): int => $upload->asset->id, app(FailedUploadsQuery::class)->recent()))->toBe([$partly->id])
+        ->and(app(FailedUploadsQuery::class)->find($mended->id))->toBeNull()
+        ->and(app(MediaProcessingQuery::class)->photos())->failedProcessing->toBe(1)->done->toBe(1);
 });
 
 it('lists the failures of the last month, the newest first, each with what it is for', function () {

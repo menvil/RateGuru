@@ -1727,7 +1727,7 @@ settles them:
 | What | When | What happens |
 |---|---|---|
 | A processed video's original | `media.lifecycle.video_original_retention_days` (7) after `metadata.processed_at` | the file is deleted; `metadata.original` gives way to `original_deleted_at` |
-| A failed upload's files — original, any master and variants written before it failed | the same period after it failed | the files and variant rows go; the row stays, `metadata.files_removed_at` set, since the draft post that holds it still points at it — and the audit counts no missing master for it |
+| A failed upload's files — original, any master and variants written before it failed | the same period after it last failed | under the processor's lock, which an administrator's retry takes too, and only while it is still Failed: the files and variant rows go; the row stays, `metadata.files_removed_at` set, since the draft post that holds it still points at it — and the audit counts no missing master for it |
 | An upload still Processing a day after it arrived, or was last tried again (`media.lifecycle.video_stuck_after_hours`, `MediaAsset::scopeVideosProcessingSince`) | each run | its job was lost: it fails, unless the processor's own lock (`VideoAssetProcessor::lockFor`) shows a run working on it now, and its author is told (`FinalizePostMediaAction::failed`, once per asset). A worker down or a queue backed up for a few hours delays uploads; it does not fail them |
 | An outcome its author was not told of — ready or failed, its notice unclaimed because it could not be written on the job's last attempt | within `VideoMediaSweeper::UNTOLD_WITHIN_HOURS` (48) of it, each run | the author is told, once per asset; a ready video's draft still waiting is published on the way. A notice that cannot be written again stays unclaimed for the next run |
 
@@ -1936,9 +1936,9 @@ titles or reasons, so other screens and checks may read it too, every minute.
 | Waiting | Processing, not begun: no `metadata.processing_started_at`, which `VideoAssetProcessor` writes as a run begins. One given by a link waits while it is downloaded too | no copy yet, of those copies are always made of |
 | Being made | Processing, begun | not told apart: it takes seconds |
 | Stuck | Processing past `uploads.videos.processing_window_minutes`, the window past every retry; `media:sweep-videos` fails it a day on | no copy `PICTURE_STUCK_AFTER_MINUTES` after it came, and no failed job either; only the last week's |
-| Ready in 24 h, and the last one | `metadata.processed_at` | came in that time and has its copies |
-| Failed in 24 h | status Failed, by `MediaFailureCause` | a failed `GenerateMediaVariantsJob` |
-| Usual time | the median of the last 50, from upload to ready | the same, to the last copy |
+| Ready in 24 h, and the last one | `metadata.processed_at` | its first copy, of those that came in the last week |
+| Failed in 24 h, and the last one | status Failed, by `MediaFailureCause`; not one its author has deleted since | a failed `GenerateMediaVariantsJob` and no copy since (`FailedCopiesQuery`): the copies may have been made some other way, and the failed job stays |
+| Usual time | the median of the last 50, from upload to ready | the same, to the last of the copies made in one go: those of a kind added later say nothing of it |
 
 A video failed for one of three causes, told apart by what to do about them:
 
@@ -1958,14 +1958,18 @@ as it came. An audit that failed to run is listed among them.
 `RetryFailedUploadAction` is the one way to try again:
 
 - A video goes back to Processing and through `VideoProcessingQueue`, from its
-  link if it never came, from its original otherwise. It is refused for a file
-  the rules refuse, for one whose files were cleared
-  (`metadata.files_removed_at`), and for one no draft post or unfinished plan
-  waits for. Its wait counts from `metadata.retried_at`, not from when it first
-  came, so neither the figures nor `media:sweep-videos` take it for a lost one.
-  Once ready its post is published or sent to moderation as any is. Its
-  author, told once that it failed, hears next that it is ready, and nothing
-  if it fails again.
+  link if it never came, from its original otherwise. Once ready its post is
+  published or sent to moderation as any is. Its author, told once that it
+  failed, hears next that it is ready, and nothing if it fails again.
+- It is refused for a file the rules refuse; for one whose files were cleared
+  (`metadata.files_removed_at`); when no draft post or unfinished plan waits
+  for it; when its author may not post now, since it would stay a draft; and
+  when its author has made another post of the same file or link since, as the
+  notice of the failure asked them to — a second one would be published in
+  their name.
+- An upload's wait counts from `metadata.retried_at` once it was tried again,
+  not from when it first came (`MediaAsset::waitingSince()`), so neither the
+  figures nor `media:sweep-videos` take it for a lost one.
 - A picture gets a **fresh** `GenerateMediaVariantsJob` by asset id, rather
   than Laravel's generic `queue:retry` replaying the original (possibly stale)
   payload, and its failed jobs are deleted: if the fresh one fails, that is
