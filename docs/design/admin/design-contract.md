@@ -1598,7 +1598,9 @@ games' actions (`docs/architecture/games.md`); the operator guide is `docs/admin
 - **Analytics:** Group (FRM-08), the period picker (7, 30, 90 days, all time, or a range on its calendar), Versions,
   Device and Country (FRM-10, a country or a country group); the figures against the window before; Versions on paid
   traffic with its own paid source; Traffic sources with its own device; the funnel, each rate naming the step it is
-  a share of; Sign-ups; Rounds reached and Results for the chosen version or the busiest one; Break down by version,
+  a share of; Sign-ups; The game, step by step, comparing up to three versions by the share of the way or every round
+  (a segmented switch), and After the result, both as one table with a bar per version, each version told by its tone;
+  Rounds reached and Results for the chosen version or the busiest one; Break down by version,
   flow, content set, device, country or country group; the traffic periods, each with its data badge — One version,
   No visitors yet, Too early, Enough data, by the rule Experiments follows — a split's source and campaign, and
   Results. Empty states say there is nothing to measure before a version is published, and nobody of a group in a

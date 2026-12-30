@@ -15,6 +15,16 @@ function feedQueryPart(string $name): string
     return "new URLSearchParams(location.search).get('{$name}')";
 }
 
+/**
+ * Waits until the address has a part, on a page whose scripts have run: a
+ * link pressed before Livewire is up loads the next page whole, its address
+ * there before the script that keeps the other parts (feed-links.js) is.
+ */
+function waitForFeedPart(mixed $page, string $name, ?string $value): void
+{
+    waitForScript($page, "document.readyState === 'complete' ? (".feedQueryPart($name)." ?? 'none') : 'loading'", $value ?? 'none');
+}
+
 it('filters the feed by a post’s tag and shows every post again once the tag is removed', function () {
     $pasta = Tag::factory()->create(['slug' => 'pasta']);
     Post::factory()->published()->create(['title' => 'Carbonara'])->tags()->attach($pasta);
@@ -51,11 +61,11 @@ it('narrows the feed by a sort, a tag and a category together, each choice keepi
 
     // The sidebar is drawn twice, the mobile drawer's copy hidden.
     $page->click('[data-testid="nav-top"]:visible');
-    waitForScript($page, feedQueryPart('sort'), 'top');
+    waitForFeedPart($page, 'sort', 'top');
 
     // A tag keeps the sort.
     $page->click("[data-post-id=\"{$carbonara->id}\"] [data-testid=\"post-tag-link\"]");
-    waitForScript($page, feedQueryPart('tag'), 'pasta');
+    waitForFeedPart($page, 'tag', 'pasta');
     expect($page->script(feedQueryPart('sort')))->toBe('top');
     $page->assertSeeIn('@feed-tag-filter-name', '#pasta')
         ->assertSee('Pasta salad')
@@ -63,13 +73,13 @@ it('narrows the feed by a sort, a tag and a category together, each choice keepi
 
     // Another sort keeps the tag.
     $page->click('[data-testid="nav-hot"]:visible');
-    waitForScript($page, feedQueryPart('sort'), 'hot');
+    waitForFeedPart($page, 'sort', 'hot');
     expect($page->script(feedQueryPart('tag')))->toBe('pasta');
     $page->assertSeeIn('@feed-tag-filter-name', '#pasta');
 
     // A category keeps both.
     $page->click("[data-post-id=\"{$carbonara->id}\"] [data-testid=\"post-card-category\"]");
-    waitForScript($page, "location.search.includes('dinner')");
+    waitForScript($page, "document.readyState === 'complete' && location.search.includes('dinner')");
     expect($page->script(feedQueryPart('sort')))->toBe('hot')
         ->and($page->script(feedQueryPart('tag')))->toBe('pasta');
     $page->assertSee('Carbonara')
@@ -78,7 +88,7 @@ it('narrows the feed by a sort, a tag and a category together, each choice keepi
 
     // Removing the tag keeps the sort and the category.
     $page->click('@feed-tag-filter-clear');
-    waitForScript($page, feedQueryPart('tag'), null);
+    waitForFeedPart($page, 'tag', null);
     expect($page->script(feedQueryPart('sort')))->toBe('hot')
         ->and($page->script("location.search.includes('dinner')"))->toBeTrue();
     $page->assertSee('Lentil soup')
@@ -94,7 +104,7 @@ it('keeps only the parts the feed reads when a post’s tag is followed, by mous
     $page = visit(route('feed', ['sort' => 'top', 'utm_source' => 'mail', 'search' => '']));
 
     $page->click($link);
-    waitForScript($page, feedQueryPart('tag'), 'pasta');
+    waitForFeedPart($page, 'tag', 'pasta');
     expect($page->script('location.search'))->toBe('?sort=top&tag=pasta');
 
     // A redraw puts the link's fresh-feed address back while it has the
@@ -102,6 +112,6 @@ it('keeps only the parts the feed reads when a post’s tag is followed, by mous
     $page = visit(route('feed', ['sort' => 'hot']));
     $page->script("(() => { const link = document.querySelector('{$link}'); link.focus(); link.setAttribute('href', '/?tag=pasta'); return true })()");
     $page->keys($link, 'Enter');
-    waitForScript($page, feedQueryPart('tag'), 'pasta');
+    waitForFeedPart($page, 'tag', 'pasta');
     expect($page->script(feedQueryPart('sort')))->toBe('hot');
 });

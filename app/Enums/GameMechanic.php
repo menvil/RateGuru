@@ -32,6 +32,14 @@ enum GameMechanic: string
         };
     }
 
+    /** What the way through a game of it is counted in: asked of the version played (GameVersion::scale()). */
+    public function scale(): GameScale
+    {
+        return match ($this) {
+            self::Versus => GameScale::Rounds,
+        };
+    }
+
     /** How many options each round of the mechanic has. */
     public function optionCount(): int
     {
