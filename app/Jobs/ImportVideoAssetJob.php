@@ -17,6 +17,7 @@ use App\Support\Import\SafeImportHttpClient;
 use App\Support\Import\YtDlp;
 use App\Support\Import\YtDlpSites;
 use App\Support\Media\ImageOrientationClassifier;
+use App\Support\Media\MediaAssetMetadata;
 use App\Support\Media\MediaQueue;
 use App\Support\Media\VideoUploadStorer;
 use App\Support\Media\WorkerTemporaryDirectory;
@@ -127,9 +128,12 @@ final class ImportVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
                 'exception_class' => $exception::class,
             ]);
 
-            $this->failImport($asset, $finalize, $exception instanceof VideoIngestException
-                ? $exception->getMessage()
-                : 'The video could not be downloaded.');
+            $this->failImport(
+                $asset,
+                $finalize,
+                $exception instanceof VideoIngestException ? $exception->getMessage() : 'The video could not be downloaded.',
+                refused: $exception instanceof VideoIngestException && $exception->refusesTheFile(),
+            );
 
             return;
         } finally {
@@ -258,7 +262,7 @@ final class ImportVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
         }
     }
 
-    private function failImport(MediaAsset $asset, FinalizePostMediaAction $finalize, string $reason): void
+    private function failImport(MediaAsset $asset, FinalizePostMediaAction $finalize, string $reason, bool $refused = false): void
     {
         // Never an asset another run of the job has downloaded meanwhile:
         // that run's file is on its way to processing.
@@ -269,6 +273,10 @@ final class ImportVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
             ->update(['status' => MediaStatus::Failed, 'processing_error' => $reason]);
 
         if ($changed === 1) {
+            if ($refused) {
+                MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): array => [...$metadata, 'refused_at' => now()->toIso8601ZuluString()]);
+            }
+
             $finalize->failed($asset->refresh());
         }
     }

@@ -2,10 +2,11 @@
     /*
      * Media diagnostics (MediaDiagnosticsPage). The header band with the
      * library's health; the overview's figures, those that count issues
-     * narrowing the list to them; the issues of the last completed audit,
-     * narrowed, searched and paged on the server; then the last audit, the
-     * ones before it and the failed media jobs. The issue's asset opens in
-     * the inspector drawer (OVL-02).
+     * narrowing the list to them; how making uploads ready goes now; the
+     * issues of the last completed audit, narrowed, searched and paged on the
+     * server; then the last audit, the ones before it and the videos and
+     * photos that failed. The issue's asset opens in the inspector drawer
+     * (OVL-02).
      */
     $columns = '--rg-admin-table-columns: 96px 170px 88px 132px 80px minmax(160px, 1fr) 120px 210px; --rg-admin-table-min-width: 1056px';
     $total = $paginator->total();
@@ -53,6 +54,8 @@
                 @endforeach
             </div>
         </x-admin.ui.card>
+
+        <livewire:admin.media-processing />
 
         <section id="rg-admin-media-issues" class="rg-admin-table" aria-labelledby="rg-admin-media-issues-title">
             <div class="rg-admin-toolbar">
@@ -178,34 +181,7 @@
                 </x-admin.ui.card>
             </div>
 
-            <x-admin.ui.card flush>
-                <div class="rg-admin-card__body rg-admin-media__jobs-head">
-                    <div class="rg-admin-section-label"><h2 class="rg-admin-section-label__text">Failed media jobs</h2></div>
-                    @if (collect($jobs)->whereNotNull('assetId')->isNotEmpty())
-                        <x-admin.ui.button size="sm" icon="rotate-ccw" wire:click="retryAllFailedMediaJobs" wire:loading.attr="disabled" wire:target="retryAllFailedMediaJobs,retryFailedMediaJob">Retry all</x-admin.ui.button>
-                    @endif
-                </div>
-                @forelse ($jobs as $job)
-                    <div class="rg-admin-media__job">
-                        <span class="rg-admin-media__job-icon" aria-hidden="true"><x-admin.ui.icon name="circle-x" :size="16" /></span>
-                        <div class="rg-admin-media__job-body">
-                            <div class="rg-admin-media__job-head">
-                                <span class="rg-admin-media__mono rg-admin-media__mono--strong">{{ $job['job'] }}</span>
-                                @if ($job['assetId'] !== null)
-                                    <span class="rg-admin-media__mono">#{{ $job['assetId'] }}</span>
-                                @endif
-                                <span class="rg-admin-media__job-time">{{ $job['failedAt'] }}</span>
-                            </div>
-                            <p class="rg-admin-media__exception">{{ $job['exception'] }}</p>
-                        </div>
-                        @if ($job['assetId'] !== null)
-                            <x-admin.ui.button size="sm" wire:click="retryFailedMediaJob({{ $job['assetId'] }})" wire:loading.attr="disabled" wire:target="retryAllFailedMediaJobs,retryFailedMediaJob">Retry<span class="rg-admin-sr-only"> asset #{{ $job['assetId'] }}</span></x-admin.ui.button>
-                        @endif
-                    </div>
-                @empty
-                    <p class="rg-admin-reports__note rg-admin-media__card-note">No failed jobs. The media queue is healthy.</p>
-                @endforelse
-            </x-admin.ui.card>
+            <livewire:admin.failed-uploads />
         </div>
     </div>
 

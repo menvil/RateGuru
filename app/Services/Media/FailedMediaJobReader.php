@@ -6,6 +6,8 @@ use App\Jobs\GenerateMediaVariantsJob;
 use App\Jobs\RunMediaAuditJob;
 use App\Models\FailedJob;
 use App\Services\Media\Exceptions\MediaAuditAlreadyRunningException;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -85,6 +87,31 @@ final class FailedMediaJobReader
         }
 
         return $count;
+    }
+
+    /**
+     * The pictures whose copies failed since then, each with when it last did,
+     * without what was thrown: cheap enough to be asked every minute.
+     *
+     * @return array<int, CarbonImmutable> by asset id
+     */
+    public function failedVariantAssetsSince(CarbonInterface $since): array
+    {
+        $failed = [];
+
+        foreach (FailedJob::query()->where('failed_at', '>=', $since)->orderBy('failed_at')->select(['id', 'payload', 'failed_at'])->cursor() as $row) {
+            $payload = json_decode((string) $row->payload, true);
+            $command = $payload['data']['command'] ?? null;
+            $assetId = is_string($command) && ($payload['displayName'] ?? null) === GenerateMediaVariantsJob::class
+                ? $this->extractMediaAssetId($command)
+                : null;
+
+            if ($assetId !== null) {
+                $failed[$assetId] = CarbonImmutable::parse((string) $row->failed_at);
+            }
+        }
+
+        return $failed;
     }
 
     /** @return Collection<int, FailedMediaJobRecord> newest failure first */

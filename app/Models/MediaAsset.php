@@ -9,6 +9,7 @@ use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\MediaVisibility;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -85,7 +86,21 @@ class MediaAsset extends Model
         return $query
             ->whereIn('media_type', [MediaType::Video, MediaType::Animation])
             ->where('status', MediaStatus::Processing)
-            ->where('created_at', '<=', $cutoff);
+            ->where('created_at', '<=', $cutoff)
+            // As waitingSince(). An ISO-8601 UTC string compares as its time does.
+            ->where(fn (Builder $retried) => $retried
+                ->whereNull('metadata->retried_at')
+                ->orWhere('metadata->retried_at', '<=', CarbonImmutable::instance($cutoff)->toIso8601ZuluString()));
+    }
+
+    /** Since when a video still Processing has waited: since it arrived, or since an administrator had it tried again. */
+    public function waitingSince(): CarbonImmutable
+    {
+        $retried = $this->metadata['retried_at'] ?? null;
+
+        return is_string($retried)
+            ? CarbonImmutable::parse($retried)->setTimezone((string) config('app.timezone'))
+            : CarbonImmutable::instance($this->created_at ?? now());
     }
 
     /** @return BelongsTo<User, $this> */

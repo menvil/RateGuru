@@ -2341,15 +2341,19 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
   media disks.
 - **Overview:** ten figures in one card — health with its critical and warning counts, assets, variants, tracked
   storage, missing masters (Critical), missing variants (Warning), active unreferenced, purgeable, physical orphan
-  candidates and failed media jobs (Failed). A figure that counts issues is a button that narrows the issues to it.
+  candidates and the yt-dlp sites. A figure that counts issues is a button that narrows the issues to it.
+- **Processing:** the uploads on their way, five figures each for videos and GIFs and for photos — in progress, stuck
+  (Warning), ready and failed in 24 h (Failed, unless every one broke the upload rules) and the usual time. Read again
+  every half minute on its own, the page staying as it is. The failed figure leads to the list of them.
 - **Audit issues (TBL-01, TBL-02):** the issues of the last completed audit, the most severe first, 25 a page
   (`MediaAuditIssuesQuery`, a registered stable pagination boundary), each kept in its address — searched by asset
   id or path, narrowed by Severity and Issue type as filter dropdowns with counts. A critical row has the faint
   danger ground. Each row offers only what can be done about it: Regenerate on a missing variant, Release on an
   active unreferenced asset, Purge on a purgeable one, and Inspect wherever there is an asset.
-- **Last audit, Audit history, Failed media jobs:** the last run whatever its status — started, completed,
-  duration, status, assets, variants and issues; the five runs before, each with its tally; the failed media jobs,
-  each with its exception, Retry, and Retry all, which dispatches a fresh regeneration rather than the old payload.
+- **Last audit, Audit history, Failed videos and photos:** the last run whatever its status — started, completed,
+  duration, status, assets, variants and issues; the five runs before, each with its tally; the uploads that failed,
+  ten at a time, each with what it is for, where it was taken from, its reason, and Retry — or, in its place, why
+  trying again is no use. Retry all from two that can be tried on.
 - **Asset inspector (OVL-02):** what the issue means for the asset, its details — kind, what uses it, disk, path,
   size, dimensions, type, uploaded, lifecycle — and its files, the master and each variant, there or missing.
   Under the files, Force regenerate all variants for an asset still active; in the footer Copy path, then Release

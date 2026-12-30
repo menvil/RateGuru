@@ -182,7 +182,9 @@ it('leaves a clip the policy refuses Failed, with the reason and nothing made', 
         ->and($asset->variants()->count())->toBe(0)
         ->and(Storage::disk('public')->allFiles())->toBe([])
         // The original stays where it was, for the lifecycle to remove.
-        ->and(Storage::disk('local')->exists($asset->path))->toBeTrue();
+        ->and(Storage::disk('local')->exists($asset->path))->toBeTrue()
+        // It would be refused again: Media diagnostics offers no retry.
+        ->and($asset->metadata)->toHaveKeys(['processing_started_at', 'refused_at']);
 });
 
 it('marks a file ffprobe cannot read Failed without retrying, and never reads anything but the original', function () {
@@ -193,6 +195,8 @@ it('marks a file ffprobe cannot read Failed without retrying, and never reads an
 
     expect($asset->refresh()->status)->toBe(MediaStatus::Failed)
         ->and($asset->processing_error)->toBe('The file could not be read as a video in a supported format.')
+        // The tool's fault as likely as the file's: worth another try.
+        ->and($asset->metadata)->toHaveKey('processing_started_at')->not->toHaveKey('refused_at')
         ->and($runner->calls)->toHaveCount(1);
 });
 
