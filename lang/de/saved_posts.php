@@ -3,7 +3,7 @@
 return [
     'save' => 'Speichern',
     'saved' => 'Gespeichert',
-    'unsave' => 'Entfernen',
+    'unsave' => 'Aus gespeicherten Beiträgen entfernen',
     'save_post' => 'Beitrag speichern',
     'saved_posts' => 'Gespeicherte Beiträge',
     'page_title' => 'Gespeicherte Beiträge',

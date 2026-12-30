@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW įrašai',
-        'description' => 'SFW įrašai svetainėje :site: be atviro pobūdžio nuotraukų ir vaizdo įrašų.',
+        'description' => 'SFW įrašai svetainėje :site: be atvirų nuogybių ir sekso.',
     ],
     'post' => [
         'description' => ':title — peržiūrėkite ir įvertinkite šį įrašą svetainėje :site.',

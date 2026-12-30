@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'منشورات SFW',
-        'description' => 'منشورات SFW على :site: من دون محتوى للبالغين.',
+        'description' => 'منشورات SFW على :site: من دون عُري صريح أو محتوى جنسي.',
     ],
     'post' => [
         'description' => ':title — شاهد هذا المنشور وقيّمه على :site.',

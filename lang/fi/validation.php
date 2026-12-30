@@ -24,7 +24,7 @@ return [
     'exists' => 'Kentän ”:attribute” valinta on virheellinen.',
     'image' => 'Kentän ”:attribute” tiedoston on oltava kuva.',
     'integer' => 'Kentän ”:attribute” arvon on oltava kokonaisluku.',
-    'lowercase' => 'Kentän ”:attribute” arvossa saa olla vain pieniä kirjaimia.',
+    'lowercase' => 'Kentän ”:attribute” arvossa ei saa olla isoja kirjaimia.',
     'mimes' => 'Kentän ”:attribute” tiedoston on oltava jotakin seuraavista tyypeistä: :values.',
     'not_regex' => 'Kentän ”:attribute” muoto on virheellinen.',
     'regex' => 'Kentän ”:attribute” muoto on virheellinen.',

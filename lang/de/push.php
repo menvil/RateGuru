@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Möchten Sie wissen, wenn es ein neues Duell gibt?', 'body' => 'Und wenn ein Gegner zur Revanche bereit ist. Höchstens eine Benachrichtigung pro Tag, ohne Bilder.'],
         'feed' => ['title' => 'Sollen wir Ihnen Bescheid geben, wenn es etwas Neues gibt?', 'body' => 'Neue Duelle, Revanchen und Ihre noch nicht gezählten Stimmen. Höchstens eine Benachrichtigung pro Tag, ohne Bilder.'],
         'any' => ['title' => 'Benachrichtigungen einschalten?', 'body' => 'Neue Duelle, Revanchen und Ihre noch nicht gezählten Stimmen. Höchstens eine Benachrichtigung pro Tag.'],
-        'ios' => ['title' => 'Erfahren Sie auf dem iPhone von neuen Duellen', 'body' => 'Auf iPhone und iPad kommen Benachrichtigungen erst, wenn die Website zum Home-Bildschirm hinzugefügt ist. Das Hinzufügen dauert zehn Sekunden.'],
+        'ios' => ['title' => 'Erfahren Sie auf dem iPhone von neuen Duellen', 'body' => 'Auf iPhone und iPad kommen Benachrichtigungen erst, wenn die Website zum Home-Bildschirm hinzugefügt ist.'],
         'notify' => 'Benachrichtigen',
         'not_now' => 'Nicht jetzt',
         'how' => 'So geht’s',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanchen', 'description' => 'Wenn ein Gegner, gegen den Sie verloren haben, zur Revanche bereit ist.'],
         'votes_waiting' => ['title' => 'Noch nicht gezählte Stimmen', 'description' => 'Wenn Ihre Stimmen noch nicht gezählt sind.'],
         'come_back' => ['title' => 'Neuigkeiten', 'description' => 'Wenn Sie ein paar Tage nicht hier waren.'],
-        'top_of_day' => ['title' => 'Top des Tages', 'description' => 'Die Beiträge, über die an diesem Tag am meisten abgestimmt wurde.'],
+        'top_of_day' => ['title' => 'Top-Beiträge', 'description' => 'Die am besten bewerteten Beiträge auf der Website.'],
     ],
 ];

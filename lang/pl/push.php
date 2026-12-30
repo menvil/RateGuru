@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Chcesz wiedzieć, gdy pojawi się nowy pojedynek?', 'body' => 'I gdy rywal będzie gotowy na rewanż. Maksymalnie jedno powiadomienie dziennie, nigdy ze zdjęciami.'],
         'feed' => ['title' => 'Powiadamiać Cię, gdy pojawi się coś nowego?', 'body' => 'Nowe pojedynki, rewanże i Twoje głosy, które nie zostały jeszcze policzone. Maksymalnie jedno powiadomienie dziennie, nigdy ze zdjęciami.'],
         'any' => ['title' => 'Włączyć powiadomienia?', 'body' => 'Nowe pojedynki, rewanże i Twoje głosy, które nie zostały jeszcze policzone. Maksymalnie jedno powiadomienie dziennie.'],
-        'ios' => ['title' => 'Otrzymuj informacje o nowych pojedynkach na iPhonie', 'body' => 'Na iPhonie i iPadzie powiadomienia pochodzą z witryny dodanej do ekranu początkowego. Możesz ją dodać w 10 sekund.'],
+        'ios' => ['title' => 'Otrzymuj informacje o nowych pojedynkach na iPhonie', 'body' => 'Na iPhonie i iPadzie powiadomienia pochodzą z witryny dodanej do ekranu początkowego.'],
         'notify' => 'Powiadamiaj mnie',
         'not_now' => 'Nie teraz',
         'how' => 'Pokaż, jak',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Rewanże', 'description' => 'Gdy rywal czeka na rewanż po Twojej przegranej.'],
         'votes_waiting' => ['title' => 'Niepoliczone głosy', 'description' => 'Gdy Twoje głosy nie zostały jeszcze policzone.'],
         'come_back' => ['title' => 'Co nowego', 'description' => 'Gdy nie zaglądasz tu od kilku dni.'],
-        'top_of_day' => ['title' => 'Najlepsze tego dnia', 'description' => 'Posty, które tego dnia zdobyły najwięcej głosów.'],
+        'top_of_day' => ['title' => 'Najlepsze posty', 'description' => 'Najwyżej oceniane posty na stronie.'],
     ],
 ];

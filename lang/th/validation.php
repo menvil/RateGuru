@@ -24,7 +24,7 @@ return [
     'exists' => ':attribute ที่เลือกไม่ถูกต้อง',
     'image' => ':attribute ต้องเป็นรูปภาพ',
     'integer' => ':attribute ต้องเป็นจำนวนเต็ม',
-    'lowercase' => ':attribute ต้องเป็นตัวพิมพ์เล็ก',
+    'lowercase' => ':attribute ต้องไม่มีตัวพิมพ์ใหญ่',
     'mimes' => ':attribute ต้องเป็นไฟล์ประเภท: :values',
     'not_regex' => 'รูปแบบของ :attribute ไม่ถูกต้อง',
     'regex' => 'รูปแบบของ :attribute ไม่ถูกต้อง',

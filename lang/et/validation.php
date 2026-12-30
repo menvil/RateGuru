@@ -24,7 +24,7 @@ return [
     'exists' => 'Välja „:attribute“ valitud väärtus on vigane.',
     'image' => 'Väli „:attribute“ peab olema pilt.',
     'integer' => 'Väli „:attribute“ peab olema täisarv.',
-    'lowercase' => 'Väli „:attribute“ peab olema väiketähtedega.',
+    'lowercase' => 'Väli „:attribute“ ei tohi sisaldada suurtähti.',
     'mimes' => 'Väli „:attribute“ peab olema järgmist tüüpi fail: :values.',
     'not_regex' => 'Välja „:attribute“ vorming on vigane.',
     'regex' => 'Välja „:attribute“ vorming on vigane.',

@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Potvrdite svoju e-mail adresu',
-        'line' => 'Potvrdite svoju e-mail adresu da završite podešavanje naloga.',
+        'line' => 'Potvrdite da je ovo vaša e-mail adresa.',
         'action' => 'Potvrdi e-mail adresu',
         'expires' => 'Nalog koji nije potvrđen u roku od :days dana od registracije briše se.',
-        'ignore' => 'Ako nijeste napravili nalog, ne morate ništa da radite.',
+        'ignore' => 'Ako to nijeste bili vi, ne morate ništa da radite.',
     ],
 
     'reset' => [

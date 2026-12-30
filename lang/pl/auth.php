@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Dziękujemy za rejestrację! Otwórz link, który wysłaliśmy na Twój adres e-mail, aby go potwierdzić. Jeśli wiadomość nie dotarła, możemy wysłać kolejną.',
+        'intro' => 'Otwórz link, który wysłaliśmy na Twój adres e-mail, aby go potwierdzić. Jeśli wiadomość nie dotarła, możemy wysłać kolejną.',
         'link_sent' => 'Nowy link potwierdzający został wysłany na Twój aktualny adres e-mail.',
         'resend' => 'Wyślij e-mail ponownie',
         'confirmed' => 'Twój adres e-mail został potwierdzony.',

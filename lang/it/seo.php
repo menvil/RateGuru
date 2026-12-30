@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Post SFW',
-        'description' => 'Post SFW su :site: senza foto o video espliciti.',
+        'description' => 'Post SFW su :site: senza nudità esplicita né sesso.',
     ],
     'post' => [
         'description' => ':title — guardi e valuti questo post su :site.',

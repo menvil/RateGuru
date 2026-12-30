@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Bekreft e-postadressen din',
-        'line' => 'Bekreft e-postadressen din for å fullføre oppsettet av kontoen.',
+        'line' => 'Bekreft at dette er e-postadressen din.',
         'action' => 'Bekreft e-postadressen',
         'expires' => 'En konto som ikke er bekreftet innen :days dager etter registreringen, blir slettet.',
-        'ignore' => 'Hvis du ikke har opprettet en konto, trenger du ikke gjøre noe.',
+        'ignore' => 'Hvis det ikke var deg, trenger du ikke gjøre noe.',
     ],
 
     'reset' => [

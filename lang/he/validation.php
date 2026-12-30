@@ -24,7 +24,7 @@ return [
     'exists' => 'הערך שנבחר בשדה :attribute אינו תקין.',
     'image' => 'השדה :attribute חייב להכיל תמונה.',
     'integer' => 'השדה :attribute חייב להיות מספר שלם.',
-    'lowercase' => 'השדה :attribute חייב להיות באותיות קטנות.',
+    'lowercase' => 'השדה :attribute לא יכול להכיל אותיות גדולות.',
     'mimes' => 'השדה :attribute חייב להיות קובץ מסוג: :values.',
     'not_regex' => 'הפורמט של השדה :attribute אינו תקין.',
     'regex' => 'הפורמט של השדה :attribute אינו תקין.',

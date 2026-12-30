@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Hvala za registracijo! Odprite povezavo, ki smo jo poslali na vaš e-poštni naslov, da ga potrdite. Če e-pošta ni prispela, lahko pošljemo novo.',
+        'intro' => 'Odprite povezavo, ki smo jo poslali na vaš e-poštni naslov, da ga potrdite. Če e-pošta ni prispela, lahko pošljemo novo.',
         'link_sent' => 'Na vaš trenutni e-poštni naslov smo poslali novo povezavo za potrditev.',
         'resend' => 'Znova pošlji e-pošto',
         'confirmed' => 'Vaš e-poštni naslov je potrjen.',

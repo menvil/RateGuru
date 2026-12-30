@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW постове',
-        'description' => 'SFW постове в :site: без откровени снимки и видеа.',
+        'description' => 'SFW постове в :site: без откровена голота и секс.',
     ],
     'post' => [
         'description' => ':title — вижте и оценете този пост в :site.',

@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-bejegyzések',
-        'description' => ':site: SFW-bejegyzések explicit képek és videók nélkül.',
+        'description' => ':site: SFW-bejegyzések explicit meztelenség és szex nélkül.',
     ],
     'post' => [
         'description' => ':title – nézze meg és értékelje ezt a bejegyzést a :site oldalon.',

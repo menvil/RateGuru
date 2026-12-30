@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Kaydolduğunuz için teşekkürler! E-posta adresinizi doğrulamak için size gönderdiğimiz bağlantıyı açın. E-posta gelmediyse yenisini gönderebiliriz.',
+        'intro' => 'E-posta adresinizi doğrulamak için size gönderdiğimiz bağlantıyı açın. E-posta gelmediyse yenisini gönderebiliriz.',
         'link_sent' => 'Mevcut e-posta adresinize yeni bir doğrulama bağlantısı gönderildi.',
         'resend' => 'E-postayı yeniden gönder',
         'confirmed' => 'E-posta adresiniz doğrulandı.',

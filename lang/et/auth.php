@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Täname registreerumast! Avage link, mille saatsime teie e-posti aadressile, et see kinnitada. Kui e-kiri pole kohale jõudnud, saame saata uue.',
+        'intro' => 'Avage link, mille saatsime teie e-posti aadressile, et see kinnitada. Kui e-kiri pole kohale jõudnud, saame saata uue.',
         'link_sent' => 'Teie praegusele e-posti aadressile saadeti uus kinnituslink.',
         'resend' => 'Saada e-kiri uuesti',
         'confirmed' => 'Teie e-posti aadress on kinnitatud.',

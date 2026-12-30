@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Siaran SFW',
-        'description' => 'Siaran SFW di :site: tanpa gambar dan video eksplisit.',
+        'description' => 'Siaran SFW di :site: tanpa kebogelan eksplisit atau adegan seks.',
     ],
     'post' => [
         'description' => ':title — lihat dan nilai siaran ini di :site.',

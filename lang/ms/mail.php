@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Sahkan alamat e-mel anda',
-        'line' => 'Sila sahkan alamat e-mel anda untuk melengkapkan persediaan akaun anda.',
+        'line' => 'Sila sahkan bahawa ini ialah alamat e-mel anda.',
         'action' => 'Sahkan alamat e-mel',
         'expires' => 'Akaun yang tidak disahkan dalam tempoh :days hari selepas pendaftaran akan dipadamkan.',
-        'ignore' => 'Jika anda tidak mencipta akaun, anda tidak perlu berbuat apa-apa.',
+        'ignore' => 'Jika ini bukan anda, anda tidak perlu berbuat apa-apa.',
     ],
 
     'reset' => [

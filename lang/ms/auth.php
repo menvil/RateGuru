@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Terima kasih kerana mendaftar! Buka pautan yang kami hantar ke alamat e-mel anda untuk mengesahkannya. Jika e-mel itu belum sampai, kami boleh menghantar satu lagi.',
+        'intro' => 'Buka pautan yang kami hantar ke alamat e-mel anda untuk mengesahkannya. Jika e-mel itu belum sampai, kami boleh menghantar satu lagi.',
         'link_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel semasa anda.',
         'resend' => 'Hantar semula e-mel',
         'confirmed' => 'Alamat e-mel anda telah disahkan.',

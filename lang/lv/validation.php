@@ -24,7 +24,7 @@ return [
     'exists' => 'Laukā „:attribute” izvēlēta nederīga vērtība.',
     'image' => 'Laukā „:attribute” jābūt attēlam.',
     'integer' => 'Laukam „:attribute” jābūt veselam skaitlim.',
-    'lowercase' => 'Laukā „:attribute” jābūt tikai mazajiem burtiem.',
+    'lowercase' => 'Laukā „:attribute” nedrīkst būt lielo burtu.',
     'mimes' => 'Laukā „:attribute” jābūt šāda tipa failam: :values.',
     'not_regex' => 'Lauka „:attribute” formāts nav derīgs.',
     'regex' => 'Lauka „:attribute” formāts nav derīgs.',

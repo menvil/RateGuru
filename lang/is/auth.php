@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Takk fyrir að skrá þig! Opnaðu tengilinn sem við sendum á netfangið þitt til að staðfesta það. Ef pósturinn hefur ekki borist getum við sent annan.',
+        'intro' => 'Opnaðu tengilinn sem við sendum á netfangið þitt til að staðfesta það. Ef pósturinn hefur ekki borist getum við sent annan.',
         'link_sent' => 'Nýr staðfestingartengill hefur verið sendur á núverandi netfangið þitt.',
         'resend' => 'Senda póstinn aftur',
         'confirmed' => 'Netfangið þitt hefur verið staðfest.',

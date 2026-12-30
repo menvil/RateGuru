@@ -24,7 +24,7 @@ return [
     'exists' => ':attribute alanı için seçilen değer geçersiz.',
     'image' => ':attribute alanı bir görsel olmalıdır.',
     'integer' => ':attribute alanı bir tam sayı olmalıdır.',
-    'lowercase' => ':attribute alanı yalnızca küçük harflerden oluşmalıdır.',
+    'lowercase' => ':attribute alanı büyük harf içeremez.',
     'mimes' => ':attribute alanı şu türde bir dosya olmalıdır: :values.',
     'not_regex' => ':attribute alanının biçimi geçersiz.',
     'regex' => ':attribute alanının biçimi geçersiz.',

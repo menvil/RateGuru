@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Vai vēlaties uzzināt, kad būs jauns duelis?', 'body' => 'Un kad pretinieks būs gatavs revanšam. Ne vairāk kā viens paziņojums dienā, bez attēliem.'],
         'feed' => ['title' => 'Vai ziņot jums, kad būs kas jauns?', 'body' => 'Jauni dueļi, revanši un jūsu balsis, kas vēl nav ieskaitītas. Ne vairāk kā viens paziņojums dienā, bez attēliem.'],
         'any' => ['title' => 'Ieslēgt paziņojumus?', 'body' => 'Jauni dueļi, revanši un jūsu balsis, kas vēl nav ieskaitītas. Ne vairāk kā viens paziņojums dienā.'],
-        'ios' => ['title' => 'Uzziniet par jauniem dueļiem savā iPhone', 'body' => 'iPhone un iPad ierīcēs paziņojumi pienāk no vietnes, kas pievienota sākuma ekrānam. Pievienot to var desmit sekundēs.'],
+        'ios' => ['title' => 'Uzziniet par jauniem dueļiem savā iPhone', 'body' => 'iPhone un iPad ierīcēs paziņojumi pienāk no vietnes, kas pievienota sākuma ekrānam.'],
         'notify' => 'Paziņot man',
         'not_now' => 'Ne tagad',
         'how' => 'Parādīt, kā',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad pretinieks, kuram zaudējāt, ir gatavs revanšam.'],
         'votes_waiting' => ['title' => 'Vēl neieskaitītas balsis', 'description' => 'Kad jūsu balsis vēl nav ieskaitītas.'],
         'come_back' => ['title' => 'Kas jauns', 'description' => 'Kad dažas dienas te neiegriežaties.'],
-        'top_of_day' => ['title' => 'Dienas labākie', 'description' => 'Ieraksti, par kuriem tajā dienā balsoja visvairāk.'],
+        'top_of_day' => ['title' => 'Labākie ieraksti', 'description' => 'Visaugstāk novērtētie ieraksti vietnē.'],
     ],
 ];

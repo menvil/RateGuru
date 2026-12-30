@@ -30,7 +30,7 @@ return [
         'streak_hint' => 'Una congelación mantiene la racha si se salta un día.',
         'streak_counts' => 'Qué cuenta: :acts',
         'streak_acts' => [
-            'vote' => 'votos',
+            'vote' => 'votos en publicaciones',
             'comment' => 'comentarios',
             'post' => 'publicaciones',
             'game' => 'juegos terminados',
@@ -151,7 +151,7 @@ return [
     ],
     'boards' => [
         'title' => 'Clasificaciones',
-        'description' => 'Quién lidera los juegos esta semana, este mes y de todos los tiempos.',
+        'description' => 'Quién lidera los juegos en cada período.',
         'none' => 'No hay ninguna clasificación activa ahora.',
         'all_games' => 'Todos los juegos',
         'period_week' => 'Esta semana',

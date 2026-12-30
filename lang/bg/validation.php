@@ -24,7 +24,7 @@ return [
     'exists' => 'Избраната стойност за :attribute е невалидна.',
     'image' => 'Полето :attribute трябва да бъде изображение.',
     'integer' => 'Полето :attribute трябва да бъде цяло число.',
-    'lowercase' => 'Полето :attribute трябва да бъде с малки букви.',
+    'lowercase' => 'Полето :attribute не може да съдържа главни букви.',
     'mimes' => 'Полето :attribute трябва да бъде файл от тип: :values.',
     'not_regex' => 'Форматът на полето :attribute е невалиден.',
     'regex' => 'Форматът на полето :attribute е невалиден.',

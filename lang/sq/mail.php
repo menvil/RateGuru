@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Konfirmoni adresën tuaj të email-it',
-        'line' => 'Konfirmoni adresën tuaj të email-it për të përfunduar konfigurimin e llogarisë.',
+        'line' => 'Konfirmoni që kjo është adresa juaj e email-it.',
         'action' => 'Konfirmo adresën e email-it',
         'expires' => 'Një llogari që nuk konfirmohet brenda :days ditëve nga regjistrimi fshihet.',
-        'ignore' => 'Nëse nuk keni krijuar llogari, nuk keni nevojë të bëni asgjë.',
+        'ignore' => 'Nëse nuk ishit ju, nuk keni nevojë të bëni asgjë.',
     ],
 
     'reset' => [

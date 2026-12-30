@@ -151,7 +151,7 @@ return [
     ],
     'boards' => [
         'title' => 'Bảng xếp hạng',
-        'description' => 'Ai dẫn đầu các trò chơi tuần này, tháng này và từ trước tới nay.',
+        'description' => 'Ai dẫn đầu các trò chơi theo từng khoảng thời gian.',
         'none' => 'Hiện không có bảng xếp hạng nào đang diễn ra.',
         'all_games' => 'Tất cả trò chơi',
         'period_week' => 'Tuần này',

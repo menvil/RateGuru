@@ -24,7 +24,7 @@ return [
     'exists' => 'არჩეული :attribute არასწორია.',
     'image' => ':attribute უნდა იყოს სურათი.',
     'integer' => ':attribute უნდა იყოს მთელი რიცხვი.',
-    'lowercase' => ':attribute უნდა შედგებოდეს მხოლოდ პატარა ასოებისგან.',
+    'lowercase' => ':attribute არ უნდა შეიცავდეს დიდ ასოებს.',
     'mimes' => ':attribute უნდა იყოს შემდეგი ტიპის ფაილი: :values.',
     'not_regex' => ':attribute არასწორი ფორმატითაა მითითებული.',
     'regex' => ':attribute არასწორი ფორმატითაა მითითებული.',
