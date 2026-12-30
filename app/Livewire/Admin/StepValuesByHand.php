@@ -189,9 +189,16 @@ final class StepValuesByHand extends Component
         $mode = TrafficStepValueMode::tryFrom(is_string($this->mode) ? $this->mode : '') ?? TrafficStepValueMode::Always;
 
         try {
-            $values->set($this->admin(), $game, $step, $value, $mode, is_string($this->note) ? $this->note : null);
+            $kept = $values->set($this->admin(), $game, $step, $value, $mode, is_string($this->note) ? $this->note : null, unlessSet: $set === null);
         } catch (CannotManageTrafficException $exception) {
             $this->toast($exception->getMessage(), 'error');
+
+            return;
+        }
+
+        if ($set === null && ! $kept->wasRecentlyCreated) {
+            // By somebody else at this very moment.
+            $this->changeInstead($kept);
 
             return;
         }

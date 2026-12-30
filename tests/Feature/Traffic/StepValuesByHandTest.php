@@ -237,8 +237,22 @@ it('says so of a value taken off in another tab, and never makes it anew', funct
     expect(TrafficStepValue::query()->count())->toBe(0);
 });
 
-it('is for administrators alone', function () {
+it('never sets a value over one somebody else set at the same moment', function () {
+    $list = Livewire::test(StepValuesByHand::class)->call('add')->set('game', (string) $this->game->id)->set('step', 'started')->set('value', '0.05');
+    // Theirs is there by the time ours is written — once the administrator is locked — though not when it was looked for.
+    User::retrieved(fn () => DB::table('traffic_step_values')->insertOrIgnore(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.02', 'mode' => 'always', 'set_by_user_id' => auth()->id(), 'created_at' => now(), 'updated_at' => now()]));
+
+    $list->call('save')->assertNotDispatched('step-value-set')->assertSet('editing', true)->assertSet('changing', TrafficStepValue::query()->sole()->id);
+    expect((float) TrafficStepValue::query()->sole()->value)->toBe(0.02);
+});
+
+it('is for administrators alone, to the last', function () {
+    $value = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.0200']);
+    [$changing, $list] = [Livewire::test(StepValuesByHand::class)->call('change', $value->id)->set('value', '0.05'), Livewire::test(StepValuesByHand::class)];
     $this->actingAs(User::factory()->create());
 
     Livewire::test(StepValuesByHand::class)->assertForbidden();
+    $changing->call('save')->assertForbidden();
+    $list->call('remove', $value->id)->assertForbidden();
+    expect((float) $value->refresh()->value)->toBe(0.02);
 });
