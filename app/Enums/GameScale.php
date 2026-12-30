@@ -38,9 +38,10 @@ enum GameScale: string
     }
 
     /**
-     * The mark halfway along a way of so many: the middle one, or the later of
-     * the two. Null where there is no share of the way to speak of, as of a
-     * game without an end: such versions are compared mark by mark alone.
+     * The mark halfway along a way of so many: the middle one, or the earlier
+     * of the two, as whoever answered three of six rounds is half the way.
+     * Null where there is no share of the way to speak of, as of a game
+     * without an end: such versions are compared mark by mark alone.
      */
     public function halfway(int $marks): ?int
     {

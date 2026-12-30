@@ -7,7 +7,7 @@
 @endphp
 
 <div class="rg-admin-table__scroll">
-    <div class="rg-admin-table__grid" role="table" aria-label="{{ $label }}" style="--rg-admin-table-columns: minmax(150px, 1.1fr) minmax(120px, 1.3fr) repeat({{ count($versions) }}, minmax(112px, 0.8fr)); --rg-admin-table-min-width: {{ 290 + 124 * count($versions) }}px">
+    <div class="rg-admin-table__grid rg-admin-games__steps-compared" role="table" aria-label="{{ $label }}" style="--rg-admin-table-columns: minmax(150px, 1.1fr) minmax(120px, 1.3fr) repeat({{ count($versions) }}, minmax(112px, 0.8fr)); --rg-admin-table-min-width: {{ 290 + 124 * count($versions) }}px">
         <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
             <div class="rg-admin-table__cell" role="columnheader">{{ $head }}</div>
             <div class="rg-admin-table__cell" role="columnheader"><span class="sr-only">Share</span></div>

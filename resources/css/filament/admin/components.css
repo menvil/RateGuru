@@ -16546,7 +16546,8 @@
     .rg-admin-games__funnel .rg-admin-table__cell--numeric,
     .rg-admin-games__breakdown .rg-admin-table__cell--numeric,
     .rg-admin-games__paid-versions .rg-admin-table__cell--numeric,
-    .rg-admin-games__sources .rg-admin-table__cell--numeric {
+    .rg-admin-games__sources .rg-admin-table__cell--numeric,
+    .rg-admin-games__steps-compared .rg-admin-table__cell--numeric {
         display: flex;
         flex-direction: column;
         align-items: flex-end;

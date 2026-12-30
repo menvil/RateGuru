@@ -129,6 +129,7 @@ it('takes the latest of versions with as many plays, the one its rounds are told
 
     $page = gameStepsPage($this->draft);
     expect(array_column($page->viewData('steps')['versions'], 'label'))->toBe(['V2', 'V3', 'V4'])
+        ->and($page->viewData('focus'))->toMatchArray(['label' => 'V4'])
         ->and($page->viewData('focus')['seen'])->toMatchArray(['reached' => '100.0%', 'count' => '1']);
 });
 
