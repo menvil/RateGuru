@@ -16761,6 +16761,13 @@
         gap: 10px 12px;
     }
 
+    .rg-admin-traffic__rule-goal {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: start;
+        gap: 10px 12px;
+    }
+
     .rg-admin-traffic__rule-hint {
         display: flex;
         flex-direction: column;
@@ -16774,7 +16781,8 @@
     }
 
     @media (max-width: 639.98px) {
-        .rg-admin-traffic__rule-head {
+        .rg-admin-traffic__rule-head,
+        .rg-admin-traffic__rule-goal {
             grid-template-columns: minmax(0, 1fr);
         }
     }

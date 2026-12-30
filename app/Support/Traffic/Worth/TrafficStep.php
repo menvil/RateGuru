@@ -55,7 +55,7 @@ final class TrafficStep
         return match ($event) {
             TrafficEvent::Halfway => self::halfway($rounds),
             TrafficEvent::Goal, TrafficEvent::SignupForm, TrafficEvent::PostPublished, TrafficEvent::Returned, TrafficEvent::Settled, TrafficEvent::Activated,
-            TrafficEvent::AuthOpened, TrafficEvent::RegisterForm, TrafficEvent::SocialStarted, TrafficEvent::SignupSubmitted, TrafficEvent::SignupRefused => null,
+            TrafficEvent::AuthOpened, TrafficEvent::RegisterForm, TrafficEvent::SocialStarted, TrafficEvent::SignupSubmitted, TrafficEvent::SignupRefused, TrafficEvent::FunnelGoal => null,
             default => $event->value,
         };
     }

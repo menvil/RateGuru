@@ -193,7 +193,7 @@
 
         @if ($network)
             <div class="rg-admin-traffic__pane" x-show="pane === 'postbacks'" x-cloak>
-                <p class="rg-admin-traffic__note">Each rule tells the network of a milestone its clicks reach, once per click, with its worth in {value}. Games set their goals; here you choose which milestones the network hears and under which of its own goal IDs. Send test calls the address with a made-up click ID and writes nothing.</p>
+                <p class="rg-admin-traffic__note">Each rule tells the network of a milestone its clicks reach, once per click, with its worth in {value}. Games set their goals; here you choose which milestones the network hears and under which of its own goal IDs. A goal from Analytics → Funnels can be told too, by its own steps and time. Send test calls the address with a made-up click ID and writes nothing.</p>
                 @php
                     $on = collect($draft['rules'])->filter(fn (array $rule): bool => (bool) ($rule['enabled'] ?? false))->pluck('event');
                     $together = collect($editor['sharedGoals'])->contains(fn (array $events): bool => in_array('Flow goal reached', $events, true) && in_array('New account confirmed', $events, true));
@@ -218,6 +218,9 @@
                                     @foreach ($editor['events'] as $event)
                                         <option value="{{ $event }}">{{ $event === 'goal' ? 'Flow goal reached' : (\App\Enums\TrafficEvent::tryFrom($event)?->label() ?? $event) }}</option>
                                     @endforeach
+                                    @if ($editor['goals']['on'] || ($rule['event'] ?? '') === 'funnel_goal')
+                                        <option value="funnel_goal">A goal from Funnels</option>
+                                    @endif
                                 </select>
                             </label>
                             <x-admin.ui.text-field label="Goal ID in the network" :id="'rg-admin-rule-goal-'.$index" :value="(string) ($rule['goal_code'] ?? '')" aria-describedby="rg-admin-rule-when-{{ $index }}" wire:model.live.blur="draft.rules.{{ $index }}.goal_code" />
@@ -227,11 +230,59 @@
                         <p class="rg-admin-traffic__note rg-admin-traffic__rule-hint" id="rg-admin-rule-when-{{ $index }}">
                             @if (($rule['event'] ?? '') === 'goal')
                                 <span><span class="rg-admin-traffic__rule-term">Flow goal reached</span> is the goal each game’s flow sets — an account, a share, a post opened… — whichever game the click went to.</span>
+                            @elseif (($rule['event'] ?? '') === 'funnel_goal')
+                                <span><span class="rg-admin-traffic__rule-term">A goal from Funnels</span> has steps, an order and a time of its own, and the network is told once per click, a minute or two after. Only what is reached from the moment this is on.</span>
                             @else
                                 <span><span class="rg-admin-traffic__rule-term">When</span> is the milestone that sends it, once per click.</span>
                             @endif
                             <span><span class="rg-admin-traffic__rule-term">Goal ID</span> is the ID the network gave the goal this postback reports; it fills {goal_code}.</span>
                         </p>
+                        @if (($rule['event'] ?? '') === 'funnel_goal')
+                            @php
+                                $goalId = (int) ($rule['goal_id'] ?? 0);
+                            @endphp
+                            <div class="rg-admin-traffic__rule-goal" data-testid="traffic-rule-goal">
+                                <label class="rg-admin-field">
+                                    <span class="rg-admin-label">Goal</span>
+                                    <select class="rg-admin-traffic__select" id="rg-admin-rule-funnel-{{ $index }}" wire:model.live="draft.rules.{{ $index }}.goal_id" aria-label="Goal" @if ($field('rules.'.$index.'.goal_id') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-funnel-error-{{ $index }}" @endif>
+                                        <option value="">Choose a goal</option>
+                                        @foreach (['Your goals' => $editor['goals']['own'], 'Built in' => $editor['goals']['builtIn']] as $group => $names)
+                                            @if ($names !== [])
+                                                <optgroup label="{{ $group }}">
+                                                    @foreach ($names as $id => $name)
+                                                        <option value="{{ $id }}">{{ $name }}</option>
+                                                    @endforeach
+                                                </optgroup>
+                                            @endif
+                                        @endforeach
+                                    </select>
+                                    @if ($field('rules.'.$index.'.goal_id') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger" id="rg-admin-rule-funnel-error-{{ $index }}">{{ $field('rules.'.$index.'.goal_id') }}</span>@endif
+                                </label>
+                                <label class="rg-admin-field">
+                                    <span class="rg-admin-label">Send</span>
+                                    <select class="rg-admin-traffic__select" wire:model.live="draft.rules.{{ $index }}.goal_step" wire:key="rule-{{ $index }}-steps-{{ $goalId }}" aria-label="Send" @if ($field('rules.'.$index.'.goal_step') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-step-error-{{ $index }}" @endif @disabled(($editor['goals']['stops'][$goalId] ?? []) === [])>
+                                        <option value="">When it is reached</option>
+                                        @foreach ($editor['goals']['stops'][$goalId] ?? [] as $step => $name)
+                                            <option value="{{ $step }}">{{ $name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if ($field('rules.'.$index.'.goal_step') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger" id="rg-admin-rule-step-error-{{ $index }}">{{ $field('rules.'.$index.'.goal_step') }}</span>@endif
+                                </label>
+                                <label class="rg-admin-field">
+                                    <span class="rg-admin-label">For</span>
+                                    <select class="rg-admin-traffic__select" wire:model="draft.rules.{{ $index }}.campaign_id" aria-label="For" @if ($field('rules.'.$index.'.campaign_id') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-campaign-error-{{ $index }}" @endif>
+                                        <option value="">Every campaign</option>
+                                        @foreach ($editor['goals']['campaigns'] as $id => $name)
+                                            <option value="{{ $id }}">{{ $name }}</option>
+                                        @endforeach
+                                    </select>
+                                    @if ($field('rules.'.$index.'.campaign_id') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger" id="rg-admin-rule-campaign-error-{{ $index }}">{{ $field('rules.'.$index.'.campaign_id') }}</span>@endif
+                                </label>
+                            </div>
+                            @if (($late = $editor['goals']['late'][$goalId][(int) ($rule['goal_step'] ?? 0)] ?? null) !== null)
+                                <x-admin.ui.inline-notice tone="warning" data-testid="traffic-rule-late">{{ $late }}</x-admin.ui.inline-notice>
+                            @endif
+                        @endif
                         @if (($rule['event'] ?? '') === 'settled')
                             <label class="rg-admin-field">
                                 <span class="rg-admin-label">Only a visit that got at least to</span>

@@ -14,7 +14,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * A moment a paid visit reached, once per visit, with what it was worth then —
- * the value its postbacks carry — or why no postback went for it.
+ * the value its postbacks carry — or why no postback went for it. Of a goal of
+ * Analytics → Funnels, once per visit and goal (goal_key, the goal's ID again).
  *
  * @property int $id
  * @property int $visit_id
@@ -29,6 +30,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $value
  * @property TrafficValueBasis $value_basis
  * @property TrafficPostbackSkip|null $postback_skip
+ * @property int|null $goal_id
+ * @property int $goal_key
+ * @property int|null $goal_step at which of the goal's steps the network was told, when not at the last
  */
 class TrafficConversion extends Model
 {
@@ -56,6 +60,9 @@ class TrafficConversion extends Model
             'value' => 'decimal:8',
             'value_basis' => TrafficValueBasis::class,
             'postback_skip' => TrafficPostbackSkip::class,
+            'goal_id' => 'integer',
+            'goal_key' => 'integer',
+            'goal_step' => 'integer',
         ];
     }
 
@@ -69,6 +76,21 @@ class TrafficConversion extends Model
     public function source(): BelongsTo
     {
         return $this->belongsTo(TrafficSource::class, 'source_id');
+    }
+
+    /** @return BelongsTo<Funnel, $this> */
+    public function funnelGoal(): BelongsTo
+    {
+        // One deleted since is still what was told.
+        return $this->belongsTo(Funnel::class, 'goal_id')->withTrashed();
+    }
+
+    /** Which goal it is of, as the logs name it: “Voted within a week”, and at which step it was told when not at the last. */
+    public function goalTold(): ?string
+    {
+        $name = $this->funnelGoal?->name;
+
+        return $name === null ? null : $name.($this->goal_step === null ? '' : ' · step '.$this->goal_step);
     }
 
     /** @return BelongsTo<GameAttempt, $this> */

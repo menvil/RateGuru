@@ -2,9 +2,11 @@
 
 namespace App\Services\Traffic;
 
+use App\Enums\BuiltInGoal;
 use App\Enums\TrafficEvent;
 use App\Enums\TrafficKnownReason;
 use App\Enums\TrafficValueBasis;
+use App\Models\Funnel;
 use App\Models\GameVersion;
 use App\Models\TrafficChanceRun;
 use App\Models\TrafficPriceSet;
@@ -12,6 +14,7 @@ use App\Models\TrafficVisit;
 use App\Models\TrafficVisitGoal;
 use App\Queries\Traffic\SliceWorthQuery;
 use App\Queries\Traffic\TrafficWorthQuery;
+use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Worth\GoalVisitValue;
 use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
@@ -19,6 +22,7 @@ use App\Support\Traffic\Worth\SliceWorth;
 use App\Support\Traffic\Worth\VisitValue;
 use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 
 /**
@@ -66,6 +70,30 @@ final class TrafficVisitWorth
     public function step(TrafficVisit $visit, string $step): array
     {
         return $this->worthOf($visit)->step($step, $this->pricesOf($visit), (int) $visit->worth_percent, (bool) $visit->known, $this->worth->manualValues($visit->game_id)[$step] ?? null);
+    }
+
+    /**
+     * What a goal the visit brought is worth: its price in the visit's own
+     * set, times its group's share — nothing of a known visitor's. Null when
+     * the set gives it none.
+     *
+     * @return array{value: BigDecimal, basis: TrafficValueBasis}|null
+     */
+    public function goal(TrafficVisit $visit, int $goalId): ?array
+    {
+        $prices = $this->pricesOf($visit);
+        $builtIn = Funnel::query()->whereKey($goalId)->value('built_in');
+        $price = match ($builtIn instanceof BuiltInGoal ? $builtIn->price() : null) {
+            'account_price' => $prices->accountPrice,
+            'post_bonus' => $prices->postBonus,
+            'returned_bonus' => $prices->returnedBonus,
+            default => $this->pricesOfGoals($visit, [$goalId])[$goalId] ?? null,
+        };
+
+        return $price === null ? null : [
+            'value' => $visit->known ? BigDecimal::zero() : TrafficMoney::of($price)->multipliedBy((int) $visit->worth_percent)->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp),
+            'basis' => TrafficValueBasis::Outcome,
+        ];
     }
 
     /** @return array{real: string, expected: string} */

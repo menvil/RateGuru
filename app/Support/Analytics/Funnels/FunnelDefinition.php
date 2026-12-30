@@ -112,6 +112,12 @@ final readonly class FunnelDefinition
         return $both === null ? null : new self($this->steps, $this->order, $this->window, $both);
     }
 
+    /** The same funnel as far as one of its steps, itself when it has no more. */
+    public function upTo(int $steps): self
+    {
+        return $steps >= count($this->steps) ? $this : new self(array_slice($this->steps, 0, max(1, $steps)), $this->order, $this->window, $this->audience);
+    }
+
     /** @return array{steps: list<array<string, int|string|bool>>, order: string, window: string, audience: array<string, int|string|bool>} */
     public function toArray(): array
     {

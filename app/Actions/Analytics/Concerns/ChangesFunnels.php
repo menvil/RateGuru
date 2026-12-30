@@ -47,10 +47,11 @@ trait ChangesFunnels
     }
 
     /**
-     * Refuses what would take a goal away from the campaigns judged by it, or
-     * from the prices. Under the goal's lock: a campaign or a price given it
-     * at that moment waits for this one, and finds it as it leaves it
-     * (SaveTrafficCampaignAction, SaveTrafficPricesAction).
+     * Refuses what would take a goal away from the campaigns judged by it,
+     * from the networks told of it, or from the prices. Under the goal's lock:
+     * a campaign, a postback or a price given it at that moment waits for this
+     * one, and finds it as it leaves it (SaveTrafficCampaignAction,
+     * SaveTrafficSourceAction, SaveTrafficPricesAction).
      *
      * @param  string  $instead  what can be done of the campaigns
      *
@@ -63,6 +64,12 @@ trait ChangesFunnels
 
         if ($campaigns !== []) {
             throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of '.GoalUsesQuery::named($campaigns).'. '.$instead);
+        }
+
+        $networks = $uses->networks([$funnel->id])[$funnel->id] ?? [];
+
+        if ($networks !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” has a postback to '.GoalUsesQuery::named($networks).'. Remove it in Traffic sources → Sources first.');
         }
 
         if (isset($uses->prices()[$funnel->id])) {

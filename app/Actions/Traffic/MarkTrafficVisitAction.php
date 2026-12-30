@@ -25,7 +25,9 @@ use App\Support\Traffic\Postbacks\PostbackPlanner;
 use App\Support\Traffic\Postbacks\PostbackUrl;
 use App\Support\Traffic\Worth\TrafficStep;
 use App\Support\Traffic\Worth\VisitValue;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -196,11 +198,39 @@ final class MarkTrafficVisitAction
             $worth = $step === null ? ['value' => TrafficMoney::of(0), 'basis' => TrafficValueBasis::None] : $this->worth->step($visit, $step);
         }
 
-        $source = TrafficSource::query()->find($visit->source_id);
-        $details = TrafficVisitDetail::query()->find($visit->id);
         $on = TrafficPostbackRule::query()->where('source_id', $visit->source_id)->where('event', $event)->where('enabled', true)->orderBy('position')->get();
         // A rule may ask for a visit that got at least so far.
         $rules = $on->filter(fn (TrafficPostbackRule $rule): bool => $rule->needs_event === null || self::reached($visit, $rule->needs_event))->values();
+
+        $this->tell($visit, $event, $at, $context, $rules, $worth, ['step' => $step, 'goal' => $context->goal?->value], accountStep: $step === 'account', tooShallow: $on->isNotEmpty() && $rules->isEmpty());
+    }
+
+    /**
+     * The conversion of a goal of Analytics → Funnels a paid click brought,
+     * and its postback, as the rule says: for a visit already locked by its
+     * caller (TellGoalsReachedAction), which no conversion of the goal has.
+     * Reached whole, it is worth its price in the visit's own set; without
+     * one, or at a step on the way, what the visit is worth so far.
+     *
+     * @param  bool  $endsInAccount  whether what ends it is an account confirmed, which has the days after the window an account has
+     */
+    public function goalReached(TrafficVisit $visit, TrafficPostbackRule $rule, CarbonImmutable $at, bool $endsInAccount): void
+    {
+        $goal = (int) $rule->goal_id;
+        $worth = ($rule->goal_step === null ? $this->worth->goal($visit, $goal) : null) ?? $this->worth->settled($visit);
+
+        $this->tell($visit, TrafficEvent::FunnelGoal, $at, new MilestoneContext, new Collection([$rule]), $worth, ['goal_id' => $goal, 'goal_key' => $goal, 'goal_step' => $rule->goal_step], accountStep: $endsInAccount);
+    }
+
+    /**
+     * @param  Collection<int, TrafficPostbackRule>  $rules  those on for it that the visit got far enough for
+     * @param  array{value: BigDecimal, basis: TrafficValueBasis}  $worth
+     * @param  array<string, int|string|null>  $which  the columns that say which step or goal it is
+     */
+    private function tell(TrafficVisit $visit, TrafficEvent $event, CarbonImmutable $at, MilestoneContext $context, Collection $rules, array $worth, array $which, bool $accountStep, bool $tooShallow = false): void
+    {
+        $source = TrafficSource::query()->find($visit->source_id);
+        $details = TrafficVisitDetail::query()->find($visit->id);
         $plan = PostbackPlanner::plan(
             $event,
             (bool) $visit->known,
@@ -213,8 +243,8 @@ final class MarkTrafficVisitAction
             $rules->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(),
             $at,
             CarbonImmutable::now(),
-            accountStep: $step === 'account',
-            tooShallow: $on->isNotEmpty() && $rules->isEmpty(),
+            accountStep: $accountStep,
+            tooShallow: $tooShallow,
         );
 
         $conversion = TrafficConversion::query()->create([
@@ -225,8 +255,7 @@ final class MarkTrafficVisitAction
             'game_id' => $context->gameId ?? $visit->game_id,
             'version_id' => $context->versionId ?? $visit->version_id,
             'attempt_id' => $context->attemptId,
-            'step' => $step,
-            'goal' => $context->goal?->value,
+            ...$which,
             'value' => TrafficMoney::stored($worth['value']),
             'value_basis' => $worth['basis'],
             'postback_skip' => $plan['skip'],
