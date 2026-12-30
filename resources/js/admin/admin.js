@@ -17,6 +17,7 @@ import { radioGroup } from './radio-group.js';
 import { rowMenu } from './row-menu.js';
 import { registerScrollLock, watchScrollLock } from './scroll-lock.js';
 import { sidebar } from './sidebar.js';
+import { textarea } from './textarea.js';
 import { toastStack } from './toast-stack.js';
 
 // Called by name from the editor pages' bindings.
@@ -38,6 +39,7 @@ onAlpine((Alpine) => {
     Alpine.data('rgAdminPagination', clientPagination);
     Alpine.data('rgAdminOverlay', overlay);
     Alpine.data('rgAdminRadioGroup', radioGroup);
+    Alpine.data('rgAdminTextarea', textarea);
 });
 
 watchScrollLock();

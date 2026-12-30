@@ -1165,6 +1165,7 @@ it('offers a textarea\'s presets as chips that fill it, the chosen one pressed',
         ->toMatch('/class="rg-admin-preset"\s+aria-pressed="true"[^>]*>Spam</s')
         ->toMatch('/class="rg-admin-preset"\s+aria-pressed="false"[^>]*>Fake</s')
         ->toContain("x-on:click=\"choose('Spam')\"")
+        ->toContain("x-data=\"rgAdminTextarea({ length: 4, limit: 0, current: 'Spam' })\"")
         ->toContain('current = $event.target.value');
 });
 
