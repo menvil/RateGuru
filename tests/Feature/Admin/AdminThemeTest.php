@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementSignalsPage;
+use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
@@ -169,7 +170,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         ->and($scripts(EngagementSignalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementSignalsPage::class]])
         ->and($scripts(GameResource::getUrl('content', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameContent::class]])
         ->and($scripts(GameResource::getUrl('preview', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PreviewGame::class]])
-        ->and($scripts(ProjectSettingsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ProjectSettingsPage::class]]);
+        ->and($scripts(ProjectSettingsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ProjectSettingsPage::class]])
+        ->and($scripts(GrowthAnalyticsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[GrowthAnalyticsPage::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {

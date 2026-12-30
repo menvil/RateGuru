@@ -100,6 +100,7 @@ class AdminPanelProvider extends PanelProvider
         EditGameContent::class => 'resources/js/admin/pages/game-content.js',
         PreviewGame::class => 'resources/js/admin/pages/game-preview.js',
         ProjectSettingsPage::class => 'resources/js/admin/pages/project-settings.js',
+        GrowthAnalyticsPage::class => 'resources/js/admin/pages/analytics.js',
     ];
 
     public function panel(Panel $panel): Panel

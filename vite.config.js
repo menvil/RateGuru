@@ -28,6 +28,7 @@ export default defineConfig({
                 'resources/js/admin/pages/game-content.js',
                 'resources/js/admin/pages/game-preview.js',
                 'resources/js/admin/pages/project-settings.js',
+                'resources/js/admin/pages/analytics.js',
             ],
             refresh: true,
         }),
