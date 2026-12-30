@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -149,7 +150,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
     expect($scripts(RatingGroupResource::getUrl('edit', ['record' => $group])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditRatingGroup::class]])
         ->and($scripts(PushNotificationsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PushNotificationsPage::class]])
         ->and($scripts(TrafficSourcesPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[TrafficSourcesPage::class]])
-        ->and($scripts(GameResource::getUrl('flow', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameFlow::class]]);
+        ->and($scripts(GameResource::getUrl('flow', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameFlow::class]])
+        ->and($scripts(EngagementMedalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementMedalsPage::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {
