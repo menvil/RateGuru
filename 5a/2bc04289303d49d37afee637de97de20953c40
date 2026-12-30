@@ -1,0 +1,28 @@
+tests/js/admin/game-flow-insert.test.js
+  s_b888557d4d545d::t_28183459c0b17a 68-69
+  s_b888557d4d545d::t_21dd7660c3f679 1-31,33-67,70-93
+  s_b888557d4d545d::t_fb41faceb2c551 32
+tests/js/admin/game-preview.test.js
+  s_b888557d4d545d::t_0f0ab6fc1a9cfb 1-104,106-211
+  s_b888557d4d545d::t_fb41faceb2c551 105
+tests/js/admin/game-frame-theme.test.js
+  s_b888557d4d545d::t_c85a7ce0d437e3 1-52
+tests/js/admin/game-flow-flows.test.js
+  s_b888557d4d545d::t_686b7852de29b3 1-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "5a2bc04289303d49d37afee637de97de20953c40",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
