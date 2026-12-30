@@ -28,6 +28,7 @@ final class UpdateUserProfileAction
         private readonly SiteFacts $facts,
     ) {}
 
+    /** @param  array{display_name?: string|null, bio?: string|null, profile_website_url?: string|null, rating_activity_visibility?: string}  $validatedData */
     public function execute(User $user, array $validatedData, ?UploadedFile $avatar): void
     {
         $update = [
