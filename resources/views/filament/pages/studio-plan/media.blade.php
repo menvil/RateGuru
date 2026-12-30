@@ -418,7 +418,7 @@
                         x-on:input.debounce.800ms="importFrom('link', $event.target.value)"
                         x-on:keydown.enter.prevent="importFrom('link', $event.target.value)"
                     />
-                    <p class="rg-admin-hint" x-show="incomplete.link" x-cloak>Paste the full link, starting with https://</p>
+                    <p class="rg-admin-hint" x-show="incomplete.link" x-cloak>Paste the full link, starting with https:// or http://</p>
                     @if ($detectedPlatform !== null)
                         <p class="rg-admin-hint">Detected: {{ $detectedPlatform }} post.</p>
                     @endif

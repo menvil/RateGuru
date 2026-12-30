@@ -856,7 +856,8 @@ extractor, which would take a file from any address — an internal one
 included — is never among them. Every extractor but that one is used only
 where the firewall below holds yt-dlp's account; elsewhere only the named
 sites are asked. The link must be
-https and a public address first (`UrlImportValidator`). Every run ignores
+https — one pasted over plain http is asked at its https address — and a
+public address first (`UrlImportValidator`). Every run ignores
 user and system configuration, plugins and the cache, takes one video (no
 playlist), and gets the link after `--`.
 

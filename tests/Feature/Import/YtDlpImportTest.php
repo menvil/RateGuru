@@ -823,6 +823,31 @@ it('posts any other page\'s video yt-dlp finds', function () {
 
 });
 
+it('asks yt-dlp of a page given over plain http at its https address alone', function (string $link, string $asked, bool $isolated) {
+    app()->instance(YtDlpIsolation::class, new YtDlpIsolation(fn (): bool => true, fn (): bool => true, fn (): bool => $isolated));
+    bindFakeHostResolver(['www.redgifs.com' => ['104.18.0.1'], 'vimeo.com' => ['151.101.0.217']]);
+    $runner = ytDlpStandIn(ytDlpVideoJson());
+
+    $resolved = app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), $link);
+
+    expect([$resolved->videoUrl, $resolved->source])->toBe([$asked, $asked])
+        ->and($runner->calls)->toHaveCount(1)
+        ->and(array_slice($runner->calls[0]['arguments'], -2))->toBe(['--', $asked]);
+})->with([
+    'a named site\'s' => ['http://www.redgifs.com/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
+    'with its usual port written out' => ['HTTP://www.redgifs.com:80/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
+    'any other site\'s' => ['http://vimeo.com/123456', 'https://vimeo.com/123456', true],
+]);
+
+it('takes the picture of a page over plain http that yt-dlp knows nothing of from the page as it was given', function () {
+    app()->instance(YtDlpIsolation::class, new YtDlpIsolation(fn (): bool => true, fn (): bool => true, fn (): bool => true));
+    bindFakeHostResolver(['news.example.org' => ['93.184.216.40']]);
+    ytDlpStandIn(null, probeError: 'ERROR: No suitable extractor found for URL https://news.example.org/story');
+    Http::fake(['http://news.example.org/story' => Http::response('<head><meta property="og:image" content="http://news.example.org/story.jpg"></head>', 200, ['Content-Type' => 'text/html'])]);
+
+    expect(app(ResolveMediaLinkAction::class)->handle(User::factory()->create(), 'http://news.example.org/story')->imageUrl)->toBe('http://news.example.org/story.jpg');
+});
+
 // A page no extractor knows is not refused, not logged — its picture is
 // taken — whichever way yt-dlp says so: without the generic extractor, that
 // none matched; from one that matched, that it does not support the page.
