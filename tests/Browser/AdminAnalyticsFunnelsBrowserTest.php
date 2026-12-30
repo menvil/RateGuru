@@ -92,6 +92,19 @@ it('lists the funnels with their figures at every width, never wider than the sc
     $page->assertNoJavaScriptErrors();
 })->with([1440, 1024, 390]);
 
+it('keeps the buttons of the list at its right edge, whatever the width leaves beside the text', function (int $width) {
+    $page = visitAdminEditor('/admin/analytics?tab=funnels&period=7d', $width);
+    waitForScript($page, "document.querySelector('[data-testid=\"funnels-new\"]') !== null");
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const toolbar = document.querySelector('.rg-admin-funnels__toolbar')
+
+            return Math.round(toolbar.getBoundingClientRect().right - parseFloat(getComputedStyle(toolbar).paddingRight) - document.querySelector('[data-testid="funnels-new"]').getBoundingClientRect().right)
+        })()
+    JS))->toBe(0);
+})->with([1920, 1440, 1024]);
+
 it('builds a funnel, says what it counts as it is built, and lists it once saved', function (int $width) {
     $page = visitAdminEditor('/admin/analytics?tab=funnels&period=7d', $width);
     waitForScript($page, "document.querySelector('[data-testid=\"funnels-empty\"]') !== null");
