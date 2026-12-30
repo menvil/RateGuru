@@ -94,7 +94,12 @@ The reviewed boundaries are:
   can't parse six steps nested in one another —, each person's best attempt
   (`ROW_NUMBER()`), then the people of each step (`SUM(CASE WHEN …)`) and the
   median seconds between two (`AVG` over the middle ranks), a tie of a split
-  settled by its values, the one without last.
+  settled by its values, the one without last; and of the attempts that got to
+  the end at one moment the last begun (`ROW_NUMBER()` again).
+- `PeriodGoalQuery` for how many of the visitors a traffic period gave each
+  version reached a goal: a distinct count of its assignments by version
+  (`COUNT(DISTINCT …)`) over the plays `FunnelQuery` says ended in it, told by
+  their visit and the second they began, which each engine writes its own way.
 - `FunnelPeopleQuery` for the people of a step in Analytics → Funnels: over
   `FunnelQuery`'s one row a person, how many of each source, device, country
   and landing page together got to every step and how many of them went no

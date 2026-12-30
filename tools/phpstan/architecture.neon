@@ -225,9 +225,16 @@ parameters:
             -
                 class: App\Queries\Analytics\FunnelQuery
                 methods: [selectRaw, whereRaw, orderByRaw, fromRaw]
-                reason: 'Analytics → Funnels counts the people who took the steps an administrator picked one after another and in time: the next moment of each step after every row by windows over a person''s moments, from the last step back to the second (MIN(CASE WHEN … END) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), RANGE … PRECEDING over the first second of a day for coming back, LAG for several posts), each step''s windows a query of a WITH read through fromRaw, which SQLite can parse where it can''t the same nested, each person''s best attempt by ROW_NUMBER(), then the people of each step (SUM(CASE WHEN …)) and the median seconds between two (AVG over the middle ranks), a tie of a split settled by its values, none last (CASE WHEN … IS NULL) — in one read of millions of moments, never one person at a time; portable, every value bound, every column and every step''s place named by the query.'
+                reason: 'Analytics → Funnels counts the people who took the steps an administrator picked one after another and in time: the next moment of each step after every row by windows over a person''s moments, from the last step back to the second (MIN(CASE WHEN … END) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), RANGE … PRECEDING over the first second of a day for coming back, LAG for several posts), each step''s windows a query of a WITH read through fromRaw, which SQLite can parse where it can''t the same nested, each person''s best attempt by ROW_NUMBER(), then the people of each step (SUM(CASE WHEN …)) and the median seconds between two (AVG over the middle ranks), a tie of a split settled by its values, none last (CASE WHEN … IS NULL), and of the attempts that got to the end at one moment the last begun (ROW_NUMBER()) — in one read of millions of moments, never one person at a time; portable, every value bound, every column and every step''s place named by the query.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/FunnelQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Analytics\PeriodGoalQuery
+                methods: [selectRaw]
+                reason: 'How many of the visitors a traffic period gave each version reached a goal is one distinct count of its assignments (COUNT(DISTINCT …) … GROUP BY version) over its plays and the starts FunnelQuery says ended in the goal, brought together by a union grouped by the visit and the second each began (MAX(…)); the second of a recorded moment is the one expression written for each engine, and nothing in any of them is but columns and constants the query names.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/PeriodGoalQueryTest.php]
                 status: approved
             -
                 class: App\Queries\Analytics\FunnelPeopleQuery

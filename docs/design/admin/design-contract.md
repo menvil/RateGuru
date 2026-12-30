@@ -1624,9 +1624,9 @@ games' actions (`docs/architecture/games.md`); the operator guide is `docs/admin
 
 `ExperimentsPage` (`/admin/experiments`, `flask-conical`, after Games), drawn in Admin v2 from the start, its figures
 read once the page is in a browser (`wire:init`, TBL-06 skeleton until then). Everything on screen is in the
-address — `q`, `show`, `status`, `page`, and `period` for a period's results — and anything it can't read is the
-default. The architecture is `docs/architecture/analytics.md` ("Experiments"); the operator guide is
-`docs/admin/experiments.md`.
+address — `q`, `show`, `status`, `page`, and `period` for a period's results, with `goal` for the goal its versions are
+compared by — and anything it can't read is the default. The architecture is `docs/architecture/analytics.md`
+("Experiments"); the operator guide is `docs/admin/experiments.md`.
 
 - **List header band:** “Experiments” and “Every Apply in a game’s Traffic tab starts a period. When a period has two
   or more versions, it compares them on the same metrics. Nothing to set up here.”
@@ -1649,7 +1649,11 @@ default. The architecture is `docs/architecture/analytics.md` ("Experiments"); t
   the count, and “· +0.3 pp” against the reference, toned once the period has enough data and the difference is 0.3
   points or more; a dash names why (Not in this flow, Already signed up, Needs 7 days, No visitors yet). The footnote:
   “Rates use the visitors assigned to each version. Deltas compare with V7, the version with the largest share. The
-  data badge follows accounts.” (players who reached the goal, for logged-in players). Versions and Analytics lead to
+  data badge follows accounts.” (players who reached the goal, for logged-in players). Under it, while Funnels are on
+  and to whoever may open Analytics, Compare by any goal: Goal (FRM-10, the administrators' own, then the built-in),
+  what it counts in words, and Version, Visitors, Reached it, Of visitors, Difference — the points and the evidence,
+  toned on strong evidence alone — with Refresh and Open the goal; skeleton rows while it is counted, a strip that
+  says why a goal can't be counted here. Versions and Analytics lead to
   the game's tabs, Analytics on the period's days. A period that doesn't exist: “Period not found” / “This period
   doesn’t exist any more.”
 - **Delete period:** hides the period (`HideGameTrafficPeriodAction`) and comes back to the list with a toast, “Period
