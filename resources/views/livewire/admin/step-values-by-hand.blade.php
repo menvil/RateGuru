@@ -3,11 +3,16 @@
      * Traffic sources → Value: the steps whose worth is set by hand, of every
      * game (StepValuesByHand), a line each with what is set, when it counts
      * and the note kept with it; and one form, for the value added or
-     * changed. A game's Value tab leads here with the step to open.
+     * changed, which takes the focus as it opens and gives it back to the
+     * button that adds one. A game's Value tab leads here with the step to
+     * open.
      */
+    $wrong = fn (string $field): string => $errors->has($field) ? 'aria-invalid="true" aria-describedby="by-hand-'.$field.'-error"' : '';
 @endphp
 
-<section class="rg-admin-games__value-card rg-admin-by-hand" id="traffic-value-by-hand" data-testid="values-by-hand" @if ($open !== '') x-data x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))" @endif>
+<section class="rg-admin-games__value-card rg-admin-by-hand" id="traffic-value-by-hand" data-testid="values-by-hand"
+    x-data x-on:step-by-hand-closed.window="requestAnimationFrame(() => $el.querySelector('[data-testid=values-by-hand-add]')?.focus())"
+    @if ($open !== '') x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))" @endif>
     <header class="rg-admin-traffic__perf-head">
         <div class="rg-admin-games__value-card-head">
             <h3 class="rg-admin-games__value-card-title">Values set by hand</h3>
@@ -19,38 +24,40 @@
     </header>
 
     @if ($editing)
-        <form class="rg-admin-by-hand__form" wire:submit="save" data-testid="values-by-hand-form">
+        <form class="rg-admin-by-hand__form" wire:submit="save" wire:key="by-hand-form-{{ $changing ?? 'new' }}" data-testid="values-by-hand-form"
+            x-data x-init="$nextTick(() => { $el.scrollIntoView({ block: 'nearest' }); $el.querySelector('select:not([disabled]), input')?.focus({ preventScroll: true }); })">
             @if ($of !== null)
                 <p class="rg-admin-by-hand__of">{{ $of }}</p>
+                @error('step')<p class="rg-admin-games__note rg-admin-games__note--danger" role="alert">{{ $message }}</p>@enderror
             @else
                 <label class="rg-admin-field">
                     <span class="rg-admin-label">Game</span>
-                    <select class="rg-admin-games__select" wire:model.live="game" aria-label="Game">
+                    <select class="rg-admin-games__select" wire:model.live="game" aria-label="Game" {!! $wrong('game') !!}>
                         <option value="">Choose a game</option>
                         @foreach ($games as $id => $title)
                             <option value="{{ $id }}">{{ $title }}</option>
                         @endforeach
                     </select>
-                    @error('game')<span class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
+                    @error('game')<span id="by-hand-game-error" class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
                 </label>
                 <label class="rg-admin-field">
                     <span class="rg-admin-label">Step</span>
-                    <select class="rg-admin-games__select" wire:model.live="step" wire:key="by-hand-steps-{{ $game }}" aria-label="Step" @disabled($steps === [])>
+                    <select class="rg-admin-games__select" wire:model.live="step" wire:key="by-hand-steps-{{ $game }}" aria-label="Step" {!! $wrong('step') !!} @disabled($steps === [])>
                         <option value="">{{ $steps === [] ? 'Choose the game first' : 'Choose a step' }}</option>
                         @foreach ($steps as $key => $name)
                             <option value="{{ $key }}">{{ $name }}</option>
                         @endforeach
                     </select>
-                    @error('step')<span class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
+                    @error('step')<span id="by-hand-step-error" class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
                 </label>
             @endif
             <label class="rg-admin-field rg-admin-by-hand__amount">
                 <span class="rg-admin-label">Worth</span>
                 <span class="rg-admin-by-hand__money">
                     <span aria-hidden="true">$</span>
-                    <input type="text" inputmode="decimal" class="rg-admin-input" aria-label="Worth in dollars" wire:model="value" autocomplete="off" />
+                    <input type="text" inputmode="decimal" class="rg-admin-input" aria-label="Worth in dollars" wire:model="value" autocomplete="off" {!! $wrong('value') !!} />
                 </span>
-                @error('value')<span class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
+                @error('value')<span id="by-hand-value-error" class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
             </label>
             <div class="rg-admin-field">
                 <span class="rg-admin-label">When</span>
@@ -58,8 +65,8 @@
             </div>
             <label class="rg-admin-field rg-admin-by-hand__note-field">
                 <span class="rg-admin-label">Note</span>
-                <input type="text" class="rg-admin-input" maxlength="200" placeholder="Why, for whoever reads it later" aria-label="Note" wire:model="note" autocomplete="off" />
-                @error('note')<span class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
+                <input type="text" class="rg-admin-input" maxlength="200" placeholder="Why, for whoever reads it later" aria-label="Note" wire:model="note" autocomplete="off" {!! $wrong('note') !!} />
+                @error('note')<span id="by-hand-note-error" class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</span>@enderror
             </label>
             <div class="rg-admin-traffic__rule-actions rg-admin-by-hand__actions">
                 <x-admin.ui.button size="sm" variant="primary" type="submit">Save</x-admin.ui.button>

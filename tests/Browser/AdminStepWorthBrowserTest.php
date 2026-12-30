@@ -126,12 +126,21 @@ it('sets a step by hand from the game’s Value tab, and takes it off', function
 
     waitForScript($page, "document.querySelector('[data-testid=\"values-by-hand-form\"]')?.checkVisibility() ?? false", true, 15.0);
     waitForScript($page, "(() => { const at = document.querySelector('[data-testid=\"values-by-hand\"]').getBoundingClientRect(); return at.top >= 60 && at.top < innerHeight; })()", true, 10.0);
+    waitForScript($page, "document.activeElement?.getAttribute('aria-label') === 'Game'", true, 10.0);
     $page->fill('[data-testid="values-by-hand-form"] input[aria-label="Worth in dollars"]', '0.12');
     $page->fill('[data-testid="values-by-hand-form"] input[aria-label="Note"]', 'Until the new network settles');
     $page->screenshot(filename: "hand-form-{$width}");
     $page->click('[data-testid="values-by-hand-form"] button[type="submit"]');
     waitForScript($page, "document.querySelector('[data-testid=\"value-by-hand\"]')?.textContent.includes('\$0.120') ?? false", true, 10.0);
     waitForScript($page, "! location.search.includes('hand=')", true, 10.0);
+    waitForScript($page, "document.activeElement?.dataset.testid === 'values-by-hand-add'", true, 10.0);
+
+    // Changed from its line: the form takes the focus, and the address opens that one.
+    $page->click('[data-testid="value-by-hand"] button[aria-label^="Change"]');
+    waitForScript($page, "document.activeElement?.getAttribute('aria-label') === 'Worth in dollars'", true, 10.0);
+    waitForScript($page, "location.search.includes('hand={$game->id}.started')", true, 10.0);
+    $page->click('[data-testid="values-by-hand-form"] .rg-admin-by-hand__actions button[type="button"]');
+    waitForScript($page, "document.activeElement?.dataset.testid === 'values-by-hand-add'", true, 10.0);
     expect($page->script('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))->toBeTrue();
     $page->screenshot(filename: "hand-list-{$width}");
 

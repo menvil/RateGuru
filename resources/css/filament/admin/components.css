@@ -24810,6 +24810,7 @@
     }
 
     .rg-admin-by-hand__form {
+        scroll-margin-top: 80px;
         display: flex;
         flex-wrap: wrap;
         align-items: flex-start;

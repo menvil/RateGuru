@@ -6,6 +6,7 @@ use App\Livewire\Admin\StepValuesByHand;
 use App\Models\ProjectSettings;
 use App\Models\TrafficStepValue;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -116,16 +117,86 @@ it('opens the step a game’s Value tab leads with: the value it has, or a new o
         ->assertSet('step', 'email');
 
     foreach (['', '999999.started', $this->game->id.'.account', $this->game->id.'.nothing', 'started'] as $open) {
-        Livewire::test(StepValuesByHand::class, ['open' => $open])->assertSet('editing', false);
+        $list = Livewire::test(StepValuesByHand::class, ['open' => $open])->assertSet('editing', false);
+        $open === '' ? $list->assertNotDispatched('step-by-hand-opened') : $list->assertDispatched('step-by-hand-opened', open: '');
     }
 
     Livewire::withQueryParams(['tab' => 'value', 'hand' => $this->game->id.'.started'])
         ->test(TrafficSourcesPage::class)
         ->assertSet('hand', $this->game->id.'.started')
         ->dispatch('step-by-hand-closed')
+        ->assertSet('hand', '')
+        // Another is opened from its line: the address opens that one.
+        ->dispatch('step-by-hand-opened', open: $this->game->id.'.email')
+        ->assertSet('hand', $this->game->id.'.email')
+        ->dispatch('step-by-hand-opened', open: ['x'])
+        ->assertSet('hand', '')
+        ->set('hand', $this->game->id.'.email')
+        ->call('showTab', 'report')
         ->assertSet('hand', '');
 
     Livewire::withQueryParams(['tab' => 'value', 'hand' => '<b>'])->test(TrafficSourcesPage::class)->assertSet('hand', '');
+});
+
+it('changes the value a step has rather than setting another over it', function () {
+    $value = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.0200', 'mode' => TrafficStepValueMode::Thin, 'note' => 'Agreed with Ann']);
+    $said = 'This step has a value already: change it here.';
+
+    Livewire::test(StepValuesByHand::class)->call('add')
+        ->set('game', (string) $this->game->id)
+        ->set('step', 'started')
+        ->assertSet('changing', $value->id)
+        ->assertSet('value', '0.02')
+        ->assertSet('mode', 'thin')
+        ->assertSet('note', 'Agreed with Ann')
+        ->assertDispatched('rg-admin-toast', message: $said);
+
+    // Set by somebody else while another is typed in: theirs is shown, not written over.
+    $value->delete();
+    $list = Livewire::test(StepValuesByHand::class)->call('add')->set('game', (string) $this->game->id)->set('step', 'started')->assertSet('changing', null);
+    $theirs = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.0700']);
+    $list->set('value', '0.05')->call('save')->assertSet('changing', $theirs->id)->assertSet('value', '0.07')->assertDispatched('rg-admin-toast', message: $said)->assertNotDispatched('step-value-set');
+
+    expect($theirs->refresh()->value)->toBe('0.0700');
+});
+
+it('says why a value of a round the game no longer has can’t be changed, and takes it off', function () {
+    $value = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'round_9', 'value' => '0.0200']);
+
+    Livewire::test(StepValuesByHand::class)->call('change', $value->id)->set('value', '0.03')->call('save')
+        ->assertHasErrors('step')
+        ->assertSeeHtml('role="alert"')
+        ->call('remove', $value->id);
+
+    expect(TrafficStepValue::query()->count())->toBe(0);
+});
+
+it('ties each error to its field, and lets go of it once another game or step is chosen', function () {
+    Livewire::test(StepValuesByHand::class)->call('add')->call('save')
+        ->assertSee('Choose the game first.')
+        ->assertSeeHtml('aria-invalid="true" aria-describedby="by-hand-game-error"')
+        ->assertSeeHtml('id="by-hand-game-error"')
+        ->set('game', (string) $this->game->id)
+        ->assertHasNoErrors()
+        ->call('save')
+        ->assertHasErrors('step')
+        ->set('step', 'email')
+        ->assertHasNoErrors();
+});
+
+it('takes a field sent as a list for an empty one', function (string $field) {
+    $value = TrafficStepValue::factory()->create(['game_id' => $this->game->id, 'step' => 'started', 'value' => '0.0200']);
+
+    Livewire::test(StepValuesByHand::class)->call('add')->set($field, ['x'])->assertOk()->call('save')->assertHasErrors('game');
+    Livewire::test(StepValuesByHand::class)->call('change', $value->id)->set($field, ['x'])->assertOk();
+})->with(['game', 'step', 'value', 'mode', 'note']);
+
+it('reads how many rounds a game has once, however many of its steps are offered', function () {
+    $list = Livewire::test(StepValuesByHand::class)->call('add');
+    DB::enableQueryLog();
+    $list->set('game', (string) $this->game->id);
+
+    expect(collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'round_count'))->count())->toBe(1);
 });
 
 it('says so of a value taken off in another tab, and never makes it anew', function () {

@@ -54,6 +54,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -358,7 +359,24 @@ final class TrafficSourcesPage extends Page
     {
         $this->tab = $tab;
         $this->pageNumber = 1;
+        $this->hand = '';
         $this->normalize();
+    }
+
+    /** Another value set by hand was opened, or a new one begun: the address opens that one from now on. */
+    #[On('step-by-hand-opened')]
+    #[Renderless]
+    public function rememberStepByHand(mixed $open): void
+    {
+        $this->hand = self::stepByHand($open);
+    }
+
+    /** The form of a value set by hand was closed: the address no longer opens it. */
+    #[On('step-by-hand-closed')]
+    #[Renderless]
+    public function forgetStepByHand(): void
+    {
+        $this->hand = '';
     }
 
     /**
@@ -916,13 +934,6 @@ final class TrafficSourcesPage extends Page
 
     // Campaigns ------------------------------------------------------------
 
-    /** The form of a value set by hand was closed: the address no longer opens it. */
-    #[On('step-by-hand-closed')]
-    public function forgetStepByHand(): void
-    {
-        $this->hand = '';
-    }
-
     #[On('open-campaign')]
     public function openCampaign(mixed $id): void
     {
@@ -1445,8 +1456,14 @@ final class TrafficSourcesPage extends Page
         $this->logFilter = $this->logFilter === 'failed' ? 'failed' : 'all';
         $this->pageNumber = is_numeric($this->pageNumber) ? max(1, (int) $this->pageNumber) : 1;
         $this->edit = is_string($this->edit) || is_int($this->edit) ? (string) $this->edit : '';
-        $this->hand = is_string($this->hand) && preg_match('/^\d+\.[a-z0-9_]+$/', $this->hand) === 1 ? $this->hand : '';
+        $this->hand = self::stepByHand($this->hand);
         $this->camp = is_numeric($this->camp) ? (string) (int) $this->camp : '';
+    }
+
+    /** The step of a game an address names, “12.started”; nothing of anything else. */
+    private static function stepByHand(mixed $open): string
+    {
+        return is_string($open) && preg_match('/^\d+\.[a-z0-9_]+$/D', $open) === 1 ? $open : '';
     }
 
     /** A goal as the address or the picker names it; none of what isn't one. */
