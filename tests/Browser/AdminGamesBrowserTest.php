@@ -222,6 +222,22 @@ it('chooses a flow’s goal from the keyboard, and closes the goals back to Chan
     $page->assertNoJavaScriptErrors();
 });
 
+it('keeps a goal’s name inside its card on a phone, however long', function () {
+    $medal = builtIn(BuiltInGoal::Medal);
+    $medal->forceFill(['name' => str_repeat('Medal', 24)])->save();
+    $this->draft['flow']->forceFill(['goal' => null, 'goal_id' => $medal->id])->save();
+    $page = visitAdminEditor(GameResource::getUrl('flow', ['record' => $this->draft['game']]), 390);
+    waitForScript($page, "document.querySelector('.rg-admin-games__goal-name')?.textContent.trim()", $medal->name, 10.0);
+    $inside = fn (string $parts, string $box): bool => (bool) $page->script("(() => { const box = document.querySelector('{$box}'); return box.scrollWidth <= box.clientWidth && [...document.querySelectorAll('{$parts}')].every((part) => part.getBoundingClientRect().right <= box.getBoundingClientRect().right) })()");
+
+    expect(pageOverflows($page))->toBeFalse()
+        ->and($inside('.rg-admin-games__goal-name, [data-testid="game-flow-goal-change"]', '.rg-admin-games__goal'))->toBeTrue();
+    $page->click('[data-testid="game-flow-goal-change"]');
+    waitForScript($page, 'document.activeElement?.dataset.testid ?? null', 'game-flow-goal-option-funnel:'.$medal->id, 10.0);
+    expect($inside('.rg-admin-games__goal-option-name', '#rg-admin-games-goal-menu'))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});
+
 it('opens every unpublished change from the keyboard, and keeps the list open while the page draws again', function () {
     liveGame($this->draft);
     $this->travel(1)->minutes();
