@@ -165,7 +165,7 @@ final class TrafficVisitWorth
      */
     private function atLeastBrought(TrafficVisit $visit, array $worth, array $brought): array
     {
-        if ($brought === [] || $visit->known || $worth['step'] === null) {
+        if ($brought === [] || $visit->known) {
             return $worth;
         }
 

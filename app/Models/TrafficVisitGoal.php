@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $visit_id
  * @property int $goal_id
  * @property CarbonImmutable $reached_at
+ * @property CarbonImmutable $counted_to the end of the last time it was reached that counts for the visit
  */
 class TrafficVisitGoal extends Model
 {
@@ -32,6 +33,7 @@ class TrafficVisitGoal extends Model
             'visit_id' => 'integer',
             'goal_id' => 'integer',
             'reached_at' => 'immutable_datetime',
+            'counted_to' => 'immutable_datetime',
         ];
     }
 

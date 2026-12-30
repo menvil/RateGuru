@@ -24,6 +24,8 @@ return new class extends Migration
             // A funnel is only ever marked deleted: what a visit brought is still worth what the visit's own prices say.
             $table->foreignId('goal_id')->constrained('funnels')->restrictOnDelete();
             $table->dateTime('reached_at');
+            // The end of the last time it was reached that counts for the visit: nothing up to it is counted again.
+            $table->dateTime('counted_to');
 
             $table->unique(['visit_id', 'goal_id'], 'traffic_visit_goals_visit_goal_unique');
             $table->index('goal_id', 'traffic_visit_goals_goal_index');

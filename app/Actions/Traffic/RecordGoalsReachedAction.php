@@ -91,7 +91,14 @@ final class RecordGoalsReachedAction
             foreach ($moments->pluck('person_key')->map(fn (mixed $person): int => (int) $person)->unique()->values()->chunk(self::PEOPLE) as $people) {
                 foreach ($wanted as $goalId => ['goal' => $goal, 'sets' => $of]) {
                     try {
-                        $recorded += $this->record($goalId, $of, $this->sample->broughtBy($goalId, $goal, array_values($people->all()), $now) ?? [], $now);
+                        $brought = $this->sample->broughtBy($goalId, $goal, array_values($people->all()), $now);
+
+                        if ($brought === null) {
+                            // The steps stopped being read meanwhile: from here on again once they are.
+                            return $recorded;
+                        }
+
+                        $recorded += $this->record($goalId, $of, $brought, $now);
                     } catch (Throwable $failure) {
                         $failed[$goalId] ??= $failure;
                     }
@@ -145,7 +152,7 @@ final class RecordGoalsReachedAction
 
     /**
      * @param  list<int>  $sets
-     * @param  array<int, int>  $brought  the moment each visit first did
+     * @param  array<int, array{first: int, last: int}>  $brought  when each visit first did, and the last time that counts for it
      */
     private function record(int $goalId, array $sets, array $brought, CarbonImmutable $now): int
     {
@@ -153,12 +160,17 @@ final class RecordGoalsReachedAction
             return 0;
         }
 
-        $new = TrafficVisit::query()->whereIn('id', array_keys($brought))->whereIn('price_set_id', $sets)
-            ->whereDoesntHave('goals', fn ($recorded) => $recorded->where('goal_id', $goalId))
-            ->orderBy('id')->pluck('id');
+        $visits = TrafficVisit::query()->whereIn('id', array_keys($brought))->whereIn('price_set_id', $sets)->orderBy('id')->pluck('id');
+        $had = TrafficVisitGoal::query()->where('goal_id', $goalId)->whereIn('visit_id', $visits)->get()->keyBy('visit_id');
         $recorded = 0;
 
-        foreach ($new as $visitId) {
+        foreach ($had as $visitId => $goal) {
+            if ($brought[$visitId]['last'] > $goal->counted_to->getTimestamp()) {
+                $goal->update(['counted_to' => self::at($brought[$visitId]['last'])]);
+            }
+        }
+
+        foreach ($visits->diff($had->keys()) as $visitId) {
             DB::transaction(function () use ($visitId, $goalId, $brought, $now, &$recorded): void {
                 $visit = TrafficVisit::query()->whereKey($visitId)->lockForUpdate()->first();
 
@@ -166,7 +178,7 @@ final class RecordGoalsReachedAction
                     return;
                 }
 
-                TrafficVisitGoal::query()->create(['visit_id' => $visit->id, 'goal_id' => $goalId, 'reached_at' => CarbonImmutable::createFromTimestamp($brought[$visit->id], 'UTC')]);
+                TrafficVisitGoal::query()->create(['visit_id' => $visit->id, 'goal_id' => $goalId, 'reached_at' => self::at($brought[$visit->id]['first']), 'counted_to' => self::at($brought[$visit->id]['last'])]);
                 $values = $this->worth->values($visit, $now);
                 $visit->forceFill(['value_real' => $values['real'], 'value_expected' => $values['expected']])->save();
                 // The visit's day can be long past: Analytics reads it again.
@@ -176,6 +188,11 @@ final class RecordGoalsReachedAction
         }
 
         return $recorded;
+    }
+
+    private static function at(int $moment): CarbonImmutable
+    {
+        return CarbonImmutable::createFromTimestamp($moment, 'UTC');
     }
 
     /** The last moment before those of a day on — of the day before, too: a network's own day can be behind. */

@@ -14,6 +14,7 @@ use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Throwable;
@@ -137,7 +138,10 @@ final class WorkOutGoalChancesAction
     }
 
     /**
-     * Gives the run the chances of the goal the last run that has any of it has.
+     * Gives the run the chances of the goal the last run that has any of it
+     * has — of the country groups only while they are the same: a group can
+     * have the same key and other countries since, and a slice without a
+     * chance leans on the one above.
      *
      * @return array<int, int> the goal with the version those are of; nothing where there are none
      */
@@ -150,7 +154,9 @@ final class WorkOutGoalChancesAction
             return [];
         }
 
-        $chances = TrafficGoalChance::query()->where('run_id', $before->id)->where('goal_id', $goal->id)->toBase()->get(['goal_id', 'slice_key', 'step', 'visitors', 'reached', 'chance', 'thin']);
+        $groups = TrafficPriceSet::query()->whereKey([$before->price_set_id, $run->price_set_id])->get()->pluck('country_groups');
+        $chances = TrafficGoalChance::query()->where('run_id', $before->id)->where('goal_id', $goal->id)->toBase()->get(['goal_id', 'slice_key', 'step', 'visitors', 'reached', 'chance', 'thin'])
+            ->when($groups->first() !== $groups->last(), fn (Collection $rows): Collection => $rows->reject(fn (object $row): bool => preg_match('/(^|\|)k:/', $row->slice_key) === 1));
 
         foreach ($chances->chunk(500) as $chunk) {
             TrafficGoalChance::query()->insert($chunk->map(fn (object $row): array => ['run_id' => $run->id, ...(array) $row])->values()->all());

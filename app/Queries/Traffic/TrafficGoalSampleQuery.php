@@ -91,13 +91,14 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
 
     /**
      * The visits these people brought a goal by, matured or not, credited as
-     * in the sample, each with the moment it first did. Where times can share
-     * what they counted, only those since the last recorded of a person
-     * (TrafficVisitGoal): with the votes of the first of them no longer kept,
-     * a walk along them all would count others, and theirs again.
+     * in the sample, each with the moment it first did and the last that
+     * counts for it. Where times can share what they counted, only those since
+     * the last recorded of a person (TrafficVisitGoal): with the votes of the
+     * first of them no longer kept, a walk along them all would count others,
+     * and theirs again; of any other goal the first is all there is to know.
      *
      * @param  non-empty-list<int>  $persons
-     * @return array<int, int>|null by visit; null until the moments can be read
+     * @return array<int, array{first: int, last: int}>|null by visit; null until the moments can be read
      */
     public function broughtBy(int $goalId, FunnelDefinition $goal, array $persons, CarbonImmutable $now): ?array
     {
@@ -107,21 +108,23 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
             return null;
         }
 
-        return self::times($finished, $this->sample->visits($now)->select('id'), $goal, FunnelQuery::canShare($goal) ? self::lastRecorded($goalId, $persons) : [])
-            ->groupBy('e.visit_id')->select('e.visit_id')->selectRaw('MIN(e.done_at) AS reached_at', [])
-            ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->visit_id => (int) $row->reached_at])->all();
+        $canShare = FunnelQuery::canShare($goal);
+
+        return self::times($finished, $this->sample->visits($now)->select('id'), $goal, $canShare ? self::lastRecorded($goalId, $persons) : [])
+            ->groupBy('e.visit_id')->select('e.visit_id')->selectRaw('MIN(e.done_at) AS reached_at, MAX(e.done_at) AS counted_to', [])
+            ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->visit_id => ['first' => (int) $row->reached_at, 'last' => (int) ($canShare ? $row->counted_to : $row->reached_at)]])->all();
     }
 
     /**
      * @param  non-empty-list<int>  $persons
-     * @return array<int, int> when each of them last reached the goal, of the times recorded of a visit
+     * @return array<int, int> the end of the last time each of them reached the goal, of those counted for a visit it is recorded of
      */
     private static function lastRecorded(int $goalId, array $persons): array
     {
         return AnalyticsMoment::query()->whereIn('analytics_moments.person_key', $persons)
             ->join('traffic_visit_goals AS g', 'g.visit_id', '=', 'analytics_moments.visit_id')
             ->where('g.goal_id', $goalId)
-            ->groupBy('analytics_moments.person_key')->select('analytics_moments.person_key')->selectRaw('MAX(g.reached_at) AS last_at', [])
+            ->groupBy('analytics_moments.person_key')->select('analytics_moments.person_key')->selectRaw('MAX(g.counted_to) AS last_at', [])
             ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->person_key => CarbonImmutable::parse((string) $row->last_at, 'UTC')->getTimestamp()])->all();
     }
 
