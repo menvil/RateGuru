@@ -77,9 +77,9 @@ it('counts nothing until a goal is chosen, then every version against the refere
 
     // Kept for whoever looks next, until Refresh.
     playersOn($this->period, 8, 1, 1, 200);
-    expect(Livewire::test(PeriodGoals::class, ['periodId' => $this->period->id, 'goal' => (string) $this->goal->id])->viewData('rows')[1]['reached'])->toBe('22');
+    expect(Livewire::test(PeriodGoals::class, ['periodId' => $this->period->id, 'goal' => (string) $this->goal->id])->viewData('rows')[1])->toMatchArray(['visitors' => '25', 'reached' => '22', 'rate' => '88.0%']);
     $this->travel(1)->minutes();
-    expect($card->call('refreshFigures')->viewData('rows')[1]['reached'])->toBe('23')
+    expect($card->call('refreshFigures')->viewData('rows')[1])->toMatchArray(['visitors' => '26', 'reached' => '23', 'rate' => '88.5%'])
         ->and($card->set('goal', '')->viewData('state'))->toBe('none');
 });
 
@@ -104,6 +104,31 @@ it('counts anew a goal changed while it was counted, and never shows the old fig
 
     expect(array_column($card->call('count')->viewData('rows'), 'reached'))->toBe(['1', '0'])
         ->and($card->viewData('state'))->toBe('read');
+});
+
+it('draws what is kept of the goal it names, though that is changed as the page is drawn', function () {
+    playersOn($this->period, 7, 3, 2, 1);
+    moment(1, AnalyticsStep::PostVoted, '05 10:30');
+    readMoments();
+    // Both are kept: what it counts now, and what it is about to be changed to.
+    comparedBy($this->period, $this->goal);
+    $before = $this->goal->definition;
+    $this->goal->forceFill(['definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Voted])->toArray()])->save();
+    comparedBy($this->period, $this->goal);
+    $this->goal->forceFill(['definition' => $before])->save();
+    $asked = 0;
+    DB::listen(function (QueryExecuted $query) use (&$asked): void {
+        // Somebody else saves it once the page has read it.
+        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"funnels"') && str_contains($query->sql, 'limit 1') && ++$asked === 1) {
+            Funnel::query()->whereKey($this->goal->id)->update(['definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Voted])->toArray()]);
+        }
+    });
+
+    $card = Livewire::test(PeriodGoals::class, ['periodId' => $this->period->id, 'goal' => (string) $this->goal->id])->assertSee('From the start of the game: Opened a post, within 7 days.');
+
+    expect($asked)->toBeGreaterThan(0)->and(array_column($card->viewData('rows'), 'reached'))->toBe(['2', '0']);
+    $card->call('$refresh')->assertSee('From the start of the game: Voted, within 7 days.');
+    expect(array_column($card->viewData('rows'), 'reached'))->toBe(['1', '0']);
 });
 
 it('says when it is too early, and that some may still reach it', function () {

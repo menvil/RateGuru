@@ -16,7 +16,6 @@ use App\Queries\Analytics\FunnelNamesQuery;
 use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Analytics\PeriodGoalQuery;
 use App\Queries\Games\ComparisonPeriodsQuery;
-use App\Queries\Games\GameMetricsQuery;
 use App\Queries\Traffic\CampaignGoalsQuery;
 use App\Support\Analytics\ComparedVersion;
 use App\Support\Analytics\Funnels\FunnelDefinition;
@@ -55,6 +54,10 @@ final class PeriodGoals extends Component
     /** @var array<int, int>|null how many reached it, by version */
     #[Locked]
     public ?array $reached = null;
+
+    /** @var array<int, int> how many visitors each version had been given when that was read, so that a share is of those it was counted among */
+    #[Locked]
+    public array $given = [];
 
     /** What the goal counted when it was read, so that what was read is never shown as of a goal changed meanwhile. */
     #[Locked]
@@ -97,7 +100,7 @@ final class PeriodGoals extends Component
         $this->read(true, CarbonImmutable::now('UTC'));
     }
 
-    public function render(CampaignGoalsQuery $goals, ComparisonPeriodsQuery $periods, GameMetricsQuery $metrics, AnalyticsRollupGate $gate): View
+    public function render(CampaignGoalsQuery $goals, ComparisonPeriodsQuery $periods, AnalyticsRollupGate $gate): View
     {
         $goal = $this->chosen($goals);
         $period = $periods->find($this->periodId);
@@ -111,7 +114,8 @@ final class PeriodGoals extends Component
         }
 
         if ($counts !== null && $this->reached === null && ! $this->failed) {
-            $this->read(false);
+            // Of what is drawn here: the goal, asked for again, could be another by now.
+            $this->take($period, $counts, false);
         }
 
         return view('livewire.admin.period-goals', [
@@ -129,7 +133,7 @@ final class PeriodGoals extends Component
             'asked' => $asked,
             'about' => $counts === null ? null : self::about($counts, $period),
             'late' => $counts === null ? [] : FunnelWords::recordedLate($counts, rescue(fn (): array => app(FunnelQuery::class)->recordedSince($counts), []), $period->started_at->utc()->toDateString()),
-            'rows' => $this->reached === null ? [] : $this->rows($period, $metrics),
+            'rows' => $this->reached === null ? [] : $this->rows($period),
             'versions' => $period->versions->count(),
             'at' => $this->readAt === '' ? null : CarbonImmutable::parse($this->readAt)->utc()->format('H:i'),
         ]);
@@ -145,6 +149,11 @@ final class PeriodGoals extends Component
             return;
         }
 
+        $this->take($period, $counts, $count, $since);
+    }
+
+    private function take(GameTrafficPeriod $period, FunnelDefinition $counts, bool $count, ?CarbonImmutable $since = null): void
+    {
         $this->counted = self::mark($counts);
 
         try {
@@ -157,13 +166,13 @@ final class PeriodGoals extends Component
         }
 
         if ($read !== null) {
-            [$this->reached, $this->readAt] = [$read['versions'], $read['at']];
+            [$this->reached, $this->given, $this->readAt] = [$read['versions'], $read['given'], $read['at']];
         }
     }
 
     private function forget(): void
     {
-        [$this->reached, $this->counted, $this->readAt, $this->failed] = [null, '', '', false];
+        [$this->reached, $this->given, $this->counted, $this->readAt, $this->failed] = [null, [], '', '', false];
     }
 
     private static function mark(FunnelDefinition $counts): string
@@ -208,10 +217,9 @@ final class PeriodGoals extends Component
     }
 
     /** @return list<array{label: string, reference: bool, visitors: string, reached: string, rate: string, change: string|null, tone: string|null, evidence: string|null, note: string|null}> */
-    private function rows(GameTrafficPeriod $period, GameMetricsQuery $metrics): array
+    private function rows(GameTrafficPeriod $period): array
     {
-        $given = $metrics->periodFunnel([$period->id], ExperimentsView::maturedBefore())[$period->id] ?? [];
-        $funnels = $period->versions->mapWithKeys(fn ($version): array => [(int) $version->id => new PeriodVersionFunnel(assigned: ($given[(int) $version->id] ?? null)->assigned ?? 0, goal: $this->reached[(int) $version->id] ?? 0)])->all();
+        $funnels = $period->versions->mapWithKeys(fn ($version): array => [(int) $version->id => new PeriodVersionFunnel(assigned: $this->given[(int) $version->id] ?? 0, goal: $this->reached[(int) $version->id] ?? 0)])->all();
         $comparison = ExperimentsView::comparison($period, $period->audience, $funnels);
         $reference = $comparison->reference();
 

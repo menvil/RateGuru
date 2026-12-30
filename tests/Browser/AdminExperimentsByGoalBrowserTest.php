@@ -41,15 +41,23 @@ beforeEach(function () {
 it('compares the versions by the goal chosen, and keeps it in the address', function (int $width) {
     $rows = "[...document.querySelectorAll('[data-testid=\"period-goal-row\"]')].map((row) => [...row.querySelectorAll('[role=\"cell\"]')].map((cell) => cell.textContent.trim().replace(/\\s+/g, ' ')).join(' | ')).join(' / ')";
     $compared = 'V7 Reference | 24 | 10 | 41.7% | — / V8 | 16 | 13 | 81.3% | +39.6 pp · Strong evidence';
+    $fits = 'document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll(\'[data-testid="period-goals"], [data-testid="period-goals"] > *, #rg-admin-period-goal\')].every((part) => part.getBoundingClientRect().right <= window.innerWidth + 1)';
     $page = visitAdminEditor('/admin/experiments?period='.$this->period->id, $width);
     waitForScript($page, "document.querySelector('#rg-admin-period-goal') !== null", true, 15.0);
     chooseFromFilter($page, '#rg-admin-period-goal', 'On to a post');
     waitForScript($page, $rows, $compared, 15.0);
 
     expect($page->script('location.search'))->toBe('?period='.$this->period->id.'&goal='.$this->goal->id)
-        ->and($page->script('document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll(\'[data-testid="period-goals"], [data-testid="period-goals"] > *, #rg-admin-period-goal\')].every((part) => part.getBoundingClientRect().right <= window.innerWidth + 1)'))->toBeTrue();
+        ->and($page->script($fits))->toBeTrue();
     $page->assertNoJavaScriptErrors();
 
     $again = visitAdminEditor('/admin/experiments?period='.$this->period->id.'&goal='.$this->goal->id, $width);
     waitForScript($again, $rows, $compared, 15.0);
+
+    // As long a name as a goal can have is cut in its button, and widens nothing.
+    $this->goal->forceFill(['name' => str_repeat('On to a post ', 9).'yes'])->save();
+    $long = visitAdminEditor('/admin/experiments?period='.$this->period->id.'&goal='.$this->goal->id, $width);
+    waitForScript($long, $rows, $compared, 15.0);
+    expect($long->script("document.querySelector('#rg-admin-period-goal').textContent.includes('On to a post On to a post')"))->toBeTrue()
+        ->and($long->script($fits))->toBeTrue();
 })->with([1440, 390]);

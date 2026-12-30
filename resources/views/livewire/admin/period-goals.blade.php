@@ -10,7 +10,7 @@
 <div class="rg-admin-experiments__by-goal" data-testid="period-goals">
     <x-admin.ui.card title="Compare by any goal" description="Any goal of Analytics → Funnels, counted from the moment a visitor started the game: a sign-up, a post, a return on another day. The goal the flow has stays as it is.">
         <x-slot:aside>
-            <x-admin.ui.filter-dropdown id="rg-admin-period-goal" label="Goal" :value="$this->goal" :options="$options" wire:model.live="goal" data-testid="period-goal" />
+            <x-admin.ui.filter-dropdown id="rg-admin-period-goal" class="rg-admin-traffic__campaign-filter rg-admin-goal-filter" label="Goal" :value="$this->goal" :options="$options" wire:model.live="goal" data-testid="period-goal" />
         </x-slot:aside>
 
         @if ($why !== null)
