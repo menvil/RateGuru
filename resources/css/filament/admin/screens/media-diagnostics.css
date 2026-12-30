@@ -7,6 +7,17 @@
         margin: -1px 0 0 -1px;
     }
 
+    .rg-admin-media__group + .rg-admin-media__group {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-media__group-title {
+        margin: 0;
+        padding: var(--rg-admin-space-3) 18px;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+    }
+
     .rg-admin-media__tile {
         display: flex;
         flex-direction: column;
@@ -23,6 +34,7 @@
 
     .rg-admin-media__tile--action {
         cursor: pointer;
+        text-decoration: none;
     }
 
     .rg-admin-media__tile--action:hover {
@@ -150,6 +162,11 @@
         flex: 1;
     }
 
+    /* Reached from Processing's figures: it stops under the top bar, not behind it. */
+    .rg-admin-media__failed {
+        scroll-margin-top: calc(var(--rg-admin-topbar-height) + var(--rg-admin-space-4));
+    }
+
     .rg-admin-media__job {
         display: flex;
         align-items: flex-start;
@@ -179,6 +196,27 @@
         flex-wrap: wrap;
         align-items: baseline;
         gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-media__job-what {
+        font-size: var(--rg-admin-text-ui);
+        line-height: var(--rg-admin-leading-ui);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-media__job-for {
+        margin: 2px 0 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-media__more {
+        display: flex;
+        justify-content: center;
+        padding: var(--rg-admin-space-3);
+        border-top: 1px solid var(--rg-admin-border-default);
     }
 
     .rg-admin-media__job-time {

@@ -143,6 +143,39 @@ export function resetVisibility() {
     visibility = 'visible';
 }
 
+// ResizeObserver, which jsdom lacks: each one made, with what it watches; `resize` tells those watching an element
+// that its size changed, as the browser does after laying the page out, with the size the element measures.
+export function stubResizeObserver() {
+    const observers = [];
+
+    vi.stubGlobal('ResizeObserver', class {
+        constructor(callback) {
+            this.callback = callback;
+            this.observed = [];
+            observers.push(this);
+        }
+
+        observe(element) {
+            this.observed.push(element);
+        }
+
+        unobserve(element) {
+            this.observed = this.observed.filter((observed) => observed !== element);
+        }
+
+        disconnect() {
+            this.observed = [];
+        }
+    });
+
+    return {
+        observers,
+        resize: (element) => observers
+            .filter((observer) => observer.observed.includes(element))
+            .forEach((observer) => observer.callback([{ target: element, contentRect: element.getBoundingClientRect() }])),
+    };
+}
+
 // jsdom lays nothing out, so nothing is on screen: this element is, with the size given.
 export function onScreen(element, { width = 100, height = 20 } = {}) {
     element.getClientRects = () => [{ width, height }];

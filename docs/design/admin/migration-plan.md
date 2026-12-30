@@ -287,7 +287,7 @@ band, the overview's figures — those counting issues narrowing the list to the
 issues, the most severe first, searched and narrowed on the server, 25 a page (`MediaAuditIssuesQuery`, a
 registered stable pagination boundary); the asset inspector in a drawer; Release, Force regenerate and the
 irreversible Purge behind their confirmations, each checked again by the media lifecycle; the last audit, the runs
-before it and the failed media jobs with Retry and Retry all; Refresh and Run full audit in the top bar. The
+before it and the uploads that failed with Retry and Retry all; Refresh and Run full audit in the top bar. The
 navigation item shows the missing masters of the last completed audit. With it the last Filament table left the
 admin, and the theme's fix for Filament's records-per-page chooser went with it.
 

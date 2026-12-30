@@ -3,8 +3,6 @@
 use App\Enums\MediaAuditIssueType;
 use App\Enums\MediaAuditRunStatus;
 use App\Enums\MediaHealthStatus;
-use App\Enums\MediaStatus;
-use App\Enums\MediaType;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Jobs\GenerateMediaVariantsJob;
 use App\Jobs\RunMediaAuditJob;
@@ -22,7 +20,6 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
@@ -71,9 +68,8 @@ it('counts the missing masters of the last completed audit in the sidebar, as cr
     expect(MediaDiagnosticsPage::getNavigationBadge())->toBeNull();
 });
 
-// regenerateVariants()/retryFailedMediaJob() are public Livewire methods,
-// reachable independently of the page's own row-action wiring. Filament's
-// own mount/hydrate lifecycle already re-checks canAccess() on every
+// regenerateVariants() is a public Livewire method, reachable independently
+// of the page's own row-action wiring. Filament's own mount/hydrate lifecycle already re-checks canAccess() on every
 // request to this component (confirmed separately: a moderator can't even
 // obtain a working mounted instance via Livewire::test() to begin with —
 // mounting itself aborts for them), which is why these are tested as
@@ -106,38 +102,15 @@ it('forbids a regular user from calling regenerateVariants directly, and dispatc
     Queue::assertNotPushed(GenerateMediaVariantsJob::class);
 });
 
-it('forbids a moderator from calling retryFailedMediaJob directly, and dispatches no job', function () {
-    Queue::fake();
-    $moderator = User::factory()->moderator()->create();
-    $this->actingAs($moderator);
-
-    expect(fn () => app(MediaDiagnosticsPage::class)->retryFailedMediaJob(999))
-        ->toThrow(AuthorizationException::class);
-
-    Queue::assertNotPushed(GenerateMediaVariantsJob::class);
-});
-
-it('forbids a regular user from calling retryFailedMediaJob directly, and dispatches no job', function () {
-    Queue::fake();
-    $user = User::factory()->create();
-    $this->actingAs($user);
-
-    expect(fn () => app(MediaDiagnosticsPage::class)->retryFailedMediaJob(999))
-        ->toThrow(AuthorizationException::class);
-
-    Queue::assertNotPushed(GenerateMediaVariantsJob::class);
-});
-
-it('allows an admin to call regenerateVariants and retryFailedMediaJob directly', function () {
+it('allows an admin to call regenerateVariants directly', function () {
     Queue::fake();
     $admin = User::factory()->admin()->create();
     $this->actingAs($admin);
     $asset = MediaAsset::factory()->postImage()->create();
 
     app(MediaDiagnosticsPage::class)->regenerateVariants($asset->id, false);
-    app(MediaDiagnosticsPage::class)->retryFailedMediaJob($asset->id);
 
-    Queue::assertPushed(GenerateMediaVariantsJob::class, 2);
+    Queue::assertPushed(GenerateMediaVariantsJob::class, 1);
 });
 
 // --- Health overview / no-filesystem-scan-on-load ---------------------------
@@ -151,34 +124,6 @@ it('computes totals from aggregate SQL, never scanning the filesystem, and shows
 
     expect($page->instance()->totals()['total_assets'])->toBe(1);
     expect($page->instance()->health())->toBe(MediaHealthStatus::Unknown);
-});
-
-it('counts the videos and GIFs still processing past the per-author window, and flags any', function () {
-    $this->freezeTime();
-    config(['uploads.videos.processing_window_minutes' => 30]);
-    $admin = User::factory()->admin()->create();
-    $processing = fn (MediaType $type, int $minutesAgo, MediaStatus $status = MediaStatus::Processing) => MediaAsset::factory()->create(['media_type' => $type, 'status' => $status, 'created_at' => now()->subMinutes($minutesAgo)]);
-
-    $stuckTile = fn ($page): array => collect($page->viewData('tiles'))->firstWhere('label', 'Videos stuck processing');
-
-    $page = Livewire::actingAs($admin)->test(MediaDiagnosticsPage::class);
-    expect($page->instance()->totals()['stuck_videos'])->toBe(0)
-        ->and($stuckTile($page))->toMatchArray(['value' => '0', 'badge' => null]);
-
-    $processing(MediaType::Video, 31);
-    $processing(MediaType::Animation, 30);
-    // Not yet past the window, a picture, or settled: not stuck.
-    $processing(MediaType::Video, 29);
-    $processing(MediaType::Image, 90);
-    $processing(MediaType::Video, 90, MediaStatus::Ready);
-    $processing(MediaType::Video, 90, MediaStatus::Failed);
-
-    $page = Livewire::actingAs($admin)->test(MediaDiagnosticsPage::class);
-    expect($page->instance()->totals()['stuck_videos'])->toBe(2)
-        ->and($stuckTile($page))->toMatchArray(['value' => '2', 'badge' => ['label' => 'Warning', 'tone' => 'warning']]);
-
-    config(['uploads.videos.processing_window_minutes' => 120]);
-    expect(Livewire::actingAs($admin)->test(MediaDiagnosticsPage::class)->instance()->totals()['stuck_videos'])->toBe(0);
 });
 
 it('does not issue a filesystem existence check while rendering the page', function () {
@@ -475,7 +420,7 @@ it('offers on each issue only what can be done about it', function () {
         ->and(listedRow($page, $issues['missing_master_file'])['critical'])->toBeTrue();
 });
 
-it('holds Regenerate and Retry while their request runs, so a second click queues nothing more', function () {
+it('holds Regenerate while its request runs, so a second click queues nothing more', function () {
     $admin = User::factory()->admin()->create();
     $asset = MediaAsset::factory()->postImage()->create();
     $run = MediaAuditRun::factory()->create(['completed_at' => now()]);
@@ -488,13 +433,6 @@ it('holds Regenerate and Retry while their request runs, so a second click queue
 
     $page->call('inspect', $issue->id)
         ->assertSeeHtml('wire:click="regenerateVariants('.$asset->id.')" wire:loading.attr="disabled" wire:target="regenerateVariants"');
-
-    // Both Retry controls are held by either of their requests.
-    insertFailedJobRow(GenerateMediaVariantsJob::class, serialize(new GenerateMediaVariantsJob($asset->id)));
-
-    Livewire::actingAs($admin)->test(MediaDiagnosticsPage::class)
-        ->assertSeeHtml('wire:click="retryAllFailedMediaJobs" wire:loading.attr="disabled" wire:target="retryAllFailedMediaJobs,retryFailedMediaJob"')
-        ->assertSeeHtml('wire:click="retryFailedMediaJob('.$asset->id.')" wire:loading.attr="disabled" wire:target="retryAllFailedMediaJobs,retryFailedMediaJob"');
 });
 
 // --- Asset inspector ---------------------------------------------------------
@@ -773,71 +711,6 @@ it('keeps what the confirmation confirms out of the browser\'s hands', function 
         ->test(MediaDiagnosticsPage::class)
         ->set('confirming', ['action' => 'purge', 'assetId' => 1]);
 })->throws(CannotUpdateLockedPropertyException::class);
-
-// --- Failed media jobs -----------------------------------------------------
-
-it('failedMediaJobs() only returns known media job classes', function () {
-    $admin = User::factory()->admin()->create();
-
-    $job = new GenerateMediaVariantsJob(7);
-    DB::table('failed_jobs')->insert([
-        'uuid' => (string) Str::uuid(),
-        'connection' => 'sync',
-        'queue' => 'default',
-        'payload' => json_encode([
-            'displayName' => GenerateMediaVariantsJob::class,
-            'data' => ['command' => serialize($job)],
-        ]),
-        'exception' => 'RuntimeException: boom',
-        'failed_at' => now(),
-    ]);
-
-    $component = Livewire::actingAs($admin)->test(MediaDiagnosticsPage::class);
-
-    $failedJobs = $component->instance()->failedMediaJobs();
-    expect($failedJobs)->toHaveCount(1);
-    expect($failedJobs[0]->mediaAssetId)->toBe(7);
-});
-
-it('lists the failed media jobs, and retries every asset they were for', function () {
-    Queue::fake();
-    $admin = User::factory()->admin()->create();
-
-    foreach ([7, 8] as $assetId) {
-        DB::table('failed_jobs')->insert([
-            'uuid' => (string) Str::uuid(),
-            'connection' => 'sync',
-            'queue' => 'default',
-            'payload' => json_encode([
-                'displayName' => GenerateMediaVariantsJob::class,
-                'data' => ['command' => serialize(new GenerateMediaVariantsJob($assetId))],
-            ]),
-            'exception' => 'RuntimeException: boom',
-            'failed_at' => now(),
-        ]);
-    }
-
-    Livewire::actingAs($admin)
-        ->test(MediaDiagnosticsPage::class)
-        ->assertSee('GenerateMediaVariantsJob')
-        ->assertSee('Retry all')
-        ->call('retryAllFailedMediaJobs')
-        ->assertDispatched('rg-admin-toast', message: 'Fresh regeneration dispatched for 2 assets', tone: 'info');
-
-    Queue::assertPushed(GenerateMediaVariantsJob::class, 2);
-});
-
-it('retryFailedMediaJob dispatches a fresh GenerateMediaVariantsJob rather than requeuing the old payload', function () {
-    Queue::fake();
-    $admin = User::factory()->admin()->create();
-
-    Livewire::actingAs($admin)
-        ->test(MediaDiagnosticsPage::class)
-        ->call('retryFailedMediaJob', 99)
-        ->assertOk();
-
-    Queue::assertPushed(GenerateMediaVariantsJob::class, fn ($job): bool => $job->mediaAssetId === 99 && $job->force === false);
-});
 
 it('says what an issue is now, once the disk or the asset no longer bears the finding out', function (MediaAuditIssueType $type, Closure $asset, string $not, ?string $instead) {
     $admin = User::factory()->admin()->create();

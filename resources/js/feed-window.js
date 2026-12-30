@@ -1,0 +1,471 @@
+// The endless feed's window (docs/architecture/performance.md, "The endless feed"). However far the visitor scrolls,
+// only the cards near the screen are on the page as they were drawn: a few dozen on each side of it. A card farther
+// away gives its place to an empty box of its own height, which keeps a copy of the card in a <template>, where the
+// browser neither styles, lays out nor paints it and no script listens on it. Nothing on the screen moves, and the
+// page has as much to draw, and as many components to tell of a click, at its thousandth post as at its hundredth.
+// As the visitor comes back near, the card is put back from its copy and started as a card the feed brings is. The
+// cards drawn but off the screen rest too: the browser skips drawing them until they near it.
+//
+// The copy is what the card showed when it left: its votes and answers as drawn after the visitor's own, and its Save
+// button as it stood. Livewire writes a component's state onto its element only before wire:navigate keeps a page for
+// Back, so it is asked to do that for the card's components first. Kept in the page, the copies go with it into that
+// keeping too: Back finds every card, and the feed puts back those near where the visitor was.
+//
+// A card the visitor is busy with stays: one the keyboard has the focus in, has a vote or a request from it on its
+// way, has its menu or a dialog open, or whose post is open in the panel.
+
+// The cards drawn on each side of the screen: dozens of phone screens, so that even a fling does not reach an empty
+// box before its card is back.
+export const NEAR = 40;
+
+// How far past those a card goes before it is kept out, as a share of them, so that scrolling back and forth by a few
+// cards moves none.
+const SLACK = 0.25;
+
+// Of a frame on a slow phone: what is left waits for a task of its own, so neither scrolling nor a tap waits long.
+const BUDGET_MS = 8;
+
+// Cards far from the screen are kept out once the visitor has stopped scrolling for this long: while they move, the
+// time goes to the cards they come to. Only a feed grown well past its window meanwhile keeps some out at once.
+const SETTLE_MS = 250;
+const OVER = 24;
+
+// A card far from the screen held drawn because the visitor was busy with it — a Save on its way, the focus in it —
+// is looked at again this much later: what freed it tells the window nothing.
+const HELD_MS = 1000;
+
+// The cards next to the screen on each side, as well as those on it, that never rest: what the visitor sees, opens or
+// measures there is laid out as the page draws it.
+const AWAKE = 2;
+
+const KEPT = 'data-feed-kept';
+const RESTING = 'data-feed-resting';
+
+// A task of its own, after the browser has had its turn to draw and to answer the visitor.
+const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+const isKept = (element) => element.hasAttribute(KEPT);
+
+/** The post of a card, or of the box keeping it. */
+const postOf = (element) =>Number(element.dataset.postId ?? element.getAttribute(KEPT));
+
+/** A card's own markup: the card itself, or the copy a box keeps of it. */
+export const markupOf = (element) => (isKept(element) ? element.querySelector(':scope > template')?.content ?? null : element);
+
+// The height a resting card is given: that of its content, without its padding and border, which the browser adds to
+// it (contain-intrinsic-size).
+function contentHeight(card, height) {
+    const style = getComputedStyle(card);
+
+    return height - ['paddingTop', 'paddingBottom', 'borderTopWidth', 'borderBottomWidth'].reduce((sum, side) => sum + (parseFloat(style[side]) || 0), 0);
+}
+
+// A dialog drawn inside a card (x-ui.modal: a post's delete confirmation, a moderator's hide one), open: x-show leaves
+// a closed one hidden by its style.
+const dialogOpen = (card) => [...card.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.style.display !== 'none');
+
+// The focus a visitor moved there by keyboard (:focus-visible): a press with a finger or a mouse leaves the focus on
+// the button pressed too, and would hold its card drawn however far the visitor scrolls on.
+const focusIn = (card) => card.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+
+// The list's one voting (livewire:voting.card-voting), which casts a card's votes and answers and draws parts of it
+// anew: its calls are made for the card from outside it, the first argument the post.
+const VOTING = 'voting.card-voting';
+
+function busy(card, voting) {
+    if (focusIn(card) || card.querySelector('[data-loading]') !== null || dialogOpen(card) || voting.has(postOf(card))) {
+        return true;
+    }
+
+    const state = window.Alpine.$data(card);
+
+    return Boolean(state.votePending || state.postMenuOpen || state.deleteOpen || state.selected
+        || Object.values(state.answerPending ?? {}).some(Boolean));
+}
+
+/**
+ * Keeps the cards of `list` (the feed's posts, one under another) near the screen, and boxes for the rest.
+ *
+ * @param {HTMLElement} list
+ * @param {{ near: () => number, selection: () => (number|null|undefined) }} options how many cards to draw on each
+ *     side of the screen, and the post open in the panel (undefined while the page has not said)
+ */
+export function feedWindow(list, { near, selection }) {
+    const items = list.children;
+
+    // The calls of the list's voting on their way, by post: a vote, an answer, and a part of the card drawn anew for a
+    // vote elsewhere (rgCardVoting's redraws), for which the card holds no flag of its own. Its card stays drawn
+    // meanwhile, so the answer has the card to go into.
+    const voting = new Map();
+    const unwatchVoting = window.Livewire?.interceptAction?.(({ action, onFinish }) => {
+        if (action.component?.name !== VOTING) {
+            return;
+        }
+
+        const post = Number(action.params?.[0]);
+
+        voting.set(post, (voting.get(post) ?? 0) + 1);
+        onFinish(() => {
+            const left = voting.get(post) - 1;
+
+            left > 0 ? voting.set(post, left) : voting.delete(post);
+        });
+    });
+    let running = false;
+    let stopped = false;
+    let changed = true;
+    let lastFirst = -1;
+    let lastLast = -1;
+    // Not scrolled yet: the first cards to keep out need not wait.
+    let scrolledAt = -Infinity;
+    // Cards to keep out once the visitor stops scrolling, and cards held drawn while the visitor is busy with them.
+    let waiting = false;
+    let held = false;
+
+    // The first item not wholly above the screen, by halves: the items are one under another.
+    const firstOnScreen = () => {
+        let low = 0;
+        let high = items.length;
+
+        while (low < high) {
+            const middle = (low + high) >> 1;
+
+            if (items[middle].getBoundingClientRect().bottom > 0) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+
+        return Math.min(low, items.length - 1);
+    };
+
+    // What to put back, nearest the screen first, and what to keep out, farthest first, with the heights of those —
+    // read before anything changes, so the page is laid out once for them all.
+    const plan = () => {
+        // A feed not on the page as it is drawn (a layout that hides it) has no screen to measure against.
+        if (items.length === 0 || list.getClientRects().length === 0) {
+            return null;
+        }
+
+        const first = firstOnScreen();
+        let last = first;
+
+        while (last + 1 < items.length && items[last + 1].getBoundingClientRect().top < window.innerHeight) {
+            last++;
+        }
+
+        // The same cards on the screen, from the first to the last: a card under a tall one comes onto it while the
+        // first stays.
+        if (first === lastFirst && last === lastLast && ! changed) {
+            return null;
+        }
+
+        lastFirst = first;
+        lastLast = last;
+        changed = false;
+
+        rest(first, last);
+
+        const from = first - near();
+        const to = last + near();
+        const slack = Math.max(1, Math.round(near() * SLACK));
+        const back = [];
+        let out = [];
+        let drawn = 0;
+
+        for (let index = 0; index < items.length; index++) {
+            const item = items[index];
+            const distance = index < first ? first - index : index - last;
+
+            if (isKept(item)) {
+                if (index >= from && index <= to) {
+                    back.push({ item, distance });
+                }
+
+                continue;
+            }
+
+            drawn++;
+
+            if (index < from - slack || index > to + slack) {
+                out.push({ item, distance });
+            }
+        }
+
+        const settled = performance.now() - scrolledAt >= SETTLE_MS;
+
+        waiting = out.length > 0 && ! settled && drawn <= 2 * (near() + slack) + OVER;
+        const due = waiting ? [] : out;
+        out = due.filter(({ item }) => ! busy(item, voting));
+        held = out.length < due.length;
+        out.forEach((step) => {
+            step.height = step.item.getBoundingClientRect().height;
+        });
+
+        if (back.length === 0 && out.length === 0) {
+            return null;
+        }
+
+        back.sort((a, b) => a.distance - b.distance);
+        out.sort((a, b) => b.distance - a.distance);
+
+        // What the visitor looks at: the first card on the screen that stays as it is.
+        let anchor = null;
+
+        for (let index = first; index <= last && anchor === null; index++) {
+            anchor = isKept(items[index]) ? null : items[index];
+        }
+
+        return { back, out, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? 0 };
+    };
+
+    // A drawn card off the screen rests (content-visibility: auto): the browser neither styles, lays out nor paints it,
+    // and draws it as it nears the screen, by itself. It rests at the height it has, so nothing moves, and stays found
+    // in the page, read out and reached by Tab. Never one on the screen or next to it, nor one the visitor is busy
+    // with: resting, a card holds what is drawn inside it within its bounds — its delete dialog would cover the card
+    // alone — and is sized by its style rather than by what it holds until the browser has drawn it.
+    const rest = (first, last) => {
+        const changes = [];
+
+        for (let index = 0; index < items.length; index++) {
+            const item = items[index];
+
+            if (isKept(item)) {
+                continue;
+            }
+
+            const awake = (index >= first - AWAKE && index <= last + AWAKE) || busy(item, voting);
+            const resting = item.hasAttribute(RESTING);
+
+            if (! awake && ! resting) {
+                changes.push({ item, height: contentHeight(item, item.getBoundingClientRect().height) });
+            } else if (awake && resting) {
+                changes.push({ item, height: null });
+            }
+        }
+
+        // The heights are read above, all before the first change.
+        changes.forEach(({ item, height }) => (height === null ? wake(item) : sleep(item, height)));
+    };
+
+    const sleep = (card, height) => {
+        card.setAttribute(RESTING, '');
+        card.style.containIntrinsicSize = `auto ${height}px`;
+        card.style.contentVisibility = 'auto';
+    };
+
+    const wake = (card) => {
+        card.removeAttribute(RESTING);
+        card.style.removeProperty('content-visibility');
+        card.style.removeProperty('contain-intrinsic-size');
+
+        if (card.getAttribute('style') === '') {
+            card.removeAttribute('style');
+        }
+    };
+
+    // Back finds the page as wire:navigate keeps it, where a resting card is as tall as its style says until it is
+    // drawn: the height each has now, which a card drawn since it began to rest may have changed.
+    const remember = () => {
+        const cards = [...items].filter((item) => item.hasAttribute(RESTING));
+        const heights = cards.map((card) => contentHeight(card, card.getBoundingClientRect().height));
+
+        cards.forEach((card, index) => {
+            card.style.containIntrinsicSize = `auto ${heights[index]}px`;
+        });
+    };
+
+    const keep = ({ item: card, height }) => {
+        // As wire:navigate has Livewire do before it keeps a page for Back (inscribeSnapshotAndEffectsOnElement):
+        // without it a Save button would come back as the page first drew it.
+        card.querySelectorAll('[wire\\:id]').forEach((element) => element.__livewire?.inscribeSnapshotAndEffectsOnElement?.());
+
+        const box = document.createElement('div');
+        const copy = document.createElement('template');
+
+        box.setAttribute(KEPT, card.dataset.postId);
+        // A key of its own, so the feed drawn again (a post just uploaded) takes the box out, and draws no card into it.
+        box.setAttribute('wire:key', `kept-${card.dataset.postId}`);
+        box.style.height = `${height}px`;
+        const clone = card.cloneNode(true);
+
+        // Put back by the screen, it is drawn in full.
+        wake(clone);
+        copy.content.append(clone);
+        box.append(copy);
+        card.replaceWith(box);
+    };
+
+    const bringBack = async ({ item: box }) => {
+        const card = markupOf(box)?.firstElementChild;
+
+        if (! card) {
+            box.remove();
+
+            return;
+        }
+
+        box.replaceWith(card);
+        // Alpine and Livewire start the card here, from their watch on the page, as they start one the feed brings.
+        await null;
+
+        // The panel may have opened another post, or closed, since the card left: it shows that, as the cards that
+        // stayed do (their post-selected and clear-selected-post).
+        const selected = selection();
+        const state = card.isConnected ? window.Alpine.$data(card) : null;
+
+        if (selected !== undefined && state !== null && 'selected' in state) {
+            state.selected = selected === postOf(card);
+        }
+    };
+
+    // The page is laid out anew for what changed above the screen: where the browser does not hold what the visitor
+    // looks at in place (scroll anchoring), it is held here — a card that comes back taller than its box was, on a
+    // screen turned since, would otherwise push it down.
+    const steady = (anchor, top) => {
+        if (! anchor?.isConnected) {
+            return;
+        }
+
+        const moved = anchor.getBoundingClientRect().top - top;
+
+        if (Math.abs(moved) >= 1) {
+            window.scrollBy(0, moved);
+        }
+    };
+
+    const run = async () => {
+        if (running || stopped) {
+            return;
+        }
+
+        running = true;
+
+        try {
+            let work;
+
+            while (! stopped && (work = plan()) !== null) {
+                const started = performance.now();
+
+                for (const step of [...work.back, ...work.out]) {
+                    if (stopped || ! step.item.isConnected) {
+                        break;
+                    }
+
+                    if (isKept(step.item)) {
+                        await bringBack(step);
+                    } else {
+                        keep(step);
+                    }
+
+                    if (performance.now() - started > BUDGET_MS) {
+                        break;
+                    }
+                }
+
+                steady(work.anchor, work.anchorTop);
+                // The next plan reads the page as it is now.
+                changed = true;
+                await pause();
+            }
+        } finally {
+            running = false;
+        }
+
+        if ((waiting || held) && ! stopped) {
+            later(waiting ? SETTLE_MS : HELD_MS);
+        }
+    };
+
+    let timer = null;
+    let settle = null;
+
+    const schedule = () => {
+        if (timer === null && ! stopped) {
+            timer = setTimeout(() => {
+                timer = null;
+                run();
+            }, 0);
+        }
+    };
+
+    const listChanged = () => {
+        changed = true;
+        schedule();
+    };
+
+    // Asked again once the visitor has stopped scrolling, or once a card held drawn may be free.
+    const later = (delay) => {
+        clearTimeout(settle);
+        settle = setTimeout(() => {
+            settle = null;
+            listChanged();
+        }, delay);
+    };
+
+    const scrolled = () => {
+        scrolledAt = performance.now();
+        schedule();
+    };
+
+    // The list laid out at another width — a phone turned, the feed beside a post opened in the split view — leaves
+    // every resting card as tall as it was at the old one until the browser draws it again, which it does only as the
+    // card nears the screen: a page scrolled to its end would then shrink or grow under the visitor. So each is drawn
+    // once at the new width, and rests again (the next plan) at the height it has there.
+    //
+    // Only a change of width, read from what the observer is told: the list grows taller with every card the feed
+    // brings. And never within the observer's call: cards woken there would change the list's size again before the
+    // page is painted, which the browser reports as an error (a ResizeObserver loop). They are woken in the next frame.
+    let width = null;
+    let frame = null;
+    const widen = () => {
+        frame = null;
+        [...items].filter((item) => item.hasAttribute(RESTING)).forEach(wake);
+        listChanged();
+    };
+    const resized = new ResizeObserver((entries) => {
+        const now = entries.at(-1).contentRect.width;
+
+        if (width !== null && now !== width && frame === null) {
+            frame = requestAnimationFrame(widen);
+        }
+
+        width = now;
+    });
+
+    resized.observe(list);
+    window.addEventListener('scroll', scrolled, { passive: true });
+    window.addEventListener('resize', listChanged, { passive: true });
+    document.addEventListener('alpine:navigating', remember);
+    listChanged();
+
+    return {
+        // Cards came, went, or were drawn anew.
+        changed: listChanged,
+
+        // Where the window stands, for a test that fails to say why a card is or is not drawn.
+        describe: () => ({
+            near: near(),
+            onScreen: [lastFirst, lastLast],
+            running,
+            waiting,
+            held,
+            stopped,
+            timers: { task: timer !== null, settle: settle !== null, frame: frame !== null },
+        }),
+
+        stop() {
+            stopped = true;
+            clearTimeout(timer);
+            clearTimeout(settle);
+            cancelAnimationFrame(frame);
+            timer = settle = frame = null;
+            resized.disconnect();
+            unwatchVoting?.();
+            window.removeEventListener('scroll', scrolled);
+            window.removeEventListener('resize', listChanged);
+            document.removeEventListener('alpine:navigating', remember);
+        },
+    };
+}
