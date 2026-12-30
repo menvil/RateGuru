@@ -1,0 +1,191 @@
+@layer components {
+    /*
+     * Growth → Games · Content: three panes under the header band — the set and its rounds (320), the round or
+     * Results (up to 1040, centred), the live preview (360, from 1360 up; below, over the page from Preview round).
+     * The side panes run the height of the page; what is in them stays in view under the top bar.
+     */
+    .rg-admin-games:has(> .rg-admin-games__workspace) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .rg-admin-games__workspace {
+        display: grid;
+        flex: 1;
+        grid-template-columns: 264px minmax(0, 1fr);
+        align-items: stretch;
+        min-width: 0;
+    }
+
+    /* On Rounds the set's rounds stand beside the sets, and the round's live preview joins them where there is room. */
+    .rg-admin-games__workspace--rounds {
+        grid-template-columns: 264px 240px minmax(0, 1fr);
+    }
+
+    @media (min-width: 1600px) {
+        .rg-admin-games__workspace--live {
+            grid-template-columns: 264px 240px minmax(0, 1fr) 360px;
+        }
+    }
+
+    /* Over the workspace: the set's four parts and a line on what the part on screen holds — a row, wrapping where it is narrow. */
+    .rg-admin-games__content-bar {
+        position: relative;
+        z-index: 3;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-4);
+        padding: 10px var(--rg-admin-space-6);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-games__content-tabs {
+        flex: none;
+    }
+
+    .rg-admin-games__content-note {
+        flex: 1 1 220px;
+        min-width: 0;
+    }
+
+    /* A switch as wide as its panel, its options sharing it: Flow's step panel. */
+    .rg-admin-games__pane-switch {
+        display: flex;
+        width: 100%;
+    }
+
+    .rg-admin-games__pane-switch > .rg-admin-segmented__option {
+        flex: 1;
+    }
+
+    .rg-admin-games__pane {
+        min-width: 0;
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-games__pane--sets,
+    .rg-admin-games__pane--rounds {
+        border-right: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-games__pane-inner {
+        position: sticky;
+        top: var(--rg-admin-topbar-height);
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100dvh - var(--rg-admin-topbar-height));
+        overflow: auto;
+    }
+
+    .rg-admin-games__pane--sets > .rg-admin-games__pane-inner,
+    .rg-admin-games__pane--rounds > .rg-admin-games__pane-inner {
+        z-index: 2;
+    }
+
+    .rg-admin-games__stage {
+        min-width: 0;
+        padding: var(--rg-admin-space-5) var(--rg-admin-space-6) 32px;
+    }
+
+    .rg-admin-games__stage-inner {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-card-gap);
+        max-width: 1040px;
+        margin: 0 auto;
+    }
+
+    .rg-admin-games__pane--live {
+        border-left: 1px solid var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-games__pane--live > .rg-admin-games__pane-inner {
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+    }
+
+    .rg-admin-games__live-close {
+        display: none;
+    }
+
+    @media (min-width: 1600px) {
+        .rg-admin-games__live-open {
+            display: none;
+        }
+    }
+
+    @media (max-width: 1599.98px) {
+        .rg-admin-games__pane--live {
+            position: fixed;
+            z-index: 150;
+            top: 0;
+            right: 0;
+            bottom: 0;
+            display: none;
+            width: min(360px, 100vw);
+            box-shadow: var(--rg-admin-shadow-popover);
+        }
+
+        .rg-admin-games__pane--live.rg-admin-games__pane--open {
+            display: block;
+        }
+
+        .rg-admin-games__pane--live > .rg-admin-games__pane-inner {
+            position: static;
+            height: 100%;
+            max-height: none;
+        }
+
+        .rg-admin-games__live-close {
+            display: inline-flex;
+        }
+    }
+
+    @media (max-width: 1023.98px) {
+        .rg-admin-games__workspace,
+        .rg-admin-games__workspace--rounds,
+        .rg-admin-games__workspace--live {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .rg-admin-games__pane--sets,
+        .rg-admin-games__pane--rounds {
+            border-right: 0;
+            border-bottom: 1px solid var(--rg-admin-border-default);
+        }
+
+        .rg-admin-games__pane--sets > .rg-admin-games__pane-inner,
+        .rg-admin-games__pane--rounds > .rg-admin-games__pane-inner {
+            position: static;
+            max-height: none;
+        }
+
+        .rg-admin-games__stage {
+            padding: var(--rg-admin-space-4) var(--rg-admin-page-gutter) 32px;
+        }
+
+        .rg-admin-games__content-bar {
+            padding: 10px var(--rg-admin-page-gutter);
+        }
+    }
+
+    .rg-admin-games__live-head {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin-bottom: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-games__live-title {
+        flex: 1;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+}

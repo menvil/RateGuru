@@ -1,0 +1,383 @@
+@layer components {
+    /*
+     * Growth → Games: the library, and the game editor's header band, General
+     * tab and two-column tabs (fluid + 448 panel, LAY-02).
+     */
+    .rg-admin-games__header {
+        padding-bottom: 0;
+    }
+
+    /* Under the tabs, edge to edge like them: saved changes the players don't see yet. */
+    .rg-admin-games__unpublished {
+        align-items: flex-start;
+        padding-inline: var(--rg-admin-page-gutter);
+    }
+
+    /* What changed, then what players play instead, then every change behind a disclosure. */
+    .rg-admin-games__unpublished-body {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+
+    .rg-admin-games__unpublished-all {
+        margin-top: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-games__unpublished-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+        border-radius: var(--rg-admin-radius-item);
+        font-weight: var(--rg-admin-weight-medium);
+        list-style: none;
+        cursor: pointer;
+    }
+
+    .rg-admin-games__unpublished-toggle::-webkit-details-marker {
+        display: none;
+    }
+
+    .rg-admin-games__unpublished-toggle:hover {
+        text-decoration: underline;
+    }
+
+    .rg-admin-games__unpublished-toggle:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-games__unpublished-chevron {
+        transition: transform 120ms ease;
+    }
+
+    .rg-admin-games__unpublished-all[open] .rg-admin-games__unpublished-chevron {
+        transform: rotate(90deg);
+    }
+
+    .rg-admin-games__unpublished-group {
+        margin-top: var(--rg-admin-space-2);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-games__unpublished-list {
+        margin: 2px 0 0;
+        padding-left: 18px;
+        list-style: disc;
+    }
+
+    .rg-admin-games__unpublished-change {
+        padding-block: 1px;
+    }
+
+    /* A game's icon: its mechanic's, on a 40 tile in the library and a 44 tile in the editor's header band. */
+    .rg-admin-games__glyph {
+        display: grid;
+        flex-shrink: 0;
+        place-items: center;
+        width: 40px;
+        height: 40px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
+        background: var(--rg-admin-surface-pill);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-games__glyph--lg {
+        width: 44px;
+        height: 44px;
+        border-radius: var(--rg-admin-radius-lg);
+    }
+
+    .rg-admin-games__identity {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-games__identity > .rg-admin-table__stack {
+        min-width: 0;
+    }
+
+    .rg-admin-games__heading {
+        display: flex;
+        flex: 1 1 320px;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+    }
+
+    .rg-admin-games__title-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-games__title-row .rg-admin-page-header__title {
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-games__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-1) 14px;
+    }
+
+    .rg-admin-games__meta-item {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-games__meta-item > .rg-admin-icon {
+        flex: none;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-games__tabs {
+        flex: 1 1 100%;
+        min-width: 0;
+    }
+
+    .rg-admin-games__tabs .rg-admin-tabs {
+        border-bottom: 0;
+    }
+
+    /* Growth → Games · General: the form across the page, an example round of the mechanic beside it. */
+    .rg-admin-games__columns {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        gap: var(--rg-admin-card-gap);
+        align-items: start;
+    }
+
+    @media (max-width: 1279.98px) {
+        .rg-admin-games__columns {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .rg-admin-games__form {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-4);
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5) var(--rg-admin-space-5);
+    }
+
+    /* The first two fields side by side, one above the other on a phone; every other field spans the card. */
+    .rg-admin-games__form--grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px var(--rg-admin-space-5);
+    }
+
+    .rg-admin-games__form--grid > :nth-child(n + 3) {
+        grid-column: 1 / -1;
+    }
+
+    @media (max-width: 639.98px) {
+        .rg-admin-games__form--grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    .rg-admin-games__note {
+        margin: 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Versions: the texts a version would freeze untranslated, a line per language with the way to translate them. */
+    .rg-admin-games__translations-lead {
+        margin: 0 0 var(--rg-admin-space-1);
+    }
+
+    .rg-admin-games__translation-gaps {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-games__translation-language {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-games__cover {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-3) 14px;
+        padding: 10px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+    }
+
+    .rg-admin-games__cover > .rg-admin-games__mechanic-text {
+        flex: 1 1 220px;
+    }
+
+    .rg-admin-games__cover-thumb {
+        display: flex;
+        flex: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        width: 128px;
+        height: 72px;
+        overflow: hidden;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-item);
+        background: var(--rg-admin-surface-pill);
+        color: var(--rg-admin-text-tertiary);
+        font-size: 11px;
+        line-height: 14px;
+    }
+
+    .rg-admin-games__cover-image {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .rg-admin-games__cover-name {
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-games__cover-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
+    /* Below the form, under 1280, the example keeps the width of a phone's screen. */
+    .rg-admin-games__example {
+        max-width: 420px;
+    }
+
+    .rg-admin-games__example-body {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+        padding: var(--rg-admin-space-4);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-games__example-screen {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+        padding: var(--rg-admin-space-4) 14px 18px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: 20px;
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-games__example-progress {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--rg-admin-space-2);
+        font-size: 11px;
+        line-height: 14px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-games__example-title {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .rg-admin-games__example-question {
+        margin: 0;
+        font-size: 16px;
+        line-height: 22px;
+        font-weight: var(--rg-admin-weight-semibold);
+        letter-spacing: -0.01em;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-games__example-options {
+        display: grid;
+        grid-template-columns: repeat(var(--rg-admin-games-example-columns, 2), minmax(0, 1fr));
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-games__example-option {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+
+    .rg-admin-games__example-tile {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        height: 120px;
+        padding: 0 var(--rg-admin-space-2);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-pill);
+        color: var(--rg-admin-text-tertiary);
+        font-size: 11px;
+        line-height: 14px;
+        text-align: center;
+    }
+
+    .rg-admin-games__example-label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 34px;
+        border: 1px solid var(--rg-admin-border-strong);
+        border-radius: var(--rg-admin-radius-md);
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-games__example-mechanic {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-games__card-body {
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5) var(--rg-admin-space-5);
+    }
+
+    .rg-admin-games__mechanic-icon {
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        border-radius: var(--rg-admin-radius-md);
+        background: var(--rg-admin-surface-sunken);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-games__mechanic-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .rg-admin-games__mechanic-name {
+        font-size: var(--rg-admin-text-ui);
+        line-height: var(--rg-admin-leading-ui);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+}

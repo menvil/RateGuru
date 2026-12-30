@@ -1,0 +1,184 @@
+@layer components {
+    /* Keyboard focus, shared by every interactive primitive */
+    .rg-admin-button:focus-visible,
+    .rg-admin-icon-button:focus-visible,
+    .rg-admin-link:focus-visible,
+    .rg-admin-tab:focus-visible,
+    .rg-admin-nav-item:focus-visible,
+    .rg-admin-rail__item:focus-visible,
+    .rg-admin-breadcrumb__link:focus-visible,
+    .rg-admin-pagination__page:focus-visible,
+    .rg-admin-filter-chip__remove:focus-visible,
+    .rg-admin-search__clear:focus-visible,
+    .rg-admin-toast__action:focus-visible,
+    .rg-admin-toast__close:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    /* ACT-01 · Button */
+    .rg-admin-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--rg-admin-space-2);
+        height: var(--rg-admin-control-md);
+        padding: 0 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-ui);
+        line-height: 1;
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+            background-color var(--rg-admin-transition-fast),
+            color var(--rg-admin-transition-fast),
+            opacity var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-button--sm {
+        gap: 6px;
+        height: var(--rg-admin-control-sm);
+        padding: 0 var(--rg-admin-space-3);
+        font-size: var(--rg-admin-text-caption);
+    }
+
+    .rg-admin-button--secondary:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-button--primary,
+    .rg-admin-button--danger {
+        border-color: var(--rg-admin-surface-inverse);
+        background: var(--rg-admin-surface-inverse);
+        box-shadow: var(--rg-admin-shadow-button-dark);
+        color: var(--rg-admin-text-inverse);
+    }
+
+    /* Danger is the primary button on a red fill: irreversible confirmations only. */
+    .rg-admin-button--danger {
+        border-color: var(--rg-admin-red-950);
+        background: var(--rg-admin-red-950);
+    }
+
+    .rg-admin-button--primary:hover:not(:disabled, [aria-disabled='true']),
+    .rg-admin-button--danger:hover:not(:disabled, [aria-disabled='true']) {
+        opacity: 0.88;
+    }
+
+    /* Text action: low-emphasis commands such as Discard or Clear selection. */
+    .rg-admin-button--ghost {
+        padding: 0 10px;
+        border-color: transparent;
+        border-radius: var(--rg-admin-radius-item);
+        background: transparent;
+        box-shadow: none;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-button--ghost:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--rg-admin-surface-pressed);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-button:active:not(:disabled, [aria-disabled='true']) {
+        transform: translateY(0.5px);
+    }
+
+    .rg-admin-button:disabled,
+    .rg-admin-button[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    /* ACT-02 · Icon button */
+    .rg-admin-icon-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: var(--rg-admin-control-md);
+        height: var(--rg-admin-control-md);
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: var(--rg-admin-radius-control);
+        background: transparent;
+        color: var(--rg-admin-gray-500);
+        text-decoration: none;
+        cursor: pointer;
+        transition:
+            background-color var(--rg-admin-transition-fast),
+            color var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-icon-button--sm {
+        width: var(--rg-admin-control-sm);
+        height: var(--rg-admin-control-sm);
+    }
+
+    .rg-admin-icon-button--outline {
+        border-color: var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-icon-button:hover:not(:disabled, [aria-disabled='true']) {
+        background: var(--rg-admin-surface-hover);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-icon-button:disabled,
+    .rg-admin-icon-button[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    /* ACT-03 · Links */
+    .rg-admin-link {
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+        text-decoration: underline;
+        text-decoration-color: var(--rg-admin-border-strong);
+        text-underline-offset: 3px;
+    }
+
+    .rg-admin-link:hover {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* A link that opens public content or leaves the admin: title + arrow-up-right. */
+    .rg-admin-link--external,
+    .rg-admin-link--arrow,
+    .rg-admin-link--quiet {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-decoration: none;
+    }
+
+    .rg-admin-link--external .rg-admin-icon {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-link--arrow {
+        font-size: var(--rg-admin-text-caption);
+    }
+
+    .rg-admin-link--quiet {
+        gap: var(--rg-admin-space-1);
+        font-size: var(--rg-admin-text-micro);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-link--quiet:hover {
+        color: var(--rg-admin-text-strong);
+    }
+}

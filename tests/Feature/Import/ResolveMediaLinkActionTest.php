@@ -23,6 +23,13 @@ it('takes a picture\'s link as a picture, with no source of its own', function (
     expect([$resolved->imageUrl, $resolved->videoUrl, $resolved->source])->toBe(['https://videos.example/photo.jpg', null, null]);
 });
 
+it('takes a picture\'s or a video file\'s link over plain http as it is given', function () {
+    $author = User::factory()->create();
+
+    expect(app(ResolveMediaLinkAction::class)->handle($author, 'http://93.184.216.40/p/photo.jpg')->imageUrl)->toBe('http://93.184.216.40/p/photo.jpg')
+        ->and(app(ResolveMediaLinkAction::class)->handle($author, 'http://videos.example/clip.mp4')->videoUrl)->toBe('http://videos.example/clip.mp4');
+});
+
 it('takes a video file\'s link as a video to download, never asking yt-dlp', function () {
     $runner = bindRecordingMediaToolRunner();
 

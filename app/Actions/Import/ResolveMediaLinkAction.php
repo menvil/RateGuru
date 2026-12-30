@@ -72,7 +72,7 @@ final class ResolveMediaLinkAction
         // a picture's link too — which is otherwise fetched only on submit.
         self::assertLinkAllowed(app(BlockedImportDomains::class), $url);
 
-        $url = self::fullLink($url);
+        $url = $this->atItsReader(self::fullLink($url));
 
         app(ActionRateLimiter::class)->hitOrFail(
             key: RateLimitKey::userAction('link-import', $author),
@@ -96,9 +96,11 @@ final class ResolveMediaLinkAction
 
         // A link to a video file goes to the plain download, whatever site
         // serves it; any other page on one of yt-dlp's sites is asked first,
-        // through that site's extractor alone.
-        $extractor = $provider === 'direct_video' ? null : $this->sites->extractorFor($url);
-        $pageVideo = $extractor === null ? null : $this->pageVideo($author, $url);
+        // through that site's extractor alone — over https, a page given over
+        // plain http too: one with no video goes on as it was given.
+        $asked = self::overHttps($url);
+        $extractor = $provider === 'direct_video' ? null : $this->sites->extractorFor($asked);
+        $pageVideo = $extractor === null ? null : $this->pageVideo($author, $asked);
 
         if ($pageVideo !== null) {
             $maxSeconds = (int) config('uploads.videos.max_duration_seconds');
@@ -111,7 +113,7 @@ final class ResolveMediaLinkAction
                 throw MediaLinkRefusedException::tooLong($maxSeconds);
             }
 
-            return new ResolvedMediaLink(null, $url, self::withoutQuery($url), previewImageUrl: $pageVideo->thumbnail, durationSeconds: $pageVideo->durationSeconds, pageUrl: $pageVideo->pageUrl);
+            return new ResolvedMediaLink(null, $asked, self::withoutQuery($asked), previewImageUrl: $pageVideo->thumbnail, durationSeconds: $pageVideo->durationSeconds, pageUrl: $pageVideo->pageUrl);
         }
 
         // No video on the page, or a site yt-dlp does not know: the link
@@ -335,6 +337,27 @@ final class ResolveMediaLinkAction
         }
 
         return $url;
+    }
+
+    /**
+     * A link over plain http to a site with a reader of its own — a post's on
+     * a social site, a page of yt-dlp's named ones — as its https address,
+     * which is the only one those readers take: otherwise the video's poster
+     * would be posted for it. Any other link as it is.
+     */
+    private function atItsReader(string $url): string
+    {
+        $secure = self::overHttps($url);
+
+        return in_array($this->detector->detect($url), self::SOURCE_PROVIDERS, true) || $this->sites->isNamed($this->sites->extractorFor($secure))
+            ? $secure
+            : $url;
+    }
+
+    /** The https address of a link over plain http on a usual port, 443 too; any other link as it is. */
+    private static function overHttps(string $url): string
+    {
+        return (string) preg_replace('~^http://([^/?#:]+)(?::0*(?:80|443))?(?=[/?#]|$)~i', 'https://$1', $url);
     }
 
     /** Where it came from, without its query: it may carry a token or tracking, never meant to be public. */

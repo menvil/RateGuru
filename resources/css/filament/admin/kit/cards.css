@@ -1,0 +1,150 @@
+@layer components {
+    /* LAY-02 · Card and sections */
+    .rg-admin-card {
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-card);
+        background: var(--rg-admin-surface-card);
+    }
+
+    .rg-admin-card--clip {
+        overflow: hidden;
+    }
+
+    .rg-admin-card__header {
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-card__title {
+        margin: 0;
+        font-size: var(--rg-admin-text-ui);
+        line-height: var(--rg-admin-leading-ui);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-card__description {
+        margin: 2px 0 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-card__body {
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+    }
+
+    .rg-admin-card__body + .rg-admin-card__body {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    /* A status beside the title, such as a badge. */
+    .rg-admin-card__header--aside {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-card__heading {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rg-admin-card__footer {
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-5);
+        border-top: 1px solid var(--rg-admin-border-default);
+        border-radius: 0 0 var(--rg-admin-radius-card) var(--rg-admin-radius-card);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* LAY-03 · Section label and detail rows */
+    .rg-admin-section-label {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-section-label__text {
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-section-label--wide .rg-admin-section-label__text {
+        letter-spacing: var(--rg-admin-tracking-overline-wide);
+    }
+
+    .rg-admin-section-label__rule {
+        flex: 1;
+        height: 1px;
+        background: var(--rg-admin-border-default);
+    }
+
+    .rg-admin-section-label__trailing {
+        margin-left: auto;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-section-label__rule + .rg-admin-section-label__trailing {
+        margin-left: 0;
+    }
+
+    .rg-admin-detail-list {
+        margin: 0;
+    }
+
+    .rg-admin-detail-row {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        min-height: var(--rg-admin-detail-row-height);
+    }
+
+    .rg-admin-detail-row__icon {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-detail-row__label {
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        color: var(--rg-admin-text-secondary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-detail-row__value {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+        min-width: 0;
+        margin: 0 0 0 auto;
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        font-weight: var(--rg-admin-weight-medium);
+        text-align: right;
+        white-space: nowrap;
+    }
+
+    /* A value that may run long — a title, a name — wraps under itself, breaking a word too long for the row, instead of leaving the card. */
+    .rg-admin-detail-row__value--wrap {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-detail-row__value--mono {
+        overflow: hidden;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        text-overflow: ellipsis;
+    }
+}

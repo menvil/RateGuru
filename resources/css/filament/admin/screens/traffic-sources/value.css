@@ -1,0 +1,430 @@
+@layer components {
+    /*
+     * Traffic sources → Value borrows the game Value tab's cards; on Traffic
+     * sources they take the type sizes of every other admin card, while the
+     * game Value tab keeps its own.
+     */
+    .rg-admin-traffic .rg-admin-games__value {
+        width: 100%;
+        max-width: none;
+    }
+
+    /* Its tables have more columns than a game's: beside them the smaller cards stand only where a source still fits on one line. */
+    @media (max-width: 1619.98px) {
+        .rg-admin-traffic .rg-admin-games__value {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .rg-admin-traffic .rg-admin-games__value-side {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+            align-items: start;
+        }
+    }
+
+    /* What a card says stays a readable line, and its button at the right edge. */
+    .rg-admin-traffic .rg-admin-games__value-card > .rg-admin-games__note,
+    .rg-admin-traffic .rg-admin-games__value-card-head > .rg-admin-games__note {
+        max-width: 860px;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-traffic .rg-admin-games__value-card > .rg-admin-traffic__rule-actions {
+        align-items: center;
+    }
+
+    .rg-admin-traffic__perf-head > .rg-admin-games__value-card-head {
+        flex: 1 1 320px;
+        min-width: 0;
+    }
+
+    .rg-admin-traffic .rg-admin-games__value-card-title {
+        font-size: var(--rg-admin-text-ui);
+        line-height: var(--rg-admin-leading-ui);
+    }
+
+    .rg-admin-traffic .rg-admin-games__value-tag {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+    }
+
+    .rg-admin-traffic .rg-admin-games__value-big {
+        font-size: var(--rg-admin-text-title);
+        line-height: var(--rg-admin-leading-title);
+    }
+
+    .rg-admin-traffic .rg-admin-games__worth-row:not(.rg-admin-games__worth-row--head) {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    /*
+     * A new visitor's worth prints a step to its first significant digits, so
+     * one worth under a cent runs to "$0.00000012": Mobile and Desktop share
+     * one set of columns that widen to the longest amount in them, never
+     * narrower than the game flow's 58px, and the steps' names keep the rest.
+     */
+    .rg-admin-traffic .rg-admin-games__worth-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(58px, auto) minmax(58px, auto);
+        column-gap: 8px;
+        row-gap: 4px;
+    }
+
+    .rg-admin-traffic .rg-admin-games__worth-row {
+        grid-column: 1 / -1;
+        grid-template-columns: subgrid;
+    }
+
+    /* Traffic sources → Value: outcomes and their prices, accounts by source, who counts, country groups. */
+    .rg-admin-traffic__outcomes {
+        container-type: inline-size;
+        display: flex;
+        flex-direction: column;
+        margin: 0 -14px -14px;
+    }
+
+    .rg-admin-traffic__outcome {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 152px 110px;
+        gap: 12px;
+        align-items: center;
+        padding: 8px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-traffic__outcome--head {
+        padding-block: 6px;
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-traffic__outcome--head > :nth-child(2) {
+        text-align: right;
+    }
+
+    .rg-admin-traffic__outcome--foot {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        border-radius: 0 0 calc(var(--rg-admin-radius-md) - 1px) calc(var(--rg-admin-radius-md) - 1px);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    /* Narrow, an outcome has a line of its own, its count and its price under it. */
+    @container (max-width: 559.98px) {
+        .rg-admin-traffic__outcome:not(.rg-admin-traffic__outcome--foot) {
+            grid-template-columns: minmax(0, 1fr) 120px;
+        }
+
+        .rg-admin-traffic__outcome--head > :first-child {
+            display: none;
+        }
+
+        .rg-admin-traffic__outcome--head > :nth-child(2) {
+            text-align: left;
+        }
+
+        .rg-admin-traffic__outcome > .rg-admin-games__value-step {
+            grid-column: 1 / -1;
+        }
+
+        .rg-admin-traffic__outcome > .rg-admin-traffic__fig {
+            align-items: flex-start;
+        }
+
+        .rg-admin-traffic__outcomes > .rg-admin-traffic__outcome > .rg-admin-traffic__fig > small {
+            text-align: left;
+        }
+    }
+
+    .rg-admin-traffic__money-field {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-traffic__money-field > .rg-admin-input {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        text-align: right;
+    }
+
+    .rg-admin-traffic__money-field > .rg-admin-traffic__note {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    /*
+     * Accounts by source: a source a line while the card is wide; narrower,
+     * the source on a line of its own with its figures under the headings
+     * below it; narrower still, each figure under its own label, as many to
+     * a line as fit.
+     */
+    .rg-admin-traffic__sources {
+        container-type: inline-size;
+    }
+
+    .rg-admin-traffic__source-row {
+        display: grid;
+        grid-template-columns: minmax(150px, 1.6fr) minmax(68px, 0.6fr) minmax(56px, 0.6fr) minmax(72px, 0.6fr) minmax(104px, 0.8fr) 112px 124px minmax(104px, 0.8fr);
+        gap: 8px 16px;
+        align-items: center;
+        padding: 8px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+        color: var(--rg-admin-text-strong);
+    }
+
+    /* Whose the figures are is read whole, on as many lines as it takes. */
+    .rg-admin-traffic__source-row > .rg-admin-traffic__perf-label > * {
+        overflow: visible;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    /* The longer headings ("Target / account") take two lines over their columns rather than running into the next. */
+    .rg-admin-traffic__source-row.rg-admin-games__value-row--head {
+        align-items: end;
+        padding-block: 6px;
+        white-space: normal;
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-traffic__source-row.rg-admin-games__value-row--head > :not(:first-child) {
+        text-align: right;
+    }
+
+    .rg-admin-traffic__source-row > [data-label]::before {
+        display: none;
+        content: attr(data-label);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Where the table ends: the prices' save button, below a rule, clear of the last row the table pulls to the card's edge. */
+    .rg-admin-traffic__sources-save {
+        align-items: center;
+        margin-top: 6px;
+        padding-top: 12px;
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-traffic__source-price {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .rg-admin-traffic__source-price > small {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        text-align: right;
+        white-space: nowrap;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Cost / account keeps a fixed minimum as wide as its longest caption ("above its worth"); a minimum taken from the content would differ from row to row. */
+    @container (max-width: 929.98px) {
+        .rg-admin-traffic__source-row {
+            grid-template-columns: minmax(0, 0.9fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(96px, 1fr);
+            gap: 4px 14px;
+        }
+
+        .rg-admin-traffic__source-row > :first-child {
+            grid-column: 1 / -1;
+        }
+
+        .rg-admin-traffic__source-row.rg-admin-games__value-row--head > :first-child {
+            display: none;
+        }
+
+        /* A price is read whole in the narrowest of these columns. */
+        .rg-admin-traffic__source-row .rg-admin-traffic__money-field > .rg-admin-input {
+            padding-inline: 8px;
+        }
+    }
+
+    /* Each column as wide as the longest label over it, "Target / account". */
+    @container (max-width: 719.98px) {
+        .rg-admin-traffic__source-row {
+            grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+            align-items: start;
+            row-gap: 6px;
+        }
+
+        .rg-admin-traffic__source-row.rg-admin-games__value-row--head {
+            display: none;
+        }
+
+        .rg-admin-traffic__source-row > [data-label]::before {
+            display: block;
+            white-space: nowrap;
+        }
+
+        /* The two inputs line up under their labels, whatever the caption under the price. */
+        .rg-admin-traffic__source-row > .rg-admin-traffic__source-price,
+        .rg-admin-traffic__source-row > [data-label='Target / account'] {
+            align-self: start;
+        }
+
+        .rg-admin-traffic__source-row > .rg-admin-traffic__fig {
+            align-items: flex-start;
+        }
+
+        .rg-admin-traffic__source-price > small {
+            text-align: left;
+        }
+    }
+
+    .rg-admin-traffic__who {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 10px;
+    }
+
+    .rg-admin-traffic__who > div {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 10px 12px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-md);
+    }
+
+    .rg-admin-traffic__who strong {
+        font-size: var(--rg-admin-text-stat);
+        line-height: var(--rg-admin-leading-stat);
+        font-weight: var(--rg-admin-weight-semibold);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-traffic__group-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 112px 140px;
+        gap: 12px;
+        align-items: start;
+        min-width: 520px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+    }
+
+    .rg-admin-traffic__group-row.rg-admin-games__value-row--head {
+        padding-block: 6px;
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-overline);
+        line-height: var(--rg-admin-leading-overline);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-traffic__group-row.rg-admin-games__value-row--head > :last-child {
+        text-align: right;
+    }
+
+    .rg-admin-traffic__group-main {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .rg-admin-traffic__group-name {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    .rg-admin-traffic__group-name > .rg-admin-input {
+        width: 160px;
+    }
+
+    .rg-admin-traffic__chips {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .rg-admin-traffic__chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        height: 24px;
+        padding: 0 4px 0 8px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-sm);
+        font-size: var(--rg-admin-text-micro);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-traffic__chip > button {
+        display: inline-flex;
+        padding: 2px;
+        border: 0;
+        background: transparent;
+        color: var(--rg-admin-text-tertiary);
+        cursor: pointer;
+    }
+
+    .rg-admin-traffic__chip-add {
+        width: 140px;
+        min-height: 24px;
+        height: 24px;
+        font-size: var(--rg-admin-text-micro);
+    }
+
+    .rg-admin-traffic__how-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-traffic__how-list > li {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+    }
+
+    .rg-admin-traffic__how-list > li > svg {
+        flex: none;
+        margin-top: 2px;
+    }
+
+    .rg-admin-traffic__price-change {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 6px 0;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-strong);
+    }
+}

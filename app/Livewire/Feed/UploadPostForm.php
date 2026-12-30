@@ -196,9 +196,15 @@ final class UploadPostForm extends Component
         }
 
         if ($url === $this->previewedLink && $this->previewedResolution !== null) {
-            $this->linkPreview = self::previewOf(ResolvedMediaLink::fromArray($this->previewedResolution), $this->linkedPictureFile());
+            $resolved = ResolvedMediaLink::fromArray($this->previewedResolution);
+            $picture = $this->linkedPictureFile();
 
-            return;
+            // A picture with no copy left to show, its temporary file gone, is read again.
+            if ($resolved->imageUrl === null || $picture?->isPreviewable()) {
+                $this->linkPreview = self::previewOf($resolved, $picture);
+
+                return;
+            }
         }
 
         $this->forgetLinkedPicture();
@@ -547,18 +553,21 @@ final class UploadPostForm extends Component
      *
      * A picture shows as our own copy, fetched as it was read; a video
      * file's own address plays as it is, as a video chosen from the computer
-     * does.
+     * does. A file or a still over plain http is left out — a page over https
+     * may not show it — and a GIF's then said to be a video to be taken.
      *
      * @return array{video: bool, image: ?string, play: ?string, duration: ?string}
      */
     private static function previewOf(ResolvedMediaLink $resolved, ?TemporaryUploadedFile $picture = null): array
     {
         $seconds = $resolved->durationSeconds;
+        $shown = fn (?string $address): ?string => $address !== null && stripos($address, 'http://') === 0 ? null : $address;
+        $image = $picture?->isPreviewable() ? $picture->temporaryUrl() : $shown($resolved->previewStill());
 
         return [
-            'video' => $resolved->isVideo() && ! $resolved->isGifFile(),
-            'image' => $picture?->isPreviewable() ? $picture->temporaryUrl() : $resolved->previewStill(),
-            'play' => $resolved->isVideoFile() ? $resolved->videoUrl : null,
+            'video' => $resolved->isVideo() && ! ($resolved->isGifFile() && $image !== null),
+            'image' => $image,
+            'play' => $resolved->isVideoFile() ? $shown($resolved->videoUrl) : null,
             'duration' => $seconds === null ? null : intdiv($seconds, 60).':'.str_pad((string) ($seconds % 60), 2, '0', STR_PAD_LEFT),
         ];
     }
