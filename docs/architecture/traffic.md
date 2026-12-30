@@ -285,12 +285,46 @@ and every other country — a visit whose country isn't known among them — at
 
 ### Worth by goals
 
-Beside that worth, and in force nowhere yet, a step is also worked out by the
-goals with a price: the chance of each goal from the step times its price,
-added up, at the country group's share (`GoalWorth`). Traffic sources → Value
-shows both, step by step (`StepWorthComparison`, `GoalWorthQuery`); postbacks,
-settling and every report count by the worth above. It is there only while
+A step can also be worth what the goals with a price make it: the chance of
+each goal from the step times its price, added up, at the country group's share
+(`GoalWorth`). Traffic sources → Value shows both, step by step
+(`StepWorthComparison`, `GoalWorthQuery`), and which of the two is in force: the
+one above until an administrator switches it. It is there only while
 `analytics.funnels.enabled` is on.
+
+- **The switch** (`SaveTrafficPricesAction::countBy()`,
+  `traffic_price_sets.by_goals`, off to begin with). It is a part of the prices,
+  so switching adds a set like any change of a price: every visit goes on being
+  counted as when it came, the history of the prices says who switched and when,
+  and switching back is the same step the other way. Every other save carries it
+  over. By goals only once each goal with a price has a chance as it is now
+  (`SliceWorthQuery::uncounted()`). Whatever values something in force asks
+  `SliceWorthQuery` for the way its set counts, and gets a `SliceWorth`: a visit
+  and its postbacks by the visit's own set (`TrafficVisitWorth`), a game's pages
+  and Value by the current one. With `analytics.funnels.enabled` off, or no run
+  with the goals' chances left, everything counts by accounts whatever its set
+  says.
+- **A step.** A value set by hand counts as above, always or while the chance of
+  an account leans on the slice above; a sign-in keeps its own price; a known
+  visitor is worth nothing.
+- **A visit** (`GoalVisitValue`). So far: an account with its first post and its
+  return by the visit's own marks, as above, and the price of any other goal it
+  brought. Still to come: of the goals it hasn't brought, before an account the
+  best of the steps it reached, each chance less the part the visit's age has
+  used up — taken from how soon accounts are confirmed, for every goal: nothing
+  else is known of how soon they come — and nothing once the visit is closed;
+  after an account, what an account leads on to, each goal while it has time. So
+  a goal of three months a visit brings after it is closed is counted when it
+  comes, and expected no longer until then. A settled visit tells its network the
+  best step it reached with the goals it brought in full.
+- **What a visit brought** (`RecordGoalsReachedAction`, `traffic_visit_goals`).
+  `analytics:refresh-visits` looks, right after it wrote the moments, at everyone
+  who took a step since the last time (`analytics_rollup_states.goals_recorded_to`)
+  and records each goal with a price they reached for one visit, credited as the
+  chances are, once and for good, with the first time it was reached; the visit's
+  worth follows at once. Only of visits whose own set counts by goals and gives
+  that goal a price. Its price taken off, a goal can be deleted; what it brought is
+  still worth what the visit's set says.
 
 - **Prices** (`PricedGoalsQuery`). Three goals take the prices a set always has
   (`BuiltInGoal::price()`): Account confirmed the account's, a source's own
@@ -325,6 +359,7 @@ settling and every report count by the worth above. It is there only while
   goals with a price or of what one of them counts
   (`traffic:work-out-worth --when-changed`); a new price alone moves no chance.
   While the moments aren't up to date the goals wait and the last chances stay.
+  The open visits that count by goals are then brought up to date by them.
   Each goal is written with the version of it that was counted
   (`traffic_chance_runs.goals`); one that fails leaves the others theirs, is
   tried three times and then left until the next night (`goals_failed`). A new

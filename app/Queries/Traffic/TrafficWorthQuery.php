@@ -47,12 +47,10 @@ final class TrafficWorthQuery
         return ConfirmationCurve::fromStored($run?->confirmation_curve);
     }
 
-    /** The prices of a set, with the account price of each paid source that has its own. */
-    public function prices(int $priceSetId): WorthPrices
+    /** The set of prices a visit came under. */
+    public function set(int $priceSetId): TrafficPriceSet
     {
-        $set = TrafficPriceSet::query()->find($priceSetId) ?? TrafficPriceSet::current();
-
-        return $set->worth();
+        return TrafficPriceSet::query()->find($priceSetId) ?? TrafficPriceSet::current();
     }
 
     /**

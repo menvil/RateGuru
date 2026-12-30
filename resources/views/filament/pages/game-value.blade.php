@@ -23,7 +23,7 @@
                     <h2 class="rg-admin-games__value-title">What each step is worth</h2>
                     <x-admin.ui.button size="sm" :href="$pricesUrl" trailing-icon="arrow-right">Outcome prices</x-admin.ui.button>
                 </div>
-                <p class="rg-admin-games__value-intro">Worked out, not typed in: the chance that a visitor who reached a step ends up a confirmed account, times what an account brings. Outcome prices are set once for the whole site, an account’s also per paid source; here you see what they make each step of {{ $title }} worth, by source, device and country group.</p>
+                <p class="rg-admin-games__value-intro">Worked out, not typed in: {{ $byGoals ? 'for each goal with a price, the chance that a visitor who reached a step reaches it times that price, added up' : 'the chance that a visitor who reached a step ends up a confirmed account, times what an account brings' }}. Prices are set once for the whole site, an account’s also per paid source; here you see what they make each step of {{ $title }} worth, by source, device and country group.</p>
 
                 <div class="rg-admin-games__value-filters">
                     <select class="rg-admin-games__select rg-admin-games__value-source" wire:model.live="source" aria-label="Source" data-testid="game-value-source">

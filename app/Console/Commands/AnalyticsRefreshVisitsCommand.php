@@ -6,6 +6,7 @@ use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
 use App\Actions\Analytics\RefreshAnalyticsPeriodHoursAction;
 use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
 use App\Actions\Traffic\CopyCreditedKeysAction;
+use App\Actions\Traffic\RecordGoalsReachedAction;
 use Closure;
 use Illuminate\Console\Command;
 use Throwable;
@@ -21,7 +22,9 @@ use Throwable;
  * counted (RefreshAnalyticsPeriodHoursAction), and the people of the games'
  * days (RefreshAnalyticsGameCellsAction): a few reads a minute, which a
  * game's figures read from the assignments, events and attempts until they
- * are done.
+ * are done. Then, of the steps just written, the goals with a price each
+ * visit brought are recorded, where visits count by goals
+ * (RecordGoalsReachedAction).
  */
 final class AnalyticsRefreshVisitsCommand extends Command
 {
@@ -29,7 +32,7 @@ final class AnalyticsRefreshVisitsCommand extends Command
 
     protected $description = 'Bring the visits Growth → Analytics reads up to date.';
 
-    public function handle(RefreshAnalyticsVisitsAction $refresh, RefreshAnalyticsPeriodHoursAction $periodHours, RefreshAnalyticsGameCellsAction $gameCells, CopyCreditedKeysAction $credits): int
+    public function handle(RefreshAnalyticsVisitsAction $refresh, RefreshAnalyticsPeriodHoursAction $periodHours, RefreshAnalyticsGameCellsAction $gameCells, CopyCreditedKeysAction $credits, RecordGoalsReachedAction $goals): int
     {
         $recheck = filter_var($this->option('recheck'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 400]]);
         $seconds = filter_var($this->option('seconds'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 86400]]);
@@ -54,10 +57,14 @@ final class AnalyticsRefreshVisitsCommand extends Command
             }),
         ];
         $done = $refresh->handle($deadline, $recheck);
-        $this->info("Counted {$hours} hours of assignments and {$gameDays} days of games' people. Read {$done['days']} days, wrote {$done['written']} rows".($done['filled'] ? '.' : '; still filling the earlier days.'));
+        $reached = 0;
+        $ran[] = self::aside(function () use ($goals, $deadline, &$reached): void {
+            $reached = $goals->handle($deadline);
+        });
+        $this->info("Counted {$hours} hours of assignments and {$gameDays} days of games' people. Read {$done['days']} days, wrote {$done['written']} rows".($done['filled'] ? '.' : '; still filling the earlier days.').($reached > 0 ? " Recorded {$reached} goals visits brought." : ''));
 
         if (in_array(false, $ran, true)) {
-            $this->error('A step before the visits failed and was reported; the visits were brought up to date.');
+            $this->error('A step beside the visits failed and was reported; the visits were brought up to date.');
 
             return self::FAILURE;
         }

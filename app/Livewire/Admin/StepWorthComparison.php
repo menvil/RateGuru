@@ -31,9 +31,10 @@ use Livewire\Component;
 
 /**
  * Traffic sources → Value: what each step is worth by the goals with a price,
- * beside what it is worth today, for a game or for all of them, a source, a
- * device and a country group — goal by goal, so where the two differ is seen
- * (GoalWorthQuery). Reading alone: postbacks and reports count by today's.
+ * beside what it is worth by accounts, for a game or for all of them, a
+ * source, a device and a country group — goal by goal, so where the two
+ * differ is seen (GoalWorthQuery), and which of them is in force. Reading
+ * alone: the page around it changes that.
  *
  * @phpstan-import-type Step from GoalWorthQuery
  */
@@ -77,7 +78,7 @@ final class StepWorthComparison extends Component
         );
         $rounds = $game === null ? 1 : $games->rounds($game);
         $read = $worth->compare($slice, $rounds);
-        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['today']->isZero() || ! $step['byGoals']->isZero() || $step['byHand'] !== null);
+        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['byAccounts']->isZero() || ! $step['byGoals']->isZero() || $step['byHand'] !== null);
 
         return view('livewire.admin.step-worth-comparison', [
             'filters' => $options,
@@ -87,12 +88,12 @@ final class StepWorthComparison extends Component
                 'price' => self::price($priced, $read['prices']),
                 'visits' => isset($read['counted'][$priced->goal->id]) ? number_format($read['counted'][$priced->goal->id]) : null,
                 'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $priced->goal->id]),
-                'today' => $priced->isCountedToday(),
             ], $read['goals']),
             'rows' => array_map(fn (string $step, array $row): array => $this->row($step, $row, $game === null && $step === 'completed' ? 'Game finished' : StepLabels::name($step, $rounds), $read['counted']), array_keys($shown), $shown),
             'left' => count($read['steps']) - count($shown),
             'read' => $read['run'] === null ? null : ['at' => $read['run']->goals_counted_at?->format('j M H:i'), 'visits' => number_format($read['visitors'])],
             'percent' => $read['percent'],
+            'inForce' => $read['inForce'],
             'notes' => $this->notes($read, $game === null && $slice->key() === '*'),
         ]);
     }
@@ -132,21 +133,21 @@ final class StepWorthComparison extends Component
      */
     private function row(string $step, array $row, string $name, array $counted): array
     {
-        $difference = $row['byGoals']->minus($row['today']);
+        $difference = $row['byGoals']->minus($row['byAccounts']);
 
         return [
             'step' => $step,
             'name' => $name,
-            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null, 'today' => null] : [
+            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null, 'byAccounts' => null] : [
                 'chance' => GameValue::percent($part['chance']),
                 'value' => self::money($part['value']),
-                'today' => $part['today'] === null ? null : GameValue::percent($part['today']['chance']),
+                'byAccounts' => $part['byAccounts'] === null ? null : GameValue::percent($part['byAccounts']['chance']),
             ], $row['parts']),
             'byGoals' => self::money($row['byGoals']),
-            'today' => self::money($row['today']),
+            'byAccounts' => self::money($row['byAccounts']),
             'byHand' => $row['byHand'] === null ? null : TrafficMoney::fine($row['byHand']),
             'difference' => self::signed($difference),
-            'percent' => $row['today']->isZero() ? null : self::share($difference, $row['today']),
+            'percent' => $row['byAccounts']->isZero() ? null : self::share($difference, $row['byAccounts']),
         ];
     }
 

@@ -331,9 +331,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * them apart does it by those two moments. Null until the moments can be
      * read.
      *
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons  only the people whose numbers are from the first to the second of any
      * @return Builder<AnalyticsMoment>|null person_key, id, visit_id, began_at, done_at
      */
-    public function finished(FunnelDefinition $funnel, AnalyticsPeriod $period): ?Builder
+    public function finished(FunnelDefinition $funnel, AnalyticsPeriod $period, ?array $persons = null): ?Builder
     {
         if (! $this->gate->readsMoments()) {
             return null;
@@ -343,7 +344,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $ordered = $funnel->order === FunnelOrder::InOrder;
 
         return AnalyticsMoment::query()
-            ->fromSub($ordered ? $this->inOrder($funnel, $period, [], null) : $this->finishedInAnyOrder($funnel, $period), 'r')
+            ->fromSub($ordered ? $this->inOrder($funnel, $period, [], $persons) : $this->finishedInAnyOrder($funnel, $period, $persons), 'r')
             ->where('r.depth', $steps)
             ->select(['r.person_key', 'r.id', 'r.visit_id', 'r.t as began_at', ($ordered ? 'r.x'.$steps : 'r.done_at').' as done_at']);
     }
@@ -448,9 +449,10 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
      * the moment the last of all its steps was done, and the visit of its
      * first step.
      *
+     * @param  non-empty-list<array{0: int, 1: int}>|null  $persons
      * @return Builder<AnalyticsMoment> person_key, id, t, visit_id, depth, done_at
      */
-    private function finishedInAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period): Builder
+    private function finishedInAnyOrder(FunnelDefinition $funnel, AnalyticsPeriod $period, ?array $persons): Builder
     {
         $kept = array_map(fn (string $column): string => 'q.'.$column, self::columns($funnel, []));
         $done = self::latestOf(array_map(fn (int $step): string => "q.x{$step}", range(1, count($funnel->steps))));
@@ -459,7 +461,7 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
             ['q.person_key, q.id, q.t, q.reached AS depth, q.done_at, MAX(CASE WHEN '.self::is($funnel)[1].' AND q.t = q.x1 THEN q.visit_id END) OVER (PARTITION BY '.self::partition($funnel).', q.x1) AS visit_id', []],
         ];
 
-        return self::through($this->rows($funnel, $period, [], null), $levels)
+        return self::through($this->rows($funnel, $period, [], $persons), $levels)
             ->select(array_map(fn (string $column): string => 'q.'.$column, ['person_key', 'id', 't', 'visit_id', 'depth', 'done_at']));
     }
 

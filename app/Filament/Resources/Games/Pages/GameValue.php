@@ -269,8 +269,10 @@ final class GameValue extends Page
                 'account' => (string) $data['account'],
                 'formula' => (['own' => 'Its own price ', 'mix' => 'Mixed price '][$data['priced']] ?? '')
                     .TrafficMoney::brief($data['prices']->accountPrice)
-                    .' + '.self::percent($data['postRate']).' post × '.TrafficMoney::brief($data['prices']->postBonus)
-                    .' + '.self::percent($data['returnRate']).' back × '.TrafficMoney::brief($data['prices']->returnedBonus)
+                    .($data['goals'] === null
+                        ? ' + '.self::percent($data['postRate']).' post × '.TrafficMoney::brief($data['prices']->postBonus)
+                            .' + '.self::percent($data['returnRate']).' back × '.TrafficMoney::brief($data['prices']->returnedBonus)
+                        : implode('', array_map(fn (array $part): string => ' + '.self::percent($part['chance']).' '.$part['goal']->goal->name.' × '.TrafficMoney::brief($part['price']), array_filter($data['goals'], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price'))))
                     .($data['percent'] !== 100 ? ' · '.$data['percent'].'% for the group' : ''),
                 'scope' => $this->scopeLabel($visited, $groups),
                 'priceNote' => $this->priceNote($data, $set, $sources, $visited),
@@ -283,6 +285,7 @@ final class GameValue extends Page
             'reportUrl' => TrafficSourcesPage::getUrl(['tab' => 'report', 'game' => $game->id]),
             'sourcesUrl' => TrafficSourcesPage::getUrl(['tab' => 'sources']),
             'worked' => $data['worked'],
+            'byGoals' => $data['goals'] !== null,
         ];
     }
 

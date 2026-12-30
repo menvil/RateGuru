@@ -20,7 +20,8 @@ use function Pest\Laravel\actingAs;
  * Traffic sources → Value in a real browser: another goal given a price beside
  * the three the site's prices name and saved with them, and each step's worth
  * by the goals beside today's, narrowed to a game and a device — at desktop
- * and phone width, the table wider than its card only inside it.
+ * and phone width, the table wider than its card only inside it; and the worth
+ * switched to count by them, and back.
  */
 beforeEach(function () {
     config()->set('analytics.funnels.enabled', true);
@@ -93,3 +94,24 @@ it('gives another goal a price, saved with the site’s own', function () {
     eventually(fn () => expect(TrafficPriceSet::current()->goalPrices())->toBe([$this->voters->id => '0.1000', $medal->id => '0.0300']));
     waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('“Commented” is being counted')", true, 10.0);
 });
+
+it('counts by goals once asked, and by accounts again', function (int $width) {
+    $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
+    $card = 'document.querySelector(\'[data-testid="traffic-value-counting"]\').textContent';
+    waitForScript($page, "document.querySelector('[data-testid=\"traffic-value-count-by\"]') !== null", true, 15.0);
+
+    $page->click('[data-testid="traffic-value-count-by"]');
+    waitForScript($page, "document.querySelector('#rg-admin-traffic-counting')?.checkVisibility() ?? false", true, 10.0);
+    $page->screenshot(filename: "worth-switch-{$width}");
+    $page->click('#rg-admin-traffic-counting .rg-admin-button--primary');
+    waitForScript($page, $card.'.includes("Count by accounts again")', true, 10.0);
+    eventually(fn () => expect(TrafficPriceSet::current()->by_goals)->toBeTrue());
+    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('beside the one by accounts')", true, 10.0);
+    expect($page->script('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))->toBeTrue();
+    $page->screenshot(fullPage: true, filename: "worth-by-goals-{$width}");
+
+    $page->click('[data-testid="traffic-value-count-by"]');
+    waitForScript($page, "document.querySelector('#rg-admin-traffic-counting')?.checkVisibility() ?? false", true, 10.0);
+    $page->click('#rg-admin-traffic-counting .rg-admin-button--primary');
+    eventually(fn () => expect(TrafficPriceSet::current()->by_goals)->toBeFalse());
+})->with([1440, 390]);

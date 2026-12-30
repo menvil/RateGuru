@@ -2,10 +2,12 @@
 
 namespace App\Actions\Traffic;
 
+use App\Models\TrafficPriceSet;
 use App\Models\TrafficVisit;
 use App\Services\Traffic\TrafficVisitWorth;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Presets\PresetSchema;
+use App\Support\Traffic\Worth\GoalTime;
 use App\Support\Traffic\Worth\VisitValue;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +17,8 @@ use Illuminate\Support\Facades\DB;
  * were worked out anew, or as they age: new visitors' visits without an
  * account that may still bring one, and accounts whose bonuses' windows are
  * open — of the visits the tracker counts; a visit to the rest of the site
- * is worth nothing for good (TrafficVisit::scopeTracked()). In batches by key, each visit locked while it is worked out; a value
+ * is worth nothing for good (TrafficVisit::scopeTracked()). One whose prices
+ * count by goals is open while any goal can still have time. In batches by key, each visit locked while it is worked out; a value
  * is written only when it moved, and a visit that closed goes to 0.
  */
 final class RevalueOpenVisitsAction
@@ -33,7 +36,8 @@ final class RevalueOpenVisitsAction
 
     public function __construct(private readonly TrafficVisitWorth $worth) {}
 
-    public function handle(CarbonImmutable $now): int
+    /** @param  bool  $byGoals  only the visits whose prices count by goals */
+    public function handle(CarbonImmutable $now, bool $byGoals = false): int
     {
         // A visit is open until its own close — a paid click a week after the window it was given, an unpaid visit two weeks after it came —
         // whatever the sources' windows are now; the longest window there can be bounds the scan.
@@ -41,6 +45,8 @@ final class RevalueOpenVisitsAction
         $paidHeldSince = $now->subDays(VisitValue::PAID_CLOSES_AFTER_WINDOW_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
         $unpaidSince = $now->subDays(VisitValue::UNPAID_CLOSES_AFTER_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
         $accountsSince = $now->subDays(VisitValue::POST_BONUS_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
+        $goalsSince = $now->subDays(max(PresetSchema::ATTRIBUTION_DAYS) + GoalTime::LONGEST_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
+        $goalSets = TrafficPriceSet::query()->where('by_goals', true)->pluck('id')->all();
         $changed = 0;
         $after = 0;
 
@@ -48,6 +54,7 @@ final class RevalueOpenVisitsAction
             $ids = TrafficVisit::query()
                 ->tracked()
                 ->where('id', '>', $after)
+                ->when($byGoals, fn ($visits) => $visits->whereIn('price_set_id', $goalSets))
                 // The page ran, or the visitor signed up all the same: a click that reached nothing is worth nothing and stays out.
                 ->where(fn ($ran) => $ran->whereNotNull('opened_at')->orWhereNotNull('signup_at'))
                 ->where('known', false)
@@ -55,7 +62,8 @@ final class RevalueOpenVisitsAction
                     ->where(fn ($young) => $young->whereNull('account_at')->where('arrived_at', '>=', $coarse)->where(fn ($closing) => $closing
                         ->where(fn ($paid) => $paid->whereNotNull('holds_until')->where('holds_until', '>=', $paidHeldSince))
                         ->orWhere(fn ($unpaid) => $unpaid->whereNull('holds_until')->where('arrived_at', '>=', $unpaidSince))))
-                    ->orWhere(fn ($account) => $account->whereNotNull('account_at')->where('signup_at', '>=', $accountsSince)))
+                    ->orWhere(fn ($account) => $account->whereNotNull('account_at')->where('signup_at', '>=', $accountsSince))
+                    ->when($goalSets !== [], fn ($more) => $more->orWhere(fn ($account) => $account->whereNotNull('account_at')->where('arrived_at', '>=', $goalsSince)->whereIn('price_set_id', $goalSets))))
                 ->orderBy('id')
                 ->limit(self::BATCH)
                 ->pluck('id')

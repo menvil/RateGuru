@@ -199,7 +199,7 @@ parameters:
                 methods: [selectRaw, fromRaw]
                 reason: 'Working out the chances of a goal with a price needs, per game, source, channel, device, country and rounds answered, conditional counts of the visits that reached each step and of those that brought the goal, each reaching of it credited to the last visit it was reached from by ROW_NUMBER() over a person''s attempts that ended at one moment, and, where two attempts can share what they count, only those that share nothing, walked in the order they ended by a WITH RECURSIVE read through fromRaw, without hydrating up to millions of visit rows; portable, every value bound, every column named by the query.'
                 bindings: required
-                behaviorTests: [tests/Feature/Traffic/GoalWorthTest.php]
+                behaviorTests: [tests/Feature/Traffic/GoalWorthTest.php, tests/Feature/Traffic/WorthByGoalsInForceTest.php]
                 status: approved
             -
                 class: App\Queries\Analytics\AnalyticsVisitsQuery

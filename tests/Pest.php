@@ -42,6 +42,7 @@ use App\Data\Studio\StudioVotesData;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\AnalyticsStep;
+use App\Enums\BuiltInGoal;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
 use App\Enums\FunnelOrder;
@@ -155,6 +156,7 @@ use App\Models\TrafficSpendDayCountry;
 use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitPost;
+use App\Models\TrafficVisitStay;
 use App\Models\TranslationAiProviderCall;
 use App\Models\User;
 use App\Models\UserActivityDay;
@@ -18246,6 +18248,51 @@ function priceGoals(array $prices): TrafficPriceSet
     $set = TrafficPriceSet::current();
 
     return app(SaveTrafficPricesAction::class)->prices(auth()->user(), $set->only(['account_price', 'post_bonus', 'returned_bonus', 'login_price']), $set->id, goalPrices: $prices);
+}
+
+/** A paid click of a new visitor on the game, matured, that did the steps told a minute apart; the marks are those of the visit's own. */
+function paidVisit(string $browser, string $at, array $did = [], array $marks = [], array $visit = []): TrafficVisit
+{
+    $arrived = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
+
+    return cameAndDid($browser, $at, [AnalyticsStep::Arrived, ...$did], visit: [
+        'channel' => TrafficChannel::Network,
+        'source_id' => test()->source->id,
+        'game_id' => test()->game->id,
+        'click_hash' => hash('sha256', $browser.$at),
+        'holds_until' => $arrived->addDay(),
+        'country' => 'US',
+        ...array_fill_keys($marks, $arrived->addMinute()),
+        ...$visit,
+    ]);
+}
+
+/** Voting on a post, within a week of landing. */
+function votersGoal(array $attributes = []): Funnel
+{
+    return keptFunnel('Voted within a week', [FunnelStepType::Landed, FunnelStepType::Voted], ['is_goal' => true, ...$attributes]);
+}
+
+function builtIn(BuiltInGoal $goal): Funnel
+{
+    return Funnel::query()->where('built_in', $goal)->sole();
+}
+
+/** Forty clicks: ten confirmed an account, four of them published a post, eight voted; twenty started the game, all of those who confirmed among them. */
+function fortyClicks(): void
+{
+    foreach (range(1, 40) as $n) {
+        $did = [
+            ...($n <= 10 ? [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed] : []),
+            ...($n <= 4 ? [AnalyticsStep::FirstPost] : []),
+            ...($n > 30 && $n <= 38 ? [AnalyticsStep::PostVoted] : []),
+        ];
+        $marks = [...($n <= 20 ? ['started_at'] : []), ...($n <= 10 ? ['signup_at', 'account_at'] : []), ...($n <= 4 ? ['post_published_at'] : [])];
+        $click = paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $did, $marks);
+    }
+
+    // The stays under a click are kept by then: who came back would have been seen to.
+    TrafficVisitStay::query()->create(['visit_id' => $click->id, 'began_at' => '2026-11-05 20:00:00', 'last_at' => '2026-11-05 20:00:00']);
 }
 
 /**

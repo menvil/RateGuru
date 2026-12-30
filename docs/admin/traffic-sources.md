@@ -62,13 +62,21 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    its own price; All sources mixes the sources' own prices in as their
    accounts came, and says so.
    With the Funnels tab on, any goal can have a price too: Value → **Other
-   goals with a price** → **+ Goal**, type it and **Save prices**. For now
-   those count only in **Worth by goals, beside today's** under it: each step
+   goals with a price** → **+ Goal**, type it and **Save prices**. To begin
+   with those count only in **Worth by goals, beside today's** under it: each step
    with the chance of every goal with a price, what that is worth, both worths
-   and the difference, for the game, source, device and countries you pick.
-   Postbacks and reports go on counting by today's worth. A new goal is counted
-   within a few minutes, from visits at least two weeks old; "Why the two
-   differ" under the table says what each way counts.
+   and the difference, for the game, source, device and countries you pick. A new
+   goal is counted within a few minutes, from visits at least two weeks old; "Why
+   the two differ" under the table says what each way counts.
+   When the table looks right, **What the worth counts** → **Count by goals**
+   puts it in force: every visit from then on is worth the goals it brings and
+   may still bring, and reports, the games' pages and the `{value}` of postbacks
+   follow. A network that bids by value can start to spend differently, so look
+   at the differences first. Visits that came before keep counting by accounts,
+   and postbacks already sent keep their value. **Count by accounts again** takes
+   it back the same way, for the visits from then on. Until a goal with a price
+   has been counted, the button waits and says for which. Both changes stand in
+   **Price changes** with who made them.
 8. On each game's Value tab, set the other steps by hand while the data is
    thin; then add a postback rule, **Send test**, and switch on **Send
    postbacks**. Send test calls the address with a made-up click ID and says
