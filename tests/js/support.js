@@ -7,6 +7,15 @@ import { vi } from 'vitest';
 export async function load(name) {
     vi.resetModules();
 
+    // Vite follows a path made of variables one folder deep: the admin's folders are named here.
+    if (name.startsWith('admin/pages/')) {
+        return import(`../../resources/js/admin/pages/${name.slice('admin/pages/'.length)}.js`);
+    }
+
+    if (name.startsWith('admin/')) {
+        return import(`../../resources/js/admin/${name.slice('admin/'.length)}.js`);
+    }
+
     return import(`../../resources/js/${name}.js`);
 }
 
