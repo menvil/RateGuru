@@ -116,6 +116,15 @@ it('gives what two plays were begun before to the later of them, whichever perio
 
     expect(reachedIn($this->period, $goal))->toBe([])
         ->and(reachedIn($next, $goal))->toBe([2 => 1]);
+
+    // Begun again days after the last play of the first period, still in the goal's time.
+    playerInPeriod($this->period, 1, 2, '19 10:00');
+    playerInPeriod($next, 1, 2, '22 10:00');
+    moment(2, AnalyticsStep::SignedUp, '22 10:20');
+    $goal = funnelOf([FunnelStepType::GameStarted, FunnelStepType::SignedUp]);
+
+    expect(reachedIn($this->period, $goal))->toBe([])
+        ->and(reachedIn($next, $goal))->toBe([1 => 1]);
 });
 
 it('counts a play whichever day its network files it under, and one begun after the period on its assignment', function () {

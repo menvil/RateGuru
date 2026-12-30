@@ -47,7 +47,7 @@ final readonly class PeriodGoalQuery implements RawSqlPersistenceBoundary
      */
     public function reached(GameTrafficPeriod $period, FunnelDefinition $goal, CarbonImmutable $now): ?array
     {
-        $finished = $this->funnels->finishedLast($goal, $this->days($period, $now));
+        $finished = $this->funnels->finishedLast($goal, $this->days($period, $goal, $now));
 
         if ($finished === null) {
             return null;
@@ -95,7 +95,7 @@ final readonly class PeriodGoalQuery implements RawSqlPersistenceBoundary
 
     /**
      * Every play begun on the period's assignments and on a recorded visit,
-     * with the second it began as analytics_moments keeps one: the one
+     * on the days read at most, with the second it began as analytics_moments keeps one: the one
      * expression each engine writes its own way.
      *
      * @return Builder<GameAssignment> visit_id, began_at, version_id, assignment_id, reached
@@ -110,6 +110,7 @@ final readonly class PeriodGoalQuery implements RawSqlPersistenceBoundary
             ->where('game_assignments.period_id', $period->id)
             ->where('game_events.game_id', $period->game_id)
             ->where('game_events.type', GameEventType::Started->value)
+            ->where('game_events.occurred_at', '<', self::lastDay($period)->addDay())
             ->whereNotNull('game_attempts.traffic_visit_id')
             ->select('game_attempts.traffic_visit_id as visit_id')
             ->selectRaw(match ($driver) {
@@ -125,17 +126,25 @@ final readonly class PeriodGoalQuery implements RawSqlPersistenceBoundary
     /**
      * The days the plays of the period's assignments were begun on, and one
      * more on each side: a paid visit's day is its network's, which can be
-     * the one before or after. Whose a play is, its assignment says.
+     * the one before or after. And as many after them as the goal gives: a
+     * later play begun by then, of whichever period, takes what the last of
+     * these would have brought. Whose a play is, its assignment says.
      */
-    private function days(GameTrafficPeriod $period, CarbonImmutable $now): AnalyticsPeriod
+    private function days(GameTrafficPeriod $period, FunnelDefinition $goal, CarbonImmutable $now): AnalyticsPeriod
     {
         $from = $period->started_at->utc()->startOfDay();
         $last = GameAttempt::query()
             ->join('game_assignments', 'game_assignments.id', '=', 'game_attempts.assignment_id')
             ->where('game_assignments.period_id', $period->id)
             ->max('game_attempts.started_at');
-        $to = CarbonImmutable::parse($last ?? $from, 'UTC')->startOfDay()->min($from->addDays((int) config('analytics.max_range_days') - 1));
+        $to = CarbonImmutable::parse($last ?? $from, 'UTC')->startOfDay()->min(self::lastDay($period));
 
-        return AnalyticsPeriod::ofDays($from->subDay()->toDateString(), $to->addDay()->toDateString(), $now);
+        return AnalyticsPeriod::ofDays($from->subDay()->toDateString(), $to->addDays(1 + (int) $goal->window->days())->min($now->utc()->startOfDay()->addDay())->toDateString(), $now);
+    }
+
+    /** The last day whose plays are counted: as many days from the period's first as are read at a time. */
+    private static function lastDay(GameTrafficPeriod $period): CarbonImmutable
+    {
+        return $period->started_at->utc()->startOfDay()->addDays((int) config('analytics.max_range_days') - 1);
     }
 }

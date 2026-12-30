@@ -1152,7 +1152,8 @@ though both were on one visit or in two periods. `PeriodComparison` tells the di
 same rule. The two are brought together by a union grouped by visit and second,
 no join: no engine can tell how many plays end in the goal, and one that expects
 a few looks each up on its own. The starts are read a day beyond the plays on
-both sides, as a paid visit's day is its network's. A play begun on no recorded
+both sides, as a paid visit's day is its network's, and as many days after as the
+goal gives, for a later play to take what is its own. A play begun on no recorded
 visit has no moments and reaches nothing. `PeriodGoalQuery::untold()` refuses, with the reason,
 a period longer than `analytics.max_range_days` and one that began before what
 the goal counts is kept from (`traffic.retention_days.visit_details` of what is
