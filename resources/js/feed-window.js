@@ -68,8 +68,12 @@ const dialogOpen = (card) => [...card.querySelectorAll('[role="dialog"]')].some(
 // the button pressed too, and would hold its card drawn however far the visitor scrolls on.
 const focusIn = (card) => card.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
 
-function busy(card) {
-    if (focusIn(card) || card.querySelector('[data-loading]') !== null || dialogOpen(card)) {
+// The list's one voting (livewire:voting.card-voting), which casts a card's votes and answers and draws parts of it
+// anew: its calls are made for the card from outside it, the first argument the post.
+const VOTING = 'voting.card-voting';
+
+function busy(card, voting) {
+    if (focusIn(card) || card.querySelector('[data-loading]') !== null || dialogOpen(card) || voting.has(postOf(card))) {
         return true;
     }
 
@@ -88,6 +92,25 @@ function busy(card) {
  */
 export function feedWindow(list, { near, selection }) {
     const items = list.children;
+
+    // The calls of the list's voting on their way, by post: a vote, an answer, and a part of the card drawn anew for a
+    // vote elsewhere (rgCardVoting's redraws), for which the card holds no flag of its own. Its card stays drawn
+    // meanwhile, so the answer has the card to go into.
+    const voting = new Map();
+    const unwatchVoting = window.Livewire?.interceptAction?.(({ action, onFinish }) => {
+        if (action.component?.name !== VOTING) {
+            return;
+        }
+
+        const post = Number(action.params?.[0]);
+
+        voting.set(post, (voting.get(post) ?? 0) + 1);
+        onFinish(() => {
+            const left = voting.get(post) - 1;
+
+            left > 0 ? voting.set(post, left) : voting.delete(post);
+        });
+    });
     let running = false;
     let stopped = false;
     let changed = true;
@@ -126,21 +149,21 @@ export function feedWindow(list, { near, selection }) {
         }
 
         const first = firstOnScreen();
-
-        if (first === lastFirst && ! changed) {
-            return null;
-        }
-
-        lastFirst = first;
-        changed = false;
-
         let last = first;
 
         while (last + 1 < items.length && items[last + 1].getBoundingClientRect().top < window.innerHeight) {
             last++;
         }
 
+        // The same cards on the screen, from the first to the last: a card under a tall one comes onto it while the
+        // first stays.
+        if (first === lastFirst && last === lastLast && ! changed) {
+            return null;
+        }
+
+        lastFirst = first;
         lastLast = last;
+        changed = false;
 
         rest(first, last);
 
@@ -174,7 +197,7 @@ export function feedWindow(list, { near, selection }) {
 
         waiting = out.length > 0 && ! settled && drawn <= 2 * (near() + slack) + OVER;
         const due = waiting ? [] : out;
-        out = due.filter(({ item }) => ! busy(item));
+        out = due.filter(({ item }) => ! busy(item, voting));
         held = out.length < due.length;
         out.forEach((step) => {
             step.height = step.item.getBoundingClientRect().height;
@@ -212,7 +235,7 @@ export function feedWindow(list, { near, selection }) {
                 continue;
             }
 
-            const awake = (index >= first - AWAKE && index <= last + AWAKE) || busy(item);
+            const awake = (index >= first - AWAKE && index <= last + AWAKE) || busy(item, voting);
             const resting = item.hasAttribute(RESTING);
 
             if (! awake && ! resting) {
@@ -439,6 +462,7 @@ export function feedWindow(list, { near, selection }) {
             cancelAnimationFrame(frame);
             timer = settle = frame = null;
             resized.disconnect();
+            unwatchVoting?.();
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
             document.removeEventListener('alpine:navigating', remember);

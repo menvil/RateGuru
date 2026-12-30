@@ -39,6 +39,34 @@ const card = (id, { height = 500, inner = '' } = {}) => `<div data-testid="post-
 // card's menu and dialog).
 const idle = () => ({ votePending: false, answerPending: {}, postMenuOpen: false, deleteOpen: false, selected: false });
 
+// Livewire's interceptAction as the window uses it: `call` starts a call of a component's method for a post, as the
+// cards make them, and hands back `finish` for when its answer is in.
+function stubVoting() {
+    const interceptors = [];
+
+    window.Livewire = {
+        interceptAction: (interceptor) => {
+            interceptors.push(interceptor);
+
+            return () => interceptors.splice(interceptors.indexOf(interceptor), 1);
+        },
+    };
+
+    return {
+        interceptors,
+        call: (method, postId, component = 'voting.card-voting') => {
+            const finished = [];
+
+            interceptors.forEach((interceptor) => interceptor({
+                action: { component: { name: component }, name: method, params: [postId] },
+                onFinish: (callback) => finished.push(callback),
+            }));
+
+            return { finish: () => finished.forEach((callback) => callback()) };
+        },
+    };
+}
+
 const ids = (list, which) => [...list.children].filter(which).map((item) => Number(item.dataset.postId ?? item.dataset.feedKept));
 const drawn = (list) => ids(list, (item) => item.dataset.testid === 'post-card');
 const kept = (list) => ids(list, (item) => item.hasAttribute('data-feed-kept'));
@@ -334,6 +362,46 @@ describe('feed-window', () => {
             expect(kept(list)).toContain(1);
         });
 
+        it('stays drawn while a call of the list\'s voting for its post is on its way, a part of it drawn anew too', async () => {
+            const voting = stubVoting();
+            const { list, page } = feed(30);
+            await open(list);
+            // The panel voted on Post 1: its card asks for its arrows as they are now (rgCardVoting's redrawArrows),
+            // which sets none of the card's own flags.
+            const call = voting.call('arrows', 1);
+
+            await scrollTo(page, 15 * 500);
+            expect(drawn(list)).toContain(1);
+
+            call.finish();
+            await vi.advanceTimersByTimeAsync(1_100);
+
+            expect(kept(list)).toContain(1);
+        });
+
+        it('is held by the list\'s voting only for the post it was called for, and by no other component', async () => {
+            const voting = stubVoting();
+            const { list, page } = feed(30);
+            await open(list);
+            voting.call('arrows', 2);
+            voting.call('toggle', 1, 'posts.save-post-button');
+
+            await scrollTo(page, 15 * 500);
+
+            expect(drawn(list)).toContain(2);
+            expect(kept(list)).toContain(1);
+        });
+
+        it('stops counting the list\'s voting once stopped', async () => {
+            const voting = stubVoting();
+            const { list } = feed(30);
+            const keeper = await open(list);
+
+            keeper.stop();
+
+            expect(voting.interceptors).toEqual([]);
+        });
+
         it('is kept out like any other once its dialog is closed', async () => {
             const { list, page } = feed(30, { inner: { 1: '<div role="dialog" style="display: none;"></div>' } });
             page.y = 15 * 500;
@@ -421,6 +489,18 @@ describe('feed-window', () => {
             expect(resting(list)).not.toContain(19);
             expect(cardOf(list, 19).hasAttribute('style')).toBe(false);
             expect(resting(list)).toContain(13);
+        });
+
+        it('wakes the cards that come on the screen below a tall one, though the first card on it stays the same', async () => {
+            // One card taller than the screen, and short ones under it: scrolled down by most of the tall one, the
+            // screen shows the short ones too.
+            const { list, page } = feed(12, { heights: { 0: 2000, ...Object.fromEntries(range(1, 11).map((id) => [id, 200])) } });
+            await open(list, { near: 6 });
+            expect(resting(list)).toContain(3);
+
+            await scrollTo(page, 1800);
+
+            expect(resting(list)).not.toContain(3);
         });
 
         it('wakes a card off the screen the visitor is busy with', async () => {
