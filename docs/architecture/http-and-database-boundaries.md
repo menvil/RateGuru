@@ -160,7 +160,10 @@ The reviewed boundaries are:
   its attempts, answers, emails and events, per version, flow or content set,
   per device, country or country group of the recorded visits behind them, or
   per traffic period and version from the visitors each period assigned — the
-  result screens among them read with an `EXISTS` on the attempt's events —
+  result screens among them read with an `EXISTS` on the attempt's events;
+  the rounds several versions' attempts answered, those that got to their result, and
+  what each did first after it, the least id of its events within 30 minutes
+  joined by `UNION ALL` to the plays the same person began next;
   and the visitors, the people behind the attempts and those who started more
   than one, counted over rows grouped by person first rather than by a
   distinct count of every row; and of the attempts sent

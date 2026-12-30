@@ -27,7 +27,8 @@ final class MediaAssetInspector
     {
         $asset->loadMissing('variants');
 
-        $variants = $asset->variants->map(fn (MediaVariant $variant): array => [
+        // By name: the database itself gives them in any order.
+        $variants = $asset->variants->sortBy(fn (MediaVariant $variant): string => $variant->storedName())->values()->map(fn (MediaVariant $variant): array => [
             'variant' => $variant,
             'exists' => $this->storage->exists(new MediaLocation($variant->disk, $variant->path)),
         ]);

@@ -16546,7 +16546,8 @@
     .rg-admin-games__funnel .rg-admin-table__cell--numeric,
     .rg-admin-games__breakdown .rg-admin-table__cell--numeric,
     .rg-admin-games__paid-versions .rg-admin-table__cell--numeric,
-    .rg-admin-games__sources .rg-admin-table__cell--numeric {
+    .rg-admin-games__sources .rg-admin-table__cell--numeric,
+    .rg-admin-games__steps-compared .rg-admin-table__cell--numeric {
         display: flex;
         flex-direction: column;
         align-items: flex-end;
@@ -16655,6 +16656,66 @@
         height: 100%;
         border-radius: inherit;
         background: var(--rg-admin-data-progress);
+    }
+
+    /* Versions of a game beside each other: each told by its tone and its place, as colour says better and worse here. */
+    .rg-admin-games__version {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        text-transform: none;
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: normal;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-games__version-sub {
+        display: block;
+        text-transform: none;
+        letter-spacing: normal;
+        font-weight: var(--rg-admin-weight-regular);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-games__version-key {
+        width: 12px;
+        height: 8px;
+        border-radius: var(--rg-admin-radius-full);
+    }
+
+    .rg-admin-games__version-bars {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+    }
+
+    .rg-admin-games__version-bars > .rg-admin-games__bar {
+        height: 6px;
+    }
+
+    .rg-admin-games__version-bars > .rg-admin-games__bar--none {
+        background: none;
+    }
+
+    .rg-admin-games__version-key--1,
+    .rg-admin-games__bar > .rg-admin-games__version-key--1 {
+        background: var(--rg-admin-gray-400);
+    }
+
+    .rg-admin-games__version-key--2,
+    .rg-admin-games__bar > .rg-admin-games__version-key--2 {
+        background: var(--rg-admin-data-progress);
+    }
+
+    .rg-admin-games__version-key--3,
+    .rg-admin-games__bar > .rg-admin-games__version-key--3 {
+        background: var(--rg-admin-gray-600);
+    }
+
+    .rg-admin-games__change--sure {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
     }
 
     .rg-admin-games__analytics-pair {

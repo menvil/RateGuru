@@ -8,8 +8,9 @@
      * versions on paid traffic compared, the visitors by where they came
      * from, the funnel, who signed up and whether they confirmed — of
      * anonymous visitors, from the visits Traffic sources recorded, so never
-     * confirmed ones still count once removed — the rounds reached and the
-     * results earned in one version, the figures broken down by version,
+     * confirmed ones still count once removed — the versions beside each
+     * other step by step, the rounds reached and the results earned in one
+     * version, what was done after the result, the figures broken down by version,
      * flow, content set, device, country or group, and the traffic periods —
      * of one version, those it had a share in, with its own figures — each
      * with whether its versions can be compared yet and the way to its
@@ -178,8 +179,8 @@
                                 <div class="rg-admin-table__meta">{{ $step['hint'] }}</div>
                             @endif
                         </div>
-                        <div class="rg-admin-table__cell" role="cell" aria-hidden="true">
-                            <span class="rg-admin-games__bar"><span style="width: {{ $step['bar'] }}%"></span></span>
+                        <div class="rg-admin-table__cell" role="cell">
+                            <span class="rg-admin-games__bar" aria-hidden="true"><span style="width: {{ $step['bar'] }}%"></span></span>
                         </div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $step['count'] }}</div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">
@@ -219,6 +220,24 @@
     @endif
 
     @unless ($noData)
+    @if ($steps !== null)
+        <x-admin.ui.card title="The game, step by step" :description="$steps['note']" x-data="{ by: '{{ $steps['way'] === null ? 'marks' : 'way' }}' }" data-testid="game-analytics-steps">
+            @if ($steps['way'] !== null)
+                <x-slot:aside>
+                    <div class="rg-admin-games__card-tools">
+                        <x-admin.ui.segmented label="Compare the versions by" compact :options="['way' => 'Share of the way', 'marks' => $steps['each']]" x-model="by" data-testid="game-analytics-steps-by" />
+                    </div>
+                </x-slot:aside>
+                <div x-show="by === 'way'">
+                    @include('filament.pages.games.analytics.versions-table', ['label' => 'Versions by the share of the way', 'head' => 'Step', 'versions' => $steps['versions'], 'rows' => $steps['way'], 'testid' => 'game-way', 'judged' => true])
+                </div>
+            @endif
+            <div x-show="by === 'marks'" @if ($steps['way'] !== null) x-cloak @endif>
+                @include('filament.pages.games.analytics.versions-table', ['label' => 'Versions step by step', 'head' => 'Step', 'versions' => $steps['versions'], 'rows' => $steps['marks'], 'testid' => 'game-mark', 'judged' => true])
+            </div>
+        </x-admin.ui.card>
+    @endif
+
     @if ($focus !== null)
         <div class="rg-admin-games__analytics-pair">
             <x-admin.ui.card :title="'Rounds reached · '.$focus['label']" :description="$focus['note']">
@@ -237,6 +256,12 @@
                                 <span class="rg-admin-games__note rg-admin-games__meter-extra">{{ $round['count'] }}{{ $round['lost'] !== null ? ' · '.$round['lost'] : '' }}</span>
                             </li>
                         @endforeach
+                        <li class="rg-admin-games__meter" data-testid="game-analytics-result-seen">
+                            <span class="rg-admin-games__meter-label"><span class="rg-admin-games__mechanic-name">Got to the result</span></span>
+                            <span class="rg-admin-games__bar" aria-hidden="true"><span style="width: {{ $focus['seen']['bar'] }}%"></span></span>
+                            <span class="rg-admin-games__meter-value">{{ $focus['seen']['reached'] }}</span>
+                            <span class="rg-admin-games__note rg-admin-games__meter-extra">{{ $focus['seen']['count'] }}</span>
+                        </li>
                     </ol>
                 @endif
             </x-admin.ui.card>
@@ -278,6 +303,12 @@
                 <p class="rg-admin-games__note">{{ $focus['ladder']['summary'] }}</p>
             </x-admin.ui.card>
         @endif
+    @endif
+
+    @if ($after !== null)
+        <x-admin.ui.card title="After the result" :description="$after['note']" data-testid="game-analytics-after">
+            @include('filament.pages.games.analytics.versions-table', ['label' => 'After the result', 'head' => 'First of all', 'versions' => $after['versions'], 'rows' => $after['rows'], 'testid' => 'game-after', 'judged' => false])
+        </x-admin.ui.card>
     @endif
 
     <x-admin.ui.card title="Break down by" :description="$breakdownNote" data-testid="game-analytics-breakdown">

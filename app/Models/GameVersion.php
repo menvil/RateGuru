@@ -6,6 +6,7 @@ use App\Enums\GameAudience;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
+use App\Enums\GameScale;
 use App\Enums\GameVersionStatus;
 use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Flow\FlowStepDraft;
@@ -98,6 +99,12 @@ class GameVersion extends Model
         return $this->goal ?? $this->read()->flowGoal ?? FlowGoalRules::defaultFor($this->read()->flowSteps());
     }
 
+    /** What the way through it is counted in, as it was published: how far its players got is counted so, whatever its game becomes. */
+    public function scale(): GameScale
+    {
+        return $this->read()->mechanic->scale();
+    }
+
     public function label(): string
     {
         return 'V'.$this->number;
@@ -142,6 +149,12 @@ class GameVersion extends Model
         }
 
         return array_values(array_filter(GameOnwardKind::cases(), fn (GameOnwardKind $way): bool => in_array($way, $ways, true)));
+    }
+
+    /** Whether a step that can send a visitor of the audience to a post (reachedBy()) takes them there by itself, with nothing pressed. */
+    public function opensPostByItself(GameAudience $audience): bool
+    {
+        return array_any($this->read()->flowSteps(), fn (FlowStepDraft $step): bool => $step->sendsToPost() && self::reachedBy($step, $audience) && (bool) $step->setting('auto_open'));
     }
 
     /**

@@ -108,6 +108,7 @@ use App\Models\EngagementLadderStep;
 use App\Models\EngagementXpRule;
 use App\Models\Funnel;
 use App\Models\Game;
+use App\Models\GameAnswer;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameContentSet;
@@ -19044,4 +19045,57 @@ function warmPageSql(string $url, ?User $viewer = null): array
     DB::disableQueryLog();
 
     return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
+}
+
+/**
+ * Another version of the draft's game, of so many rounds, published from a
+ * content set of its own with the same flow.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function versionOfRounds(array $draft, int $rounds): GameVersion
+{
+    $set = publishableGameDraft($rounds, $draft['admin'])['set'];
+    $set->forceFill(['game_id' => $draft['game']->id])->save();
+
+    return app(PublishGameVersionAction::class)->handle($draft['admin'], $draft['game']->fresh(), $set->id, $draft['flow']->id);
+}
+
+/**
+ * A play of the version by a guest (their browser by a name) or a member,
+ * begun at a moment: the first so many rounds answered, one a second, the
+ * result got to a second after, and what it did, each so many seconds after
+ * the result — or before it —: an event, or an event and where it led or what
+ * it was of.
+ *
+ * @param  array<int, GameEventType|array{0: GameEventType, 1: string}>  $did
+ */
+function gamePlay(GameVersion $version, string|User $who, CarbonImmutable $at, int $answered = 0, bool $saw = false, array $did = []): GameAttempt
+{
+    $guest = $who instanceof User
+        ? ['audience' => GameAudience::Authenticated, 'user_id' => $who->id, 'visitor_hash' => null]
+        : ['audience' => GameAudience::Anonymous, 'user_id' => null, 'visitor_hash' => hash('sha256', $who)];
+    $attempt = GameAttempt::factory()->create(['version_id' => $version->id, ...$guest, 'started_at' => $at, 'last_activity_at' => $at]);
+    $event = fn (GameEventType $type, CarbonImmutable $when, ?string $where = null) => (new GameEvent)->forceFill([
+        'game_id' => $version->game_id, 'version_id' => $version->id, 'attempt_id' => $attempt->id, ...$guest, 'type' => $type, 'step_type' => $where, 'occurred_at' => $when,
+    ])->save();
+
+    $event(GameEventType::Started, $at);
+
+    foreach (range(0, $answered) as $round) {
+        $round === $answered ?: GameAnswer::query()->forceCreate([
+            'attempt_id' => $attempt->id, 'round_index' => $round, 'round_key' => "r{$round}", 'option_position' => 0, 'outcome' => 'correct', 'points' => 1, 'answered_at' => $at->addSeconds($round + 1),
+        ]);
+    }
+
+    $seenAt = $at->addSeconds($answered + 1);
+    $did += $saw ? [0 => [GameEventType::ResultViewed, GameFlowStepType::FullResult->value]] : [];
+    ksort($did);
+
+    foreach ($did as $after => $act) {
+        [$type, $where] = is_array($act) ? $act : [$act, null];
+        $event($type, $seenAt->addSeconds($after), $where);
+    }
+
+    return $attempt;
 }
