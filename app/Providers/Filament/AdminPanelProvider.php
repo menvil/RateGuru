@@ -87,6 +87,7 @@ class AdminPanelProvider extends PanelProvider
         EditStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
         EditRatingGroup::class => 'resources/js/admin/pages/rating-group.js',
         PushNotificationsPage::class => 'resources/js/admin/pages/push-notifications.js',
+        TrafficSourcesPage::class => 'resources/js/admin/pages/traffic-sources.js',
     ];
 
     public function panel(Panel $panel): Panel

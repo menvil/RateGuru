@@ -20,6 +20,7 @@ export default defineConfig({
                 'resources/js/admin/pages/studio-plan.js',
                 'resources/js/admin/pages/rating-group.js',
                 'resources/js/admin/pages/push-notifications.js',
+                'resources/js/admin/pages/traffic-sources.js',
             ],
             refresh: true,
         }),
