@@ -82,10 +82,13 @@ final class RevalueOpenVisitsAction
             $after = (int) end($ids);
 
             DB::transaction(function () use ($ids, $now, $recheckedSince, &$changed): void {
+                $days = [];
+
                 foreach (TrafficVisit::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get() as $visit) {
                     $values = $this->worth->values($visit, $now);
 
-                    $earned = $this->moved($visit->value_real, $values['real']);
+                    // What it brought stands still until it brings more: any difference is one, however small.
+                    $earned = ! TrafficMoney::of($visit->value_real)->isEqualTo(TrafficMoney::of($values['real']));
 
                     if ($earned || $this->moved($visit->value_expected, $values['expected'])) {
                         TrafficVisit::query()->whereKey($visit->id)->update(['value_real' => $values['real'], 'value_expected' => $values['expected']]);
@@ -93,9 +96,13 @@ final class RevalueOpenVisitsAction
 
                         // Of a day Analytics reads no more each night, only what is final is worth reading it whole: a chance moves every one of them a little.
                         if ($visit->network_day < $recheckedSince && ($earned || TrafficMoney::of($values['expected'])->isZero())) {
-                            $this->analytics->handle($visit->network_day, $now);
+                            $days[$visit->network_day] = true;
                         }
                     }
+                }
+
+                foreach (array_keys($days) as $day) {
+                    $this->analytics->handle($day, $now);
                 }
             });
         } while (count($ids) === self::BATCH);

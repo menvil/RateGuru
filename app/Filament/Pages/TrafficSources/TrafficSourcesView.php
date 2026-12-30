@@ -1715,7 +1715,7 @@ final class TrafficSourcesView
      * those that can be given one. One typed for a goal that is none any more
      * is there to be taken off: no price is saved with it.
      *
-     * @return array{set: int, counting: array{goals: bool, since: CarbonImmutable|null, waiting: list<string>, empty: list<string>}, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
+     * @return array{set: int, counting: array{goals: bool, falls: bool, since: CarbonImmutable|null, waiting: list<string>, empty: list<string>}, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
      */
     private function goalPrices(TrafficSourcesPage $page): array
     {
@@ -1732,6 +1732,8 @@ final class TrafficSourcesView
             'set' => $page->pricesFrom,
             'counting' => [
                 'goals' => $set->by_goals,
+                // Nothing is left to count a goal from: by accounts until there is (SliceWorthQuery).
+                'falls' => $set->by_goals && $slices->lastGoalRun() === null,
                 'since' => $set->by_goals ? $this->countsByGoalsSince($set) : null,
                 'waiting' => $set->by_goals ? [] : array_map($name, $slices->uncounted($set)),
                 'empty' => $set->by_goals ? [] : array_map($name, $slices->withoutChances($set)),

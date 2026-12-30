@@ -172,13 +172,16 @@
 
             <section class="rg-admin-games__value-card" data-testid="traffic-value-counting">
                 <header class="rg-admin-games__value-card-head">
-                    <h3 class="rg-admin-games__value-card-title">What the worth counts <span class="rg-admin-games__value-tag">{{ $goals['counting']['goals'] ? 'By goals' : 'By accounts' }}</span></h3>
+                    <h3 class="rg-admin-games__value-card-title">What the worth counts <span class="rg-admin-games__value-tag">{{ $goals['counting']['falls'] ? 'By accounts for now' : ($goals['counting']['goals'] ? 'By goals' : 'By accounts') }}</span></h3>
                     @if ($goals['counting']['goals'])
                         <p class="rg-admin-games__note">Since {{ $goals['counting']['since']?->format('j M H:i') }} UTC a visit is worth the goals with a price it brought and may still bring, each by its own chance. Reports, the games’ pages and the value postbacks send follow it. A visit goes on counting as when it came.</p>
                     @else
                         <p class="rg-admin-games__note">Now a step is worth the chance of a confirmed account times what one brings. It can count by goals instead: the chance of each goal with a price times that price, added up. The table below shows what that changes. Reports, the games’ pages and the value postbacks send would follow it.</p>
                     @endif
                 </header>
+                @if ($goals['counting']['falls'])
+                    <x-admin.ui.inline-notice tone="warning" data-testid="traffic-value-counting-falls">No goal has a chance counted any more: the counts of the last weeks failed. Until one succeeds the worth counts by accounts, and then by goals again by itself.</x-admin.ui.inline-notice>
+                @endif
                 @if ($goals['counting']['waiting'] !== [])
                     <x-admin.ui.inline-notice tone="info" data-testid="traffic-value-counting-waits">Not possible yet: no chance is counted of {{ $named($goals['counting']['waiting']) }}. That takes a few minutes after a change, or until tonight after a count that failed.</x-admin.ui.inline-notice>
                 @endif

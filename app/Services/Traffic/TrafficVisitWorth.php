@@ -13,6 +13,7 @@ use App\Models\TrafficVisitGoal;
 use App\Queries\Traffic\SliceWorthQuery;
 use App\Queries\Traffic\TrafficWorthQuery;
 use App\Support\Traffic\Worth\GoalVisitValue;
+use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\SliceWorth;
 use App\Support\Traffic\Worth\VisitValue;
@@ -132,7 +133,7 @@ final class TrafficVisitWorth
         };
         $slice = $this->worthOf($visit);
         $prices = $this->pricesOf($visit);
-        $brought = $slice->goals === null ? [] : $this->broughtBy($visit);
+        $brought = $slice->goals === null ? [] : [...$this->broughtBy($visit), ...self::markedOn($visit, $slice->goals)];
 
         if ($outcome !== null) {
             $worth = $slice->step($outcome, $prices, (int) $visit->worth_percent, (bool) $visit->known, brought: $brought);
@@ -217,6 +218,24 @@ final class TrafficVisitWorth
     private function broughtBy(TrafficVisit $visit): array
     {
         return TrafficVisitGoal::query()->where('visit_id', $visit->id)->pluck('goal_id')->all();
+    }
+
+    /**
+     * The goals the visit's own marks tell it brought besides an account: the
+     * account's first post, and its return.
+     *
+     * @param  list<PricedGoal>  $goals
+     * @return list<int>
+     */
+    private static function markedOn(TrafficVisit $visit, array $goals): array
+    {
+        $marked = array_filter($goals, fn (PricedGoal $goal): bool => $visit->account_at !== null && match ($goal->goal->built_in?->price()) {
+            'post_bonus' => $visit->post_published_at !== null,
+            'returned_bonus' => $visit->returned_at !== null,
+            default => false,
+        });
+
+        return array_values(array_map(fn (PricedGoal $goal): int => $goal->goal->id, $marked));
     }
 
     /**

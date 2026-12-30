@@ -420,6 +420,23 @@ it('records as the steps are written, every minute', function () {
     expect(AnalyticsRollupState::current()->goals_recorded_to)->not->toBeNull();
 });
 
+it('records what the steps written the same minute reached', function () {
+    $asked = keptFunnel('Opened the sign-in window', [FunnelStepType::Landed, FunnelStepType::AuthOpened], ['is_goal' => true]);
+    priceGoals([$asked->id => '0.30']);
+    goalChances(array_fill_keys([$asked->id, builtIn(BuiltInGoal::Account)->id, builtIn(BuiltInGoal::Published)->id, builtIn(BuiltInGoal::ReturnedWeek)->id], ['opened' => 0.1]));
+    countByGoals();
+
+    // One minute and the next: each visit's own mark is all there is of the step before the command runs.
+    foreach (['ann' => '20 11:00', 'bob' => '20 11:30'] as $browser => $at) {
+        $visit = paidVisit($browser, $at, marks: ['opened_at', 'auth_opened_at']);
+        app()->forgetScopedInstances();
+        $this->artisan('analytics:refresh-visits')->assertSuccessful();
+
+        expect(TrafficVisitGoal::query()->where('visit_id', $visit->id)->pluck('goal_id')->all())->toBe([$asked->id])
+            ->and((float) $visit->refresh()->value_real)->toBe(0.3);
+    }
+});
+
 it('tells a network what a step is worth by the prices the click came under', function () {
     $before = paidVisit('ann', '20 11:00');
     countByGoals();
@@ -446,6 +463,19 @@ it('settles a visit at its best step, what it brought already in full', function
     // An account: $0.50 + 40% × $1 + 50% × $0.20 + the vote.
     $visit->forceFill(['account_at' => now(), 'signup_at' => now()])->save();
     expect([(float) (string) $worth()['value'], $worth()['step']])->toBe([1.1, 'account']);
+});
+
+it('settles an account at its first post and its return in full once they came', function () {
+    countByGoals();
+    $visit = paidVisit('ann', '20 11:00');
+    $visit->forceFill(['account_at' => now(), 'signup_at' => now(), 'post_published_at' => now()])->save();
+    $worth = fn (): float => (float) (string) app(TrafficVisitWorth::class)->settled($visit->refresh())['value'];
+
+    // $0.50 + $1, and still to come: 50% × $0.20 + 30% × $0.10.
+    expect($worth())->toBe(1.63);
+
+    $visit->forceFill(['returned_at' => now()])->save();
+    expect($worth())->toBe(1.73);
 });
 
 it('never settles a visit at less than it brought', function () {
@@ -533,6 +563,24 @@ it('gives a visit back what it brought once funnels are switched on again, howev
     expect((float) $visit->refresh()->value_real)->toBe(0.1)
         // Of a day Analytics no longer reads each night.
         ->and(AnalyticsDirtyDay::query()->pluck('day')->map(fn (mixed $day): string => substr((string) $day, 0, 10))->all())->toBe(['2026-11-20']);
+});
+
+it('gives back what a visit brought to the last hundredth of a cent, and has its day read once', function () {
+    priceGoals([$this->voters->id => '0.0001']);
+    countByGoals();
+    $visits = array_map(fn (string $browser): TrafficVisit => paidVisit($browser, '20 11:00', [AnalyticsStep::PostVoted], ['opened_at'], ['worth_percent' => 1]), ['ann', 'bob']);
+    recordGoals();
+    TrafficVisit::query()->update(['value_real' => 0, 'value_expected' => 0]);
+    $this->travelTo(CarbonImmutable::parse('2027-02-01 12:00:00'));
+    AnalyticsDirtyDay::query()->delete();
+    $marked = 0;
+    DB::listen(function (QueryExecuted $query) use (&$marked): void {
+        $marked += (int) (str_starts_with($query->sql, 'insert') && str_contains($query->sql, 'analytics_dirty_days'));
+    });
+    app(RevalueOpenVisitsAction::class)->handle(CarbonImmutable::now());
+
+    expect(array_map(fn (TrafficVisit $visit): float => (float) $visit->refresh()->value_real, $visits))->toBe([0.000001, 0.000001])
+        ->and($marked)->toBe(1);
 });
 
 it('has Analytics read an old day again once nothing more is expected of its visits', function () {
@@ -624,6 +672,18 @@ it('is switched on Value, once asked, and says which is in force', function () {
     expect(TrafficPriceSet::current()->by_goals)->toBeFalse()->and((float) TrafficPriceSet::current()->account_price)->toBe(0.75);
     $page->call('countBy', 'something else');
     expect(TrafficPriceSet::current()->by_goals)->toBeFalse();
+});
+
+it('says on Value that the worth counts by accounts while no goal has a chance counted any more', function () {
+    countByGoals();
+    Livewire::test(TrafficSourcesPage::class, ['tab' => 'value'])->call('load')->assertSee('By goals')->assertDontSee('By accounts for now');
+    TrafficChanceRun::query()->update(['goals_counted_at' => null]);
+    app()->forgetScopedInstances();
+
+    Livewire::test(TrafficSourcesPage::class, ['tab' => 'value'])->call('load')
+        ->assertSee('By accounts for now')
+        ->assertSee('Until one succeeds the worth counts by accounts')
+        ->assertSee('Count by accounts again');
 });
 
 it('changes nothing for whoever is an administrator no more', function () {
