@@ -66,12 +66,12 @@ document.addEventListener('alpine:init', () => {
             },
 
             // A question's answers share one listener, on their row (x-voting.rating-options): the button pressed
-            // carries its answer as its value. A disabled one answers nothing; while an answer is on its way, the
-            // row disables them all.
+            // carries its answer as its value. A press between the answers finds no button, which the row does not
+            // contain. A disabled one answers nothing; while an answer is on its way, the row disables them all.
             answerPressed(event, key) {
                 const button = event.target.closest('button[value]');
 
-                if (button === null || ! event.currentTarget.contains(button) || button.matches(':disabled')) {
+                if (! event.currentTarget.contains(button) || button.matches(':disabled')) {
                     return;
                 }
 
