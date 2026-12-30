@@ -233,6 +233,43 @@ export function stubFetch(...answers) {
     return fetch;
 }
 
+// Two phones as their browsers name themselves.
+export const IPHONE_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1';
+export const ANDROID_AGENT = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36';
+
+// The bytes the browser keeps of a key, and a subscription made with the key of those bytes.
+export const keyBuffer = (bytes) => new Uint8Array(bytes).buffer;
+
+export const subscriptionWith = (bytes = [1, 2, 3]) => ({
+    toJSON: () => ({ endpoint: 'https://push.example/1', keys: { auth: 'auth-1', p256dh: 'p-1' } }),
+    options: { applicationServerKey: keyBuffer(bytes) },
+    unsubscribe: vi.fn(async () => true),
+});
+
+// A browser that can get notifications, with the answer to its own question, the subscription it has and the
+// service worker that keeps it.
+export function pushBrowser({ permission = 'granted', answer = 'granted', subscription = null, agent = ANDROID_AGENT, standalone = false, touch = 0 } = {}) {
+    const pushManager = { getSubscription: vi.fn(async () => subscription), subscribe: vi.fn(async () => subscriptionWith()) };
+    const worker = { pushManager };
+    const serviceWorker = {
+        register: vi.fn(async () => worker),
+        ready: Promise.resolve(worker),
+        getRegistration: vi.fn(async () => worker),
+        controller: { postMessage: vi.fn() },
+    };
+    const notification = { permission, requestPermission: vi.fn(async () => (notification.permission = answer)) };
+
+    override(navigator, 'serviceWorker', serviceWorker);
+    override(navigator, 'userAgent', agent);
+    override(navigator, 'platform', agent === IPHONE_AGENT ? 'iPhone' : 'Linux');
+    override(navigator, 'maxTouchPoints', touch);
+    vi.stubGlobal('PushManager', class {});
+    vi.stubGlobal('Notification', notification);
+    vi.stubGlobal('matchMedia', (query) => ({ matches: query === '(display-mode: standalone)' && standalone }));
+
+    return { serviceWorker, pushManager, notification };
+}
+
 // What a request sent as a form carried, by name.
 export function formOf(init) {
     return Object.fromEntries(new URLSearchParams(init.body));
