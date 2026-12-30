@@ -74,7 +74,15 @@ it('leads from a goal, and from a campaign not told of its own, to the networkâ€
     waitForScript($page, "document.querySelectorAll('[data-testid=\"goal-click\"]').length", 5, 15.0);
     waitForScript($page, "document.querySelector('[data-testid=\"funnel-counting\"]') === null", true, 15.0);
     expect($page->script("document.querySelector('[data-testid=\"goal-postback\"]').textContent.replace(/\\s+/g, ' ')"))->toContain('US popunder')->toContain('1 on the way')
-        ->and($page->script('document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+        ->and($page->script('document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue()
+        // At the card's right edge, however wide it is beside the text.
+        ->and($page->script(<<<'JS'
+            (() => {
+                const head = document.querySelector('[data-testid="goal-postbacks"] .rg-admin-funnel__card-head')
+
+                return Math.round(head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight) - document.querySelector('[data-testid="goal-tell"]').getBoundingClientRect().right)
+            })()
+        JS))->toBe(0);
     $page->script("document.querySelector('[data-testid=\"goal-postbacks\"]').scrollIntoView({ block: 'start' })");
     $page->screenshot(filename: "goal-postbacks-card-{$width}");
 

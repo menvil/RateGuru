@@ -1,0 +1,100 @@
+// The site's own scripts, resources/js. What was already there when these rules
+// came in is recorded, file by file and rule by rule, in eslint-suppressions.json:
+// a file may keep that many of those problems and no more, so new code is held to
+// every rule while the old code is cleaned up as it is touched. A problem fixed
+// leaves its suppression unused, which fails the run until the record is pruned:
+//
+//   npm run lint:js -- --prune-suppressions
+//
+// Never record new problems with --suppress-all: fix them.
+import js from '@eslint/js';
+import compat from 'eslint-plugin-compat';
+import globals from 'globals';
+
+// What the site's scripts hang on window for the pages' markup and for one
+// another: Alpine expressions, Blade's inline handlers and other modules call
+// them by name. Kept as a list so a new one is chosen on purpose: a script that
+// sets a window.rg* not named here fails the check below.
+const siteGlobals = [
+    'rgApp',
+    'rgAskEmailStep',
+    'rgAuthModal',
+    'rgBrandDrawnWhole',
+    'rgCardVoting',
+    'rgEmailFirst',
+    'rgFitHeader',
+    'rgFocusWhenShown',
+    'rgGameSignIn',
+    'rgMountTurnstile',
+    'rgNativeShare',
+    'rgOpenAuthModal',
+    'rgPlaceModalBelowHeader',
+    'rgPush',
+    'rgSetTheme',
+    'rgSharePicture',
+    'rgSheetSwipe',
+    'rgTrafficSignal',
+    'rgWriteComment',
+];
+
+const siteGlobalPattern = `/^(${siteGlobals.join('|')})$/`;
+const newSiteGlobal = 'A new window.rg* global: add it to siteGlobals in eslint.config.js, or keep it inside its module.';
+
+export default [
+    {
+        // The built bundle, and everything a package or a tool brings.
+        ignores: ['public/**', 'vendor/**', 'node_modules/**', 'storage/**', 'bootstrap/cache/**'],
+    },
+    {
+        files: ['resources/js/**/*.js'],
+        ...js.configs.recommended,
+    },
+    {
+        files: ['resources/js/**/*.js'],
+        // The browsers the site supports, from .browserslistrc: an
+        // API one of them lacks is reported where it is used.
+        ...compat.configs['flat/recommended'],
+    },
+    {
+        files: ['resources/js/**/*.js'],
+        languageOptions: {
+            ecmaVersion: 'latest',
+            sourceType: 'module',
+            globals: {
+                ...globals.browser,
+                ...Object.fromEntries(siteGlobals.map((name) => [name, 'readonly'])),
+            },
+        },
+        linterOptions: {
+            reportUnusedDisableDirectives: 'error',
+        },
+        rules: {
+            // A name that starts with _ is one the code has on purpose and does
+            // not read: a callback's first argument when only the second counts,
+            // or an error caught to be let go. A plain `catch {` says the same.
+            'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'all', caughtErrorsIgnorePattern: '^_' }],
+            // Set as window.rgName or as window['rgName']: the name is the property's in the one, the string's in the
+            // other. window[name], with a variable, names nothing here.
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector: `AssignmentExpression > MemberExpression.left[object.name='window'][computed=false][property.name=/^rg/]:not([property.name=${siteGlobalPattern}])`,
+                    message: newSiteGlobal,
+                },
+                {
+                    selector: `AssignmentExpression > MemberExpression.left[object.name='window'][computed=true][property.type='Literal'][property.value=/^rg/]:not([property.value=${siteGlobalPattern}])`,
+                    message: newSiteGlobal,
+                },
+            ],
+        },
+    },
+    {
+        // Inlined into each layout's head as a classic script, before the CSS, so
+        // the theme is set before anything is drawn (layouts.app): no import or
+        // export, and nothing a module would have.
+        files: ['resources/js/theme-bootstrap.js'],
+        languageOptions: {
+            sourceType: 'script',
+        },
+    },
+];
