@@ -28,9 +28,9 @@ return new class extends Migration
         }
 
         foreach (self::TABLES as $name) {
-            // Added in place on SQLite, without the key: a table SQLite rebuilds loses the CHECK on its status.
+            // Added in place on SQLite: a table it rebuilds loses the CHECK on its status.
             if (DB::getDriverName() === 'sqlite') {
-                DB::statement("alter table \"{$name}\" add column \"goal_id\" integer");
+                DB::statement("alter table \"{$name}\" add column \"goal_id\" integer references \"funnels\" (\"id\") on delete restrict");
             } else {
                 Schema::table($name, fn (Blueprint $table) => $table->foreignId('goal_id')->nullable()->constrained('funnels')->restrictOnDelete());
             }

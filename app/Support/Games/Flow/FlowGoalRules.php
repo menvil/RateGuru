@@ -153,7 +153,8 @@ final class FlowGoalRules
             $like !== null => self::stepFor($steps, $like),
             $asked->type === FunnelStepType::DuelReached => self::indexOf($steps, GameFlowStepType::Duel),
             $asked->type === FunnelStepType::ResultSeen => self::indexOf($steps, GameFlowStepType::FullResult),
-            $asked->type === FunnelStepType::FlowStep => array_find_key($steps, fn (FlowStepDraft $step): bool => in_array($asked->wordOf('key'), [$step->key, 'type:'.$step->type->value], true)),
+            // By its key alone: every play records it now, and one asked for by its type is of the plays before that.
+            $asked->type === FunnelStepType::FlowStep => array_find_key($steps, fn (FlowStepDraft $step): bool => $step->key === $asked->wordOf('key')),
             default => self::indexOf($steps, GameFlowStepType::Game),
         };
     }

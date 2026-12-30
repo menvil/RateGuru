@@ -776,8 +776,10 @@ refused as it is made (`InvalidFunnelException`, with the step it is about).
   attempt that got furthest, the earliest of several.
 - **In order**, a step counts at its first moment after the one before it,
   never the same moment; steps of one second count in the funnel's order, one
-  that can be several of them for the earliest it is needed for. A step not
-  taken ends the attempt, whatever came later.
+  that can be several of them for the earliest it is needed for. A game played
+  again starts in the second that is asked for: that start comes after what the
+  play before ended with. A step not taken ends the attempt, whatever came
+  later.
 - **In any order**, the first step counts wherever it is among the others, and
   the steps from it on that were all done within the time of each other.
 - **Within one visit**, all of it is of one session (above), read to the end of

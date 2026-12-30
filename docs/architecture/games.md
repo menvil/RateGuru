@@ -228,27 +228,30 @@ monotonically per game (`games.last_version_number` under the game's lock, plus
 (`snapshot_schema = 3`) holds the game's texts, scoring, rounds, profiles, flow
 steps, the flow's goal, every translation, the Personas' answers in the main
 set's rounds, and — for a flow with a Duel — the sets its ladder and rematches
-play, each frozen as the main set is (rounds with the crowd's votes and
-answers as they stood, profiles, Personas' answers), and the ladder: each
-rival's Persona, its name then, its set and its target, what it matched on
-that set as frozen. It is read through `GameVersionSnapshot`, which reads
-the schemas before it too, 1 and 2 without Personas or a Duel, and schema 4,
-which adds what a goal of Analytics → Funnels counts and is written only of a
-flow with one: a release that knows no such goal reads every other version —
-retire those before going back to it. Schema 1 is a version
-published before goals existed, whose goal the migration that added them
-wrote into `game_versions.goal` by the rule it records. Publish locks a
-Duel's sets after the main set, in the order of their ids; the game's lock
-already keeps any other writer out. The posts and pictures a Duel's sets show
-are kept alive with the main set's. A
-published version is immutable: the model refuses any change but its status.
-Versions are retired, never deleted; a retired one can be restored. A set or
-flow that a version used is only ever archived. `game_version_content_sets`
-records every set a version froze and as what (`GameSetRole`: its main game,
-a rival's set with the rival's place, a rematch set): the Content tab's Usage
-reads it, it keeps a set any version froze from being deleted, and the
-changes banner on a set a version plays only in its Duel compares that
-version's frozen copy of it (`VersionChanges::duelSet()`).
+play, each frozen as the main set is (rounds with the crowd's votes and answers
+as they stood, profiles, Personas' answers), and the ladder: each rival's
+Persona, its name then, its set and its target, what it matched on that set as
+frozen. It is read through `GameVersionSnapshot`, which reads the schemas
+before it too, 1 and 2 without Personas or a Duel, and schema 4, which adds
+what a goal of Analytics → Funnels counts and is written only of a flow with
+one: a release that knows no such goal reads every other version, and none of
+these. Retired before going back to one, they get no new player, but a play
+under way and a result shared from one still can't be opened there, so once
+such a version has been played go back only to a release that reads schema 4,
+or forward. Nothing is lost meanwhile: a release that reads it shows them
+again. Schema 1 is a version published before goals existed, whose goal the
+migration that added them wrote into `game_versions.goal` by the rule it
+records. Publish locks a Duel's sets after the main set, in the order of their
+ids; the game's lock already keeps any other writer out. The posts and pictures
+a Duel's sets show are kept alive with the main set's. A published version is
+immutable: the model refuses any change but its status. Versions are retired,
+never deleted; a retired one can be restored. A set or flow that a version used
+is only ever archived. `game_version_content_sets` records every set a version
+froze and as what (`GameSetRole`: its main game, a rival's set with the rival's
+place, a rematch set): the Content tab's Usage reads it, it keeps a set any
+version froze from being deleted, and the changes banner on a set a version
+plays only in its Duel compares that version's frozen copy of it
+(`VersionChanges::duelSet()`).
 
 `game_version_posts` lists the posts a version shows (no foreign key: a post's
 own deletion rules apply). If one of them is hidden or deleted, the version

@@ -298,6 +298,24 @@ it('tells a game played again of the play before the one that begins with it', f
         ->and(countFunnel($funnel)->people)->toBe([2, 2]);
 });
 
+it('keeps what came before a game played again before it, though all of it was in one second', function (FunnelWindow $window) {
+    $of = ['subject' => 3, 'session_id' => 7];
+    // Finished, asked for again and begun again at once, however the three were recorded.
+    foreach ([[AnalyticsStep::GameFinished, AnalyticsStep::GameReplayed, AnalyticsStep::GameStarted], [AnalyticsStep::GameStarted, AnalyticsStep::GameReplayed, AnalyticsStep::GameFinished]] as $person => $recorded) {
+        moment($person + 1, AnalyticsStep::GameStarted, '02 10:00', $of);
+        array_map(fn (AnalyticsStep $step) => moment($person + 1, $step, '02 10:05', $of), $recorded);
+    }
+    // A start and a finish of one second, with nothing played again in it, stand in the order of the funnel.
+    moment(3, AnalyticsStep::GameStarted, '02 10:00', $of);
+    moment(3, AnalyticsStep::GameFinished, '02 10:00', $of);
+    // The second play alone: neither the finish nor the replay is of it.
+    moment(4, AnalyticsStep::GameStarted, '01 10:00', $of);
+    array_map(fn (AnalyticsStep $step) => moment(4, $step, '02 10:05', $of), [AnalyticsStep::GameFinished, AnalyticsStep::GameReplayed, AnalyticsStep::GameStarted]);
+    $funnel = funnelOf([FunnelStepType::GameStarted, FunnelStepType::GameFinished, FunnelStep::of(FunnelStepType::AfterResult, ['did' => 'replay'])], $window);
+
+    expect(countFunnel($funnel, funnelPeriod('2026-11-02'))->people)->toBe([4, 3, 2]);
+})->with([FunnelWindow::Week, FunnelWindow::Visit]);
+
 it('narrows a step to what it is saved with', function (FunnelStepType $type, array $refinement, array $moment, array $other) {
     [$step, $attributes] = $moment;
     [$otherStep, $otherAttributes] = $other;

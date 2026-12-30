@@ -422,6 +422,21 @@ it('tells the network of a goal by when it was reached, whenever it is found', f
         ->and(app(JourneyQuery::class)->journey([$play->visitor_hash], null, null)['attempts'][0]['goal']->toDateTimeString())->toBe('2026-11-20 10:20:00');
 });
 
+it('calls the goal in a journey what it was called when the version was published', function () {
+    $version = versionForGoal($this->voters);
+    $play = playBegun($version, 1, '19 10:00');
+    $this->voters->forceFill(['name' => 'Voters'])->save();
+    $goal = fn (): ?string => app(JourneyQuery::class)->journey([$play->visitor_hash], null, null)['versions'][$version->id]['goal'];
+
+    expect($goal())->toBe('Voted within a week');
+
+    // Of a version that says nothing of its name, the name it has now.
+    $snapshot = $version->snapshot;
+    unset($snapshot['flow']['listed_goal']);
+    DB::table('game_versions')->where('id', $version->id)->update(['snapshot' => json_encode($snapshot)]);
+    expect($goal())->toBe('Voters');
+});
+
 it('tells the network of the flow’s goal, worth the goal’s own price', function () {
     recordTraffic(postbacks: true);
     $this->source = TrafficSource::factory()->create(['name' => 'PopAds']);

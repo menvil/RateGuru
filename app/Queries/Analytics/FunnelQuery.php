@@ -601,8 +601,8 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
         $bindings = $placeBindings;
 
         if (self::playsAgain($funnel)) {
-            $read[] = 'CASE WHEN m.step = ? THEN 0 '.implode(' ', $place).' ELSE 0 END AS turn';
-            $bindings = [...$bindings, AnalyticsStep::GameReplayed->value, ...$placeBindings];
+            $read[] = 'CASE WHEN m.step = ? THEN 1 ELSE 0 END AS again';
+            $bindings[] = AnalyticsStep::GameReplayed->value;
         }
 
         if (self::overlap($funnel)) {
@@ -638,9 +638,13 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
         $placed = AnalyticsMoment::query()->fromSub($rows, 'q')->where('q.place', '>', 0);
 
-        return $funnel->window === FunnelWindow::Visit
-            ? $placed->select('q.*')->selectRaw('MAX(q.t) OVER (PARTITION BY '.self::partition($funnel).') AS last_t', [])
-            : $placed;
+        $more = array_filter([
+            $funnel->window === FunnelWindow::Visit ? 'MAX(q.t) OVER (PARTITION BY '.self::partition($funnel).') AS last_t' : null,
+            // A start stands by its place, but right after a game played again in its second.
+            self::playsAgain($funnel) ? '2 * q.place + CASE WHEN q.place = 1 THEN MAX(CASE WHEN q.again = 1 THEN 2 * q.place - 1 ELSE 0 END) OVER (PARTITION BY q.person_key, q.t) ELSE 0 END AS turn' : null,
+        ]);
+
+        return $more === [] ? $placed : $placed->select('q.*')->selectRaw(implode(', ', $more), []);
     }
 
     /**
@@ -786,8 +790,9 @@ final class FunnelQuery implements RawSqlPersistenceBoundary
 
     /**
      * The rows of an attempt the latest first, of one second in the order of
-     * the funnel — but a game played again, which begins in the very second
-     * that is asked for: it was asked of the play before.
+     * the funnel — but for the start a game played again has in the very
+     * second that is asked for: that was asked of the play before, whose
+     * finish can be of that second too, so the start comes after both.
      */
     private static function latestFirst(FunnelDefinition $funnel): string
     {
