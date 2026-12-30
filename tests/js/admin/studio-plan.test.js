@@ -17,13 +17,19 @@ describe('a publication’s editor', () => {
     describe('what it counts with', () => {
         it.each([
             ['https://example.com/photo.jpg', true],
+            ['http://example.com/photo.jpg', true],
             ['https://example.com:8080/a?b#c', true],
             ['https://xn--e1afmkfd.xn--p1ai/photo', true],
             ['https://пример.рф/photo', true],
+            ['http://93.184.216.4/p/a.jpg', true],
+            ['https://[2001:db8::1]:8080/a', true],
             ['http://localhost/photo', false],
+            ['http://example', false],
             ['https://example.c/photo', false],
-            ['ftp://example.com/photo', false],
+            ['http://1.2.3/x', false],
+            ['ftp://a.com', false],
             ['https://exa mple.com', false],
+            ['https://example.com/a b.jpg', false],
         ])('takes %s as a whole link: %s', (url, whole) => {
             expect(completeLink(url)).toBe(whole);
         });
