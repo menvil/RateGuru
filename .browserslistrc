@@ -1,0 +1,16 @@
+# The browsers the site's scripts must work in. eslint-plugin-compat reads it
+# and reports a browser API one of them lacks; nothing in the build reads it
+# (Vite transpiles to its own default target, Tailwind to its own).
+#
+# Most visitors are on phones: Chrome on Android first, then Safari on iPhone,
+# then Samsung Internet. The evergreen browsers update themselves, so their two
+# latest versions are what is in use; Safari updates with the operating system,
+# so iPhones keep older ones for years, and Safari 15 is the oldest the site
+# still serves. The same floor holds for Safari on a Mac.
+last 2 Chrome versions
+last 2 ChromeAndroid versions
+last 2 Edge versions
+last 2 Firefox versions
+last 2 Samsung versions
+iOS >= 15
+Safari >= 15

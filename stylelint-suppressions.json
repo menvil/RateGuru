@@ -1,0 +1,83 @@
+{
+  "resources/css/game/buttons.css": {
+    "function-disallowed-list": {
+      "count": 1
+    }
+  },
+  "resources/css/game/headline.css": {
+    "no-duplicate-selectors": {
+      "count": 2
+    }
+  },
+  "resources/css/game/result.css": {
+    "color-no-hex": {
+      "count": 4
+    },
+    "function-disallowed-list": {
+      "count": 5
+    }
+  },
+  "resources/css/game/share.css": {
+    "color-no-hex": {
+      "count": 1
+    }
+  },
+  "resources/css/game/steps.css": {
+    "color-no-hex": {
+      "count": 6
+    }
+  },
+  "resources/css/game/versus.css": {
+    "color-no-hex": {
+      "count": 4
+    },
+    "function-disallowed-list": {
+      "count": 4
+    }
+  },
+  "resources/css/site/comment-input.css": {
+    "color-no-hex": {
+      "count": 2
+    }
+  },
+  "resources/css/site/keyboard-focus.css": {
+    "color-no-hex": {
+      "count": 2
+    }
+  },
+  "resources/css/site/posts.css": {
+    "color-no-hex": {
+      "count": 1
+    },
+    "function-disallowed-list": {
+      "count": 2
+    }
+  },
+  "resources/css/filament/admin/components.css": {
+    "color-no-hex": {
+      "count": 15
+    },
+    "declaration-property-value-keyword-no-deprecated": {
+      "count": 2
+    },
+    "function-disallowed-list": {
+      "count": 7
+    },
+    "no-duplicate-selectors": {
+      "count": 13
+    },
+    "property-no-deprecated": {
+      "count": 4
+    }
+  },
+  "resources/css/filament/admin/theme.css": {
+    "color-no-hex": {
+      "count": 1
+    }
+  },
+  "resources/css/site/sheet.css": {
+    "color-no-hex": {
+      "count": 1
+    }
+  }
+}
