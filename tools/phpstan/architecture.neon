@@ -223,6 +223,13 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/FunnelQueryTest.php]
                 status: approved
             -
+                class: App\Queries\Analytics\PeriodGoalQuery
+                methods: [selectRaw]
+                reason: 'How many of the visitors a traffic period gave each version reached a goal is one distinct count of its assignments (COUNT(DISTINCT …) … GROUP BY version) over the plays whose start FunnelQuery says ended in the goal, joined by the visit and the version they were begun on — portable, nothing in it but columns the query names.'
+                bindings: literal_only
+                behaviorTests: [tests/Feature/Queries/PeriodGoalQueryTest.php]
+                status: approved
+            -
                 class: App\Queries\Analytics\FunnelPeopleQuery
                 methods: [selectRaw]
                 reason: 'Who the people of each step of a funnel are is told for every step at once: over FunnelQuery''s one row a person, how many of each source, device, country and landing page together got to the step, how many of them have had all the time the funnel gives, and how many of those went no further (SUM(CASE WHEN … THEN 1 ELSE 0 END), grouped by the four) — without reading up to millions of people; portable, every value bound, every column and every step''s place named by the query.'

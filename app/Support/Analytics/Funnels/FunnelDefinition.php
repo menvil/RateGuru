@@ -112,6 +112,41 @@ final readonly class FunnelDefinition
         return $both === null ? null : new self($this->steps, $this->order, $this->window, $both);
     }
 
+    /**
+     * The same asked of a game's players, each from their start of it. How
+     * they came to it — landed, saw the game — is behind them, and the start
+     * of this game or of any that follows is the start itself; whatever else
+     * the funnel begins with comes after it. The time and who enters stay as
+     * they are.
+     *
+     * @throws InvalidFunnelException when it can't be asked so
+     */
+    public function fromGame(int $game): self
+    {
+        if ($this->order === FunnelOrder::AnyOrder) {
+            throw new InvalidFunnelException('Its steps are in any order, so it can’t be counted from the start of a game.');
+        }
+
+        $ofThis = fn (FunnelStep $step): bool => in_array($step->numberOf('game'), [null, $game], true);
+        $rest = $this->steps;
+
+        while ($rest !== [] && ($rest[0]->type === FunnelStepType::Landed || ($rest[0]->type === FunnelStepType::GameSeen && $ofThis($rest[0])))) {
+            array_shift($rest);
+        }
+
+        $begins = $rest !== [] && $rest[0]->type === FunnelStepType::GameStarted && $ofThis($rest[0]) ? array_shift($rest) : null;
+
+        if ($rest === []) {
+            throw new InvalidFunnelException('It ends where the game starts, so everyone who plays reaches it.');
+        }
+
+        if (count($rest) === self::MOST_STEPS) {
+            throw new InvalidFunnelException('It has '.self::MOST_STEPS.' steps already, so the start of the game can’t be put before them.');
+        }
+
+        return new self([FunnelStep::of(FunnelStepType::GameStarted, ['game' => $game, 'version' => $begins?->numberOf('version')]), ...$rest], $this->order, $this->window, $this->audience);
+    }
+
     /** @return array{steps: list<array<string, int|string|bool>>, order: string, window: string, audience: array<string, int|string|bool>} */
     public function toArray(): array
     {

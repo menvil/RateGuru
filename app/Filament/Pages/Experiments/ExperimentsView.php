@@ -9,6 +9,7 @@ use App\Enums\PeriodMetric;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Resources\Games\GameResource;
 use App\Filament\Resources\Games\Pages\GameAnalytics;
+use App\Livewire\Admin\PeriodGoals;
 use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Queries\Games\ComparisonPeriodsQuery;
@@ -203,6 +204,7 @@ final class ExperimentsView
             'foot' => 'Rates use the visitors assigned to each version. '
                 .($comparison->compares() && $reference !== null ? 'Deltas compare with '.$reference->label().', the version with the largest share. ' : '')
                 .'The data badge follows '.$comparison->primaryNoun().'.',
+            'byGoal' => PeriodGoals::isOffered(),
             'trafficUrl' => GameResource::getUrl('traffic', ['record' => $game]),
             'versionsUrl' => GameResource::getUrl('versions', ['record' => $game]),
             'analyticsUrl' => GameResource::getUrl('analytics', [

@@ -135,3 +135,31 @@ it('takes the clicks of one type of paid source for paid traffic, and lets no sa
         ->and($of('network')->isPaid())->toBeTrue()
         ->and(fn () => FunnelAudience::fromArray(['traffic' => 'network']))->toThrow(InvalidFunnelException::class);
 });
+
+it('is asked of a game’s players from their start of it', function (array $steps, array $asked) {
+    $funnel = FunnelDefinition::fromArray(savedFunnel($steps, ['audience' => ['device' => 'mobile']]))->fromGame(5);
+
+    expect($funnel->toArray())->toBe(savedFunnel($asked, ['audience' => ['device' => 'mobile']]));
+})->with(function () {
+    $start = ['type' => 'game_started', 'game' => 5];
+    $signedUp = ['type' => 'signed_up'];
+
+    return [
+        'from a landing' => [[['type' => 'landed'], $signedUp], [$start, $signedUp]],
+        'from any game' => [[['type' => 'game_started'], ['type' => 'game_finished']], [$start, ['type' => 'game_finished']]],
+        'from this one' => [[$start, $signedUp], [$start, $signedUp]],
+        'from one of its versions' => [[['type' => 'landed'], ['type' => 'game_started', 'game' => 5, 'version' => 7], $signedUp], [[...$start, 'version' => 7], $signedUp]],
+        'by way of the game’s page' => [[['type' => 'landed'], ['type' => 'game_seen'], ['type' => 'game_started'], $signedUp], [$start, $signedUp]],
+        'to another game' => [[['type' => 'landed'], ['type' => 'game_started', 'game' => 6], $signedUp], [$start, ['type' => 'game_started', 'game' => 6], $signedUp]],
+        'from anything else' => [[['type' => 'voted'], $signedUp], [$start, ['type' => 'voted'], $signedUp]],
+        'on to a game after it' => [[['type' => 'game_started'], ['type' => 'after_result', 'did' => 'next_game'], ['type' => 'game_started']], [$start, ['type' => 'after_result', 'did' => 'next_game'], ['type' => 'game_started']]],
+    ];
+});
+
+it('says why it can’t be asked of a game’s players', function (array $saved, string $says) {
+    expect(fn () => FunnelDefinition::fromArray($saved)->fromGame(5))->toThrow(InvalidFunnelException::class, $says);
+})->with(fn (): array => [
+    'in any order' => [savedFunnel([['type' => 'landed'], ['type' => 'signed_up']], ['order' => 'any_order']), 'in any order'],
+    'to the start of the game' => [savedFunnel([['type' => 'landed'], ['type' => 'game_started']]), 'ends where the game starts'],
+    'as many steps as there can be' => [savedFunnel(array_fill(0, 6, ['type' => 'voted'])), 'has 6 steps already'],
+]);

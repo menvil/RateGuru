@@ -18305,6 +18305,27 @@ function keptFunnel(string $name, array $steps = [FunnelStepType::Landed, Funnel
     return Funnel::query()->forceCreate(['name' => $name, 'definition' => funnelOf($steps)->toArray(), 'is_goal' => false, 'lock_version' => 1, ...$attributes]);
 }
 
+/**
+ * A person a traffic period sent to a version, by its number, who started the
+ * game there on 'dd HH:MM' of November 2026: a play on a visit of its own —
+ * or on the one given — and the moment of its start. On an assignment given,
+ * one more play of it.
+ */
+function playerInPeriod(GameTrafficPeriod $period, int $version, int $person, string $started, ?GameAssignment $assignment = null, ?int $visit = null): GameAssignment
+{
+    $at = CarbonImmutable::parse('2026-11-'.$started, 'UTC');
+    $of = $period->versions->firstWhere('number', $version);
+    $visit ??= analyticsVisit('player-'.$person.'-'.$started, ['network_day' => $at->toDateString(), 'arrived_at' => $at])->id;
+    $assignment ??= GameAssignment::query()->forceCreate([
+        'game_id' => $period->game_id, 'audience' => $period->audience, 'visitor_hash' => hash('sha256', 'player-'.$person.'-'.$of->id.'-'.$period->id),
+        'version_id' => $of->id, 'period_id' => $period->id, 'assigned_at' => $at, 'last_seen_at' => $at,
+    ]);
+    GameAttempt::factory()->create(['version_id' => $of->id, 'assignment_id' => $assignment->id, 'audience' => $period->audience, 'visitor_hash' => $assignment->visitor_hash, 'traffic_visit_id' => $visit, 'started_at' => $at]);
+    moment($person, AnalyticsStep::GameStarted, $at, ['subject' => $period->game_id, 'version_id' => $of->id, 'visit_id' => $visit, 'session_id' => $visit]);
+
+    return $assignment;
+}
+
 /** The moments as read up to now, so funnels can be counted. */
 function readMoments(): void
 {

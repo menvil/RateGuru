@@ -1135,6 +1135,20 @@ clearly differ or that there was too little to tell. `SampleRatioCheck` checks
 the assignments against the shares (chi-square, untested below five expected
 visitors a version) and flags a split that looks off below p < 0.001.
 
+**By any goal.** Under a period's table `PeriodGoals` compares its versions by a
+goal of Analytics → Funnels, whichever the flow has. `FunnelDefinition::fromGame()`
+asks the goal of the game's players: a landing, the game seen and the start of
+any game become the start of this one, and whatever else the goal begins with
+comes after it. `PeriodGoalQuery` takes the plays `FunnelQuery` says ended in the
+goal among those begun on the period's days, finds each by the visit and the
+version it was begun on, and counts the period's assignments they belong to,
+each once — so the rate is of the same visitors as every other figure of the
+period, and `PeriodComparison` tells the difference and how sure it is by the
+same rule. A play begun on no recorded visit has no moments and reaches nothing.
+The count is made once a goal is chosen, after the page is drawn, and kept as
+the tabs' figures are (`PeriodGoalReadings`, `AnalyticsReadCache`) by what the
+goal counts; the page keeps the goal in its address.
+
 Delete period hides an ended period (`game_traffic_periods.hidden_at`,
 `HideGameTrafficPeriodAction`): Experiments stops listing it and offering it in
 the period switcher, its own address shows it with "Hidden from Experiments",

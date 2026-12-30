@@ -64,6 +64,7 @@ Traffic periods card of its Analytics has a **Results** link to the same page.
   flow never asks for an email), **Already signed up** (registrations and
   activation of logged-in players), **Needs 7 days** (no account has had its 7
   days to come back yet) or **No visitors yet**.
+- **Compare by any goal** (below).
 - **Versions** and **Analytics** open the game's tabs; Analytics opens on the
   period's days. **Open Traffic**, in the top bar, opens the game's Traffic tab
   to change the shares.
@@ -77,6 +78,34 @@ For the evidence behind each difference — strong, ahead or behind but not sure
 yet, no clear difference — and a check that the split matches the shares, open
 the same period on Growth → Analytics → **Experiments** (docs/admin/analytics.md).
 Both read the same figures.
+
+### Compare by any goal
+
+The table above always has the same columns, and its **Goal reached** is the
+goal the flow was published with. Under it, choose any goal of Growth →
+Analytics → **Funnels** — one of yours or a built-in one — to see which version
+brings more of it: a vote, a published post, a return on another day. The goal
+of the flow stays as it is, and a period that ended long ago can be asked too.
+
+- Each version shows its visitors, how many of them reached the goal, the share
+  they are, and how far that is from the reference and how sure: **Strong
+  evidence**, **Ahead** or **Behind, not sure yet**, **No clear difference**, or
+  **Too early** while fewer than 10 reached it in one of the two.
+- The goal is counted from the moment a visitor started the game: a goal that
+  begins with a landing begins with the start here. The line above the figures
+  says what is counted, how long a visitor has, and who alone can reach it when
+  the goal is narrowed. While the last starts still have time left, it says that
+  they may still reach it.
+- Each visitor counts once, however many times they played. Only plays begun on
+  a recorded visit can reach a goal, so with Record visits off nobody does.
+- A goal whose steps are in any order, one that ends where the game starts, and
+  for logged-in players one with a sign-up in it can't be counted here; the card
+  says why.
+- The figures are kept for a few minutes; **Refresh** counts them again. The
+  goal chosen is in the page's address, so a link opens the same comparison.
+
+The card is there for an administrator who may open Analytics, while Funnels are
+on.
 
 ## Deleting a period
 

@@ -95,6 +95,9 @@ The reviewed boundaries are:
   (`ROW_NUMBER()`), then the people of each step (`SUM(CASE WHEN …)`) and the
   median seconds between two (`AVG` over the middle ranks), a tie of a split
   settled by its values, the one without last.
+- `PeriodGoalQuery` for how many of the visitors a traffic period gave each
+  version reached a goal: a distinct count of its assignments by version
+  (`COUNT(DISTINCT …)`) over the plays `FunnelQuery` says ended in it.
 - `FunnelPeopleQuery` for the people of a step in Analytics → Funnels: over
   `FunnelQuery`'s one row a person, how many of each source, device, country
   and landing page together got to every step and how many of them went no

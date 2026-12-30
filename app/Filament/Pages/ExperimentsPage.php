@@ -16,6 +16,7 @@ use Filament\Support\Enums\Width;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
@@ -28,7 +29,8 @@ use UnitEnum;
  * hides it (HideGameTrafficPeriodAction), with Undo.
  *
  * Everything on screen is in the address — the search, Show, Status, the
- * page, and the period whose results are open — and anything it can't read
+ * page, the period whose results are open and the goal its versions are
+ * compared by — and anything it can't read
  * is the default. A period opens by its own address, so the top bar's
  * breadcrumb leads back to the list. What is drawn comes from
  * ExperimentsView; the page, and every request it answers, is an active
@@ -67,6 +69,10 @@ final class ExperimentsPage extends Page implements ShowsItemsInPlace
     /** The period whose results are open, by id; the list without one. */
     #[Url(except: 0)]
     public mixed $period = 0;
+
+    /** The goal of Analytics the period's versions are compared by, by id; none until one is chosen (PeriodGoals). */
+    #[Url(except: '')]
+    public mixed $goal = '';
 
     public bool $ready = false;
 
@@ -206,6 +212,15 @@ final class ExperimentsPage extends Page implements ShowsItemsInPlace
         $this->dispatch('rg-admin-toast', message: 'Period back in Experiments.', tone: 'success');
     }
 
+    /** A goal chosen under a period's table: only the address changes. */
+    #[On('compare-by-goal')]
+    #[Renderless]
+    public function compareByGoal(mixed $goal = ''): void
+    {
+        $this->goal = $goal;
+        $this->normalize();
+    }
+
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
@@ -250,6 +265,8 @@ final class ExperimentsPage extends Page implements ShowsItemsInPlace
         $this->status = is_string($this->status) && in_array($this->status, ComparisonPeriodsQuery::STATUSES, true) ? $this->status : 'all';
         $this->pageNumber = ListPageNumber::from($this->pageNumber);
         $this->period = self::periodId($this->period);
+        $goal = $this->period > 0 ? self::periodId($this->goal) : 0;
+        $this->goal = $goal > 0 ? (string) $goal : '';
     }
 
     private function admin(): User
