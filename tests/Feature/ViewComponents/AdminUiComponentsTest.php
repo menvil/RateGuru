@@ -399,28 +399,30 @@ it('raises a toast from a browser event, keeps three at most, and lets each be d
 
     expect($view)
         ->toContain('x-on:rg-admin-toast.window="push($event.detail)"')
-        ->toContain("['success', 'error', 'info'].includes(detail?.tone) ? detail.tone : 'success'")
-        ->toContain('this.toasts = [...this.toasts.slice(-2), toast]')
-        ->toContain(': 5200')
+        ->toContain('x-data="rgAdminToastStack({ duration: 5200 })"')
         ->toContain('aria-label="Dismiss"')
         ->toContain('aria-label="Success"')
         ->toContain('aria-label="Error"')
         ->toContain('aria-label="Info"')
         // A Livewire re-render around it does not wipe the toasts on screen.
-        ->toContain('wire:ignore');
+        ->toContain('wire:ignore')
+        ->and((string) file_get_contents(resource_path('js/admin/toast-stack.js')))
+        ->toContain("['success', 'error', 'info'].includes(detail?.tone) ? detail.tone : 'success'")
+        ->toContain('this.toasts = [...this.toasts.slice(-2), toast];');
 
-    expect((string) $this->blade('<x-admin.ui.toast-stack :duration="300" />'))->toContain(': 300');
+    expect((string) $this->blade('<x-admin.ui.toast-stack :duration="300" />'))->toContain('x-data="rgAdminToastStack({ duration: 300 })"');
 });
 
 it('offers Undo on a toast as a browser event the screen listens for, which takes the toast away', function () {
     $view = (string) $this->blade('<x-admin.ui.toast-stack />');
 
     expect($view)
-        // Only a label and an event make an action; anything else raises a plain toast.
-        ->toContain("typeof detail?.action?.label === 'string' && typeof detail?.action?.event === 'string' && detail.action.event !== ''")
         ->toContain('<template x-if="toast.action">')
         ->toMatch('/<button type="button" class="rg-admin-toast__action" x-text="toast.action.label" x-on:click="act\(toast\)"><\/button>/')
-        ->toContain('this.$dispatch(toast.action.event, toast.action.params)')
+        ->and((string) file_get_contents(resource_path('js/admin/toast-stack.js')))
+        // Only a label and an event make an action; anything else raises a plain toast.
+        ->toContain("typeof detail?.action?.label === 'string' && typeof detail?.action?.event === 'string' && detail.action.event !== ''")
+        ->toContain('this.$dispatch(toast.action.event, toast.action.params);')
         ->toMatch('/act\(toast\) \{[^}]*this\.remove\(toast\.id\)/');
 });
 

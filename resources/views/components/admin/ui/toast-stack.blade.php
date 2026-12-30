@@ -29,86 +29,16 @@
 
     wire:ignore keeps a Livewire re-render of the component around it from
     clearing the toasts on screen.
+
+    What it does is the admin script's (rgAdminToastStack,
+    resources/js/admin/toast-stack.js): the stack passes it how long a toast
+    stays.
 --}}
 <section
     {{ $attributes->class(['rg-admin', 'rg-admin-toast-stack']) }}
     aria-label="Notifications"
     wire:ignore
-    x-data="{
-        toasts: [],
-        count: 0,
-        hovered: false,
-        focused: false,
-        polite: '',
-        assertive: '',
-        push(detail) {
-            const message = String(detail?.message ?? '').trim()
-
-            if (message === '') {
-                return
-            }
-
-            const tone = ['success', 'error', 'info'].includes(detail?.tone) ? detail.tone : 'success'
-            const action = typeof detail?.action?.label === 'string' && typeof detail?.action?.event === 'string' && detail.action.event !== ''
-                ? { label: detail.action.label, event: detail.action.event, params: detail.action.params ?? {} }
-                : null
-            const toast = { id: ++this.count, tone, message, action, left: Number(detail?.duration) > 0 ? Number(detail.duration) : {{ (int) $duration }}, since: 0, timer: null }
-
-            const stack = this.$root
-
-            this.toasts.slice(0, -2).forEach((old) => clearTimeout(old.timer))
-            this.toasts = [...this.toasts.slice(-2), toast]
-            this.announce(toast)
-
-            if (! this.hovered && ! this.focused) {
-                this.start(toast)
-            }
-
-            // The toast pushed out may have had the focus, and a removed
-            // element is not told it lost it: checked once the list is
-            // redrawn, as remove() does.
-            this.$nextTick(() => this.hold(this.hovered, stack.contains(document.activeElement)))
-        },
-        announce(toast) {
-            const region = toast.tone === 'error' ? 'assertive' : 'polite'
-
-            // Cleared first, and written in a later task than the clearing, so
-            // the same message twice in a row is heard twice.
-            this[region] = ''
-            setTimeout(() => this[region] = toast.message, 50)
-        },
-        act(toast) {
-            this.$dispatch(toast.action.event, toast.action.params)
-            this.remove(toast.id)
-        },
-        remove(id) {
-            // Taken now: called from a toast's own Dismiss button, $root is
-            // looked up from that button, which is gone by the next tick.
-            const stack = this.$root
-
-            clearTimeout(this.toasts.find((toast) => toast.id === id)?.timer)
-            this.toasts = this.toasts.filter((toast) => toast.id !== id)
-            this.$nextTick(() => this.hold(this.hovered, stack.contains(document.activeElement)))
-        },
-        hold(hovered, focused) {
-            const held = this.hovered || this.focused
-
-            this.hovered = hovered
-            this.focused = focused
-
-            if ((hovered || focused) !== held) {
-                this.toasts.forEach((toast) => (hovered || focused) ? this.stop(toast) : this.start(toast))
-            }
-        },
-        start(toast) {
-            toast.since = Date.now()
-            toast.timer = setTimeout(() => this.remove(toast.id), toast.left)
-        },
-        stop(toast) {
-            clearTimeout(toast.timer)
-            toast.left = Math.max(0, toast.left - (Date.now() - toast.since))
-        },
-    }"
+    x-data="rgAdminToastStack({ duration: @js((int) $duration) })"
     x-on:rg-admin-toast.window="push($event.detail)"
     x-on:mouseenter="hold(true, focused)"
     x-on:mouseleave="hold(false, focused)"

@@ -9,6 +9,7 @@ import { dateRangeField } from './date-range-field.js';
 import { dateTimeField } from './date-time-field.js';
 import { filterDropdown } from './filter-dropdown.js';
 import { rowMenu } from './row-menu.js';
+import { toastStack } from './toast-stack.js';
 
 const register = (Alpine) => {
     Alpine.data('rgAdminDateTimeField', dateTimeField);
@@ -16,6 +17,7 @@ const register = (Alpine) => {
     Alpine.data('rgAdminRowMenu', rowMenu);
     Alpine.data('rgAdminCombobox', combobox);
     Alpine.data('rgAdminFilterDropdown', filterDropdown);
+    Alpine.data('rgAdminToastStack', toastStack);
 };
 
 window.Alpine ? register(window.Alpine) : document.addEventListener('alpine:init', () => register(window.Alpine), { once: true });
