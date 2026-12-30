@@ -32,7 +32,7 @@
                     </x-slot:actions>
                 </x-admin.ui.inline-notice>
             @elseif ($state === 'reading')
-                <div aria-busy="true" x-init="$wire.count()" wire:key="period-goal-reading-{{ $this->goal }}" data-testid="period-goal-reading">
+                <div aria-busy="true" x-init="$wire.count()" wire:key="period-goal-reading-{{ $this->goal }}-{{ $asked }}" data-testid="period-goal-reading">
                     @for ($row = 0; $row < $versions; $row++)
                         <x-admin.ui.skeleton width="100%" height="36px" class="rg-admin-experiments__by-goal-skeleton" />
                     @endfor
