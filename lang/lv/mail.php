@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Apstipriniet savu e-pasta adresi',
-        'line' => 'Lūdzu, apstipriniet savu e-pasta adresi, lai pabeigtu konta iestatīšanu.',
+        'line' => 'Lūdzu, apstipriniet, ka šī ir jūsu e-pasta adrese.',
         'action' => 'Apstiprināt e-pasta adresi',
         'expires' => 'Konts, kas netiek apstiprināts :days dienu laikā pēc reģistrācijas, tiek dzēsts.',
-        'ignore' => 'Ja kontu neizveidojāt jūs, nekas nav jādara.',
+        'ignore' => 'Ja tas nebijāt jūs, nekas nav jādara.',
     ],
 
     'reset' => [

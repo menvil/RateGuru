@@ -24,7 +24,7 @@ return [
     'exists' => ':attribute के लिए चुना गया विकल्प अमान्य है।',
     'image' => ':attribute फ़ील्ड में तस्वीर होनी चाहिए।',
     'integer' => ':attribute फ़ील्ड में पूरी संख्या होनी चाहिए।',
-    'lowercase' => ':attribute फ़ील्ड छोटे अक्षरों में होना चाहिए।',
+    'lowercase' => ':attribute फ़ील्ड में बड़े अक्षर नहीं हो सकते।',
     'mimes' => ':attribute फ़ील्ड में इस प्रकार की फ़ाइल होनी चाहिए: :values।',
     'not_regex' => ':attribute फ़ील्ड का फ़ॉर्मेट अमान्य है।',
     'regex' => ':attribute फ़ील्ड का फ़ॉर्मेट अमान्य है।',

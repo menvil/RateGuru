@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Doni të dini kur ka një duel të ri?', 'body' => 'Dhe kur një rival është gati për revansh. Maksimumi një njoftim në ditë, pa foto.'],
         'feed' => ['title' => 'Doni t’ju njoftojmë kur ka diçka të re?', 'body' => 'Duele të reja, revanshe dhe votat tuaja që ende presin të numërohen. Maksimumi një njoftim në ditë, pa foto.'],
         'any' => ['title' => 'Të aktivizohen njoftimet?', 'body' => 'Duele të reja, revanshe dhe votat tuaja që ende presin të numërohen. Maksimumi një njoftim në ditë.'],
-        'ios' => ['title' => 'Merrni duelet e reja në iPhone', 'body' => 'Në iPhone dhe iPad, njoftimet vijnë nga faqja e shtuar në ekranin kryesor. Mund ta shtoni për dhjetë sekonda.'],
+        'ios' => ['title' => 'Merrni duelet e reja në iPhone', 'body' => 'Në iPhone dhe iPad, njoftimet vijnë nga faqja e shtuar në ekranin kryesor.'],
         'notify' => 'Më njofto',
         'not_now' => 'Jo tani',
         'how' => 'Më trego si',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanshe', 'description' => 'Kur një rival që ju mundi është gati për revansh.'],
         'votes_waiting' => ['title' => 'Vota ende të panumëruara', 'description' => 'Kur votat tuaja ende nuk janë numëruar.'],
         'come_back' => ['title' => 'Të rejat', 'description' => 'Kur s’keni hyrë prej disa ditësh.'],
-        'top_of_day' => ['title' => 'Më të votuarat e ditës', 'description' => 'Postimet që morën më shumë vota atë ditë.'],
+        'top_of_day' => ['title' => 'Postimet më të mira', 'description' => 'Postimet me më shumë pikë në faqe.'],
     ],
 ];

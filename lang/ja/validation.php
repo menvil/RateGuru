@@ -24,7 +24,7 @@ return [
     'exists' => '選択された:attributeは無効です。',
     'image' => ':attributeには画像を指定してください。',
     'integer' => ':attributeは整数で指定してください。',
-    'lowercase' => ':attributeは小文字で入力してください。',
+    'lowercase' => ':attributeに大文字は使用できません。',
     'mimes' => ':attributeには次の形式のファイルを指定してください：:values。',
     'not_regex' => ':attributeの形式が正しくありません。',
     'regex' => ':attributeの形式が正しくありません。',

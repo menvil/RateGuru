@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW objave',
-        'description' => 'SFW objave na :site: bez eksplicitnih slika i videozapisa.',
+        'description' => 'SFW objave na :site: bez eksplicitne golotinje i seksa.',
     ],
     'post' => [
         'description' => ':title — pogledajte i ocijenite ovu objavu na :site.',

@@ -24,7 +24,7 @@ return [
     'exists' => 'Odabrana vrijednost polja :attribute nije valjana.',
     'image' => 'Polje :attribute mora biti slika.',
     'integer' => 'Polje :attribute mora biti cijeli broj.',
-    'lowercase' => 'Polje :attribute mora biti napisano malim slovima.',
+    'lowercase' => 'Polje :attribute ne smije sadržavati velika slova.',
     'mimes' => 'Polje :attribute mora biti datoteka vrste: :values.',
     'not_regex' => 'Format polja :attribute nije valjan.',
     'regex' => 'Format polja :attribute nije valjan.',

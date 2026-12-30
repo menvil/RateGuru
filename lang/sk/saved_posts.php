@@ -3,7 +3,7 @@
 return [
     'save' => 'Uložiť',
     'saved' => 'Uložené',
-    'unsave' => 'Zrušiť uloženie',
+    'unsave' => 'Odobrať z uložených',
     'save_post' => 'Uložiť príspevok',
     'saved_posts' => 'Uložené príspevky',
     'page_title' => 'Uložené príspevky',

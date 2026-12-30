@@ -24,7 +24,7 @@ return [
     'exists' => 'Giá trị đã chọn cho :attribute không hợp lệ.',
     'image' => 'Trường :attribute phải là hình ảnh.',
     'integer' => 'Trường :attribute phải là số nguyên.',
-    'lowercase' => 'Trường :attribute phải là chữ thường.',
+    'lowercase' => 'Trường :attribute không được chứa chữ in hoa.',
     'mimes' => 'Trường :attribute phải là tệp thuộc loại: :values.',
     'not_regex' => 'Định dạng của :attribute không hợp lệ.',
     'regex' => 'Định dạng của :attribute không hợp lệ.',

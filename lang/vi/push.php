@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Bạn có muốn biết khi có trận đấu tay đôi mới không?', 'body' => 'Và cả khi đối thủ sẵn sàng tái đấu. Tối đa một thông báo mỗi ngày, không bao giờ có hình ảnh.'],
         'feed' => ['title' => 'Bạn có muốn nhận thông báo khi có gì mới không?', 'body' => 'Trận đấu tay đôi mới, trận tái đấu và các lượt bình chọn chưa được tính của bạn. Tối đa một thông báo mỗi ngày, không bao giờ có hình ảnh.'],
         'any' => ['title' => 'Bạn có muốn bật thông báo không?', 'body' => 'Trận đấu tay đôi mới, trận tái đấu và các lượt bình chọn chưa được tính của bạn. Tối đa một thông báo mỗi ngày.'],
-        'ios' => ['title' => 'Nhận thông báo về trận đấu tay đôi mới trên iPhone', 'body' => 'Trên iPhone và iPad, trang web cần được thêm vào Màn hình chính thì mới gửi được thông báo. Việc thêm chỉ mất 10 giây.'],
+        'ios' => ['title' => 'Nhận thông báo về trận đấu tay đôi mới trên iPhone', 'body' => 'Trên iPhone và iPad, trang web cần được thêm vào Màn hình chính thì mới gửi được thông báo.'],
         'notify' => 'Bật thông báo',
         'not_now' => 'Để sau',
         'how' => 'Xem cách làm',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Tái đấu', 'description' => 'Khi đối thủ từng thắng bạn sẵn sàng tái đấu.'],
         'votes_waiting' => ['title' => 'Lượt bình chọn chưa được tính', 'description' => 'Khi lượt bình chọn của bạn vẫn chưa được tính.'],
         'come_back' => ['title' => 'Có gì mới', 'description' => 'Khi bạn đã vài ngày chưa ghé qua.'],
-        'top_of_day' => ['title' => 'Nổi bật hôm nay', 'description' => 'Những bài đăng được bình chọn nhiều nhất trong ngày.'],
+        'top_of_day' => ['title' => 'Bài đăng hàng đầu', 'description' => 'Những bài đăng được đánh giá cao nhất trên trang web.'],
     ],
 ];

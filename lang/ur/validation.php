@@ -24,7 +24,7 @@ return [
     'exists' => 'منتخب کردہ :attribute درست نہیں ہے۔',
     'image' => 'خانے “:attribute” میں تصویر ہونی چاہیے۔',
     'integer' => 'خانے “:attribute” میں پورا عدد ہونا چاہیے۔',
-    'lowercase' => 'خانے “:attribute” میں صرف چھوٹے حروف ہونے چاہئیں۔',
+    'lowercase' => 'خانے “:attribute” میں بڑے حروف نہیں ہو سکتے۔',
     'mimes' => 'خانے “:attribute” میں ان اقسام کی فائل ہونی چاہیے: :values۔',
     'not_regex' => 'خانے “:attribute” کا فارمیٹ درست نہیں ہے۔',
     'regex' => 'خانے “:attribute” کا فارمیٹ درست نہیں ہے۔',

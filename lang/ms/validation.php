@@ -24,7 +24,7 @@ return [
     'exists' => 'Pilihan :attribute tidak sah.',
     'image' => 'Medan :attribute mestilah imej.',
     'integer' => 'Medan :attribute mestilah integer.',
-    'lowercase' => 'Medan :attribute mestilah huruf kecil.',
+    'lowercase' => 'Medan :attribute tidak boleh mengandungi huruf besar.',
     'mimes' => 'Medan :attribute mestilah fail jenis: :values.',
     'not_regex' => 'Format medan :attribute tidak sah.',
     'regex' => 'Format medan :attribute tidak sah.',

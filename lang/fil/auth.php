@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Salamat sa pag-sign up! Buksan ang link na ipinadala namin sa iyong email address para kumpirmahin ito. Kung hindi dumating ang email, maaari kaming magpadala ng isa pa.',
+        'intro' => 'Buksan ang link na ipinadala namin sa iyong email address para kumpirmahin ito. Kung hindi dumating ang email, maaari kaming magpadala ng isa pa.',
         'link_sent' => 'Isang bagong confirmation link ang naipadala sa kasalukuyan mong email address.',
         'resend' => 'Ipadala ulit ang email',
         'confirmed' => 'Nakumpirma na ang iyong email address.',

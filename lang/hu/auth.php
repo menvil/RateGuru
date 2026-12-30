@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Köszönjük, hogy regisztrált! Az e-mail-címe megerősítéséhez nyissa meg a linket, amelyet erre a címre küldtünk. Ha az e-mail nem érkezett meg, küldhetünk egy másikat.',
+        'intro' => 'Az e-mail-címe megerősítéséhez nyissa meg a linket, amelyet erre a címre küldtünk. Ha az e-mail nem érkezett meg, küldhetünk egy másikat.',
         'link_sent' => 'Új megerősítő linket küldtünk a jelenlegi e-mail-címére.',
         'resend' => 'E-mail újraküldése',
         'confirmed' => 'Az e-mail-címe megerősítve.',

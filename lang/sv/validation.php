@@ -24,7 +24,7 @@ return [
     'exists' => 'Det valda värdet för :attribute är ogiltigt.',
     'image' => 'Fältet :attribute måste vara en bild.',
     'integer' => 'Fältet :attribute måste vara ett heltal.',
-    'lowercase' => 'Fältet :attribute får bara innehålla gemener.',
+    'lowercase' => 'Fältet :attribute får inte innehålla stora bokstäver.',
     'mimes' => 'Fältet :attribute måste vara en fil av typen :values.',
     'not_regex' => 'Formatet för :attribute är ogiltigt.',
     'regex' => 'Formatet för :attribute är ogiltigt.',

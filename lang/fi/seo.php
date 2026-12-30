@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-julkaisut',
-        'description' => 'SFW-julkaisut sivustolla :site: ei paljastavia kuvia tai videoita.',
+        'description' => 'SFW-julkaisut sivustolla :site: ilman eksplisiittistä alastomuutta tai seksiä.',
     ],
     'post' => [
         'description' => ':title – katso ja arvioi tämä julkaisu palvelussa :site.',

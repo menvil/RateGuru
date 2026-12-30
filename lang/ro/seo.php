@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Postări SFW',
-        'description' => 'Postări SFW pe :site: fără fotografii sau videoclipuri explicite.',
+        'description' => 'Postări SFW pe :site: fără nuditate explicită sau sex.',
     ],
     'post' => [
         'description' => ':title — vedeți și evaluați această postare pe :site.',

@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Vahvista sähköpostiosoitteesi',
-        'line' => 'Vahvista sähköpostiosoitteesi, niin tilisi käyttöönotto viimeistellään.',
+        'line' => 'Vahvista, että tämä on sähköpostiosoitteesi.',
         'action' => 'Vahvista sähköpostiosoite',
         'expires' => 'Tili, jota ei vahvisteta :days päivän kuluessa rekisteröitymisestä, poistetaan.',
-        'ignore' => 'Jos et luonut tiliä, sinun ei tarvitse tehdä mitään.',
+        'ignore' => 'Jos et tehnyt tätä itse, sinun ei tarvitse tehdä mitään.',
     ],
 
     'reset' => [

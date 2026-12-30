@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Příspěvky SFW',
-        'description' => 'Příspěvky SFW na :site: bez odvážných fotek a videí.',
+        'description' => 'Příspěvky SFW na :site: bez explicitní nahoty a sexu.',
     ],
     'post' => [
         'description' => ':title – podívejte se na tento příspěvek a ohodnoťte ho na :site.',

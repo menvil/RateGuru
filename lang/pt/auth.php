@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Obrigado por se cadastrar! Abra o link que enviamos para o seu endereço de e-mail para confirmá-lo. Se o e-mail não chegou, podemos enviar outro.',
+        'intro' => 'Abra o link que enviamos para o seu endereço de e-mail para confirmá-lo. Se o e-mail não chegou, podemos enviar outro.',
         'link_sent' => 'Um novo link de confirmação foi enviado para o seu endereço de e-mail atual.',
         'resend' => 'Reenviar o e-mail',
         'confirmed' => 'Seu endereço de e-mail foi confirmado.',

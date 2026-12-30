@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Potwierdź swój adres e-mail',
-        'line' => 'Potwierdź swój adres e-mail, aby dokończyć konfigurację konta.',
+        'line' => 'Potwierdź, że to Twój adres e-mail.',
         'action' => 'Potwierdź adres e-mail',
         'expires' => 'Konto niepotwierdzone w ciągu :days dni od rejestracji zostaje usunięte.',
-        'ignore' => 'Jeśli to nie Ty zakładasz konto, nie musisz nic robić.',
+        'ignore' => 'Jeśli to nie Ty, nie musisz nic robić.',
     ],
 
     'reset' => [

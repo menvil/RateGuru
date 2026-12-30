@@ -24,7 +24,7 @@ return [
     'exists' => 'Hindi wasto ang napiling :attribute.',
     'image' => 'Dapat ay larawan ang field na :attribute.',
     'integer' => 'Dapat ay buong numero ang field na :attribute.',
-    'lowercase' => 'Dapat ay nasa maliliit na titik ang field na :attribute.',
+    'lowercase' => 'Hindi maaaring maglaman ng malalaking titik ang field na :attribute.',
     'mimes' => 'Dapat ay file na may uri na :values ang field na :attribute.',
     'not_regex' => 'Hindi wasto ang format ng field na :attribute.',
     'regex' => 'Hindi wasto ang format ng field na :attribute.',

@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Kas soovite teada, kui ilmub uus duell?', 'body' => 'Ja kui vastane on valmis kordusmatšiks. Kõige rohkem üks teavitus päevas, mitte kunagi pilte.'],
         'feed' => ['title' => 'Kas anda teile teada, kui on midagi uut?', 'body' => 'Uued duellid, kordusmatšid ja teie hääled, mis pole veel arvesse läinud. Kõige rohkem üks teavitus päevas, mitte kunagi pilte.'],
         'any' => ['title' => 'Kas lülitada teavitused sisse?', 'body' => 'Uued duellid, kordusmatšid ja teie hääled, mis pole veel arvesse läinud. Kõige rohkem üks teavitus päevas.'],
-        'ios' => ['title' => 'Uued duellid teie iPhone’is', 'body' => 'iPhone’is ja iPadis tulevad teavitused avaekraanile lisatud saidilt. Selle lisamine võtab kümme sekundit.'],
+        'ios' => ['title' => 'Uued duellid teie iPhone’is', 'body' => 'iPhone’is ja iPadis tulevad teavitused avaekraanile lisatud saidilt.'],
         'notify' => 'Teavita mind',
         'not_now' => 'Mitte praegu',
         'how' => 'Näita, kuidas',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Kordusmatšid', 'description' => 'Kui vastane, kellele kaotasite, on kordusmatšiks valmis.'],
         'votes_waiting' => ['title' => 'Veel arvestamata hääled', 'description' => 'Kui teie hääled pole veel arvesse läinud.'],
         'come_back' => ['title' => 'Mis on uut', 'description' => 'Kui te pole siin paar päeva käinud.'],
-        'top_of_day' => ['title' => 'Päeva populaarseimad', 'description' => 'Postitused, mis said sel päeval kõige rohkem hääli.'],
+        'top_of_day' => ['title' => 'Parimad postitused', 'description' => 'Saidi kõrgeima hinnanguga postitused.'],
     ],
 ];

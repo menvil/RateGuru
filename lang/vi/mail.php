@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Xác nhận địa chỉ email của bạn',
-        'line' => 'Vui lòng xác nhận địa chỉ email để hoàn tất thiết lập tài khoản.',
+        'line' => 'Vui lòng xác nhận đây là địa chỉ email của bạn.',
         'action' => 'Xác nhận địa chỉ email',
         'expires' => 'Tài khoản không được xác nhận trong vòng :days ngày kể từ khi đăng ký sẽ bị xóa.',
-        'ignore' => 'Nếu bạn không tạo tài khoản, bạn không cần làm gì.',
+        'ignore' => 'Nếu không phải bạn, bạn không cần làm gì.',
     ],
 
     'reset' => [

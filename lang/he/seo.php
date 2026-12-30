@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'פוסטים SFW',
-        'description' => 'פוסטים SFW ב-:site: בלי תוכן למבוגרים.',
+        'description' => 'פוסטים SFW ב-:site: בלי עירום מפורש או סקס.',
     ],
     'post' => [
         'description' => ':title — צפו בפוסט הזה ודרגו אותו ב-:site.',

@@ -24,7 +24,7 @@ return [
     'exists' => 'De gekozen waarde in het veld :attribute is ongeldig.',
     'image' => 'Het veld :attribute moet een afbeelding zijn.',
     'integer' => 'Het veld :attribute moet een geheel getal zijn.',
-    'lowercase' => 'Het veld :attribute mag alleen kleine letters bevatten.',
+    'lowercase' => 'Het veld :attribute mag geen hoofdletters bevatten.',
     'mimes' => 'Het veld :attribute moet een bestand zijn van het type: :values.',
     'not_regex' => 'Het formaat van het veld :attribute is ongeldig.',
     'regex' => 'Het formaat van het veld :attribute is ongeldig.',

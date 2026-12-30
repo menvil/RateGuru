@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Szeretne értesítést kapni, ha új párbaj van?', 'body' => 'És akkor is, ha egy ellenfél készen áll a visszavágóra. Naponta legfeljebb egy értesítés, képek nélkül.'],
         'feed' => ['title' => 'Szóljunk, ha újdonság van?', 'body' => 'Új párbajok, visszavágók és a még be nem számított szavazatai. Naponta legfeljebb egy értesítés, képek nélkül.'],
         'any' => ['title' => 'Bekapcsolja az értesítéseket?', 'body' => 'Új párbajok, visszavágók és a még be nem számított szavazatai. Naponta legfeljebb egy értesítés.'],
-        'ios' => ['title' => 'Új párbajok az iPhone-ján', 'body' => 'iPhone-on és iPaden az értesítések a Főképernyőhöz adott oldalról érkeznek. A hozzáadás mindössze tíz másodperc.'],
+        'ios' => ['title' => 'Új párbajok az iPhone-ján', 'body' => 'iPhone-on és iPaden az értesítések a Főképernyőhöz adott oldalról érkeznek.'],
         'notify' => 'Kérek értesítést',
         'not_now' => 'Most nem',
         'how' => 'Hogyan kell?',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Visszavágók', 'description' => 'Ha egy ellenfele, akitől vereséget szenvedett, készen áll a visszavágóra.'],
         'votes_waiting' => ['title' => 'Még be nem számított szavazatok', 'description' => 'Ha a szavazatait még nem számítottuk be.'],
         'come_back' => ['title' => 'Újdonságok', 'description' => 'Ha pár napja nem járt itt.'],
-        'top_of_day' => ['title' => 'A nap legjobbjai', 'description' => 'Az aznap legtöbb szavazatot kapott bejegyzések.'],
+        'top_of_day' => ['title' => 'Legjobb bejegyzések', 'description' => 'Az oldal legjobbra értékelt bejegyzései.'],
     ],
 ];

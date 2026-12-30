@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-postitused',
-        'description' => 'SFW-postitused saidil :site: ilma paljastavate fotode ja videoteta.',
+        'description' => 'SFW-postitused saidil :site: ilma otsese alastuse ja seksita.',
     ],
     'post' => [
         'description' => ':title – vaadake ja hinnake seda postitust saidil :site.',

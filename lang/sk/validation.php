@@ -24,7 +24,7 @@ return [
     'exists' => 'Vybraná hodnota poľa :attribute je neplatná.',
     'image' => 'Pole :attribute musí byť obrázok.',
     'integer' => 'Pole :attribute musí byť celé číslo.',
-    'lowercase' => 'Pole :attribute musí byť napísané malými písmenami.',
+    'lowercase' => 'Pole :attribute nesmie obsahovať veľké písmená.',
     'mimes' => 'Pole :attribute musí byť súbor typu: :values.',
     'not_regex' => 'Formát poľa :attribute je neplatný.',
     'regex' => 'Formát poľa :attribute je neplatný.',

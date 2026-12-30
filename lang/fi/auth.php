@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Kiitos rekisteröitymisestä! Vahvista sähköpostiosoitteesi avaamalla linkki, jonka lähetimme siihen. Jos viesti ei ole tullut perille, voimme lähettää uuden.',
+        'intro' => 'Vahvista sähköpostiosoitteesi avaamalla linkki, jonka lähetimme siihen. Jos viesti ei ole tullut perille, voimme lähettää uuden.',
         'link_sent' => 'Uusi vahvistuslinkki on lähetetty nykyiseen sähköpostiosoitteeseesi.',
         'resend' => 'Lähetä viesti uudelleen',
         'confirmed' => 'Sähköpostiosoitteesi on vahvistettu.',

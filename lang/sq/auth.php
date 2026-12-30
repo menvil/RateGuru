@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Faleminderit për regjistrimin! Hapni lidhjen që dërguam në adresën tuaj të email-it për ta konfirmuar. Nëse email-i nuk ka ardhur, mund të dërgojmë një tjetër.',
+        'intro' => 'Hapni lidhjen që dërguam në adresën tuaj të email-it për ta konfirmuar. Nëse email-i nuk ka ardhur, mund të dërgojmë një tjetër.',
         'link_sent' => 'Një lidhje e re konfirmimi u dërgua në adresën tuaj aktuale të email-it.',
         'resend' => 'Dërgo sërish email-in',
         'confirmed' => 'Adresa juaj e email-it u konfirmua.',

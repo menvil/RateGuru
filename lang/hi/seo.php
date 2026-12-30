@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW पोस्ट',
-        'description' => ':site पर SFW पोस्ट: बिना एडल्ट तस्वीरों और वीडियो के।',
+        'description' => ':site पर SFW पोस्ट: खुली नग्नता और सेक्स के बिना।',
     ],
     'post' => [
         'description' => ':title — :site पर यह पोस्ट देखें और रेट करें।',

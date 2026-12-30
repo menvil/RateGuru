@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Želite li da znate kad stigne novi duel?', 'body' => 'I kad je protivnik spreman za revanš. Najviše jedno obavještenje dnevno, bez slika.'],
         'feed' => ['title' => 'Želite li da vam javimo kad se pojavi nešto novo?', 'body' => 'Novi dueli, revanši i vaši glasovi koji još nijesu uračunati. Najviše jedno obavještenje dnevno, bez slika.'],
         'any' => ['title' => 'Uključiti obavještenja?', 'body' => 'Novi dueli, revanši i vaši glasovi koji još nijesu uračunati. Najviše jedno obavještenje dnevno.'],
-        'ios' => ['title' => 'Novi dueli stižu na vaš iPhone', 'body' => 'Na iPhone-u i iPad-u obavještenja stižu sa sajta koji dodate na početni ekran. Možete ga dodati za deset sekundi.'],
+        'ios' => ['title' => 'Novi dueli stižu na vaš iPhone', 'body' => 'Na iPhone-u i iPad-u obavještenja stižu sa sajta koji dodate na početni ekran.'],
         'notify' => 'Obavijesti me',
         'not_now' => 'Ne sada',
         'how' => 'Pokaži mi kako',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad je protivnik od kojeg ste izgubili spreman za revanš.'],
         'votes_waiting' => ['title' => 'Neuračunati glasovi', 'description' => 'Kada vaši glasovi još nijesu uračunati.'],
         'come_back' => ['title' => 'Šta ima novo', 'description' => 'Kad vas nema nekoliko dana.'],
-        'top_of_day' => ['title' => 'Najpopularnije danas', 'description' => 'Objave koje su tog dana dobile najviše glasova.'],
+        'top_of_day' => ['title' => 'Najbolje objave', 'description' => 'Najbolje ocijenjene objave na sajtu.'],
     ],
 ];

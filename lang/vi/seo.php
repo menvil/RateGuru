@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Bài đăng SFW',
-        'description' => 'Bài đăng SFW trên :site: không có ảnh và video nhạy cảm.',
+        'description' => 'Bài đăng SFW trên :site: không có cảnh khỏa thân lộ liễu hay cảnh tình dục.',
     ],
     'post' => [
         'description' => ':title — xem và đánh giá bài đăng này trên :site.',

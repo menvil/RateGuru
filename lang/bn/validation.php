@@ -24,7 +24,7 @@ return [
     'exists' => 'নির্বাচিত :attribute সঠিক নয়।',
     'image' => ':attribute অবশ্যই একটি ছবি হতে হবে।',
     'integer' => ':attribute অবশ্যই একটি পূর্ণসংখ্যা হতে হবে।',
-    'lowercase' => ':attribute অবশ্যই ছোট হাতের অক্ষরে হতে হবে।',
+    'lowercase' => ':attribute বড় হাতের অক্ষর ছাড়া লিখতে হবে।',
     'mimes' => ':attribute অবশ্যই এই ধরনের ফাইল হতে হবে: :values।',
     'not_regex' => ':attribute সঠিক ফরম্যাটে নেই।',
     'regex' => ':attribute সঠিক ফরম্যাটে নেই।',

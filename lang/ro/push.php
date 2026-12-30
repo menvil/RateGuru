@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Doriți să aflați când apare un duel nou?', 'body' => 'Și când un adversar e gata de revanșă. Cel mult o notificare pe zi, fără imagini.'],
         'feed' => ['title' => 'Doriți să vă anunțăm când apare ceva nou?', 'body' => 'Dueluri noi, revanșe și voturile dumneavoastră care încă nu au fost numărate. Cel mult o notificare pe zi, fără imagini.'],
         'any' => ['title' => 'Activați notificările?', 'body' => 'Dueluri noi, revanșe și voturile dumneavoastră care încă nu au fost numărate. Cel mult o notificare pe zi.'],
-        'ios' => ['title' => 'Primiți dueluri noi pe iPhone', 'body' => 'Pe iPhone și iPad, notificările vin de la site-ul adăugat pe ecranul principal. Adăugarea durează zece secunde.'],
+        'ios' => ['title' => 'Primiți dueluri noi pe iPhone', 'body' => 'Pe iPhone și iPad, notificările vin de la site-ul adăugat pe ecranul principal.'],
         'notify' => 'Anunțați-mă',
         'not_now' => 'Nu acum',
         'how' => 'Arătați-mi cum',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanșe', 'description' => 'Când un adversar care v-a învins e gata de revanșă.'],
         'votes_waiting' => ['title' => 'Voturi care nu sunt încă numărate', 'description' => 'Când voturile dumneavoastră nu sunt încă numărate.'],
         'come_back' => ['title' => 'Noutăți', 'description' => 'Când n-ați mai intrat de câteva zile.'],
-        'top_of_day' => ['title' => 'Topul zilei', 'description' => 'Postările care au primit cele mai multe voturi în ziua respectivă.'],
+        'top_of_day' => ['title' => 'Postări de top', 'description' => 'Postările cu cel mai mare scor de pe site.'],
     ],
 ];

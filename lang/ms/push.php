@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Mahu tahu apabila ada duel baharu?', 'body' => 'Dan apabila lawan sedia untuk perlawanan semula. Paling banyak satu pemberitahuan sehari, tanpa gambar.'],
         'feed' => ['title' => 'Mahu diberitahu apabila ada yang baharu?', 'body' => 'Duel baharu, perlawanan semula dan undian anda yang belum dikira. Paling banyak satu pemberitahuan sehari, tanpa gambar.'],
         'any' => ['title' => 'Hidupkan pemberitahuan?', 'body' => 'Duel baharu, perlawanan semula dan undian anda yang belum dikira. Paling banyak satu pemberitahuan sehari.'],
-        'ios' => ['title' => 'Dapatkan duel baharu pada iPhone anda', 'body' => 'Pada iPhone dan iPad, pemberitahuan datang daripada laman yang ditambahkan ke Skrin Utama. Menambahkannya hanya mengambil masa sepuluh saat.'],
+        'ios' => ['title' => 'Dapatkan duel baharu pada iPhone anda', 'body' => 'Pada iPhone dan iPad, pemberitahuan datang daripada laman yang ditambahkan ke Skrin Utama.'],
         'notify' => 'Beritahu saya',
         'not_now' => 'Bukan sekarang',
         'how' => 'Tunjukkan caranya',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Perlawanan semula', 'description' => 'Apabila lawan yang pernah mengalahkan anda sedia untuk perlawanan semula.'],
         'votes_waiting' => ['title' => 'Undian yang belum dikira', 'description' => 'Apabila undian anda masih belum dikira.'],
         'come_back' => ['title' => 'Apa yang baharu', 'description' => 'Apabila anda sudah beberapa hari tidak ke sini.'],
-        'top_of_day' => ['title' => 'Teratas hari ini', 'description' => 'Siaran yang paling banyak menerima undian pada hari itu.'],
+        'top_of_day' => ['title' => 'Siaran teratas', 'description' => 'Siaran dengan penilaian tertinggi di laman ini.'],
     ],
 ];

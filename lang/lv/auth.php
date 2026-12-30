@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Paldies, ka reģistrējāties! Atveriet saiti e-pastā, ko jums nosūtījām, lai apstiprinātu savu e-pasta adresi. Ja e-pastu nesaņēmāt, varam nosūtīt vēl vienu.',
+        'intro' => 'Atveriet saiti e-pastā, ko jums nosūtījām, lai apstiprinātu savu e-pasta adresi. Ja e-pastu nesaņēmāt, varam nosūtīt vēl vienu.',
         'link_sent' => 'Uz jūsu pašreizējo e-pasta adresi ir nosūtīta jauna apstiprinājuma saite.',
         'resend' => 'Nosūtīt e-pastu vēlreiz',
         'confirmed' => 'Jūsu e-pasta adrese ir apstiprināta.',

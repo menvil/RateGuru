@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Potvrdite svoju adresu e-pošte',
-        'line' => 'Potvrdite svoju adresu e-pošte da biste dovršili izradu računa.',
+        'line' => 'Potvrdite da je ovo vaša adresa e-pošte.',
         'action' => 'Potvrdi adresu e-pošte',
         'expires' => 'Račun koji nije potvrđen u roku od :days dana od registracije briše se.',
-        'ignore' => 'Ako niste izradili račun, ne trebate ništa učiniti.',
+        'ignore' => 'Ako to niste bili vi, ne trebate ništa učiniti.',
     ],
 
     'reset' => [

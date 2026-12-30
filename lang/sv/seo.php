@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-inlägg',
-        'description' => 'SFW-inlägg på :site: utan explicita bilder och videor.',
+        'description' => 'SFW-inlägg på :site: utan explicit nakenhet eller sex.',
     ],
     'post' => [
         'description' => ':title – se och betygsätt det här inlägget på :site.',

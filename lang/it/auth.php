@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Grazie per la registrazione! Apra il link che abbiamo inviato al suo indirizzo e-mail per confermarlo. Se l’e-mail non è arrivata, possiamo inviarne un’altra.',
+        'intro' => 'Apra il link che abbiamo inviato al suo indirizzo e-mail per confermarlo. Se l’e-mail non è arrivata, possiamo inviarne un’altra.',
         'link_sent' => 'Abbiamo inviato un nuovo link di conferma al suo indirizzo e-mail attuale.',
         'resend' => 'Invia di nuovo l’e-mail',
         'confirmed' => 'Il suo indirizzo e-mail è confermato.',

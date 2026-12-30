@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Viltu vita þegar nýtt einvígi birtist?', 'body' => 'Og þegar andstæðingur er tilbúinn í endurleik. Að hámarki ein tilkynning á dag, aldrei myndir.'],
         'feed' => ['title' => 'Viltu að við látum þig vita þegar eitthvað nýtt birtist?', 'body' => 'Ný einvígi, endurleikir og atkvæðin þín sem hafa ekki verið talin enn. Að hámarki ein tilkynning á dag, aldrei myndir.'],
         'any' => ['title' => 'Viltu kveikja á tilkynningum?', 'body' => 'Ný einvígi, endurleikir og atkvæðin þín sem hafa ekki verið talin enn. Að hámarki ein tilkynning á dag.'],
-        'ios' => ['title' => 'Fáðu ný einvígi í iPhone-símann þinn', 'body' => 'Á iPhone og iPad berast tilkynningar frá vefsíðunni sem þú bætir við heimaskjáinn. Það tekur tíu sekúndur að bæta henni við.'],
+        'ios' => ['title' => 'Fáðu ný einvígi í iPhone-símann þinn', 'body' => 'Á iPhone og iPad berast tilkynningar frá vefsíðunni sem þú bætir við heimaskjáinn.'],
         'notify' => 'Láta mig vita',
         'not_now' => 'Ekki núna',
         'how' => 'Sýna mér hvernig',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Endurleikir', 'description' => 'Þegar andstæðingur sem þú tapaðir fyrir er tilbúinn í endurleik.'],
         'votes_waiting' => ['title' => 'Atkvæði sem eru ekki talin enn', 'description' => 'Þegar atkvæðin þín hafa ekki verið talin enn.'],
         'come_back' => ['title' => 'Nýtt efni', 'description' => 'Þegar þú hefur ekki kíkt við í nokkra daga.'],
-        'top_of_day' => ['title' => 'Vinsælast í dag', 'description' => 'Færslurnar sem fengu flest atkvæði þann daginn.'],
+        'top_of_day' => ['title' => 'Bestu færslurnar', 'description' => 'Hæst metnu færslurnar á vefnum.'],
     ],
 ];

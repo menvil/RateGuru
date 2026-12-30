@@ -24,7 +24,7 @@ return [
     'exists' => 'Izbrana vrednost polja :attribute je neveljavna.',
     'image' => 'Polje :attribute mora biti slika.',
     'integer' => 'Polje :attribute mora biti celo število.',
-    'lowercase' => 'Polje :attribute mora biti zapisano z malimi črkami.',
+    'lowercase' => 'Polje :attribute ne sme vsebovati velikih črk.',
     'mimes' => 'Polje :attribute mora biti datoteka vrste: :values.',
     'not_regex' => 'Oblika polja :attribute je neveljavna.',
     'regex' => 'Oblika polja :attribute je neveljavna.',
