@@ -119,7 +119,7 @@ it('draws what is kept of the goal it names, though that is changed as the page 
     $asked = 0;
     DB::listen(function (QueryExecuted $query) use (&$asked): void {
         // Somebody else saves it once the page has read it.
-        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"funnels"') && str_contains($query->sql, 'limit 1') && ++$asked === 1) {
+        if (str_starts_with($query->sql, 'select') && str_contains($query->sql, 'funnels') && str_contains($query->sql, 'limit 1') && ++$asked === 1) {
             Funnel::query()->whereKey($this->goal->id)->update(['definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Voted])->toArray()]);
         }
     });
