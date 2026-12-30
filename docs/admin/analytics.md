@@ -434,3 +434,17 @@ the list and its own screen say which campaigns those are. One with a price
 price is taken off. One a network is told of, "Postback to PopAds", once its
 postbacks are removed in Traffic sources → Sources; archiving it switches them
 off.
+
+A goal's own screen ends with **Postbacks**: which networks are told of it, for
+which campaigns, at which step and since when; how many of their clicks got
+there in the days chosen, and of those how many postbacks the network took, are
+on the way, came after it stopped taking the click, or weren't sent, with the
+reasons under the table; and the ten latest clicks that got there, each with its
+visitor's journey. A click is counted only while a postback of the goal is on,
+on the UTC day it got there, while the steps above count who entered in those
+days, so the two differ. What became of a postback is kept for 90 days: of older
+clicks only that they got there. **Tell a network…** opens that network's
+postbacks in Traffic sources with one for this goal begun: give it the network's
+goal ID, choose the campaign, switch it on and save. The site's own **Account**
+goal is told of by "New account confirmed" as well: a network with that postback
+needs no other, and can't have both on.

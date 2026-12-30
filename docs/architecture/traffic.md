@@ -475,6 +475,18 @@ confirmed account has the seven days after the window an account has.
   when it is restored. A step a rule is sent at can't be taken from it. A source
   is saved with its goals held, so neither can overtake the other.
 
+- **Where it is seen** (`GoalPostbacksQuery`): the goal's own screen has a
+  Postbacks card (`GoalPostbacks`), the clicks that got there in the page's days
+  by what became of each (`GoalPostbackOutcome`), read from `traffic_conversions`
+  and `traffic_postbacks` and never counted anew. A click is under the rule that
+  sent it (`rule_id`), or the one that would, had it been sent; those told of by
+  a rule since removed or given to another campaign have a row of their own.
+  Conversions outlive their postbacks, so of one older than those are kept
+  (`traffic.retention_days.postbacks`) the card says so rather than "not sent". Campaigns by goal says of each campaign
+  whether its network is told of its goal. Both lead to the source's editor by
+  `tell`, a goal's ID or a goal's and a campaign's ("12-34"), which begins a rule
+  that is off unless those clicks have one.
+
 A release from before this knows neither the event nor the columns: before
 going back to one, take such rules off and roll the migrations back, which
 removes their conversions and postbacks too.

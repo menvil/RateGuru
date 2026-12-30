@@ -237,13 +237,18 @@ final class FunnelScreen extends Component
             'comparison' => $another === null || $anotherCounts === null ? null : $this->comparison($another, $anotherCounts, $counts, $words),
             'offered' => $this->offered(),
             'spent' => $counts->audience->isPaid() ? $this->spent($report, $counts, $words, $now) : null,
+            'postbacks' => ! $funnel->is_goal || ! config('analytics.funnels.enabled') ? null : [
+                'given' => ['goalId' => $funnel->id, 'period' => $this->period, 'from' => $this->from, 'to' => $this->to],
+                // Drawn anew for other days, for the goal changed, and as the figures are refreshed.
+                'key' => 'goal-postbacks-'.md5(implode(' ', [$funnel->id, $this->of, $this->since])),
+            ],
             'waiting' => $reads ? count($this->unread($period)) : 0,
             'readAt' => $this->readAt(),
         ]);
     }
 
     /** The period as a sentence says it. */
-    private static function during(AnalyticsPeriod $period): string
+    public static function during(AnalyticsPeriod $period): string
     {
         return match (true) {
             $period->isCustom() => 'in these days',

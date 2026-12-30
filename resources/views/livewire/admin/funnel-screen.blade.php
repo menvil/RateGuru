@@ -3,8 +3,9 @@
      * Analytics → Funnels, one funnel (FunnelScreen): how it counts, how many
      * entered and got to the end, and what to look at beside them — the
      * period before, a split of who entered, another funnel —; the steps as
-     * bars; then the split, and what a person at each step cost. A figure not
-     * read yet is a skeleton in its place.
+     * bars; then the split, what a person at each step cost, and which ad
+     * networks are told of a goal. A figure not read yet is a skeleton in its
+     * place.
      */
 @endphp
 
@@ -175,6 +176,10 @@
 
         @if ($comparison === null && $spent !== null && $reads)
             @include('livewire.admin.funnel-screen.cost')
+        @endif
+
+        @if ($comparison === null && $postbacks !== null)
+            @livewire('admin.goal-postbacks', $postbacks['given'], key($postbacks['key']))
         @endif
 
         <div class="rg-admin-funnel__foot">

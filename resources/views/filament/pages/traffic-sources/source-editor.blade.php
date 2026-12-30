@@ -24,7 +24,7 @@
     $presetName = $editor['preset']['name'] ?? null;
 @endphp
 <x-admin.ui.drawer id="rg-admin-traffic-source" editor :title="$editor['new'] ? 'New source' : ($s['name'] ?? 'Source')" :subtitle="implode(' · ', array_filter([$network ? 'Ad network' : 'Banner or link', $presetName !== null ? $presetName.' preset' : null, ucfirst((string) ($s['status'] ?? 'active'))]))" wire:key="source-editor-{{ $edit }}" x-on:dismiss="$wire.closeEditor()">
-    <div class="rg-admin-traffic__drawer" x-data="{ pane: 'link' }">
+    <div class="rg-admin-traffic__drawer" x-data="{ pane: 'link' }" @if ($network && $tell !== '') x-init="pane = 'postbacks'" @endif>
         <div class="rg-admin-traffic__panes" role="tablist" aria-label="Source">
             @foreach ($panes as $key => [$label, $hasError])
                 <button type="button" role="tab" class="rg-admin-traffic__pane-tab" x-bind:aria-selected="pane === '{{ $key }}' ? 'true' : 'false'" x-bind:class="{ 'rg-admin-traffic__pane-tab--on': pane === '{{ $key }}' }" x-on:click="pane = '{{ $key }}'">
@@ -210,7 +210,8 @@
                     </x-admin.ui.inline-notice>
                 @endforeach
                 @foreach ($draft['rules'] as $index => $rule)
-                    <div class="rg-admin-traffic__rule" wire:key="rule-{{ $index }}">
+                    {{-- One begun for whoever came to tell the network of a goal is brought into sight under the others. --}}
+                    <div class="rg-admin-traffic__rule" wire:key="rule-{{ $index }}" @if ($tell !== '' && $rule['id'] === null) x-init="$nextTick(() => $el.scrollIntoView({ block: 'nearest' }))" @endif>
                         <div class="rg-admin-traffic__rule-head">
                             <label class="rg-admin-field">
                                 <span class="rg-admin-label">When</span>

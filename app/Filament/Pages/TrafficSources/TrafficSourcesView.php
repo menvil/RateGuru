@@ -2448,8 +2448,7 @@ final class TrafficSourcesView
         $days = (int) ($page->draft['source']['attribution_days'] ?? 0);
         $ttl = (int) ($page->draft['source']['click_id_ttl_hours'] ?? 0);
         $late = function (FunnelDefinition $goal) use ($days, $ttl): ?string {
-            $takes = ($days + (GoalPostback::endsInAccount($goal) ? UnconfirmedAccountsQuery::GRACE_DAYS : 0)) * 24;
-            $takes = $ttl > 0 ? min($takes, $ttl) : $takes;
+            $takes = GoalPostback::takes($goal, $days, $ttl);
             $needs = GoalTime::days($goal);
 
             return $needs * 24 <= $takes ? null
