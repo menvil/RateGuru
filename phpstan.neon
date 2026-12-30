@@ -3,7 +3,7 @@ includes:
     - tools/phpstan/architecture.neon
 
 parameters:
-    level: 5
+    level: 6
 
     paths:
         - app
