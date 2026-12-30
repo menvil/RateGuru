@@ -44,6 +44,10 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Dimensions;
+use Illuminate\Validation\Rules\Exists;
+use Illuminate\Validation\Rules\In;
+use Illuminate\Validation\Rules\RequiredIf;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -61,6 +65,7 @@ final class UploadPostForm extends Component
 
     public ?string $sourceUrl = null;
 
+    /** @var list<int> the chosen tags, as toggleTag() keeps them */
     public array $tagIds = [];
 
     // Standalone category id, kept as a string because it is bound to a native
@@ -74,11 +79,14 @@ final class UploadPostForm extends Component
     /** @var array<int|string, string|null> */
     public array $authorAnswers = [];
 
+    /** @var UploadedFile|null an upload, or the picture a link brought (StoreImportedImageAction) */
     public $image = null;
 
     /**
      * A video or animated GIF in place of a picture: the dropzone sends a file
      * here or to $image by its type, never to both.
+     *
+     * @var TemporaryUploadedFile|null
      */
     public $video = null;
 
@@ -117,6 +125,7 @@ final class UploadPostForm extends Component
 
     public ?string $submitError = null;
 
+    /** @var list<array{id: int, name: string, posts_count: int}> every tag, with how many posts it has (loadTags()) */
     public array $tags = [];
 
     public string $tagSearch = '';
@@ -577,6 +586,7 @@ final class UploadPostForm extends Component
         abort_unless(app(ProjectSettingsManager::class)->featureEnabled('allow_user_uploads'), 403);
     }
 
+    /** @return array<string, list<string|RequiredIf|Dimensions|Exists|In>> */
     protected function rules(): array
     {
         $imageMimes = implode(',', config('uploads.images.mimes', ['jpg', 'jpeg', 'png', 'webp']));
@@ -672,6 +682,7 @@ final class UploadPostForm extends Component
             ->all();
     }
 
+    /** @param  array{title?: string|null, description?: string|null, imageUrl?: string|null, sourceUrl?: string|null, provider?: string|null}  $preview  as ImportUrlForm::usePreview() sends it */
     #[On('import-preview-selected')]
     public function applyImportPreview(array $preview): void
     {
@@ -745,6 +756,7 @@ final class UploadPostForm extends Component
             ->all();
     }
 
+    /** @return list<array{id: int, name: string, posts_count: int}> */
     private function selectedTags(): array
     {
         $selectedIds = collect($this->tagIds)->map(fn ($id): int => (int) $id)->all();
@@ -755,15 +767,17 @@ final class UploadPostForm extends Component
             ->all();
     }
 
+    /** @return list<array{id: int, name: string, posts_count: int}> */
     private function popularTags(): array
     {
         return collect($this->tags)
-            ->sortByDesc(fn (array $tag): int => (int) ($tag['posts_count'] ?? 0))
+            ->sortByDesc(fn (array $tag): int => (int) $tag['posts_count'])
             ->take(4)
             ->values()
             ->all();
     }
 
+    /** @return list<array{id: int, name: string, posts_count: int}> */
     private function filteredTags(): array
     {
         $search = trim($this->tagSearch);
@@ -782,6 +796,7 @@ final class UploadPostForm extends Component
             ->all();
     }
 
+    /** @return list<array{id: int, name: string, posts_count: int}> */
     private function unselectedTags(): array
     {
         $selectedIds = collect($this->tagIds)->map(fn ($id): int => (int) $id)->all();

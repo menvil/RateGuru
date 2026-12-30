@@ -36,6 +36,7 @@ class PostFeed extends Component
 
     public mixed $category = [];
 
+    /** @var array<mixed> question keys to option keys, as the feed page passed them; a public property the browser can change, so FeedQuery checks it again */
     public array $ratings = [];
 
     public string $sort = 'newest';
