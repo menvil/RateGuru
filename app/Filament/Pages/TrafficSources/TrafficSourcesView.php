@@ -2434,7 +2434,7 @@ final class TrafficSourcesView
      * what the network makes of its time; and the source's campaigns. No
      * goals while funnels are switched off.
      *
-     * @return array{on: bool, names: array<int, string>, own: array<int, string>, builtIn: array<int, string>, stops: array<int, array<int, string>>, late: array<int, string|null>, campaigns: array<int, string>}
+     * @return array{on: bool, names: array<int, string>, own: array<int, string>, builtIn: array<int, string>, stops: array<int, array<int, string>>, late: array<int, array<int, string|null>>, campaigns: array<int, string>}
      */
     private function postbackGoals(TrafficSourcesPage $page, ?TrafficSource $source): array
     {
@@ -2447,10 +2447,10 @@ final class TrafficSourcesView
         $words = $told->isEmpty() ? null : new FunnelWords(app(FunnelNamesQuery::class)->of($told->map(fn (Funnel $goal): FunnelDefinition => $goal->counts())->all()));
         $days = (int) ($page->draft['source']['attribution_days'] ?? 0);
         $ttl = (int) ($page->draft['source']['click_id_ttl_hours'] ?? 0);
-        $late = function (Funnel $goal) use ($days, $ttl): ?string {
-            $takes = ($days + (GoalPostback::endsInAccount($goal->counts()) ? UnconfirmedAccountsQuery::GRACE_DAYS : 0)) * 24;
+        $late = function (FunnelDefinition $goal) use ($days, $ttl): ?string {
+            $takes = ($days + (GoalPostback::endsInAccount($goal) ? UnconfirmedAccountsQuery::GRACE_DAYS : 0)) * 24;
             $takes = $ttl > 0 ? min($takes, $ttl) : $takes;
-            $needs = GoalTime::days($goal->counts());
+            $needs = GoalTime::days($goal);
 
             return $needs * 24 <= $takes ? null
                 : 'This goal can take '.$needs.' '.Str::plural('day', $needs).', and a click of this source counts for '.($takes % 24 === 0 ? intdiv($takes, 24).' '.Str::plural('day', intdiv($takes, 24)) : $takes.' hours').'. Whoever gets there later is counted, and the network isn’t told.';
@@ -2462,7 +2462,8 @@ final class TrafficSourcesView
             'own' => array_intersect_key($names, $goals->whereNull('built_in')->keyBy('id')->all()),
             'builtIn' => array_intersect_key($names, $goals->whereNotNull('built_in')->keyBy('id')->all()),
             'stops' => $told->mapWithKeys(fn (Funnel $goal): array => [$goal->id => array_combine($stops = GoalPostback::stops($goal), array_map(fn (int $step): string => 'Step '.$step.' · '.$words?->line($goal->counts()->steps[$step - 1]), $stops))])->all(),
-            'late' => $told->mapWithKeys(fn (Funnel $goal): array => [$goal->id => $late($goal)])->all(),
+            // By the step it is told at, 0 being once it is reached: a step on the way has a time of its own.
+            'late' => $told->mapWithKeys(fn (Funnel $goal): array => [$goal->id => [0 => $late($goal->counts())] + array_combine($stops = GoalPostback::stops($goal), array_map(fn (int $step): ?string => $late($goal->counts()->upTo($step)), $stops))])->all(),
             'campaigns' => $source === null ? [] : TrafficCampaign::query()->where('source_id', $source->id)->orderByDesc('first_click_at')->orderByDesc('id')->get(['id', 'source_id', 'external_id', 'name'])->mapWithKeys(fn (TrafficCampaign $campaign): array => [$campaign->id => $campaign->label()])->all(),
         ];
     }

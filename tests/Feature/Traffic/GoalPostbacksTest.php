@@ -478,6 +478,30 @@ it('offers the goals, their steps and the campaigns in the source’s editor', f
     $page->call('openEditor', (string) $this->source->id)->assertSet('draft.rules.0.goal_id', (string) $this->voters->id)->assertSet('draft.rules.0.campaign_id', (string) $campaign->id);
 });
 
+it('says a goal can be too late by the step it is sent at, as only a whole one that ends in an account has the days of one', function () {
+    $goal = keptFunnel('Voted, then an account', [FunnelStepType::Landed, FunnelStepType::Voted, FunnelStepType::Confirmed], ['is_goal' => true]);
+    $this->source->forceFill(['attribution_days' => 1])->save();
+
+    Livewire::test(TrafficSourcesPage::class)->call('openEditor', (string) $this->source->id)
+        ->call('addRule')
+        ->set('draft.rules.0.event', 'funnel_goal')
+        ->set('draft.rules.0.goal_id', (string) $goal->id)
+        ->assertDontSee('This goal can take')
+        ->set('draft.rules.0.goal_step', '2')
+        ->assertSee('This goal can take 7 days, and a click of this source counts for 1 day.')
+        ->set('draft.rules.0.goal_step', '')
+        ->assertDontSee('This goal can take');
+});
+
+it('keeps a postback at another step beside one of the same goal and address, one of the two on', function () {
+    $goal = ['goal_id' => keptFunnel('Read, then voted', [FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], ['is_goal' => true])->id];
+
+    expect(whyNotSaved([...$goal, 'goal_step' => '2'], [...$goal, 'enabled' => false]))->toBe([])
+        ->and(TrafficPostbackRule::query()->orderBy('position')->get()->map->only(['goal_step', 'enabled'])->all())->toBe([['goal_step' => 2, 'enabled' => true], ['goal_step' => null, 'enabled' => false]])
+        ->and(whyNotSaved([...$goal, 'goal_step' => '2'], $goal)['rules.1.goal_id'])->toContain('one postback a click for one goal')
+        ->and(whyNotSaved([...$goal, 'goal_step' => '2'], [...$goal, 'goal_step' => '2', 'enabled' => false])['rules.1.url_template'])->toContain('already sends this address');
+});
+
 it('offers no goal while funnels are switched off', function () {
     config(['analytics.funnels.enabled' => false]);
 

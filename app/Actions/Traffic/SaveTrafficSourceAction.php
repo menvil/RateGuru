@@ -231,7 +231,7 @@ final class SaveTrafficSourceAction
                 }
 
                 // The goal code as it is saved, trimmed.
-                $key = implode('|', [$text($rule['event'] ?? ''), ...self::isOfGoal($rule) ? [$text($rule['goal_id'] ?? ''), $text($rule['campaign_id'] ?? '')] : [], $text($rule['goal_code'] ?? ''), $template]);
+                $key = implode('|', [$text($rule['event'] ?? ''), ...self::isOfGoal($rule) ? [$text($rule['goal_id'] ?? ''), $text($rule['goal_step'] ?? ''), $text($rule['campaign_id'] ?? '')] : [], $text($rule['goal_code'] ?? ''), $template]);
 
                 if (in_array($key, $seen, true)) {
                     $validator->errors()->add("rules.{$index}.url_template", 'Another rule already sends this address for this event.');

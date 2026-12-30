@@ -260,7 +260,7 @@
                                 </label>
                                 <label class="rg-admin-field">
                                     <span class="rg-admin-label">Send</span>
-                                    <select class="rg-admin-traffic__select" wire:model="draft.rules.{{ $index }}.goal_step" wire:key="rule-{{ $index }}-steps-{{ $goalId }}" aria-label="Send" @if ($field('rules.'.$index.'.goal_step') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-step-error-{{ $index }}" @endif @disabled(($editor['goals']['stops'][$goalId] ?? []) === [])>
+                                    <select class="rg-admin-traffic__select" wire:model.live="draft.rules.{{ $index }}.goal_step" wire:key="rule-{{ $index }}-steps-{{ $goalId }}" aria-label="Send" @if ($field('rules.'.$index.'.goal_step') !== null) aria-invalid="true" aria-describedby="rg-admin-rule-step-error-{{ $index }}" @endif @disabled(($editor['goals']['stops'][$goalId] ?? []) === [])>
                                         <option value="">When it is reached</option>
                                         @foreach ($editor['goals']['stops'][$goalId] ?? [] as $step => $name)
                                             <option value="{{ $step }}">{{ $name }}</option>
@@ -279,8 +279,8 @@
                                     @if ($field('rules.'.$index.'.campaign_id') !== null)<span class="rg-admin-games__note rg-admin-games__note--danger" id="rg-admin-rule-campaign-error-{{ $index }}">{{ $field('rules.'.$index.'.campaign_id') }}</span>@endif
                                 </label>
                             </div>
-                            @if (($editor['goals']['late'][$goalId] ?? null) !== null)
-                                <x-admin.ui.inline-notice tone="warning" data-testid="traffic-rule-late">{{ $editor['goals']['late'][$goalId] }}</x-admin.ui.inline-notice>
+                            @if (($late = $editor['goals']['late'][$goalId][(int) ($rule['goal_step'] ?? 0)] ?? null) !== null)
+                                <x-admin.ui.inline-notice tone="warning" data-testid="traffic-rule-late">{{ $late }}</x-admin.ui.inline-notice>
                             @endif
                         @endif
                         @if (($rule['event'] ?? '') === 'settled')
