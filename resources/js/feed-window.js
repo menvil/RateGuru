@@ -4,7 +4,7 @@
 // browser neither styles, lays out nor paints it and no script listens on it. Nothing on the screen moves, and the
 // page has as much to draw, and as many components to tell of a click, at its thousandth post as at its hundredth.
 // As the visitor comes back near, the card is put back from its copy and started as a card the feed brings is. The
-// cards drawn rest too: the browser skips drawing those off the screen until they near it.
+// cards drawn but off the screen rest too: the browser skips drawing them until they near it.
 //
 // The copy is what the card showed when it left: its votes and answers as drawn after the visitor's own, and its Save
 // button as it stood. Livewire writes a component's state onto its element only before wire:navigate keeps a page for
@@ -34,8 +34,8 @@ const OVER = 24;
 // is looked at again this much later: what freed it tells the window nothing.
 const HELD_MS = 1000;
 
-// The cards next to the screen on each side among which the visitor may open something: one of those that does is
-// drawn in full.
+// The cards next to the screen on each side, as well as those on it, that never rest: what the visitor sees, opens or
+// measures there is laid out as the page draws it.
 const AWAKE = 2;
 
 const KEPT = 'data-feed-kept';
@@ -197,10 +197,11 @@ export function feedWindow(list, { near, selection }) {
         return { back, out, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? 0 };
     };
 
-    // A drawn card rests (content-visibility: auto): while it is off the screen the browser neither styles, lays out
-    // nor paints it, and draws it as it nears the screen, by itself. It rests at the height it has, so nothing moves,
-    // and stays found in the page, read out and reached by Tab. Not while the visitor is busy with it: resting, a card
-    // holds what is drawn inside it within its bounds, its delete dialog too, which then covers the card alone.
+    // A drawn card off the screen rests (content-visibility: auto): the browser neither styles, lays out nor paints it,
+    // and draws it as it nears the screen, by itself. It rests at the height it has, so nothing moves, and stays found
+    // in the page, read out and reached by Tab. Never one on the screen or next to it, nor one the visitor is busy
+    // with: resting, a card holds what is drawn inside it within its bounds — its delete dialog would cover the card
+    // alone — and is sized by its style rather than by what it holds until the browser has drawn it.
     const rest = (first, last) => {
         const changes = [];
 
@@ -211,7 +212,7 @@ export function feedWindow(list, { near, selection }) {
                 continue;
             }
 
-            const awake = index >= first - AWAKE && index <= last + AWAKE && busy(item);
+            const awake = (index >= first - AWAKE && index <= last + AWAKE) || busy(item);
             const resting = item.hasAttribute(RESTING);
 
             if (! awake && ! resting) {
@@ -413,9 +414,6 @@ export function feedWindow(list, { near, selection }) {
     resized.observe(list);
     window.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('resize', listChanged, { passive: true });
-    // What the visitor opens on a card, or moves to by Tab, wakes it — before the next press can open its dialog.
-    list.addEventListener('click', listChanged, { capture: true, passive: true });
-    list.addEventListener('focusin', listChanged, { passive: true });
     document.addEventListener('alpine:navigating', remember);
     listChanged();
 
@@ -443,8 +441,6 @@ export function feedWindow(list, { near, selection }) {
             resized.disconnect();
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
-            list.removeEventListener('click', listChanged, { capture: true });
-            list.removeEventListener('focusin', listChanged);
             document.removeEventListener('alpine:navigating', remember);
         },
     };

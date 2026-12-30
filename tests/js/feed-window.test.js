@@ -392,38 +392,47 @@ describe('feed-window', () => {
     });
 
     describe('resting cards', () => {
-        it('lets every drawn card rest, at the height of its content', async () => {
-            const { list, page } = feed(30, { inner: {} });
-            cardOf(list, 16).style.padding = '16px 0';
-            cardOf(list, 16).style.border = '1px solid';
+        // Six cards drawn on each side of the screen: Posts 15 and 16 on it, 7 to 24 drawn; those on it and two on
+        // each side of it never rest.
+        const RESTING = [...range(7, 12), ...range(19, 24)];
+
+        it('lets the drawn cards off the screen rest, at the height of their content, and never those by it', async () => {
+            const { list, page } = feed(30);
+            cardOf(list, 10).style.padding = '16px 0';
+            cardOf(list, 10).style.border = '1px solid';
             page.y = 15 * 500;
 
-            await open(list);
+            await open(list, { near: 6 });
 
-            expect(resting(list)).toEqual(range(12, 19));
-            expect(cardOf(list, 16).style.contentVisibility).toBe('auto');
-            expect(cardOf(list, 16).style.containIntrinsicSize).toBe('auto 466px');
-            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 500px');
+            expect(resting(list)).toEqual(RESTING);
+            expect(cardOf(list, 10).style.contentVisibility).toBe('auto');
+            expect(cardOf(list, 10).style.containIntrinsicSize).toBe('auto 466px');
+            expect(cardOf(list, 11).style.containIntrinsicSize).toBe('auto 500px');
+            expect(cardOf(list, 15).hasAttribute('style')).toBe(false);
         });
 
-        it('wakes a card by the screen the visitor opens something on, as they press', async () => {
+        it('wakes a card as it comes by the screen, and leaves no style of its rest on it', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            await open(list);
+            await open(list, { near: 6 });
 
-            states.get(15).postMenuOpen = true;
-            cardOf(list, 15).dispatchEvent(new Event('click', { bubbles: true }));
+            await scrollTo(page, 17 * 500);
+
+            expect(resting(list)).not.toContain(19);
+            expect(cardOf(list, 19).hasAttribute('style')).toBe(false);
+            expect(resting(list)).toContain(13);
+        });
+
+        it('wakes a card off the screen the visitor is busy with', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            const keeper = await open(list, { near: 6 });
+
+            states.get(20).postMenuOpen = true;
+            keeper.changed();
             await tick();
 
-            expect(resting(list)).not.toContain(15);
-            expect(cardOf(list, 15).style.contentVisibility).toBe('');
-            expect(cardOf(list, 15).hasAttribute('style')).toBe(false);
-
-            states.get(15).postMenuOpen = false;
-            cardOf(list, 15).dispatchEvent(new Event('focusin', { bubbles: true }));
-            await tick();
-
-            expect(resting(list)).toContain(15);
+            expect(resting(list)).not.toContain(20);
         });
 
         it('keeps a resting card\'s copy awake, so it comes back drawn in full', async () => {
@@ -438,10 +447,10 @@ describe('feed-window', () => {
         it('draws every resting card once at a new width of the feed, and lets it rest again at its height there', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            await open(list);
+            await open(list, { near: 6 });
             // The browser's first word, as the list is first laid out.
             resizing.resize(list);
-            expect(resting(list)).toEqual(range(12, 19));
+            expect(resting(list)).toEqual(RESTING);
 
             // The feed beside a post opened in the split view: narrower, its cards taller.
             page.width = 400;
@@ -450,24 +459,24 @@ describe('feed-window', () => {
 
             // Nothing changed within the observer's call, which would have the browser tell it again in the same
             // frame: the cards are woken in the next one.
-            expect(resting(list)).toEqual(range(12, 19));
-            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 500px');
+            expect(resting(list)).toEqual(RESTING);
+            expect(cardOf(list, 20).style.containIntrinsicSize).toBe('auto 500px');
 
             await vi.advanceTimersToNextFrame();
 
             expect(resting(list)).toEqual([]);
-            expect(cardOf(list, 15).style.contentVisibility).toBe('');
+            expect(cardOf(list, 20).style.contentVisibility).toBe('');
 
             await tick();
 
-            expect(resting(list)).toContain(15);
-            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 640px');
+            expect(resting(list)).toContain(20);
+            expect(cardOf(list, 20).style.containIntrinsicSize).toBe('auto 640px');
         });
 
         it('wakes nothing once stopped before the next frame', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            const keeper = await open(list);
+            const keeper = await open(list, { near: 6 });
             resizing.resize(list);
 
             page.width = 400;
@@ -475,13 +484,13 @@ describe('feed-window', () => {
             keeper.stop();
             await vi.advanceTimersByTimeAsync(50);
 
-            expect(resting(list)).toEqual(range(12, 19));
+            expect(resting(list)).toEqual(RESTING);
         });
 
         it('lets the cards rest on while the feed only grows longer', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            await open(list);
+            await open(list, { near: 6 });
             resizing.resize(list);
 
             // Taller, as with every card the feed brings, but as wide: the cards rest on at the heights they have.
@@ -490,19 +499,19 @@ describe('feed-window', () => {
             resizing.resize(list);
             await vi.advanceTimersByTimeAsync(50);
 
-            expect(resting(list)).toEqual(range(12, 19));
-            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 500px');
+            expect(resting(list)).toEqual(RESTING);
+            expect(cardOf(list, 20).style.containIntrinsicSize).toBe('auto 500px');
         });
 
         it('writes each resting card\'s height anew before wire:navigate keeps the page for Back', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            await open(list);
-            cardOf(list, 15).dataset.height = '720';
+            await open(list, { near: 6 });
+            cardOf(list, 20).dataset.height = '720';
 
             document.dispatchEvent(new CustomEvent('alpine:navigating'));
 
-            expect(cardOf(list, 15).style.containIntrinsicSize).toBe('auto 720px');
+            expect(cardOf(list, 20).style.containIntrinsicSize).toBe('auto 720px');
         });
     });
 

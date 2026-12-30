@@ -485,14 +485,18 @@ filtered feed alike. A profile and Saved posts keep their pages.
   kept out once the visitor stops scrolling for a moment, so that the time
   goes to the cards they come to; putting one back costs what drawing a new
   one does. A card held drawn is looked at again a second later.
-- **The cards drawn rest.** The same script sets `content-visibility: auto`
-  on each, at the height it has, so nothing moves: the browser styles, lays
-  out and paints only those on or near the screen, while every card is still
-  found in the page, read out and reached by Tab. A card the visitor opens
-  something on — its menu, its delete confirmation — or moves to by Tab wakes
-  first: resting, a card holds what is drawn inside it within its own bounds,
-  so the delete confirmation would cover the card alone. That is why it is
-  not a style sheet rule on every card.
+- **The cards drawn off the screen rest.** The same script sets
+  `content-visibility: auto` on each card drawn more than two cards off the
+  screen, at the height it has, so nothing moves: the browser styles, lays
+  out and paints only those near the screen, while every card is still found
+  in the page, read out and reached by Tab. Never on the cards on the screen
+  or next to it, nor on one the visitor is busy with: resting, a card holds
+  what is drawn inside it within its own bounds — its delete confirmation
+  would cover the card alone — and is as tall as its style says until the
+  browser draws it. That is why it is not a style sheet rule on every card.
+  When the feed is laid out at another width (a phone turned, a post opened
+  beside it), the resting cards are drawn once at the new width, in the next
+  frame, and rest again at the heights they have there.
 
 The size of the feed hardly matters: measured on a copy with production's
 PHP settings, a page took 57 ms with 114 posts, 56 ms with 1,000 and 68 ms

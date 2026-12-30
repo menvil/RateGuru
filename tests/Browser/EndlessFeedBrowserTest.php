@@ -363,7 +363,7 @@ it('draws only the cards near the screen, and brings one back as it was left', f
     $page->assertNoJavaScriptErrors();
 });
 
-it('leaves the cards off the screen undrawn, and opens a card\'s own dialog over the whole screen', function () {
+it('leaves the cards off the screen undrawn, never one on it, and opens a card\'s own dialog over the whole screen', function () {
     actingAs($author = User::factory()->create());
     endlessFeedOf(12, $author);
     $last = Post::query()->where('title', 'Post 12')->sole();
@@ -372,13 +372,16 @@ it('leaves the cards off the screen undrawn, and opens a card\'s own dialog over
     $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
     scrollFeedTo($page, 12);
 
-    // Every card rests: the browser draws only those on the screen.
-    waitForScript($page, "document.querySelectorAll('[data-feed-resting]').length === ".FEED_CARDS);
+    // The cards up the page rest, out of the browser's drawing; none on the screen or next to it does.
+    waitForScript($page, "document.querySelectorAll('[data-feed-resting]').length > 0");
+    expect($page->script("[...document.querySelectorAll('[data-feed-resting]')].every((card) => card.getBoundingClientRect().bottom < 0 || card.getBoundingClientRect().top > innerHeight)"))->toBeTrue()
+        ->and($page->script("document.querySelector('{$card}').hasAttribute('data-feed-resting')"))->toBeFalse();
 
-    // Its menu opened, the last card is drawn in full, and the delete confirmation inside it covers the screen.
+    // The delete confirmation drawn inside the last card covers the screen, not the card.
     $page->script("document.querySelector('{$card}').scrollIntoView({ block: 'center' })");
+    waitForScript($page, "document.querySelector('{$card} [data-testid=\"post-actions-menu-{$last->id}\"]') !== null");
     $page->click("{$card} [data-testid=\"post-actions-menu-{$last->id}\"]");
-    waitForScript($page, "document.querySelector('{$card}').hasAttribute('data-feed-resting')", false);
+    waitForScript($page, "document.querySelector('{$card} [data-testid=\"post-card-delete\"]').checkVisibility()");
     $page->click("{$card} [data-testid=\"post-card-delete\"]");
     waitForScript($page, "(() => { const dialog = document.querySelector('{$card} [role=\"dialog\"]').getBoundingClientRect(); return dialog.width >= innerWidth - 1 && dialog.height >= innerHeight - 1; })()");
 
