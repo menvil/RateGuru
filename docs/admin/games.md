@@ -231,7 +231,8 @@ the period picker's calendar (click the first day, then the last) — the same
 presets as Traffic sources and Growth → Analytics: visitors, starts,
 completion, emails, new accounts and sign-ins (or, for logged-in players,
 shares and repeat players), the funnel, how many attempts reached each round,
-which results players got — and, for a version with a Duel, its ladder step by
+which results players got, how versions compare step by step, what players did
+after the result — and, for a version with a Duel, its ladder step by
 step: of the people shown the result, how many took the challenge, fought
 each rival, met the gate and went on without saving (where the gate allows it), confirmed an account
 from the Duel and beat the boss, with the rematches after losses and the save
@@ -278,6 +279,26 @@ split beside one as "Everyone else". **Results** opens the period in Growth →
 Experiments, where its versions are compared metric by metric
 (docs/admin/experiments.md); the same link is on each period of the Traffic
 tab. A period deleted there stays listed here.
+
+With two versions or more played in the period, **The game, step by step** sets
+up to three of them — those with the most plays — beside each other: of the
+plays each began, how many got halfway, to the last round and to the result.
+**Share of the way** compares versions of different lengths fairly: halfway is
+round 3 of 5 in one and round 4 of 7 in another, and the row names them.
+**Every round** goes round by round instead, and says **No such step** where a
+version has no such round. Under each share is how many plays that is and how
+far it is from the first version's, in percentage points; it is coloured only
+once it is unlikely to be chance. As everywhere here, versions are a fair
+comparison only inside one traffic period: choose its days.
+
+**After the result** tells the first thing each play did once its result was
+seen: went to a post, to the feed, to a page or to the next game, played
+again, shared, took the Duel, began to sign up, left an email — or **Left**,
+having done nothing of these for half an hour. Every play counts once, so the
+rows add up to 100 %; results seen within the last half hour aren't counted
+yet. It is of the version chosen above, or of the same versions as the card
+before it. **Rounds reached** of one version ends with those who saw their
+result.
 
 The same analytics, with a chooser of the games not archived, is Growth →
 Analytics → **Games** (docs/admin/analytics.md), read for the period and device

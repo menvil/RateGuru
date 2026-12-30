@@ -4,6 +4,7 @@ namespace App\Queries\Games;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\AccountSignupPlace;
+use App\Enums\AfterResult;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
@@ -29,6 +30,7 @@ use App\Support\Games\Analytics\GameFunnel;
 use App\Support\Games\Analytics\GameMetricsScope;
 use App\Support\Traffic\Presets\PresetSchema;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Query\JoinClause;
 use InvalidArgumentException;
@@ -355,23 +357,116 @@ final class GameMetricsQuery implements RawSqlPersistenceBoundary
      */
     public function reach(GameMetricsScope $scope, int $versionId): array
     {
+        return $this->reachOf($scope, [$versionId])[$versionId] ?? [];
+    }
+
+    /**
+     * The same of several versions, by version; one nobody answered a round of
+     * is absent.
+     *
+     * @param  list<int>  $versionIds
+     * @return array<int, array<int, int>>
+     */
+    public function reachOf(GameMetricsScope $scope, array $versionIds): array
+    {
         $rows = $this->cohortJoin(GameAnswer::query(), 'game_answers.attempt_id', $scope)
-            ->where('game_attempts.version_id', $versionId)
-            ->groupBy('game_answers.round_index')
-            ->select('game_answers.round_index')
+            ->whereIn('game_attempts.version_id', $versionIds)
+            ->groupBy('game_attempts.version_id', 'game_answers.round_index')
+            ->select('game_attempts.version_id', 'game_answers.round_index')
             ->selectRaw('COUNT(*) AS answered', [])
+            ->orderBy('game_attempts.version_id')
+            ->orderBy('game_answers.round_index')
             ->toBase()
             ->get();
 
         $reach = [];
 
         foreach ($rows as $row) {
-            $reach[(int) $row->round_index] = (int) $row->answered;
+            $reach[(int) $row->version_id][(int) $row->round_index] = (int) $row->answered;
         }
 
-        ksort($reach);
-
         return $reach;
+    }
+
+    /**
+     * How many of the versions' attempts started in the scope were shown their
+     * result, by version.
+     *
+     * @param  list<int>  $versionIds
+     * @return array<int, int>
+     */
+    public function resultsSeen(GameMetricsScope $scope, array $versionIds): array
+    {
+        return $this->attemptEvents($scope)
+            ->where('game_events.type', GameEventType::ResultViewed->value)
+            ->whereIn('game_attempts.version_id', $versionIds)
+            ->groupBy('game_attempts.version_id')
+            ->select('game_attempts.version_id')
+            ->selectRaw('COUNT(DISTINCT game_events.attempt_id) AS seen', [])
+            ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->version_id => (int) $row->seen])->all();
+    }
+
+    /**
+     * What each attempt that was shown its result did first after it, within
+     * half an hour (ON_SITE_MINUTES), by version: what the attempt itself
+     * recorded, or another begun by Play Again, which records it. Of the
+     * attempts started in the scope whose result was first seen over half an
+     * hour ago: the others may still do something.
+     *
+     * @param  list<int>  $versionIds
+     * @return array<int, array<string, int>> by version, then by AfterResult; nothing nobody did
+     */
+    public function afterResult(GameMetricsScope $scope, array $versionIds, CarbonImmutable $now): array
+    {
+        $person = self::person($scope);
+        $seen = $this->attemptEvents($scope)
+            ->where('game_events.type', GameEventType::ResultViewed->value)
+            ->whereIn('game_attempts.version_id', $versionIds)
+            ->groupBy('game_events.attempt_id', 'game_attempts.version_id', $person)
+            ->select('game_events.attempt_id', 'game_attempts.version_id')
+            ->addSelect("{$person} as person")
+            ->selectRaw('MIN(game_events.id) AS seen_id, MIN(game_events.occurred_at) AS seen_at', []);
+        [$within, $bindings] = self::minutesAfter('seen.seen_at', self::ON_SITE_MINUTES);
+        $first = fn (Closure $join, bool $inner): Builder => GameEvent::query()->fromSub(clone $seen, 'seen')
+            ->join('game_events as done', $join, type: $inner ? 'inner' : 'left')
+            ->where('seen.seen_at', '<', $now->subMinutes(self::ON_SITE_MINUTES))
+            ->groupBy('seen.attempt_id', 'seen.version_id')
+            ->select('seen.attempt_id', 'seen.version_id')
+            ->selectRaw("MIN(CASE WHEN done.occurred_at <= {$within} THEN done.id END) AS done_id", $bindings);
+        $own = $first(fn (JoinClause $join): JoinClause => $join
+            ->on('done.attempt_id', '=', 'seen.attempt_id')
+            ->on('done.id', '>', 'seen.seen_id')
+            // Only these days' of the game, as in attemptEvents(): not every event ever recorded.
+            ->where('done.game_id', $scope->gameId)
+            ->where('done.occurred_at', '>=', $scope->from)
+            ->where(fn (JoinClause $act): JoinClause => $act
+                ->whereIn('done.type', array_map(fn (GameEventType $type): string => $type->value, AfterResult::EVENTS))
+                ->orWhere(fn (JoinClause $duel): JoinClause => $duel->where('done.type', GameEventType::StepViewed->value)->where('done.step_type', GameFlowStepType::Duel->value))), false);
+        $again = $first(fn (JoinClause $join): JoinClause => $join
+            ->on($scope->audience === GameAudience::Anonymous ? 'done.visitor_hash' : 'done.user_id', '=', 'seen.person')
+            ->on('done.id', '>', 'seen.seen_id')
+            ->where('done.game_id', $scope->gameId)
+            ->where('done.occurred_at', '>=', $scope->from)
+            ->where('done.type', GameEventType::Replay->value), true);
+        $acts = GameEvent::query()->fromSub($own->unionAll($again), 'acts')
+            ->groupBy('acts.attempt_id', 'acts.version_id')
+            ->select('acts.attempt_id', 'acts.version_id')
+            ->selectRaw('MIN(acts.done_id) AS done_id', []);
+        $rows = GameEvent::query()->fromSub($acts, 'acts')
+            ->leftJoin('game_events as act', 'act.id', '=', 'acts.done_id')
+            ->groupBy('acts.version_id', 'act.type', 'act.step_type')
+            ->select('acts.version_id', 'act.type', 'act.step_type')
+            ->selectRaw('COUNT(*) AS attempts', [])
+            ->toBase()
+            ->get();
+        $did = [];
+
+        foreach ($rows as $row) {
+            $act = AfterResult::of($row->type === null ? null : GameEventType::from((string) $row->type), $row->step_type)->value;
+            $did[(int) $row->version_id][$act] = ($did[(int) $row->version_id][$act] ?? 0) + (int) $row->attempts;
+        }
+
+        return $did;
     }
 
     /**

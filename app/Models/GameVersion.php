@@ -6,6 +6,7 @@ use App\Enums\GameAudience;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
+use App\Enums\GameScale;
 use App\Enums\GameVersionStatus;
 use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Flow\FlowStepDraft;
@@ -96,6 +97,12 @@ class GameVersion extends Model
     public function flowGoal(): GameFlowGoal
     {
         return $this->goal ?? $this->read()->flowGoal ?? FlowGoalRules::defaultFor($this->read()->flowSteps());
+    }
+
+    /** What the way through it is counted in, as it was published: how far its players got is counted so, whatever its game becomes. */
+    public function scale(): GameScale
+    {
+        return $this->read()->mechanic->scale();
     }
 
     public function label(): string

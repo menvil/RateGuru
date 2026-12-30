@@ -76,6 +76,28 @@ game's, not archived, with rounds, and answered whole by its rival.
 `GamePublishReadiness` holds a version with a Duel to those rules, and checks
 each of its Duel sets as it checks the main set.
 
+### What a game is measured in
+
+`GameMechanic::scale()` declares what the way through a game of the mechanic is
+counted in, a `GameScale`: only `Rounds` so far, the rounds in the order of the
+snapshot (`round_index`), as many as the version has (`round_count`). Whoever
+shows how far players got asks the version (`GameVersion::scale()`, from the
+mechanic frozen in its snapshot), not the game, and takes from it the name of a
+mark, what comparing mark by mark is called, and which mark is halfway —
+null for a scale with no share of the way, as of a game without an end: its
+versions are compared mark by mark alone. A new mechanic adds its scale there,
+and no screen has to know of it. A scale says nothing of how a result is judged.
+
+`GameStepsView` compares the versions with the most plays in the window, up to
+three, by it: `GameMetricsQuery::reachOf()` (attempts by the rounds they
+answered) and `resultsSeen()`, over the attempts each started. Differences from
+the first version are coloured by `TwoProportionTest`, 95 % confidence with 10
+or more on each. `afterResult()` finds the first thing each attempt did after
+its first `result_viewed`, within 30 minutes: an event of `AfterResult::EVENTS`
+of its own, or the Duel entered, or a `replay` — which the attempt begun by Play
+Again records, so it is found by the person. Attempts whose result was seen
+within the last 30 minutes are left out, as they may still do something.
+
 ### Duels in Analytics
 
 A version with a Duel shows its ladder beside its rounds and results
