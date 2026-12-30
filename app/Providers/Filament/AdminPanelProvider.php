@@ -31,6 +31,7 @@ use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Games\Pages\EditGameContent;
 use App\Filament\Resources\Games\Pages\EditGameFlow;
 use App\Filament\Resources\Games\Pages\EditGameGeneral;
+use App\Filament\Resources\Games\Pages\PreviewGame;
 use App\Filament\Resources\Personas\Pages\ListPersonas;
 use App\Filament\Resources\Personas\PersonaResource;
 use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -97,6 +98,7 @@ class AdminPanelProvider extends PanelProvider
         LanguagesPage::class => 'resources/js/admin/pages/row-search.js',
         EngagementSignalsPage::class => 'resources/js/admin/pages/engagement-signals.js',
         EditGameContent::class => 'resources/js/admin/pages/game-content.js',
+        PreviewGame::class => 'resources/js/admin/pages/game-preview.js',
     ];
 
     public function panel(Panel $panel): Panel

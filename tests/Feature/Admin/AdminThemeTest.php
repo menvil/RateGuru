@@ -12,6 +12,7 @@ use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Games\GameResource;
 use App\Filament\Resources\Games\Pages\EditGameContent;
 use App\Filament\Resources\Games\Pages\EditGameFlow;
+use App\Filament\Resources\Games\Pages\PreviewGame;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\RatingGroups\RatingGroupResource;
 use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
@@ -165,7 +166,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         // One search over the rows of all three.
         ->and(array_unique([AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class], AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class], AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]]))->toHaveCount(1)
         ->and($scripts(EngagementSignalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementSignalsPage::class]])
-        ->and($scripts(GameResource::getUrl('content', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameContent::class]]);
+        ->and($scripts(GameResource::getUrl('content', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditGameContent::class]])
+        ->and($scripts(GameResource::getUrl('preview', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PreviewGame::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {
