@@ -31,6 +31,7 @@ export default defineConfig({
                 'resources/js/admin/pages/analytics.js',
                 'resources/js/admin/pages/reports.js',
                 'resources/js/admin/pages/studio-sample-library.js',
+                'resources/js/admin/pages/admin-ui-kit.js',
             ],
             refresh: true,
         }),

@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Pages\AdminUiKit;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
@@ -176,7 +177,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         ->and($scripts(ProjectSettingsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ProjectSettingsPage::class]])
         ->and($scripts(GrowthAnalyticsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[GrowthAnalyticsPage::class]])
         ->and($scripts(ReportResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ListReports::class]])
-        ->and($scripts(StudioSampleLibrary::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[StudioSampleLibrary::class]]);
+        ->and($scripts(StudioSampleLibrary::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[StudioSampleLibrary::class]])
+        ->and($scripts(AdminUiKit::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[AdminUiKit::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {

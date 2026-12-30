@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\AdminUiKit;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementBoardPage;
 use App\Filament\Pages\EngagementBoardsPage;
@@ -103,6 +104,7 @@ class AdminPanelProvider extends PanelProvider
         GrowthAnalyticsPage::class => 'resources/js/admin/pages/analytics.js',
         ListReports::class => 'resources/js/admin/pages/reports.js',
         StudioSampleLibrary::class => 'resources/js/admin/pages/studio-sample-library.js',
+        AdminUiKit::class => 'resources/js/admin/pages/admin-ui-kit.js',
     ];
 
     public function panel(Panel $panel): Panel
