@@ -3,8 +3,9 @@
      * Analytics → Funnels, one funnel (FunnelScreen): how it counts, how many
      * entered and got to the end, and what to look at beside them — the
      * period before, a split of who entered, another funnel —; the steps as
-     * bars; then the split, and what a person at each step cost. A figure not
-     * read yet is a skeleton in its place.
+     * bars; then the split, what a person at each step cost, and which ad
+     * networks are told of a goal. A figure not read yet is a skeleton in its
+     * place.
      */
 @endphp
 
@@ -46,6 +47,9 @@
                         @if ($funnel['campaigns'] !== null)
                             <li data-testid="funnel-campaigns"><x-admin.ui.icon name="megaphone" :size="13" />The goal of {{ $funnel['campaigns'] }}</li>
                         @endif
+                        @if ($funnel['networks'] !== null)
+                            <li data-testid="funnel-networks"><x-admin.ui.icon name="arrow-up-right" :size="13" />Postback to {{ $funnel['networks'] }}</li>
+                        @endif
                         @if ($funnel['price'] !== null)
                             <li data-testid="funnel-price"><x-admin.ui.icon name="circle-dollar-sign" :size="13" />Worth {{ $funnel['price'] }}</li>
                         @endif
@@ -69,9 +73,9 @@
                     @if (! $funnel['builtIn'])
                         <x-admin.ui.row-menu id="rg-admin-funnel-more" :label="'More actions for '.$funnel['name']" data-testid="funnel-more">
                             @if ($funnel['archived'])
-                                <x-admin.ui.menu-item icon="archive-restore" wire:click="unarchive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Take out of the archive</x-admin.ui.menu-item>
+                                <x-admin.ui.menu-item icon="archive-restore" :hint="$funnel['networks'] !== null ? 'Its postbacks stay off' : null" wire:click="unarchive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Take out of the archive</x-admin.ui.menu-item>
                             @else
-                                <x-admin.ui.menu-item icon="archive" hint="Kept to be read, offered nowhere" wire:click="archive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Archive</x-admin.ui.menu-item>
+                                <x-admin.ui.menu-item icon="archive" :hint="'Kept to be read, offered nowhere'.($funnel['networks'] !== null ? '; its postbacks are switched off' : '')" wire:click="archive({{ $funnel['id'] }}, {{ $funnel['version'] }})">Archive</x-admin.ui.menu-item>
                             @endif
                             <div class="rg-admin-menu__separator" role="separator"></div>
                             <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$funnel['keptFor'] !== null" :hint="$funnel['keptFor']" wire:click="delete({{ $funnel['id'] }}, {{ $funnel['version'] }})">Delete</x-admin.ui.menu-item>
@@ -172,6 +176,10 @@
 
         @if ($comparison === null && $spent !== null && $reads)
             @include('livewire.admin.funnel-screen.cost')
+        @endif
+
+        @if ($comparison === null && $postbacks !== null)
+            @livewire('admin.goal-postbacks', $postbacks['given'], key($postbacks['key']))
         @endif
 
         <div class="rg-admin-funnel__foot">

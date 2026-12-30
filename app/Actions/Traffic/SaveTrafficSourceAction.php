@@ -15,6 +15,8 @@ use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSourceType;
 use App\Enums\TrafficSpendMode;
 use App\Exceptions\Traffic\CannotManageTrafficException;
+use App\Models\Funnel;
+use App\Models\TrafficCampaign;
 use App\Models\TrafficPostback;
 use App\Models\TrafficPostbackRule;
 use App\Models\TrafficSource;
@@ -25,6 +27,7 @@ use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Support\Traffic\Blocking\BlockRule;
 use App\Support\Traffic\Links\LinkParams;
 use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use App\Support\Traffic\Postbacks\PostbackTemplate;
 use App\Support\Traffic\Presets\PresetSchema;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +43,10 @@ use Illuminate\Validation\ValidationException;
  * deleted; its key and its reporting time zone stay as they are once a visit
  * has come through it, since visits and spend are filed by them. Pausing or
  * ending it cancels the postbacks still waiting to be sent.
+ *
+ * A rule of a goal of Analytics → Funnels tells of what is reached from the
+ * moment it is switched on, or turned to another goal, step or campaign. No
+ * two rules on for one goal are of the same clicks: a click tells it once.
  *
  * Errors come back keyed by the editor's fields (`link_key`,
  * `link_params.2.param`, `rules.0.url_template`).
@@ -72,6 +79,7 @@ final class SaveTrafficSourceAction
                 ? [...$param, 'label' => $kind->label()]
                 : $param, is_array($source['link_params'] ?? null) ? $source['link_params'] : []);
             $this->validate($type, $existing, $source, $rules);
+            $this->holdGoals($existing, $rules);
             $hasVisits = $existing !== null && TrafficVisit::query()->where('source_id', $existing->id)->exists();
 
             if ((bool) ($source['block_auto'] ?? false) && ! $this->canBlockByItself($existing, TrafficBlockLevel::tryFrom((string) ($source['block_level'] ?? '')))) {
@@ -181,7 +189,10 @@ final class SaveTrafficSourceAction
             'source.creatives.*' => ['string', 'regex:/^[a-z0-9_-]{1,40}$/', 'distinct'],
             'rules' => ['array', 'max:'.(int) config('traffic.rules_per_source', 20)],
             'rules.*.id' => ['nullable', 'integer'],
-            'rules.*.event' => ['required', Rule::in(array_map(fn (TrafficEvent $event): string => $event->value, TrafficEvent::postbackEvents()))],
+            'rules.*.event' => ['required', Rule::in(array_map(fn (TrafficEvent $event): string => $event->value, [...TrafficEvent::postbackEvents(), TrafficEvent::FunnelGoal]))],
+            'rules.*.goal_id' => ['nullable', 'integer'],
+            'rules.*.goal_step' => ['nullable', 'integer'],
+            'rules.*.campaign_id' => ['nullable', 'integer'],
             'rules.*.goal_code' => ['nullable', 'string', 'max:60'],
             'rules.*.needs_event' => ['nullable', Rule::in(array_map(fn (TrafficEvent $event): string => $event->value, TrafficEvent::settledFloors()))],
             'rules.*.url_template' => ['present', 'nullable', 'string', 'max:'.PostbackTemplate::MAX_LENGTH],
@@ -207,9 +218,10 @@ final class SaveTrafficSourceAction
             }
 
             $seen = [];
+            $text = fn (mixed $value): string => is_scalar($value) ? trim((string) $value) : '';
 
             foreach ($rules as $index => $rule) {
-                $template = trim((string) ($rule['url_template'] ?? ''));
+                $template = $text($rule['url_template'] ?? '');
 
                 if ((bool) ($rule['enabled'] ?? false)) {
                     foreach (PostbackTemplate::violations($template) as $problem) {
@@ -217,8 +229,8 @@ final class SaveTrafficSourceAction
                     }
                 }
 
-                // The goal code as it is saved, trimmed.
-                $key = ($rule['event'] ?? '').'|'.trim((string) ($rule['goal_code'] ?? '')).'|'.$template;
+                // As they are saved: the goal code trimmed, a step of 0 as none.
+                $key = implode('|', [$text($rule['event'] ?? ''), ...self::isOfGoal($rule) ? [$text($rule['goal_id'] ?? ''), (int) $text($rule['goal_step'] ?? ''), $text($rule['campaign_id'] ?? '')] : [], $text($rule['goal_code'] ?? ''), $template]);
 
                 if (in_array($key, $seen, true)) {
                     $validator->errors()->add("rules.{$index}.url_template", 'Another rule already sends this address for this event.');
@@ -291,6 +303,67 @@ final class SaveTrafficSourceAction
         ];
     }
 
+    /** @param  array<string, mixed>  $rule */
+    private static function isOfGoal(array $rule): bool
+    {
+        return ($rule['event'] ?? '') === TrafficEvent::FunnelGoal->value;
+    }
+
+    /**
+     * Checks the goals the rules are of, held until the source is saved: none
+     * is deleted, archived, made no goal or given other steps meanwhile
+     * (ChangesFunnels). A rule switched off can be of one archived.
+     *
+     * @param  list<array<string, mixed>>  $rules
+     *
+     * @throws ValidationException
+     */
+    private function holdGoals(?TrafficSource $existing, array $rules): void
+    {
+        $accounts = array_find($rules, fn (array $rule): bool => ($rule['event'] ?? '') === TrafficEvent::Account->value && (bool) ($rule['enabled'] ?? false)) !== null;
+        $rules = array_filter($rules, self::isOfGoal(...));
+
+        if ($rules === []) {
+            return;
+        }
+
+        $chosen = fn (string $key): array => array_values(array_unique(array_filter(array_map(fn (array $rule): int => (int) ($rule[$key] ?? 0), $rules))));
+        $goals = Funnel::query()->whereKey($chosen('goal_id'))->where('is_goal', true)->orderBy('id')->sharedLock()->get()->keyBy('id');
+        $campaigns = $existing === null ? [] : TrafficCampaign::query()->where('source_id', $existing->id)->whereKey($chosen('campaign_id'))->pluck('id')->all();
+        $on = $problems = [];
+
+        foreach ($rules as $index => $rule) {
+            $goal = $goals->get((int) ($rule['goal_id'] ?? 0));
+            $campaign = (int) ($rule['campaign_id'] ?? 0);
+            $step = (int) ($rule['goal_step'] ?? 0);
+            $enabled = (bool) ($rule['enabled'] ?? false);
+
+            if ($goal === null) {
+                $problems["rules.{$index}.goal_id"] = 'Choose the goal it tells of.';
+            } elseif ($enabled && $goal->isArchived()) {
+                $problems["rules.{$index}.goal_id"] = 'This goal is archived. Restore it in Analytics → Funnels, choose another, or switch the postback off.';
+            } elseif ($step !== 0 && ! GoalPostback::canStopAt($goal, $step)) {
+                $problems["rules.{$index}.goal_step"] = 'The goal has no such step on the way any more. Choose again when it is sent.';
+            } elseif ($campaign !== 0 && ! in_array($campaign, $campaigns, true)) {
+                $problems["rules.{$index}.campaign_id"] = 'This campaign isn’t the source’s. Choose another.';
+            } elseif ($enabled && $accounts && GoalPostback::isToldBy(TrafficEvent::Account, $goal)) {
+                $problems["rules.{$index}.goal_id"] = '“'.TrafficEvent::Account->label().'” tells of every account already: one postback for one account. Switch one of the two off.';
+            } elseif ($enabled) {
+                foreach ($on as $other) {
+                    if ($other['goal'] === $goal->id && ($other['campaign'] === 0 || $campaign === 0 || $other['campaign'] === $campaign)) {
+                        $problems["rules.{$index}.goal_id"] = '“'.$goal->name.'” is already told of for these clicks: one postback a click for one goal. Switch one of the two off, or give each a campaign of its own.';
+                    }
+                }
+
+                $on[] = ['goal' => $goal->id, 'campaign' => $campaign];
+            }
+        }
+
+        if ($problems !== []) {
+            throw ValidationException::withMessages($problems);
+        }
+    }
+
     /**
      * The rules as the editor lists them: kept, changed, added, and the ones
      * it no longer lists removed. A postback already sent for a removed rule
@@ -310,14 +383,26 @@ final class SaveTrafficSourceAction
                 throw CannotManageTrafficException::becauseItChanged();
             }
 
+            $of = self::isOfGoal($rule)
+                ? array_map(fn (string $key): ?int => (int) ($rule[$key] ?? 0) ?: null, ['goal_id' => 'goal_id', 'goal_step' => 'goal_step', 'campaign_id' => 'campaign_id'])
+                : ['goal_id' => null, 'goal_step' => null, 'campaign_id' => null];
+            $enabled = (bool) ($rule['enabled'] ?? false);
+            $goesOn = $enabled && $record->enabled && $record->told_since !== null && $record->only(array_keys($of)) === $of;
+
             $record->forceFill([
                 'source_id' => $source->id,
+                ...$of,
+                'told_since' => match (true) {
+                    $of['goal_id'] === null || ! $enabled => null,
+                    $goesOn => $record->told_since,
+                    default => now(),
+                },
                 'event' => TrafficEvent::from((string) $rule['event']),
                 'goal_code' => ($rule['goal_code'] ?? '') !== '' ? trim((string) $rule['goal_code']) : null,
                 // Only a settled visit is asked how far it got; another event keeps no floor it can't show.
                 'needs_event' => $rule['event'] === TrafficEvent::Settled->value && ($rule['needs_event'] ?? '') !== '' ? TrafficEvent::from((string) $rule['needs_event']) : null,
                 'url_template' => trim((string) ($rule['url_template'] ?? '')),
-                'enabled' => (bool) ($rule['enabled'] ?? false),
+                'enabled' => $enabled,
                 'position' => $position,
             ])->save();
 

@@ -120,6 +120,15 @@ it('finds the switched-on rules that report to the same goal of the network', fu
         ['event' => 'opened', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}&event={event}'],
         ['event' => 'account', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}&event={event}'],
     ], []],
+    'a goal of Funnels for each of two campaigns' => [[
+        ['event' => 'funnel_goal', 'campaign_id' => '1', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}'],
+        ['event' => 'funnel_goal', 'campaign_id' => '2', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}'],
+    ], []],
+    'a goal of Funnels for one campaign, and what every click does' => [[
+        ['event' => 'funnel_goal', 'campaign_id' => '1', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}'],
+        ['event' => 'funnel_goal', 'campaign_id' => '2', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}'],
+        ['event' => 'account', 'campaign_id' => '', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://pb.example.com/c?id={click_id}'],
+    ], [[0, 1, 2]]],
     'one of them is off' => [[
         ['event' => 'opened', 'goal_code' => '', 'enabled' => false, 'url_template' => 'https://serve.popads.net/cpixel.php?s2s=1&aid=1&id={click_id}&value={value}'],
         ['event' => 'account', 'goal_code' => '', 'enabled' => true, 'url_template' => 'https://serve.popads.net/cpixel.php?s2s=1&aid=1&id={click_id}&value={value}'],

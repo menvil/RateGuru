@@ -3,9 +3,8 @@
 namespace App\Actions\Traffic;
 
 use App\Actions\Analytics\MarkAnalyticsDayAction;
+use App\Actions\Traffic\Concerns\LooksThroughNewSteps;
 use App\Exceptions\Analytics\InvalidFunnelException;
-use App\Models\AnalyticsMoment;
-use App\Models\AnalyticsRollupState;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitGoal;
@@ -22,25 +21,16 @@ use Throwable;
  * Records the goals with a price each visit brought (TrafficVisitGoal), for
  * the visits whose own set of prices counts by goals, and brings what such a
  * visit is worth up to date with it. For analytics:refresh-visits, right
- * after it wrote the moments (analytics_moments): whoever took a step since
- * the last time is looked at again, a few hundred people at a time, and what
- * they reached is credited as the chances are counted (TrafficGoalSampleQuery).
- * A goal is recorded of a visit once, and stays though a visit since would be
- * credited instead. How far it got is kept, so a pass cut short goes on from
- * there; and one a goal couldn't be asked in is made again, the other goals
- * recorded all the same, until it was tried for half an hour: then it goes on
- * without. Nothing is read while no visit counts by goals.
+ * after it wrote the moments (analytics_moments): of whoever took a step
+ * since the last time (LooksThroughNewSteps), what they reached is credited
+ * as the chances are counted (TrafficGoalSampleQuery). A goal is recorded of
+ * a visit once, and stays though a visit since would be credited instead.
+ * One that can't be counted keeps no other from being recorded. Nothing is
+ * read while no visit counts by goals.
  */
 final class RecordGoalsReachedAction
 {
-    /** How many of the moments written since are looked through at a time. */
-    private const int MOMENTS = 5000;
-
-    /** How many passes in a row the same moments are looked through while a goal fails: one a minute. */
-    public const int TRIES = 30;
-
-    /** How many people a goal is asked of at a time. */
-    private const int PEOPLE = 200;
+    use LooksThroughNewSteps;
 
     public function __construct(
         private readonly AnalyticsRollupGate $gate,
@@ -60,63 +50,27 @@ final class RecordGoalsReachedAction
         $now = CarbonImmutable::now();
         $sets = $this->goals->countingSets($now);
         $wanted = $this->wanted($sets);
-        $state = AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID);
-        $kept = $state->first(['goals_recorded_to', 'goals_record_tries']);
-        $after = $kept?->goals_recorded_to;
-
-        if ($wanted === []) {
-            // Begun anew once visits count by goals again: what was done in between isn't theirs.
-            $after === null ?: $state->update(['goals_recorded_to' => null, 'goals_record_tries' => 0]);
-
-            return 0;
-        }
-
-        if ($after === null) {
-            $after = self::before($sets[0]->created_at);
-            $state->update(['goals_recorded_to' => $after]);
-        }
-
-        $tries = $kept->goals_record_tries ?? 0;
         $recorded = 0;
 
-        do {
-            $moments = AnalyticsMoment::query()->where('id', '>', $after)->orderBy('id')->limit(self::MOMENTS)->toBase()->get(['id', 'person_key']);
-
-            if ($moments->isEmpty()) {
-                break;
-            }
-
+        $this->lookThrough('goals_recorded_to', 'goals_record_tries', $wanted === [] ? null : $sets[0]->created_at, $deadline, function (array $people) use ($wanted, $now, &$recorded): ?array {
             $failed = [];
 
-            foreach ($moments->pluck('person_key')->map(fn (mixed $person): int => (int) $person)->unique()->values()->chunk(self::PEOPLE) as $people) {
-                foreach ($wanted as $goalId => ['goal' => $goal, 'sets' => $of]) {
-                    try {
-                        $brought = $this->sample->broughtBy($goalId, $goal, array_values($people->all()), $now);
+            foreach ($wanted as $goalId => ['goal' => $goal, 'sets' => $of]) {
+                try {
+                    $brought = $this->sample->broughtBy($goal, $people, $now, fn (): array => $this->sample->lastRecorded($goalId, $people));
 
-                        if ($brought === null) {
-                            // The steps stopped being read meanwhile: from here on again once they are.
-                            return $recorded;
-                        }
-
-                        $recorded += $this->record($goalId, $of, $brought, $now);
-                    } catch (Throwable $failure) {
-                        $failed[$goalId] ??= $failure;
+                    if ($brought === null) {
+                        return null;
                     }
+
+                    $recorded += $this->record($goalId, $of, $brought, $now);
+                } catch (Throwable $failure) {
+                    $failed[$goalId] = $failure;
                 }
             }
 
-            array_map(report(...), $failed);
-
-            if ($failed !== [] && ++$tries < self::TRIES) {
-                $state->update(['goals_record_tries' => $tries]);
-
-                break;
-            }
-
-            $tries = 0;
-            $after = (int) $moments->last()->id;
-            $state->update(['goals_recorded_to' => $after, 'goals_record_tries' => 0]);
-        } while ($moments->count() === self::MOMENTS && microtime(true) < $deadline);
+            return $failed;
+        });
 
         return $recorded;
     }
@@ -203,13 +157,5 @@ final class RecordGoalsReachedAction
     private static function at(int $moment): CarbonImmutable
     {
         return CarbonImmutable::createFromTimestamp($moment, 'UTC');
-    }
-
-    /** The last moment before those of a day on — of the day before, too: a network's own day can be behind. */
-    private static function before(CarbonImmutable $at): int
-    {
-        $first = AnalyticsMoment::query()->where('day', '>=', $at->utc()->subDay()->toDateString())->min('id');
-
-        return $first === null ? (int) AnalyticsMoment::query()->max('id') : (int) $first - 1;
     }
 }

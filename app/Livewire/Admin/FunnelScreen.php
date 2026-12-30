@@ -200,6 +200,7 @@ final class FunnelScreen extends Component
 
         $uses = app(GoalUsesQuery::class);
         $campaigns = $uses->campaigns([$funnel->id])[$funnel->id] ?? [];
+        $networks = $uses->networks([$funnel->id])[$funnel->id] ?? [];
 
         return view('livewire.admin.funnel-screen', [
             'funnel' => [
@@ -211,8 +212,9 @@ final class FunnelScreen extends Component
                 'reached' => $funnel->built_in?->reached(),
                 'archived' => $funnel->isArchived(),
                 'campaigns' => $campaigns === [] ? null : GoalUsesQuery::named($campaigns),
+                'networks' => $networks === [] ? null : GoalUsesQuery::named($networks),
                 'price' => ($price = app(PricedGoalsQuery::class)->prices()[$funnel->id] ?? null) === null ? null : TrafficMoney::exact($price),
-                'keptFor' => GoalUsesQuery::keeps($campaigns, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
+                'keptFor' => GoalUsesQuery::keeps($campaigns, $networks, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
                 'inOrder' => $counts->order === FunnelOrder::InOrder,
                 'window' => $counts->window->label(),
                 'who' => $words->narrowed($counts->audience) ?: ['Everyone'],
@@ -235,13 +237,18 @@ final class FunnelScreen extends Component
             'comparison' => $another === null || $anotherCounts === null ? null : $this->comparison($another, $anotherCounts, $counts, $words),
             'offered' => $this->offered(),
             'spent' => $counts->audience->isPaid() ? $this->spent($report, $counts, $words, $now) : null,
+            'postbacks' => ! $funnel->is_goal || ! config('analytics.funnels.enabled') ? null : [
+                'given' => ['goalId' => $funnel->id, 'period' => $this->period, 'from' => $this->from, 'to' => $this->to],
+                // Drawn anew for other days, for the goal changed, and as the figures are refreshed.
+                'key' => 'goal-postbacks-'.md5(implode(' ', [$funnel->id, $this->of, $this->since])),
+            ],
             'waiting' => $reads ? count($this->unread($period)) : 0,
             'readAt' => $this->readAt(),
         ]);
     }
 
     /** The period as a sentence says it. */
-    private static function during(AnalyticsPeriod $period): string
+    public static function during(AnalyticsPeriod $period): string
     {
         return match (true) {
             $period->isCustom() => 'in these days',

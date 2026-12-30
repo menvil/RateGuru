@@ -16,13 +16,14 @@ it('names what is known of a campaign in a sentence, all of its targeting as one
     'nothing' => [[], ''],
 ]);
 
-it('gives every event a column of its own and lets twelve moments, the account and the visit settling be reported', function () {
-    expect(array_map(fn (TrafficEvent $event): string => $event->column(), TrafficEvent::cases()))
+it('gives every event but a goal of Funnels a column of its own, and lets twelve moments, the account and the visit settling be reported', function () {
+    expect(array_map(fn (TrafficEvent $event): string => $event->column(), array_filter(TrafficEvent::cases(), fn (TrafficEvent $event): bool => $event !== TrafficEvent::FunnelGoal)))
         ->each->toMatch('/^[a-z_]+_at$/')
         ->and(array_map(fn (TrafficEvent $event): string => $event->value, TrafficEvent::postbackEvents()))->toBe([
             'opened', 'started', 'halfway', 'completed', 'goal', 'email', 'shared', 'replayed',
             'post_opened', 'post_voted', 'post_rated', 'feed_voted', 'account', 'settled',
-        ]);
+        ])
+        ->and(fn () => TrafficEvent::FunnelGoal->column())->toThrow(LogicException::class);
 });
 
 it('tells paid channels from unpaid ones', function () {

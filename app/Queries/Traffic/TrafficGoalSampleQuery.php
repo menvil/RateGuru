@@ -13,6 +13,7 @@ use App\Support\Traffic\Reports\ReportPeriod;
 use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\GoalTime;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -92,15 +93,17 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
     /**
      * The visits these people brought a goal by, matured or not, credited as
      * in the sample, each with the moment it first did and the last that
-     * counts for it. Where times can share what they counted, only those since
-     * the last recorded of a person (TrafficVisitGoal): with the votes of the
-     * first of them no longer kept, a walk along them all would count others,
-     * and theirs again; of any other goal the first is all there is to know.
+     * counts for it. Where times can share what they counted, a caller that
+     * keeps those it found gives the end of the last of each person: with the
+     * votes of the first of them no longer kept, a walk along them all would
+     * count others, and theirs again; of any other goal the first is all
+     * there is to know.
      *
      * @param  non-empty-list<int>  $persons
+     * @param  (Closure(): array<int, int>)|null  $since  asked only where times can share what they counted (lastRecorded())
      * @return array<int, array{first: int, last: int}>|null by visit; null until the moments can be read
      */
-    public function broughtBy(int $goalId, FunnelDefinition $goal, array $persons, CarbonImmutable $now): ?array
+    public function broughtBy(FunnelDefinition $goal, array $persons, CarbonImmutable $now, ?Closure $since = null): ?array
     {
         $finished = $this->funnels->finished($goal, self::period($now), array_map(fn (int $person): array => [$person, $person], $persons));
 
@@ -110,7 +113,7 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
 
         $canShare = FunnelQuery::canShare($goal);
 
-        return self::times($finished, $this->sample->visits($now)->select('id'), $goal, $canShare ? self::lastRecorded($goalId, $persons) : [])
+        return self::times($finished, $this->sample->visits($now)->select('id'), $goal, $canShare && $since !== null ? $since() : [])
             ->groupBy('e.visit_id')->select('e.visit_id')->selectRaw('MIN(e.done_at) AS reached_at, MAX(e.done_at) AS counted_to', [])
             ->toBase()->get()->mapWithKeys(fn (object $row): array => [(int) $row->visit_id => ['first' => (int) $row->reached_at, 'last' => (int) ($canShare ? $row->counted_to : $row->reached_at)]])->all();
     }
@@ -119,7 +122,7 @@ final class TrafficGoalSampleQuery implements RawSqlPersistenceBoundary
      * @param  non-empty-list<int>  $persons
      * @return array<int, int> the end of the last time each of them reached the goal, of those counted for a visit it is recorded of
      */
-    private static function lastRecorded(int $goalId, array $persons): array
+    public function lastRecorded(int $goalId, array $persons): array
     {
         return AnalyticsMoment::query()->whereIn('analytics_moments.person_key', $persons)
             ->join('traffic_visit_goals AS g', 'g.visit_id', '=', 'analytics_moments.visit_id')

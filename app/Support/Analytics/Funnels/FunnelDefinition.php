@@ -112,6 +112,12 @@ final readonly class FunnelDefinition
         return $both === null ? null : new self($this->steps, $this->order, $this->window, $both);
     }
 
+    /** The same funnel as far as one of its steps, itself when it has no more. */
+    public function upTo(int $steps): self
+    {
+        return $steps >= count($this->steps) ? $this : new self(array_slice($this->steps, 0, max(1, $steps)), $this->order, $this->window, $this->audience);
+    }
+
     /**
      * The same asked of a game's players, each from their start of it. How
      * they came to it — landed, saw the game — is behind them, and the start

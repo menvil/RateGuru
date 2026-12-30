@@ -19,7 +19,8 @@ use Illuminate\Database\Eloquent\Model;
  * first was; and the moments of each step (analytics_moments): the day they
  * were filled up to, when every day first was, and the last refresh that
  * wrote them; and the last of them the goals visits brought were looked for
- * in (RecordGoalsReachedAction). One row, id 1.
+ * in (RecordGoalsReachedAction), and those networks are told of
+ * (TellGoalsReachedAction). One row, id 1.
  *
  * @property int $id
  * @property string|null $filled_through
@@ -42,6 +43,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $moments_of
  * @property int|null $goals_recorded_to
  * @property int $goals_record_tries
+ * @property int|null $goals_told_to
+ * @property int $goals_tell_tries
  */
 class AnalyticsRollupState extends Model
 {
@@ -74,6 +77,8 @@ class AnalyticsRollupState extends Model
             'moments_refreshed_at' => 'immutable_datetime',
             'goals_recorded_to' => 'integer',
             'goals_record_tries' => 'integer',
+            'goals_told_to' => 'integer',
+            'goals_tell_tries' => 'integer',
         ];
     }
 
