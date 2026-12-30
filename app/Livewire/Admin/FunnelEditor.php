@@ -28,11 +28,11 @@ use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelName;
+use App\Support\Analytics\Funnels\FunnelOfGame;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\Funnels\FunnelStepDraft;
 use App\Support\Geo\Countries;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
@@ -344,21 +344,13 @@ final class FunnelEditor extends Component
         $this->fillFrom($counts, self::freeName($start->name($campaign)), false);
     }
 
-    /** From a game's own page: from its start to a sign-up, by way of the third round of its latest version — the middle one of a game that short — and the result. */
+    /** From a game's own page: what its latest version is asked (FunnelOfGame). */
     private function startWith(Game $game): void
     {
-        $in = fn (FunnelStepType $type, array $narrowed = []): FunnelStep => FunnelStep::of($type, ['game' => (int) $game->id, ...$narrowed]);
         $latest = $game->versions()->first();
-        $halfway = $latest?->scale()->halfway($latest->round_count);
 
         $this->origin = 'From the page of “'.$game->internal_name.'”';
-        // Cut as a campaign's name is: what it is the start of is still said.
-        $this->fillFrom(new FunnelDefinition(array_values(array_filter([
-            $in(FunnelStepType::GameStarted),
-            $halfway === null ? null : $in(FunnelStepType::RoundReached, ['at' => min(3, $halfway)]),
-            $in(FunnelStepType::ResultSeen),
-            FunnelStep::of(FunnelStepType::SignedUp),
-        ]))), self::freeName(Str::limit($game->internal_name, 99, '…').' → sign-up'), false);
+        $this->fillFrom(FunnelOfGame::toSignUp((int) $game->id, $latest?->scale(), (int) $latest?->round_count), self::freeName(FunnelOfGame::name($game->internal_name)), false);
     }
 
     private function copy(Funnel $funnel): void
@@ -533,7 +525,8 @@ final class FunnelEditor extends Component
     /** The name given, or the first free after it. */
     private static function freeName(string $name): string
     {
-        return FunnelName::free($name, Funnel::query()->pluck('name'));
+        // As it will be kept, or a name taken already would look free.
+        return FunnelName::free(FunnelName::tidy($name), Funnel::query()->pluck('name'));
     }
 
     private function admin(): User

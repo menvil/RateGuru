@@ -103,8 +103,9 @@ The reviewed boundaries are:
   moments `FunnelQuery`'s people got to the step, sorted once together with
   the moments of the games (`UNION ALL`), the time each start has carried to
   the rounds and the result after it (`MAX(…) OVER (PARTITION BY … ORDER BY
-  …)`), then the furthest of each person and version (`MAX(CASE WHEN …)`) and
-  the one version each counts in (`ROW_NUMBER()`), in one read.
+  …)`), then the rounds each person answered in a version, a bit each in two
+  numbers (`SUM(DISTINCT CASE WHEN … THEN 1 << … END)`), and the one version
+  each counts in (`ROW_NUMBER()`), in one read.
 - `FunnelSpendQuery` for what the paid clicks of who enters a funnel cost: the
   whole and the part of it that is an estimate (`SUM(CASE WHEN …)`), in one
   statement.

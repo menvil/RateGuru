@@ -85,7 +85,8 @@ final readonly class UnfoldedGame
         $before = $reached['started'];
 
         foreach ($way as $key => [, $people]) {
-            $lost[$key] = $before - $people;
+            // More can have got to a round than to the one before it, going on with a play begun earlier.
+            $lost[$key] = max(0, $before - $people);
             $before = $people;
         }
 

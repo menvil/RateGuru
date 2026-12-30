@@ -199,6 +199,14 @@ it('begins a funnel with the game in the editor, which the address asks for', fu
     $build()->call('save')->assertHasNoErrors();
 });
 
+it('gives a second funnel a name of its own though the game’s has spaces no funnel’s is kept with', function () {
+    $this->game->forceFill(['internal_name' => 'Lakes  of Norway'])->save();
+    $build = fn (): mixed => Livewire::test(FunnelEditor::class, ['build' => 'game-'.$this->game->id, 'period' => '30d']);
+
+    $build()->assertSet('name', 'Lakes of Norway → sign-up')->call('save')->assertHasNoErrors();
+    $build()->assertSet('name', 'Lakes of Norway → sign-up 2')->call('save')->assertHasNoErrors();
+});
+
 it('goes by way of the third round, or the middle one of a game too short for it', function (int $rounds, int $at) {
     $draft = publishableGameDraft($rounds, $this->admin);
     liveGame($draft);

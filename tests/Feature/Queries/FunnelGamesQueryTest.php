@@ -11,6 +11,7 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\Funnels\PlaysInside;
+use App\Support\Games\ContentSetDraftRules;
 use Carbon\CarbonImmutable;
 
 /*
@@ -89,6 +90,35 @@ it('follows a play only from the step on, and for as long as the funnel gives', 
     $inside = unfolded(funnelOf([FunnelStepType::Landed, FunnelStepType::GameStarted], FunnelWindow::Day), 2);
 
     expect($inside->reached(70, 5))->toBe(['started' => 2, 'marks' => [1 => 2, 2 => 1, 3 => 0, 4 => 0, 5 => 0], 'result' => 0]);
+});
+
+it('counts a round answered from the step on, not one before it, though a play begun earlier is gone on with', function () {
+    $of = fn (string $round): array => ['subject' => 5, 'version_id' => 70, 'detail' => $round];
+    // Two tabs: the first round of one play, another begun after landing, and the first one gone on with.
+    moment(1, AnalyticsStep::GameStarted, '02 09:00', ['subject' => 5, 'version_id' => 70]);
+    moment(1, AnalyticsStep::RoundAnswered, '02 09:01', $of('1'));
+    moment(1, AnalyticsStep::Arrived, '02 09:02');
+    moment(1, AnalyticsStep::GameStarted, '02 09:03', ['subject' => 5, 'version_id' => 70]);
+    moment(1, AnalyticsStep::RoundAnswered, '02 09:04', $of('2'));
+    moment(2, AnalyticsStep::Arrived, '02 10:00');
+    playedInside(2, '02 10:01', 70, 2);
+    $start = FunnelStep::of(FunnelStepType::GameStarted, ['game' => 5, 'version' => 70]);
+    $round = fn (int $at): int => app(FunnelQuery::class)->figures(funnelOf([FunnelStepType::Landed, $start, FunnelStep::of(FunnelStepType::RoundReached, ['game' => 5, 'version' => 70, 'at' => $at])]), daysUnfolded())->people[2];
+
+    $reached = unfolded(funnelOf([FunnelStepType::Landed, $start]), 2)->reached(70, 2);
+
+    expect($reached)->toBe(['started' => 2, 'marks' => [1 => 1, 2 => 2], 'result' => 0])
+        ->and($reached['marks'])->toBe([1 => $round(1), 2 => $round(2)]);
+});
+
+it('tells every round of the longest game a set can make', function () {
+    $most = ContentSetDraftRules::MOST_ROUNDS;
+    playedInside(1, '02 10:00', 70, $most, true);
+    playedInside(2, '02 10:00', 70, 31);
+
+    $reached = unfolded(funnelOf([FunnelStepType::GameStarted, FunnelStepType::SignedUp]), 1)->reached(70, $most);
+
+    expect($reached)->toBe(['started' => 2, 'marks' => array_combine(range(1, $most), [...array_fill(0, 31, 2), ...array_fill(0, $most - 31, 1)]), 'result' => 1]);
 });
 
 it('follows a play of the same visit alone where the funnel is of one', function () {
