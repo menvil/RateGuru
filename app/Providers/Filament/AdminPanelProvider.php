@@ -268,13 +268,9 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SCRIPTS_AFTER,
                 fn (): string => view('filament.livewire.removed-components')->render(),
             )
-            // Every page: the page behind a dialog or drawer is still, and scrolls again once the last has gone.
-            ->renderHook(
-                PanelsRenderHook::SCRIPTS_AFTER,
-                fn (): string => view('filament.alpine.scroll-lock')->render(),
-            )
             // Every page: the admin's own scripts, built by Vite as the theme is — the Alpine components the
-            // pages draw with, registered before Alpine starts (resources/js/admin/admin.js).
+            // pages draw with, registered before Alpine starts, and the lock that keeps the page still under its
+            // dialogs and drawers (resources/js/admin/admin.js).
             ->renderHook(
                 PanelsRenderHook::SCRIPTS_AFTER,
                 fn (): Htmlable => app(Vite::class)(self::SCRIPTS),
