@@ -56,6 +56,61 @@ function narrowFeedWindow(mixed $page, int $near): void
     $page->script('Alpine.$data(document.querySelector(\'[data-testid="endless-feed"]\')).near = '.$near);
 }
 
+/**
+ * Waits as waitForScript does; when the wait runs out, says what the feed's window holds of the post and where it
+ * stands, so the failure tells why the post is, or is not, drawn.
+ */
+function waitForFeedWindow(mixed $page, string $expression, int $postId): void
+{
+    try {
+        waitForScript($page, $expression);
+    } catch (Throwable $failure) {
+        test()->fail($failure->getMessage()."\nThe feed's window then: ".$page->script(feedWindowState($postId)));
+    }
+}
+
+/** What the window holds of a post — its card or its box, what holds it drawn — and where the window stands. */
+function feedWindowState(int $postId): string
+{
+    return <<<JS
+        JSON.stringify((() => {
+            const feed = document.querySelector('[data-testid="endless-feed"]');
+            const items = [...feed.querySelector('[x-ref="posts"]').children];
+            const item = items.find((element) => Number(element.dataset.postId ?? element.dataset.feedKept) === {$postId}) ?? null;
+            const index = items.indexOf(item);
+            const onScreen = items.map((element, at) => [element.getBoundingClientRect(), at]).filter(([box]) => box.bottom > 0 && box.top < innerHeight).map(([, at]) => at);
+            const drawn = item !== null && ! item.hasAttribute('data-feed-kept');
+            const state = drawn ? Alpine.\$data(item) : {};
+            const active = document.activeElement;
+            const focus = drawn && item.contains(active);
+
+            return {
+                post: item === null ? 'missing' : (drawn ? 'drawn' : 'kept'),
+                index,
+                cardsFromScreen: onScreen.length > 0 && index !== -1 ? Math.min(...onScreen.map((at) => Math.abs(at - index))) : null,
+                onScreen,
+                drawn: items.map((element, at) => (element.hasAttribute('data-feed-kept') ? null : at)).filter((at) => at !== null),
+                busy: {
+                    votePending: state.votePending,
+                    answerPending: state.answerPending,
+                    postMenuOpen: state.postMenuOpen,
+                    deleteOpen: state.deleteOpen,
+                    selected: state.selected,
+                    focus,
+                    focusVisible: focus && active.matches(':focus-visible'),
+                    request: drawn && item.querySelector('[data-loading]') !== null,
+                    dialog: drawn && [...item.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.style.display !== 'none'),
+                },
+                active: active === null ? null : active.tagName + (active.dataset.testid ? '#' + active.dataset.testid : ''),
+                scrollY,
+                innerHeight,
+                innerWidth,
+                window: Alpine.\$data(feed).keeper?.describe(),
+            };
+        })())
+        JS;
+}
+
 /** How far down the screen a post's card is, to the nearest ten pixels. */
 function cardOnScreen(mixed $page, string $title): int
 {
@@ -288,14 +343,14 @@ it('draws only the cards near the screen, and brings one back as it was left', f
 
     // On to the feed's end, far from Post 2, which waits in a box meanwhile.
     waitForScript($page, '('.TO_THE_END.', '.FEED_SHOWN.')', 20, 20.0);
-    waitForScript($page, "{$kept} !== null");
+    waitForFeedWindow($page, "{$kept} !== null", $post->id);
 
     expect($page->script(FEED_CARDS))->toBeLessThan(20)
         ->and($page->script(FEED_ALL_IN_ORDER))->toBeTrue();
 
     // Near it again: drawn with its vote and its save as they were, and its controls answer as before.
     $page->script("{$kept}.scrollIntoView({ block: 'center' })");
-    waitForScript($page, "document.querySelector('{$up}')?.getAttribute('aria-pressed')", 'true');
+    waitForFeedWindow($page, "document.querySelector('{$up}')?.getAttribute('aria-pressed') === 'true'", $post->id);
     waitForScript($page, $saved, 'true');
 
     $page->click("{$card} [wire\\:name=\"posts.save-post-button\"] button");

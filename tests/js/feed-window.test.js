@@ -320,6 +320,20 @@ describe('feed-window', () => {
             expect(drawn(list)).toContain(1);
         });
 
+        it('is kept out like any other holding the focus a press left on it, not one moved there by keyboard', async () => {
+            const { list, page } = feed(30, { inner: { 1: '<button>Save</button>' } });
+            const matches = window.Element.prototype.matches;
+            override(window.Element.prototype, 'matches', function (selector) {
+                return selector === ':focus-visible' ? false : matches.call(this, selector);
+            });
+            cardOf(list, 1).querySelector('button').focus();
+            page.y = 15 * 500;
+
+            await open(list);
+
+            expect(kept(list)).toContain(1);
+        });
+
         it('is kept out like any other once its dialog is closed', async () => {
             const { list, page } = feed(30, { inner: { 1: '<div role="dialog" style="display: none;"></div>' } });
             page.y = 15 * 500;
@@ -517,6 +531,37 @@ describe('feed-window', () => {
 
             expect(window.scrollBy).not.toHaveBeenCalled();
         });
+    });
+
+    it('says where it stands, for a test that fails to say why', async () => {
+        const { list, page } = feed(30, { inner: { 1: '<button data-loading="true">Save</button>' } });
+        page.y = 15 * 500;
+        const keeper = await open(list);
+
+        expect(keeper.describe()).toEqual({
+            near: 2,
+            onScreen: [15, 16],
+            running: false,
+            waiting: false,
+            held: true,
+            stopped: false,
+            timers: { task: false, settle: true, frame: false },
+        });
+
+        // Freed and kept out at the next look: nothing waits any more.
+        cardOf(list, 1).querySelector('button').removeAttribute('data-loading');
+        await vi.advanceTimersByTimeAsync(1_100);
+
+        expect(keeper.describe()).toMatchObject({ held: false, timers: { task: false, settle: false, frame: false } });
+
+        // Stopped while it waits to look again: it waits for nothing.
+        cardOf(list, 15).insertAdjacentHTML('beforeend', '<button data-loading="true">Save</button>');
+        await scrollTo(page, 2 * 500);
+        expect(keeper.describe().timers.settle).toBe(true);
+
+        keeper.stop();
+
+        expect(keeper.describe()).toMatchObject({ stopped: true, timers: { task: false, settle: false, frame: false } });
     });
 
     it('is told of cards that came and went', async () => {

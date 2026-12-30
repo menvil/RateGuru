@@ -479,10 +479,12 @@ filtered feed alike. A profile and Saved posts keep their pages.
   does before `wire:navigate` keeps a page for Back. The copies are in the
   page, so Back finds every card. A count of comments told meanwhile goes
   into the copy, and a deleted post's box leaves. A card the visitor is busy
-  with stays drawn: it holds the focus, has a vote or a request on its way, a
-  menu or a dialog open, or its post open in the panel. Cards are kept out
-  once the visitor stops scrolling for a moment, so that the time goes to the
-  cards they come to; putting one back costs what drawing a new one does.
+  with stays drawn: the keyboard has the focus in it (a press leaves the
+  focus on its button too, and holds nothing), it has a vote or a request on
+  its way, a menu or a dialog open, or its post open in the panel. Cards are
+  kept out once the visitor stops scrolling for a moment, so that the time
+  goes to the cards they come to; putting one back costs what drawing a new
+  one does. A card held drawn is looked at again a second later.
 - **The cards drawn rest.** The same script sets `content-visibility: auto`
   on each, at the height it has, so nothing moves: the browser styles, lays
   out and paints only those on or near the screen, while every card is still

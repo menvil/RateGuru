@@ -11,8 +11,8 @@
 // Back, so it is asked to do that for the card's components first. Kept in the page, the copies go with it into that
 // keeping too: Back finds every card, and the feed puts back those near where the visitor was.
 //
-// A card the visitor is busy with stays: one that holds the focus, has a vote or a request from it on its way, has its
-// menu or a dialog open, or whose post is open in the panel.
+// A card the visitor is busy with stays: one the keyboard has the focus in, has a vote or a request from it on its
+// way, has its menu or a dialog open, or whose post is open in the panel.
 
 // The cards drawn on each side of the screen: dozens of phone screens, so that even a fling does not reach an empty
 // box before its card is back.
@@ -64,8 +64,12 @@ function contentHeight(card, height) {
 // a closed one hidden by its style.
 const dialogOpen = (card) => [...card.querySelectorAll('[role="dialog"]')].some((dialog) => dialog.style.display !== 'none');
 
+// The focus a visitor moved there by keyboard (:focus-visible): a press with a finger or a mouse leaves the focus on
+// the button pressed too, and would hold its card drawn however far the visitor scrolls on.
+const focusIn = (card) => card.contains(document.activeElement) && document.activeElement.matches(':focus-visible');
+
 function busy(card) {
-    if (card.contains(document.activeElement) || card.querySelector('[data-loading]') !== null || dialogOpen(card)) {
+    if (focusIn(card) || card.querySelector('[data-loading]') !== null || dialogOpen(card)) {
         return true;
     }
 
@@ -88,6 +92,7 @@ export function feedWindow(list, { near, selection }) {
     let stopped = false;
     let changed = true;
     let lastFirst = -1;
+    let lastLast = -1;
     // Not scrolled yet: the first cards to keep out need not wait.
     let scrolledAt = -Infinity;
     // Cards to keep out once the visitor stops scrolling, and cards held drawn while the visitor is busy with them.
@@ -134,6 +139,8 @@ export function feedWindow(list, { near, selection }) {
         while (last + 1 < items.length && items[last + 1].getBoundingClientRect().top < window.innerHeight) {
             last++;
         }
+
+        lastLast = last;
 
         rest(first, last);
 
@@ -367,7 +374,10 @@ export function feedWindow(list, { near, selection }) {
     // Asked again once the visitor has stopped scrolling, or once a card held drawn may be free.
     const later = (delay) => {
         clearTimeout(settle);
-        settle = setTimeout(listChanged, delay);
+        settle = setTimeout(() => {
+            settle = null;
+            listChanged();
+        }, delay);
     };
 
     const scrolled = () => {
@@ -413,11 +423,23 @@ export function feedWindow(list, { near, selection }) {
         // Cards came, went, or were drawn anew.
         changed: listChanged,
 
+        // Where the window stands, for a test that fails to say why a card is or is not drawn.
+        describe: () => ({
+            near: near(),
+            onScreen: [lastFirst, lastLast],
+            running,
+            waiting,
+            held,
+            stopped,
+            timers: { task: timer !== null, settle: settle !== null, frame: frame !== null },
+        }),
+
         stop() {
             stopped = true;
             clearTimeout(timer);
             clearTimeout(settle);
             cancelAnimationFrame(frame);
+            timer = settle = frame = null;
             resized.disconnect();
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
