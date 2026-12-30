@@ -466,12 +466,52 @@ filtered feed alike. A profile and Saved posts keep their pages.
   press of it the server refuses too is told of: whoever scrolls past a deploy sees no
   error over the feed. Leaving the
   feed for another page and coming back finds it as long as it was.
+- **Only the cards near the screen are drawn.** However far the visitor
+  scrolls, forty cards on each side of the screen are on the page as they
+  were drawn (`resources/js/feed-window.js`). A card farther away gives its
+  place to an empty box of its height, which keeps a copy of the card in a
+  `<template>`: the browser neither styles, lays out nor paints it, and no
+  script listens on it, so a click costs as much at the feed's five hundredth
+  post as at its fiftieth. Nothing on the screen moves. Coming near again, the
+  card is put back from its copy and started as a card the feed brings is,
+  with its votes, its answers and its Save as the visitor left them: Livewire
+  is first asked to write the Save button's state onto its element, as it
+  does before `wire:navigate` keeps a page for Back. The copies are in the
+  page, so Back finds every card. A count of comments told meanwhile goes
+  into the copy, and a deleted post's box leaves. A card the visitor is busy
+  with stays drawn: the keyboard has the focus in it (a press leaves the
+  focus on its button too, and holds nothing), it has a vote or a request on
+  its way, a menu or a dialog open, or its post open in the panel. Cards are
+  kept out once the visitor stops scrolling for a moment, so that the time
+  goes to the cards they come to; putting one back costs what drawing a new
+  one does. A card held drawn is looked at again a second later.
+- **The cards drawn off the screen rest.** The same script sets
+  `content-visibility: auto` on each card drawn more than two cards off the
+  screen, at the height it has, so nothing moves: the browser styles, lays
+  out and paints only those near the screen, while every card is still found
+  in the page, read out and reached by Tab. Never on the cards on the screen
+  or next to it, nor on one the visitor is busy with: resting, a card holds
+  what is drawn inside it within its own bounds — its delete confirmation
+  would cover the card alone — and is as tall as its style says until the
+  browser draws it. That is why it is not a style sheet rule on every card.
+  When the feed is laid out at another width (a phone turned, a post opened
+  beside it), the resting cards are drawn once at the new width, in the next
+  frame, and rest again at the heights they have there.
 
 The size of the feed hardly matters: measured on a copy with production's
 PHP settings, a page took 57 ms with 114 posts, 56 ms with 1,000 and 68 ms
-with 10,000. What grows is the page itself, by about 100 elements a card: a
-computer still adds a dozen cards in about a tenth of a second with 60 on the
-page, and in about a quarter with 250.
+with 10,000. What grew was the page itself, by about 100 elements a card,
+until only the cards near the screen were drawn. On an emulated phone (412
+px wide, its processor four times slower, headless Chromium) scrolled to 500
+real posts, a guest's page then held 6,300 elements instead of 40,000 and
+19 MB of script memory instead of 87, a member's 8,300 instead of 56,000 and
+23 MB instead of 114, with 77 Livewire components instead of 518. An upvote
+answered the tap (as INP counts it) in a median 24 ms instead of 168 for a
+guest, 48 instead of 128 for a member; going back up by 60 cards and down
+again kept frames at 65–74 ms (95th percentile) instead of 100–105. What
+costs more is a run through hundreds of kept cards at once — from the top
+to the end at 36,000 px a second — where every card is started again as it
+comes near.
 
 ## The upload form and the bell on demand
 
