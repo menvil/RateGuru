@@ -14,6 +14,7 @@ enum ShareProvider: string
     case Pinterest = 'pinterest';
     case Email = 'email';
 
+    /** @return list<self> */
     public static function urlProviders(): array
     {
         return [

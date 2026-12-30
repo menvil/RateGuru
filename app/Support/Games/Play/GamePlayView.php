@@ -365,10 +365,8 @@ final readonly class GamePlayView
      * fights it keeps in memory.
      *
      * @param  array<string, mixed>|null  $reveal
-     * @return array<string, mixed>|null
-     */
-    /**
      * @param  Closure(): ?int  $betterThan
+     * @return array<string, mixed>|null
      */
     private static function duel(Game $game, int $versionId, GameVersionSnapshot $snapshot, SnapshotStep $step, ?GameAttempt $attempt, GameVisitor $visitor, string $locale, ?array $reveal, ?int $gateAfter, bool $preview, Closure $betterThan): ?array
     {
