@@ -837,6 +837,8 @@ it('asks yt-dlp of a page given over plain http at its https address alone', fun
     'a named site\'s' => ['http://www.redgifs.com/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
     'with its usual port written out' => ['HTTP://www.redgifs.com:80/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
     'with https\'s port' => ['http://www.redgifs.com:443/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
+    'with a port written with zeros' => ['http://www.redgifs.com:080/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
+    'with https\'s port written with zeros' => ['http://www.redgifs.com:00443/watch/aloop', 'https://www.redgifs.com/watch/aloop', false],
     'any other site\'s' => ['http://vimeo.com/123456', 'https://vimeo.com/123456', true],
 ]);
 

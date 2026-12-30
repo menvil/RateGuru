@@ -42,6 +42,23 @@ it('blocks a server by its bare address, typed or pasted as a link', function ()
         ->and(app(UrlImportValidator::class)->validate('http://93.184.216.35/photo.jpg')->ip)->toBe('93.184.216.35');
 });
 
+it('blocks a server\'s bare address written inside an IPv6 one, in a link and in a redirect', function (string $host) {
+    bindFakeHostResolver();
+    blockImportsFrom('93.184.216.34');
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        new ImportTransportResponse(302, ['location' => "http://{$host}/photo.jpg"], ''),
+    ]));
+
+    expect(fn () => app(UrlImportValidator::class)->validate("http://{$host}/photo.jpg"))->toThrow(ImportDomainBlockedException::class)
+        ->and(fn () => app(StoreImportedImageAction::class)->download('https://cdn.example.com/a.jpg'))->toThrow(ImportDomainBlockedException::class)
+        // Another address written the same way is taken as before.
+        ->and(app(UrlImportValidator::class)->validate('http://[::ffff:93.184.216.35]/photo.jpg')->port)->toBe(80);
+})->with([
+    'dotted' => '[::ffff:93.184.216.34]',
+    'in hexadecimal' => '[::FFFF:5db8:d822]',
+    'through NAT64' => '[64:ff9b::5db8:d822]',
+]);
+
 it('keeps the commas of a pasted link\'s path and query, and still parts names and links at commas', function () {
     expect(BlockedImportDomains::parse('https://images.example/photos/a,other.example?x=1,2'))
         ->toBe(['domains' => ['images.example'], 'invalid' => []])

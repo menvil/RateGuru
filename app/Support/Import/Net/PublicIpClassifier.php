@@ -67,7 +67,7 @@ final class PublicIpClassifier
             return false;
         }
 
-        $embeddedIpv4 = $this->extractEmbeddedIpv4($ipv6);
+        $embeddedIpv4 = self::embeddedIpv4($ipv6);
 
         if ($embeddedIpv4 !== null) {
             return ! $this->matchesIpv4Cidrs($embeddedIpv4, self::IPV4_BLOCKED_CIDRS);
@@ -156,7 +156,7 @@ final class PublicIpClassifier
      *    12-byte prefix used by NAT64 gateways to represent an IPv4
      *    destination as IPv6.
      */
-    private function extractEmbeddedIpv4(string $ipv6): ?string
+    public static function embeddedIpv4(string $ipv6): ?string
     {
         $packed = inet_pton($ipv6);
 

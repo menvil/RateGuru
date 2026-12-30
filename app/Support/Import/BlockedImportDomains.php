@@ -3,6 +3,7 @@
 namespace App\Support\Import;
 
 use App\Exceptions\Import\ImportDomainBlockedException;
+use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Settings\ProjectSettingsManager;
 
 /**
@@ -34,7 +35,7 @@ final class BlockedImportDomains
 
     public function blocks(string $host): bool
     {
-        $host = rtrim(strtolower($host), '.');
+        $host = self::plainAddress(rtrim(strtolower($host), '.'));
 
         foreach ($this->settings->current()->blockedImportDomains() as $domain) {
             if ($host === $domain || str_ends_with($host, '.'.$domain)) {
@@ -126,6 +127,14 @@ final class BlockedImportDomains
         }
 
         return $host;
+    }
+
+    /** An IPv4 address written inside an IPv6 one — [::ffff:203.0.113.7] — as itself; any other host as it is. */
+    private static function plainAddress(string $host): string
+    {
+        $ipv6 = filter_var(trim($host, '[]'), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6);
+
+        return $ipv6 === false ? $host : (PublicIpClassifier::embeddedIpv4($ipv6) ?? $host);
     }
 
     private static function hostOf(string $url): ?string
