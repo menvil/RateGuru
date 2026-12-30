@@ -38,6 +38,7 @@ final class GamePostbacksQuery
             ->where('enabled', true)
             ->whereHas('source', fn ($query) => $query->where('status', TrafficSourceStatus::Active->value)->where('type', TrafficSourceType::Network->value))
             ->with('source:id,name')
+            ->addSelect(['last_status' => TrafficPostback::query()->select('status')->whereColumn('rule_id', 'traffic_postback_rules.id')->orderByDesc('id')->limit(1)])
             ->orderBy('source_id')->orderBy('position')
             ->get();
         $slices = [];
@@ -67,7 +68,7 @@ final class GamePostbacksQuery
                 'steps' => $steps,
                 'low' => $amounts === [] ? 0.0 : min($amounts),
                 'high' => $amounts === [] ? 0.0 : max($amounts),
-                'failing' => TrafficPostback::query()->where('rule_id', $rule->id)->orderByDesc('id')->value('status') === TrafficPostbackStatus::Failed,
+                'failing' => $rule->getAttribute('last_status') === TrafficPostbackStatus::Failed->value,
             ];
         }
 

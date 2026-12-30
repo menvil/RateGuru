@@ -194,7 +194,7 @@ it('refuses what is no rule at all, beside those that are', function () {
         app(SaveTrafficSourceAction::class)->handle($this->admin, $source->id, draftValues(sourceDraft($source)), [$rule, 'goal', 5], $source->lock_version);
         $this->fail('Saved a rule that is none.');
     } catch (ValidationException $exception) {
-        expect(array_keys($exception->errors()))->toContain('rules.1', 'rules.2')->not->toContain('rules.0');
+        expect(array_unique(array_map(fn (string $key): string => implode('.', array_slice(explode('.', $key), 0, 2)), array_keys($exception->errors()))))->toEqualCanonicalizing(['rules.1', 'rules.2']);
     }
 });
 

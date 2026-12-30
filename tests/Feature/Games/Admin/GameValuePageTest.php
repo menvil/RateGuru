@@ -17,7 +17,6 @@ use App\Models\TrafficSource;
 use App\Models\TrafficStepValue;
 use App\Models\TrafficVisit;
 use App\Queries\Traffic\GameWorthQuery;
-use App\Support\Traffic\Money\TrafficMoney;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -235,10 +234,14 @@ it('lists a Goal postback of a goal of the list with that goal’s own price, on
     expect($postback()['steps'])->toBe([])
         ->and($postback()['range'])->toEndWith('–$0.500');
 
-    $set = priceGoals([$voters->id => '0.10']);
-    $percents = array_column($set->country_groups, 'percent');
+    // With one, its share of each country group.
+    TrafficPriceSet::factory()->create(['country_groups' => [
+        ['key' => 't1', 'name' => 'Tier 1', 'percent' => 100, 'countries' => ['US']],
+        ['key' => 'rest', 'name' => 'Every other country', 'percent' => 30, 'countries' => []],
+    ]]);
+    priceGoals([$voters->id => '0.10']);
 
-    expect($postback()['range'])->toBe(min($percents) === max($percents) ? '$0.10' : TrafficMoney::fine(0.1 * min($percents) / 100).'–'.TrafficMoney::fine(0.1 * max($percents) / 100));
+    expect($postback()['range'])->toBe('$0.0300–$0.100');
 });
 
 it('lists a Visit settled postback with what it can send, without tagging every step', function () {
