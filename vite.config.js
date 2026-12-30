@@ -24,6 +24,7 @@ export default defineConfig({
                 'resources/js/admin/pages/game-flow.js',
                 'resources/js/admin/pages/engagement-medals.js',
                 'resources/js/admin/pages/row-search.js',
+                'resources/js/admin/pages/engagement-signals.js',
             ],
             refresh: true,
         }),

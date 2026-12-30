@@ -12,6 +12,7 @@ use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestPage;
 use App\Filament\Pages\EngagementQuestsPage;
+use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
 use App\Filament\Pages\EngagementTitlePage;
 use App\Filament\Pages\EngagementTitlesPage;
@@ -94,6 +95,7 @@ class AdminPanelProvider extends PanelProvider
         ManageCategories::class => 'resources/js/admin/pages/row-search.js',
         ManageTags::class => 'resources/js/admin/pages/row-search.js',
         LanguagesPage::class => 'resources/js/admin/pages/row-search.js',
+        EngagementSignalsPage::class => 'resources/js/admin/pages/engagement-signals.js',
     ];
 
     public function panel(Panel $panel): Panel

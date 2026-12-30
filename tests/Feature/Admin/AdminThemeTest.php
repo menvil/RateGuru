@@ -1,6 +1,7 @@
 <?php
 
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\SiteTextsPage;
@@ -161,7 +162,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         ->and($scripts(TagResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class]])
         ->and($scripts(LanguagesPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]])
         // One search over the rows of all three.
-        ->and(array_unique([AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class], AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class], AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]]))->toHaveCount(1);
+        ->and(array_unique([AdminPanelProvider::PAGE_SCRIPTS[ManageCategories::class], AdminPanelProvider::PAGE_SCRIPTS[ManageTags::class], AdminPanelProvider::PAGE_SCRIPTS[LanguagesPage::class]]))->toHaveCount(1)
+        ->and($scripts(EngagementSignalsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EngagementSignalsPage::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {
