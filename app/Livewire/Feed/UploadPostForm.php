@@ -196,9 +196,15 @@ final class UploadPostForm extends Component
         }
 
         if ($url === $this->previewedLink && $this->previewedResolution !== null) {
-            $this->linkPreview = self::previewOf(ResolvedMediaLink::fromArray($this->previewedResolution), $this->linkedPictureFile());
+            $resolved = ResolvedMediaLink::fromArray($this->previewedResolution);
+            $picture = $this->linkedPictureFile();
 
-            return;
+            // A picture with no copy left to show, its temporary file gone, is read again.
+            if ($resolved->imageUrl === null || $picture?->isPreviewable()) {
+                $this->linkPreview = self::previewOf($resolved, $picture);
+
+                return;
+            }
         }
 
         $this->forgetLinkedPicture();

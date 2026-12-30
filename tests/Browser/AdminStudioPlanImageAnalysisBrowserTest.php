@@ -175,6 +175,17 @@ it('sends a link with a port on to be imported, rather than call it incomplete',
     expect($page->script("[...document.querySelectorAll('.rg-admin-hint')].some((hint) => hint.textContent.includes('Paste the full link') && hint.offsetParent !== null)"))->toBeFalse();
 });
 
+it('imports a link over plain http by a server\'s bare address, however short its last number', function () {
+    $plan = StudioPlan::factory()->create(['title' => 'A harbour']);
+    $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");
+    waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'no_image');
+
+    pasteImageLink($page, 'http://93.184.216.4/p/harbour.jpg');
+    waitForScript($page, "document.querySelector('[data-analysis]')?.dataset.analysis", 'queued', 10.0);
+
+    expect($plan->fresh()->imageAsset->takenFrom())->toBe('http://93.184.216.4/p/harbour.jpg');
+});
+
 it('tries a link that failed again when it is pasted again', function () {
     $plan = StudioPlan::factory()->create(['title' => 'A harbour']);
     $page = visitAdminEditor("/admin/studio-plans/{$plan->id}/edit");

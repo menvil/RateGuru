@@ -354,10 +354,10 @@ final class ResolveMediaLinkAction
             : $url;
     }
 
-    /** The https address of a link over plain http on the usual port; any other link as it is. */
+    /** The https address of a link over plain http on a usual port, 443 too; any other link as it is. */
     private static function overHttps(string $url): string
     {
-        return (string) preg_replace('~^http://([^/?#:]+)(?::80)?(?=[/?#]|$)~i', 'https://$1', $url);
+        return (string) preg_replace('~^http://([^/?#:]+)(?::(?:80|443))?(?=[/?#]|$)~i', 'https://$1', $url);
     }
 
     /** Where it came from, without its query: it may carry a token or tracking, never meant to be public. */

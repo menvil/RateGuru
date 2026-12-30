@@ -40,19 +40,22 @@ class OpenGraphImportAdapter
 
         $imageUrl = null;
 
-        // The first the import may fetch, one over https before any over plain
-        // http — a page often names the same picture both ways, and a site may
-        // answer for it over https alone; an unsafe one is passed over
+        // The first the import may fetch; an unsafe one is passed over
         // silently, and with none the preview shows without an image. Every
         // candidate's host is looked up, a lookup takes no timeout from the
         // HTTP client, and a page can name ten hosts slow to fail: so they
         // share one budget, and past it the preview goes without an image.
         $deadline = now()->addSeconds((int) config('import.timeout_seconds'));
 
-        foreach (collect($metadata->imageCandidates)->sortBy(fn (string $candidate): bool => stripos($candidate, 'http://') === 0) as $candidate) {
+        foreach ($metadata->imageCandidates as $candidate) {
             if (now()->greaterThan($deadline)) {
                 break;
             }
+
+            // Named over https too, the same picture is taken there: a site
+            // may answer for it over https alone.
+            $secure = (string) preg_replace('~^http://~i', 'https://', $candidate);
+            $candidate = in_array($secure, $metadata->imageCandidates, true) ? $secure : $candidate;
 
             try {
                 $this->validator->validate($candidate);

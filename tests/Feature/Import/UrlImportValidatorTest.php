@@ -42,16 +42,16 @@ it('allows a plain http url too, on its usual port, by name or by a public addre
     'by address' => ['http://93.184.216.34/p/image.jpg', '93.184.216.34'],
 ]);
 
-it('holds a plain http url to the same rules as an https one', function (string $url) {
-    expect(fn () => validate($url))->toThrow(UnsafeImportUrlException::class);
+it('holds a plain http url to the same rules as an https one', function (string $url, string $why) {
+    expect(fn () => validate($url))->toThrow(UnsafeImportUrlException::class, $why);
 })->with([
-    'a private address' => 'http://10.0.0.5/image.jpg',
-    'the cloud metadata address' => 'http://169.254.169.254/latest/meta-data',
-    'a name of a private address' => 'http://private.example/image.jpg',
-    'a name of a public and a private one' => 'http://mixed.example/image.jpg',
-    'another port' => 'http://good.example:8080/image.jpg',
-    'credentials' => 'http://user:secret@good.example/image.jpg',
-    'an address written as a number' => 'http://2130706433/image.jpg',
+    'a private address' => ['http://10.0.0.5/image.jpg', 'private or reserved address'],
+    'the cloud metadata address' => ['http://169.254.169.254/latest/meta-data', 'private or reserved address'],
+    'a name of a private address' => ['http://private.example/image.jpg', 'private or reserved address'],
+    'a name of a public and a private one' => ['http://mixed.example/image.jpg', 'private or reserved address'],
+    'another port' => ['http://good.example:8080/image.jpg', 'Port 8080 is not allowed'],
+    'credentials' => ['http://user:secret@good.example/image.jpg', 'must not contain userinfo'],
+    'an address written as a number' => ['http://2130706433/image.jpg', 'ambiguous numeric form'],
 ]);
 
 it('rejects file scheme', function () {

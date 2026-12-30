@@ -32,6 +32,16 @@ it('keeps the domains an administrator typed as a list of plain domains, naming 
         ]);
 });
 
+it('blocks a server by its bare address, typed or pasted as a link', function () {
+    ['domains' => $domains, 'invalid' => $invalid] = BlockedImportDomains::parse("93.184.216.34\nhttp://93.184.216.4/a.jpg\n93.184.216\n300.1.1.1");
+    blockImportsFrom(...$domains);
+
+    expect($domains)->toBe(['93.184.216.34', '93.184.216.4'])
+        ->and($invalid)->toBe(['93.184.216', '300.1.1.1'])
+        ->and(fn () => app(UrlImportValidator::class)->validate('http://93.184.216.34/photo.jpg'))->toThrow(ImportDomainBlockedException::class)
+        ->and(app(UrlImportValidator::class)->validate('http://93.184.216.35/photo.jpg')->ip)->toBe('93.184.216.35');
+});
+
 it('keeps the commas of a pasted link\'s path and query, and still parts names and links at commas', function () {
     expect(BlockedImportDomains::parse('https://images.example/photos/a,other.example?x=1,2'))
         ->toBe(['domains' => ['images.example'], 'invalid' => []])

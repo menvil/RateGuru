@@ -247,6 +247,26 @@ it('posts a picture\'s link over plain http, given by its server\'s bare address
         ->and($transport->calls)->toHaveCount(1);
 });
 
+it('reads a picture\'s link again when the copy its preview fetched is gone', function () {
+    Storage::fake('tmp-for-tests');
+    $picture = fn (): ImportTransportResponse => new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480));
+    $transport = new ScriptedImportHttpTransport([$picture(), $picture()]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'http://93.184.216.40/p/photo.jpg')
+        ->call('previewLink', 'http://93.184.216.40/p/photo.jpg');
+    expect($transport->calls)->toHaveCount(1);
+
+    Storage::disk('tmp-for-tests')->delete(Storage::disk('tmp-for-tests')->allFiles());
+    $form->call('previewLink', 'http://93.184.216.40/p/photo.jpg')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.image', fn (?string $image): bool => str_contains((string) $image, 'preview-file'));
+
+    expect($transport->calls)->toHaveCount(2);
+});
+
 it('fetches a picture\'s link once, as it is read, says at once what will not come, and posts the copy it fetched', function () {
     // Where Livewire keeps its temporary uploads under test: the fetched picture's copy goes there.
     Storage::fake('tmp-for-tests');

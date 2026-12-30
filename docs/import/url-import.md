@@ -31,8 +31,9 @@ and `OpenGraphParser` extracts:
 
 - `og:title` / `twitter:title` / `<title>`
 - `og:description` / `twitter:description` / `meta[name=description]`
-- `og:image` / `og:image:secure_url` / `twitter:image` — one over `https`
-  before any over plain `http`
+- `og:image` / `og:image:secure_url` / `twitter:image` — the first the
+  import may fetch, over `https` where the page names the same picture both
+  ways
 
 Relative image URLs are resolved against the page URL.
 

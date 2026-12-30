@@ -8,7 +8,8 @@ use App\Support\Settings\ProjectSettingsManager;
 /**
  * The sites a link may not be imported from, named by the administrators in
  * Project settings: a domain blocks itself and every host under it, so
- * example.com blocks www.example.com and cdn.example.com too.
+ * example.com blocks www.example.com and cdn.example.com too. A server known
+ * by its bare IPv4 address alone is blocked by that address.
  *
  * UrlImportValidator asks it of every import request — the link itself and
  * every redirect hop — so nothing is fetched from a blocked site, whatever
@@ -111,6 +112,11 @@ final class BlockedImportDomains
         }
 
         $host = rtrim($host, '.');
+
+        if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            return $host;
+        }
+
         $host = str_starts_with($host, 'www.') ? substr($host, 4) : $host;
 
         // A name with at least one dot, of the letters, digits and hyphens a

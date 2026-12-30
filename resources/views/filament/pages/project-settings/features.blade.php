@@ -34,7 +34,7 @@
         :value="$data['blocked_import_domains'] ?? ''"
         :rows="5"
         placeholder="example.com"
-        hint="One a line. A pasted link is fine: only its domain is kept."
+        hint="One a line. A pasted link is fine: only its domain is kept. A server’s bare address, as 203.0.113.7, is blocked too."
         :error="$errors->first('data.blocked_import_domains') ?: null"
         data-testid="settings-blocked-import-domains"
         wire:model="data.blocked_import_domains"
