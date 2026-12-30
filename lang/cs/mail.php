@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Potvrďte svou e-mailovou adresu',
-        'line' => 'Potvrďte prosím svou e-mailovou adresu a dokončete nastavení účtu.',
+        'line' => 'Potvrďte prosím, že je to vaše e-mailová adresa.',
         'action' => 'Potvrdit e-mailovou adresu',
         'expires' => 'Účet, který nebude potvrzen do :days dnů od registrace, bude smazán.',
-        'ignore' => 'Pokud registrace nepochází od vás, nemusíte nic dělat.',
+        'ignore' => 'Pokud žádost nepochází od vás, nemusíte nic dělat.',
     ],
 
     'reset' => [

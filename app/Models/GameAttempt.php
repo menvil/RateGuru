@@ -41,6 +41,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable $last_activity_at
  * @property CarbonImmutable|null $goal_reached_at
+ * @property CarbonImmutable|null $goal_done_at when a goal of Analytics → Funnels was reached, found at goal_reached_at
  * @property int|null $traffic_visit_id
  * @property GameOnwardKind|null $onward_kind
  * @property int|null $onward_post_id
@@ -75,6 +76,7 @@ class GameAttempt extends Model
             'completed_at' => 'immutable_datetime',
             'last_activity_at' => 'immutable_datetime',
             'goal_reached_at' => 'immutable_datetime',
+            'goal_done_at' => 'immutable_datetime',
             'traffic_visit_id' => 'integer',
             'onward_kind' => GameOnwardKind::class,
             'onward_post_id' => 'integer',

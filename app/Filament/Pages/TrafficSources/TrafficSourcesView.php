@@ -26,6 +26,8 @@ use App\Enums\TrafficSpendOrigin;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Http\Middleware\CaptureTrafficArrival;
+use App\Livewire\Admin\CampaignGoals;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\TrafficApiConnection;
@@ -45,6 +47,10 @@ use App\Models\TrafficSpendDay;
 use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Queries\Analytics\FunnelNamesQuery;
+use App\Queries\Traffic\CampaignGoalsQuery;
+use App\Queries\Traffic\CampaignsInStageQuery;
+use App\Queries\Traffic\SliceWorthQuery;
 use App\Queries\Traffic\TrafficBlocksQuery;
 use App\Queries\Traffic\TrafficLogsQuery;
 use App\Queries\Traffic\TrafficReachQuery;
@@ -56,6 +62,8 @@ use App\Services\Geo\GeoAttribution;
 use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\TrafficPresetCatalog;
+use App\Support\Analytics\Funnels\FunnelDefinition;
+use App\Support\Analytics\Funnels\FunnelWords;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Geo\Countries;
 use App\Support\Locale\LanguagePrefix;
@@ -64,6 +72,7 @@ use App\Support\Traffic\Blocking\BlockRule;
 use App\Support\Traffic\Links\LinkInspector;
 use App\Support\Traffic\Links\TrackingLinkBuilder;
 use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use App\Support\Traffic\Postbacks\PostbackSchedule;
 use App\Support\Traffic\Postbacks\PostbackTemplate;
 use App\Support\Traffic\Postbacks\PostbackUrl;
@@ -75,9 +84,10 @@ use App\Support\Traffic\Reports\SignupFigures;
 use App\Support\Traffic\Reports\SiteZoneList;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use App\Support\Traffic\Spend\SpendHint;
+use App\Support\Traffic\Worth\GoalTime;
+use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\StepLabels;
-use App\Support\Traffic\Worth\StepWorth;
 use App\Support\Traffic\Worth\WorthPrices;
 use BackedEnum;
 use Brick\Math\BigDecimal;
@@ -136,9 +146,6 @@ final class TrafficSourcesView
     /** How long before its last day a network's key is said to end. */
     private const int KEY_NOTICE_DAYS = 30;
 
-    /** How many campaigns of a stage Campaigns lists, the newest first. */
-    private const int CAMPAIGN_CAP = 300;
-
     /** The visit columns a network's impressions are never split by: filtered by one, a report has no impressions to set beside its visits. */
     private const array UNSPLIT = ['device', 'city', 'game_id', 'version_id'];
 
@@ -163,6 +170,8 @@ final class TrafficSourcesView
         private readonly TrafficSpendQuery $spend,
         private readonly TrafficLogsQuery $logs,
         private readonly TrafficBlocksQuery $blocks,
+        private readonly CampaignsInStageQuery $campaigns,
+        private readonly CampaignGoalsQuery $goals,
         private readonly TrafficPresetCatalog $presets,
         private readonly ConnectorRegistry $connectors,
         private readonly BlockTrafficRefsAction $blocking,
@@ -177,7 +186,8 @@ final class TrafficSourcesView
 
         return [
             'source' => array_map(fn (mixed $value): mixed => $value instanceof BackedEnum ? $value->value : $value, $values),
-            'rules' => $source->postbackRules->map(fn ($rule): array => ['id' => $rule->id, 'event' => $rule->event->value, 'goal_code' => (string) $rule->goal_code, 'needs_event' => (string) $rule->needs_event?->value, 'url_template' => $rule->url_template, 'enabled' => (bool) $rule->enabled])->values()->all(),
+            'rules' => $source->postbackRules->map(fn ($rule): array => ['id' => $rule->id, 'event' => $rule->event->value, 'goal_code' => (string) $rule->goal_code, 'needs_event' => (string) $rule->needs_event?->value, 'url_template' => $rule->url_template, 'enabled' => (bool) $rule->enabled,
+                'goal_id' => (string) $rule->goal_id, 'goal_step' => (string) $rule->goal_step, 'campaign_id' => (string) $rule->campaign_id])->values()->all(),
         ];
     }
 
@@ -235,7 +245,7 @@ final class TrafficSourcesView
 
         return [...$data, ...match ($page->tab) {
             'campaigns' => $this->campaigns($page, $filter, $sources),
-            'value' => $this->value($filter, $sources),
+            'value' => [...$this->value($filter, $sources), 'goals' => config('analytics.funnels.enabled') ? $this->goalPrices($page) : null],
             'spend' => $this->spendTab($page, $filter, $sources),
             'sources' => $this->sourcesTab($sources),
             'logs' => $this->logsTab($page, $sources),
@@ -250,7 +260,7 @@ final class TrafficSourcesView
         $summary = $this->reports->summary($filter, $cutoff);
         $sum = fn (iterable $rows): ReportFigures => collect($rows)->reduce(fn (ReportFigures $total, array $row): ReportFigures => $total->plus($row['figures']), new ReportFigures);
         // Spend no visit took counts in the totals, but only where nothing narrows the visits to a game, a device, a country, a campaign or unpaid traffic.
-        $unallocated = ! $this->narrowsVisits($filter) && ! (array_key_exists('source_id', $filter->where) && $filter->where['source_id'] === null) && ($filter->where['channel'] ?? 'network') === 'network'
+        $unallocated = ! $filter->narrowsVisits() && ! (array_key_exists('source_id', $filter->where) && $filter->where['source_id'] === null) && ($filter->where['channel'] ?? 'network') === 'network'
             ? $this->spend->unallocated($filter->fromDay, $filter->toDay, isset($filter->where['source_id']) ? (int) $filter->where['source_id'] : null)
             : [];
         $extra = array_reduce($unallocated, fn (string $total, array $row): string => TrafficMoney::stored(TrafficMoney::of($total)->plus(TrafficMoney::of($row['amount']))), '0');
@@ -1408,29 +1418,13 @@ final class TrafficSourcesView
     private function campaigns(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
     {
         $figures = $this->reports->byCampaign($filter);
+        $waiting = $this->spend->waiting($filter);
         $games = Game::query()->orderBy('title')->get(['id', 'slug', 'title']);
         $ofSource = fn () => TrafficCampaign::query()->when(is_numeric($page->source), fn ($query) => $query->where('source_id', (int) $page->source));
-        $stageOf = fn (TrafficCampaign $campaign): string => match (true) {
-            $campaign->status === TrafficCampaignStatus::Archived => 'archived',
-            $campaign->status === TrafficCampaignStatus::New => 'new',
-            default => $campaign->stage->value ?? 'test',
-        };
         // Every campaign of the source in its stage, however many; then the newest of the stage chosen, so many at most.
-        $byStage = $ofSource()->get(['status', 'stage'])->countBy($stageOf);
+        $byStage = $ofSource()->get(['status', 'stage'])->countBy(CampaignsInStageQuery::stageOf(...));
         $counts = ['all' => $byStage->except('archived')->sum()] + collect(['test', 'optimise', 'scale', 'paused', 'new', 'archived'])->mapWithKeys(fn (string $stage): array => [$stage => (int) $byStage->get($stage, 0)])->all();
-        $shown = $ofSource()
-            ->tap(fn ($query) => match ($page->stage) {
-                'all' => $query->where('status', '!=', TrafficCampaignStatus::Archived),
-                'archived' => $query->where('status', TrafficCampaignStatus::Archived),
-                'new' => $query->where('status', TrafficCampaignStatus::New),
-                // A running campaign given no stage yet is testing.
-                default => $query->whereNotIn('status', [TrafficCampaignStatus::New, TrafficCampaignStatus::Archived])
-                    ->where(fn ($stage) => $stage->where('stage', $page->stage)->when($page->stage === 'test', fn ($test) => $test->orWhereNull('stage'))),
-            })
-            ->orderByDesc('first_click_at')
-            ->orderByDesc('id')
-            ->limit(self::CAMPAIGN_CAP)
-            ->get();
+        $shown = $this->campaigns->newest(is_numeric($page->source) ? (int) $page->source : null, $page->stage);
         $since = TrafficCampaignStagePeriod::query()->whereIn('campaign_id', $shown->pluck('id'))->whereNull('ended_at')->pluck('started_at', 'campaign_id');
         [$marked, $blocked] = $this->blockCounts();
         $toBlock = $this->toBlockByCampaign($filter);
@@ -1481,10 +1475,10 @@ final class TrafficSourcesView
                     ...self::targeting($campaign, $this->connectors->reportedBy($connections->get($source->id)), $countries),
                     'id' => $campaign->id,
                     // Its name in the network once the API read it, whatever its stage.
-                    'name' => $campaign->name ?? ($campaign->status === TrafficCampaignStatus::New ? 'New campaign ' : 'Campaign ').$campaign->external_id,
+                    'name' => $campaign->listedAs(),
                     'new' => $campaign->status === TrafficCampaignStatus::New,
                     'sub' => implode(' · ', array_filter([$source->name, $campaign->external_id, $games->firstWhere('id', $campaign->game_id)?->title])),
-                    'stage' => $stageOf($campaign),
+                    'stage' => CampaignsInStageQuery::stageOf($campaign),
                     'since' => $campaign->status === TrafficCampaignStatus::New ? $campaign->first_click_at : ($since[$campaign->id] ?? $campaign->first_click_at),
                     'price' => $this->priceLine($campaign),
                     'budget' => implode(' · ', array_filter([
@@ -1501,7 +1495,7 @@ final class TrafficSourcesView
                     'blocked' => (int) ($blocked[$source->id] ?? 0),
                     'marked' => (int) ($marked[$source->id] ?? 0),
                     'whitelist' => $campaign->whitelist_name,
-                    'figures' => $figures[$campaign->id] ?? new ReportFigures,
+                    'figures' => ($figures[$campaign->id] ?? new ReportFigures)->withSpend($waiting['campaigns'][$campaign->id] ?? '0'),
                     'target' => $campaign->target_cpa ?? $source->target_cpa,
                     'targetFrom' => $campaign->target_cpa !== null ? 'campaign' : 'source',
                     'toBlock' => $toBlock[$campaign->id] ?? 0,
@@ -1510,8 +1504,32 @@ final class TrafficSourcesView
             'archivedHidden' => $page->stage === 'archived' ? 0 : $counts['archived'],
             // The older campaigns of the stage chosen past the newest shown.
             'campaignsMore' => max(0, $counts[$page->stage] - $shown->count()),
-            'campaignCap' => self::CAMPAIGN_CAP,
-            'placements' => $this->placementRows($placements, $filter),
+            'campaignCap' => CampaignsInStageQuery::MOST,
+            'placements' => $this->placementRows($placements, $filter, $waiting['sources']),
+            'goals' => config('analytics.funnels.enabled') ? $this->goalChoice($page, $filter) : null,
+        ];
+    }
+
+    /**
+     * Which goals Campaigns by goal is of, what they are chosen from, and
+     * what its table is given — another table for each of it (CampaignGoals).
+     *
+     * @return array{options: list<array{value: string, label: string}>, besides: list<array{value: string, label: string}>, given: array<string, mixed>, key: string}
+     */
+    private function goalChoice(TrafficSourcesPage $page, TrafficReportFilter $filter): array
+    {
+        [$goal, $with] = [(string) $page->goal, (string) $page->goalBeside];
+        $options = [
+            ['value' => CampaignGoals::OWN, 'label' => 'Each campaign’s own'],
+            ...array_map(fn (array $offered): array => ['value' => (string) $offered['id'], 'label' => $offered['name']], $this->goals->choices(array_values(array_map(intval(...), array_filter([$goal, $with], is_numeric(...)))))),
+        ];
+        $given = ['period' => (string) $page->period, 'from' => (string) $page->from, 'to' => (string) $page->to, 'where' => $filter->where, 'stage' => (string) $page->stage, 'goal' => $goal, 'with' => $with];
+
+        return [
+            'options' => $options,
+            'besides' => [['value' => '', 'label' => 'None'], ...array_values(array_filter($options, fn (array $option): bool => $option['value'] !== $goal))],
+            'given' => $given,
+            'key' => 'campaign-goals-'.md5((string) json_encode($given)),
         ];
     }
 
@@ -1665,20 +1683,20 @@ final class TrafficSourcesView
      * Banners and links bought at a fixed price: what they brought in the
      * period against what they cost.
      *
+     * @param  array<int, string>  $waiting  what no visit took of the price of each
      * @return list<array<string, mixed>>
      */
-    private function placementRows($placements, TrafficReportFilter $filter): array
+    private function placementRows($placements, TrafficReportFilter $filter, array $waiting): array
     {
         if ($placements->isEmpty()) {
             return [];
         }
 
         $bySource = collect($this->reports->level($filter, TrafficDimension::Source))->keyBy(fn (array $group): string => (string) ($group['keys']['source_id'] ?? ''));
-        $unallocated = collect($this->spend->unallocated($filter->fromDay, $filter->toDay))->groupBy('source_id');
 
-        return $placements->map(function (TrafficSource $source) use ($bySource, $unallocated): array {
+        return $placements->map(function (TrafficSource $source) use ($bySource, $waiting): array {
             $figures = $bySource->get((string) $source->id)['figures'] ?? new ReportFigures;
-            $paid = TrafficMoney::of($figures->spend)->plus(TrafficMoney::of($unallocated->get($source->id)?->sum(fn (array $row): float => (float) $row['amount']) ?? 0));
+            $paid = TrafficMoney::of($figures->spend)->plus(TrafficMoney::of($waiting[$source->id] ?? null));
             $value = $figures->value();
 
             return [
@@ -1696,6 +1714,53 @@ final class TrafficSourcesView
                 'ratio' => $paid->isZero() ? null : (float) (string) $value->dividedBy($paid, 4, RoundingMode::HalfUp),
             ];
         })->all();
+    }
+
+    /**
+     * The goals priced beside the three the prices name, as typed so far, and
+     * those that can be given one. One typed for a goal that is none any more
+     * is there to be taken off: no price is saved with it.
+     *
+     * @return array{set: int, counting: array{goals: bool, falls: bool, since: CarbonImmutable|null, waiting: list<string>, empty: list<string>}, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
+     */
+    private function goalPrices(TrafficSourcesPage $page): array
+    {
+        $typed = array_map(intval(...), array_values(array_filter(array_keys($page->goalPrices), is_numeric(...))));
+        $goals = $this->goals->several($typed);
+        $offered = $this->goals->offered();
+        $own = array_filter([...$offered['own'], ...$offered['builtIn']], fn (Funnel $goal): bool => $goal->built_in?->price() === null && ! array_key_exists($goal->id, $page->goalPrices));
+
+        $set = TrafficPriceSet::current();
+        $slices = app(SliceWorthQuery::class);
+        $name = fn (PricedGoal $priced): string => $priced->goal->name;
+
+        return [
+            'set' => $page->pricesFrom,
+            'counting' => [
+                'goals' => $set->by_goals,
+                // Nothing is left to count a goal from: by accounts until there is (SliceWorthQuery).
+                'falls' => $set->by_goals && $slices->lastGoalRun() === null,
+                'since' => $set->by_goals ? $this->countsByGoalsSince($set) : null,
+                'waiting' => $set->by_goals ? [] : array_map($name, $slices->uncounted($set)),
+                'empty' => $set->by_goals ? [] : array_map($name, $slices->withoutChances($set)),
+            ],
+            'gone' => array_values(array_diff($typed, array_map(fn (Funnel $goal): int => $goal->id, $goals))),
+            'priced' => array_map(fn (Funnel $goal): array => [
+                'id' => $goal->id,
+                'name' => $goal->name,
+                'note' => ($goal->built_in === null ? 'Your goal' : 'Built-in: counts when '.$goal->built_in->reached()).($goal->isArchived() ? ' · archived' : ''),
+                'href' => GrowthAnalyticsPage::getUrl(['tab' => 'funnels', 'funnel' => (string) $goal->id]),
+            ], $goals),
+            'offered' => array_values(array_map(fn (Funnel $goal): array => ['id' => $goal->id, 'name' => $goal->name], $own)),
+        ];
+    }
+
+    /** When the worth began to count by goals: the first set to say so since the last that didn't. */
+    private function countsByGoalsSince(TrafficPriceSet $set): ?CarbonImmutable
+    {
+        $before = (int) TrafficPriceSet::query()->where('by_goals', false)->where('id', '<', $set->id)->max('id');
+
+        return TrafficPriceSet::query()->where('id', '>', $before)->orderBy('id')->first()?->created_at;
     }
 
     /**
@@ -1733,17 +1798,26 @@ final class TrafficSourcesView
         $mix = $opened === 0 ? 100 : (int) round(array_sum(array_map(fn (string $key, ReportFigures $f): int => $f->opened * (int) ($groups->firstWhere('key', $key)['percent'] ?? 100), array_keys($byGroup), $byGroup)) / $opened);
         // What the accounts brought, each at its own group's share and its source's account price — sign-ins to accounts visitors already had
         // left out; for rows with none yet, what one is expected to bring at the prices given, in the mix of groups.
-        $brings = fn (ReportFigures $f, WorthPrices $at): BigDecimal => $f->accounts > 0
-            ? TrafficMoney::of($f->valueAccounts)->dividedBy($f->accounts, TrafficMoney::SCALE, RoundingMode::HalfUp)
-            : $at->account($postRate, $returnRate, $mix);
         $worth = app(TrafficWorthQuery::class);
+        $slices = app(SliceWorthQuery::class);
+        $goalRun = $set->countsByGoals() ? $slices->lastGoalRun() : null;
+        $everywhere = $slices->ofRuns($set, Slice::site(), $goalRun, fn (): ?TrafficChanceRun => $run);
+        $brings = fn (ReportFigures $f, WorthPrices $at): BigDecimal => match (true) {
+            $f->accounts > 0 => TrafficMoney::of($f->valueAccounts)->dividedBy($f->accounts, TrafficMoney::SCALE, RoundingMode::HalfUp),
+            $everywhere->goals !== null => $everywhere->account($at, $mix),
+            default => $at->account($postRate, $returnRate, $mix),
+        };
         // A slice of every source counts the sources' own account prices as its accounts came from them.
         $sliceWorth = [];
-        $stepWorth = function (string $step, ?string $device, ?string $group) use ($worth, $run, $prices, $groups, $mix, &$sliceWorth): string {
+        $stepWorth = function (string $step, ?string $device, ?string $group) use ($worth, $slices, $run, $goalRun, $set, $prices, $groups, $mix, &$sliceWorth): string {
             $slice = new Slice(device: $device, group: $group);
-            $sliceWorth[$slice->key()] ??= [$worth->pricesFor($prices, $run, $slice), $worth->table($run, $slice)];
 
-            return (string) StepWorth::of($slice, $step, $sliceWorth[$slice->key()][0], $group === null ? $mix : (int) ($groups->firstWhere('key', $group)['percent'] ?? 100), false, null, $sliceWorth[$slice->key()][1])['value'];
+            if (! isset($sliceWorth[$slice->key()])) {
+                $of = $slices->ofRuns($set, $slice, $goalRun, fn (): ?TrafficChanceRun => $run);
+                $sliceWorth[$slice->key()] = [$worth->pricesFor($prices, $of->run, $slice), $of];
+            }
+
+            return (string) $sliceWorth[$slice->key()][1]->step($step, $sliceWorth[$slice->key()][0], $group === null ? $mix : (int) ($groups->firstWhere('key', $group)['percent'] ?? 100))['value'];
         };
         $bySource = collect($this->reports->level($filter, TrafficDimension::Source));
         $unpaid = $sum($bySource->filter(fn (array $group): bool => $group['keys']['source_id'] === null)->all());
@@ -1767,6 +1841,11 @@ final class TrafficSourcesView
             'outcomes' => ['accounts' => $total->accounts, 'posted' => $total->posted, 'returned' => $total->returned, 'logins' => array_sum(array_map(fn (array $row): int => $row['path']['login'] ?? 0, $summary))],
             'postRate' => $postRate,
             'returnRate' => $returnRate,
+            // What each goal but the account adds to one, where the worth counts by goals.
+            'accountGoals' => $everywhere->goals === null ? null : array_values(array_map(
+                fn (array $part): array => ['name' => $part['goal']->goal->name, 'chance' => $part['chance'], 'price' => $part['price']],
+                array_filter($everywhere->accountParts($prices, $mix) ?? [], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price'),
+            )),
             'accountBrings' => (string) $brings($total, $prices->mixed($visitorsBySource, $newVisitors($total))),
             'sitePrice' => (string) $set->account_price,
             'ownPrices' => collect($own)->map(fn (string $price, int $id): array => ['name' => $sources->firstWhere('id', $id)->name ?? 'Source #'.$id, 'price' => $price])->values()->all(),
@@ -1832,7 +1911,7 @@ final class TrafficSourcesView
     {
         $paid = $sources->whereIn('type', [TrafficSourceType::Network, TrafficSourceType::Placement])->values()->loadCount('campaigns');
         // On a game, device, country or campaign the visits are that part of the source, and the network's bill and the spend no visit took are the whole of it.
-        $narrowed = $this->narrowsVisits($filter);
+        $narrowed = $filter->narrowsVisits();
         $unallocated = $narrowed ? collect() : collect($this->spend->unallocated($filter->fromDay, $filter->toDay));
         $bySource = collect($this->reports->level($filter, TrafficDimension::Source))->keyBy(fn (array $group): string => (string) ($group['keys']['source_id'] ?? ''));
         // What the network itself says, one origin a source's day as the day is counted: its file where one was taken, else its API.
@@ -1912,12 +1991,6 @@ final class TrafficSourcesView
             // The days a correction is offered for, the last fourteen in the network's own time zone.
             'correctDay' => ['min' => CarbonImmutable::parse($today)->subDays(13)->toDateString(), 'max' => $today, 'timezone' => $chosen->reporting_timezone ?? 'UTC'],
         ];
-    }
-
-    /** Whether a filter keeps only a game's, a device's, a country's or a campaign's visits of a source. */
-    private function narrowsVisits(TrafficReportFilter $filter): bool
-    {
-        return array_intersect_key($filter->where, array_flip(['game_id', 'device', 'country', 'campaign_id'])) !== [];
     }
 
     /** @return array{icon: string, text: string} how a source's spend is worked out, as Spend says it */
@@ -2094,7 +2167,7 @@ final class TrafficSourcesView
      */
     private function postbackRows(array $postbacks, bool $linked): array
     {
-        $conversions = TrafficConversion::query()->whereKey(array_map(fn (TrafficPostback $postback): int => (int) $postback->conversion_id, $postbacks))->with('visit.detail')->get()->keyBy('id');
+        $conversions = TrafficConversion::query()->whereKey(array_map(fn (TrafficPostback $postback): int => (int) $postback->conversion_id, $postbacks))->with(['visit.detail', 'funnelGoal'])->get()->keyBy('id');
         $places = ['game' => 'in the game', 'post' => 'on a post', 'feed' => 'in the feed', 'other' => 'elsewhere on the site'];
         $tries = count(PostbackSchedule::RETRY_AFTER) + 1;
 
@@ -2109,7 +2182,11 @@ final class TrafficSourcesView
                 'id' => $postback->id,
                 'source' => (int) $postback->source_id,
                 'at' => $postback->created_at,
-                'milestone' => $postback->event === TrafficEvent::Goal ? 'Flow goal reached'.($conversion?->step !== null ? ' · '.StepLabels::name($conversion->step, 1) : '') : $postback->event->label(),
+                'milestone' => match ($postback->event) {
+                    TrafficEvent::Goal => 'Flow goal reached'.($conversion?->step !== null ? ' · '.StepLabels::name($conversion->step, 1) : ''),
+                    TrafficEvent::FunnelGoal => $conversion?->goalTold() ?? $postback->event->label(),
+                    default => $postback->event->label(),
+                },
                 'how' => $account && $visit->signup_place !== null ? 'Signed up '.$places[$visit->signup_place->value].($after !== null ? ' · '.self::duration($after).' after the click' : '') : null,
                 'path' => $visit === null ? [] : collect([
                     'arrived_at' => 'Clicked', 'opened_at' => 'Opened the page', 'started_at' => 'Started the game', 'completed_at' => 'Finished it', 'signup_form_at' => 'Saw a sign-up form', 'signup_at' => 'Signed up', 'account_at' => 'Confirmed the account',
@@ -2166,8 +2243,9 @@ final class TrafficSourcesView
                 : 'This key '.$keyEnds.'. Make a new one with the network and enter it with Reconnect.',
             'events' => array_map(fn (TrafficEvent $event): string => $event->value, TrafficEvent::postbackEvents()),
             'floors' => collect(TrafficEvent::settledFloors())->mapWithKeys(fn (TrafficEvent $event): array => [$event->value => self::ruleEvent($event->value)])->all(),
+            'goals' => $goals = $this->postbackGoals($page, $source),
             'sharedGoals' => array_map(
-                fn (array $keys): array => array_map(fn (int|string $key): string => self::ruleEvent((string) ($page->draft['rules'][$key]['event'] ?? '')), $keys),
+                fn (array $keys): array => array_map(fn (int|string $key): string => self::ruleEvent((string) ($page->draft['rules'][$key]['event'] ?? ''), $goals['names'][(int) ($page->draft['rules'][$key]['goal_id'] ?? 0)] ?? null), $keys),
                 PostbackTemplate::sharedGoals($page->draft['rules']),
             ),
             'timezones' => ['UTC', 'America/New_York', 'Europe/London', 'Europe/Berlin', 'Asia/Singapore'],
@@ -2339,10 +2417,54 @@ final class TrafficSourcesView
             .(TrafficConnectorFailure::tryFrom($connection->block_lists_error)?->message() ?? 'The network answered in a way '.site_name().' doesn’t understand.');
     }
 
-    /** A postback rule's event, as the editor names it. */
-    private static function ruleEvent(string $event): string
+    /** A postback rule's event, as the editor names it: a goal of Analytics → Funnels by its own name. */
+    private static function ruleEvent(string $event, ?string $goal = null): string
     {
-        return $event === TrafficEvent::Goal->value ? 'Flow goal reached' : (TrafficEvent::tryFrom($event)?->label() ?? $event);
+        return match ($event) {
+            TrafficEvent::Goal->value => 'Flow goal reached',
+            TrafficEvent::FunnelGoal->value => $goal ?? 'A goal from Funnels',
+            default => TrafficEvent::tryFrom($event)?->label() ?? $event,
+        };
+    }
+
+    /**
+     * What a postback of a goal of Analytics → Funnels is chosen from in a
+     * source's editor: the goals, those archived that a rule is of already
+     * among them; of each one a rule is of, the steps it can be told at and
+     * what the network makes of its time; and the source's campaigns. No
+     * goals while funnels are switched off.
+     *
+     * @return array{on: bool, names: array<int, string>, own: array<int, string>, builtIn: array<int, string>, stops: array<int, array<int, string>>, late: array<int, array<int, string|null>>, campaigns: array<int, string>}
+     */
+    private function postbackGoals(TrafficSourcesPage $page, ?TrafficSource $source): array
+    {
+        $chosen = array_values(array_unique(array_filter(array_map(fn (array $rule): int => ($rule['event'] ?? '') === TrafficEvent::FunnelGoal->value ? (int) ($rule['goal_id'] ?? 0) : 0, $page->draft['rules']))));
+        $on = (bool) config('analytics.funnels.enabled');
+        $goals = ! $on && $chosen === [] ? collect() : Funnel::query()->where('is_goal', true)
+            ->where(fn ($either) => $on ? $either->whereNull('archived_at')->orWhereIn('id', $chosen) : $either->whereIn('id', $chosen))->orderBy('name')->orderBy('id')->get();
+        $names = $goals->mapWithKeys(fn (Funnel $goal): array => [$goal->id => $goal->name.($goal->isArchived() ? ' (archived)' : '')])->all();
+        $told = $goals->whereIn('id', $chosen)->filter(fn (Funnel $goal): bool => rescue(fn (): FunnelDefinition => $goal->counts(), null, false) !== null);
+        $words = $told->isEmpty() ? null : new FunnelWords(app(FunnelNamesQuery::class)->of($told->map(fn (Funnel $goal): FunnelDefinition => $goal->counts())->all()));
+        $days = (int) ($page->draft['source']['attribution_days'] ?? 0);
+        $ttl = (int) ($page->draft['source']['click_id_ttl_hours'] ?? 0);
+        $late = function (FunnelDefinition $goal) use ($days, $ttl): ?string {
+            $takes = GoalPostback::takes($goal, $days, $ttl);
+            $needs = GoalTime::days($goal);
+
+            return $needs * 24 <= $takes ? null
+                : 'This goal can take '.$needs.' '.Str::plural('day', $needs).', and a click of this source counts for '.($takes % 24 === 0 ? intdiv($takes, 24).' '.Str::plural('day', intdiv($takes, 24)) : $takes.' hours').'. Whoever gets there later is counted, and the network isn’t told.';
+        };
+
+        return [
+            'on' => $on,
+            'names' => $names,
+            'own' => array_intersect_key($names, $goals->whereNull('built_in')->keyBy('id')->all()),
+            'builtIn' => array_intersect_key($names, $goals->whereNotNull('built_in')->keyBy('id')->all()),
+            'stops' => $told->mapWithKeys(fn (Funnel $goal): array => [$goal->id => array_combine($stops = GoalPostback::stops($goal), array_map(fn (int $step): string => 'Step '.$step.' · '.$words?->line($goal->counts()->steps[$step - 1]), $stops))])->all(),
+            // By the step it is told at, 0 being once it is reached: a step on the way has a time of its own.
+            'late' => $told->mapWithKeys(fn (Funnel $goal): array => [$goal->id => [0 => $late($goal->counts())] + array_combine($stops = GoalPostback::stops($goal), array_map(fn (int $step): ?string => $late($goal->counts()->upTo($step)), $stops))])->all(),
+            'campaigns' => $source === null ? [] : TrafficCampaign::query()->where('source_id', $source->id)->orderByDesc('first_click_at')->orderByDesc('id')->get(['id', 'source_id', 'external_id', 'name'])->mapWithKeys(fn (TrafficCampaign $campaign): array => [$campaign->id => $campaign->label()])->all(),
+        ];
     }
 
     /**
@@ -2371,6 +2493,7 @@ final class TrafficSourcesView
             'stages' => $ready ? $this->reports->stages($campaign->id) : null,
             'history' => TrafficCampaignEvent::query()->where('campaign_id', $campaign->id)->orderByDesc('occurred_at')->orderByDesc('id')->limit(30)->get(),
             'games' => Game::query()->orderBy('title')->pluck('title', 'id')->all(),
+            'goals' => config('analytics.funnels.enabled') ? $this->goals->choices($campaign->goal_id === null ? [] : [$campaign->goal_id]) : null,
             'countries' => Countries::all(),
         ];
     }

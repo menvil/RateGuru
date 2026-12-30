@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Confermi il suo indirizzo e-mail',
-        'line' => 'Confermi il suo indirizzo e-mail per completare la configurazione dell’account.',
+        'line' => 'Confermi che questo è il suo indirizzo e-mail.',
         'action' => 'Conferma indirizzo e-mail',
         'expires' => 'Un account non confermato entro :days giorni dalla registrazione viene eliminato.',
-        'ignore' => 'Se non ha creato un account, non deve fare nulla.',
+        'ignore' => 'Se non è stato Lei, non deve fare nulla.',
     ],
 
     'reset' => [

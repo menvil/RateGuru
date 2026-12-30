@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Presets\SourceDefaults;
+use App\Support\Traffic\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
 
 use function Pest\Laravel\actingAs;
@@ -91,7 +92,7 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     JS))->toBe([
         'whole' => true, 'onTop' => true, 'overflow' => false,
         'presets' => ['Today', 'Yesterday', 'Last 7 days', 'Last 30 days', 'Last 90 days', 'This month', 'Last month', 'All time'],
-        'months' => $width >= 768 ? 2 : 1, 'fields' => 0, 'buttons' => [], 'status' => $today->subDays(29)->format('d M').' — '.$today->format('d M Y').' · 30 days',
+        'months' => $width >= 768 ? 2 : 1, 'fields' => 0, 'buttons' => [], 'status' => ReportPeriod::span($today->subDays(29), $today).' · 30 days',
     ]);
 
     // The first click starts the range and drops the end; the panel stays open.
@@ -114,7 +115,7 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     $page->click($day($last));
     waitForScript($page, "(() => { const query = new URLSearchParams(location.search); return query.get('from') + ' ' + query.get('to') })()", $first->toDateString().' '.$last->toDateString());
     waitForScript($page, "document.querySelector('#rg-admin-traffic-period .rg-admin-period__name')?.textContent.trim()", 'Custom range');
-    waitForScript($page, "document.querySelector('#rg-admin-traffic-period .rg-admin-period__dates')?.textContent.trim()", $first->format('d M').' — '.$last->format('d M Y'));
+    waitForScript($page, "document.querySelector('#rg-admin-traffic-period .rg-admin-period__dates')?.textContent.trim()", ReportPeriod::span($first, $last));
     waitForScript($page, $visits, '1', 10.0);
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display", 'none');
 
@@ -122,7 +123,7 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     $page->click('#rg-admin-traffic-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
     expect($page->script("document.querySelector('{$day($last)}').className"))->toContain('rg-admin-date-range__day--edge')
-        ->and($page->script("document.querySelector('{$panel} .rg-admin-date-range__status').textContent"))->toBe($first->format('d M').' — '.$last->format('d M Y').' · 9 days');
+        ->and($page->script("document.querySelector('{$panel} .rg-admin-date-range__status').textContent"))->toBe(ReportPeriod::span($first, $last).' · 9 days');
 
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);
@@ -198,7 +199,7 @@ it('chooses a fixed price’s days in one calendar — an end by keys, then none
     $page->keys(':focus', 'ArrowRight');
     waitForScript($page, 'document.activeElement?.getAttribute("aria-label")', $today->addDays(2)->format('l j F Y'));
     $page->keys(':focus', 'Enter');
-    waitForScript($page, $shown, $today->format('d M').' — '.$today->addDays(2)->format('d M Y'));
+    waitForScript($page, $shown, ReportPeriod::span($today, $today->addDays(2)));
     waitForScript($page, $open, false);
     $save();
     expect($source->fresh()->only(['fixed_from', 'fixed_to']))->toBe(['fixed_from' => $today->toDateString(), 'fixed_to' => $today->addDays(2)->toDateString()]);

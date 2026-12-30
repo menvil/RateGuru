@@ -338,7 +338,8 @@ class GameAnalyticsDemoSeeder extends Seeder
         $visits = TrafficVisit::query()->where('game_id', $game->id)->orderBy('arrived_at')->orderBy('id')->get();
         $untouched = ['late_signup_at' => null, 'signup_place' => null, 'signup_method' => null, 'signup_after_seconds' => null, 'account_after_seconds' => null];
 
-        foreach (TrafficEvent::cases() as $event) {
+        // A goal of Analytics → Funnels is a conversion alone, with no mark on the visit.
+        foreach (array_filter(TrafficEvent::cases(), fn (TrafficEvent $event): bool => $event !== TrafficEvent::FunnelGoal) as $event) {
             $untouched[$event->column()] = null;
         }
 

@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Bevestig uw e-mailadres',
-        'line' => 'Bevestig uw e-mailadres om het instellen van uw account af te ronden.',
+        'line' => 'Bevestig dat dit uw e-mailadres is.',
         'action' => 'E-mailadres bevestigen',
         'expires' => 'Een account dat niet binnen :days dagen na de registratie is bevestigd, wordt verwijderd.',
-        'ignore' => 'Hebt u geen account aangemaakt? Dan hoeft u niets te doen.',
+        'ignore' => 'Was u dit niet? Dan hoeft u niets te doen.',
     ],
 
     'reset' => [

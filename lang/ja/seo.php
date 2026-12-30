@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFWの投稿',
-        'description' => ':site のSFW投稿。露骨な写真や動画は含まれません。',
+        'description' => ':site のSFW投稿。露骨なヌードや性行為は含まれません。',
     ],
     'post' => [
         'description' => ':title — :siteでこの投稿を見て評価しましょう。',

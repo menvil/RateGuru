@@ -25,6 +25,7 @@ use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Actions\Traffic\LinkAccountBrowserAction;
+use App\Actions\Traffic\SaveTrafficPricesAction;
 use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\ReadProjectTranslationGenerationAction;
 use App\Actions\Translations\StartProjectTranslationGenerationAction;
@@ -41,6 +42,7 @@ use App\Data\Studio\StudioVotesData;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\AnalyticsStep;
+use App\Enums\BuiltInGoal;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
 use App\Enums\FunnelOrder;
@@ -71,6 +73,9 @@ use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
+use App\Enums\TrafficEvent;
+use App\Enums\TrafficPostbackSkip;
+use App\Enums\TrafficPostbackStatus;
 use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
 use App\Exceptions\Engagement\CannotManageEngagementException;
@@ -103,6 +108,7 @@ use App\Models\EngagementLadderStep;
 use App\Models\EngagementXpRule;
 use App\Models\Funnel;
 use App\Models\Game;
+use App\Models\GameAnswer;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
 use App\Models\GameContentSet;
@@ -146,6 +152,10 @@ use App\Models\StudioSampleImport;
 use App\Models\Tag;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficChanceRun;
+use App\Models\TrafficConversion;
+use App\Models\TrafficGoalChance;
+use App\Models\TrafficPostback;
+use App\Models\TrafficPostbackRule;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
@@ -154,6 +164,7 @@ use App\Models\TrafficSpendDayCountry;
 use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitPost;
+use App\Models\TrafficVisitStay;
 use App\Models\TranslationAiProviderCall;
 use App\Models\User;
 use App\Models\UserActivityDay;
@@ -188,6 +199,7 @@ use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelStep;
 use App\Support\Analytics\JourneyTimeline;
+use App\Support\Assets\InlineStyles;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
@@ -247,6 +259,8 @@ use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -1007,7 +1021,7 @@ function nginxSecurityFloor(): string
  */
 function sourcedLibraryNames(): array
 {
-    return ['common', 'restore-common', 'smtp-submission', 'public-smtp-port', 'mail-inbound-host', 'recovery-outbound-hold'];
+    return ['common', 'restore-common', 'smtp-submission', 'public-smtp-port', 'mail-inbound-host', 'recovery-outbound-hold', 'nginx-config-analysis'];
 }
 
 /**
@@ -9166,8 +9180,10 @@ function waitForScript(mixed $page, string $expression, mixed $expected = true, 
  */
 function pageWiderThanScreen(mixed $page): string
 {
-    // A page a form's redirect has just brought in is in the DOM before its stylesheets arrive, and a browser paints it
-    // only once they have: measured from then, as a visitor first sees it, not with half its styles.
+    // A page a form's redirect has just brought in is measured once it has loaded, as a visitor first sees it, not
+    // with half its styles. The site's own are in the page (App\Support\Assets\InlineStyles); a stylesheet it still
+    // links (the administration's, or any through Vite's dev server) arrives after the DOM, and a browser paints the
+    // page only once it has.
     waitForScript($page, "document.readyState === 'complete' && [...document.querySelectorAll('link[rel=\"stylesheet\"]')].every(link => link.sheet)", true, 10.0);
 
     $wider = (string) $page->script(<<<'JS'
@@ -9263,8 +9279,19 @@ function waitForScriptDiagnosis(mixed $page): string
  */
 function submitAndWaitForNewPage(mixed $page, string $submit): mixed
 {
+    return clickAndWaitForNewPage($page, $submit);
+}
+
+/**
+ * Presses what loads another page — a plain link, a form's button — and waits
+ * until that page has loaded whole, its scripts run. Its styles come in the
+ * page itself, so it is on screen, buttons and all, before those buttons
+ * listen: a press as soon as the address has changed can be lost.
+ */
+function clickAndWaitForNewPage(mixed $page, string $selector): mixed
+{
     $page->script('window.__rgPageBeforeSubmit = true');
-    $page->click($submit);
+    $page->click($selector);
 
     waitForScript($page, 'window.__rgPageBeforeSubmit !== true && document.readyState === "complete"');
 
@@ -10326,6 +10353,72 @@ function nginxLocationBody(string $block, string $prefix): string
     return $location[1];
 }
 
+/** How every site this repository renders tells a browser it answers over HTTP/3, on every answer. */
+const NGINX_ALT_SVC = "add_header Alt-Svc 'h3=\":443\"; ma=86400' always;";
+
+/**
+ * Why an Nginx server block does not speak HTTP/3 the way every site this
+ * repository renders does, a line each; none when it does. A plain QUIC
+ * listener on *:443 and [::]:443 — the socket's options, reuseport above all,
+ * are the host's one QUIC listener's (install-quic-listener), never a site's —
+ * http3 on, and Alt-Svc on every answer. Nginx gives a level the add_header
+ * directives of the level above only when it has none of its own, so the
+ * server and every location with an add_header of its own say it.
+ *
+ * @return list<string>
+ */
+function nginxHttp3Problems(string $server): array
+{
+    $code = executableSourceLines($server);
+    $problems = [];
+
+    foreach (['listen 443 quic;', 'listen [::]:443 quic;', 'http3 on;'] as $directive) {
+        if (preg_match('/^\s*'.preg_quote($directive, '/').'$/m', $code) !== 1) {
+            $problems[] = "no {$directive}";
+        }
+    }
+    if (preg_match('/^\s*listen [^;]*\bquic\b[^;]*\b(reuseport|default_server|default)\b/m', $code) === 1) {
+        $problems[] = 'a QUIC listener gives the socket an option of its own';
+    }
+
+    // Each level that opens a block, by its line, with the add_header lines it gives itself.
+    $levels = [];
+    $open = [];
+    foreach (explode("\n", $code) as $number => $line) {
+        $line = trim($line);
+        if (str_ends_with($line, '{')) {
+            $open[] = $number;
+            $levels[$number] = ['line' => $line, 'headers' => []];
+        } elseif ($line === '}') {
+            array_pop($open);
+        } elseif (str_starts_with($line, 'add_header ') && $open !== []) {
+            $levels[end($open)]['headers'][] = $line;
+        }
+    }
+    foreach ($levels as $level) {
+        if (($level['headers'] !== [] || str_starts_with($level['line'], 'server')) && ! in_array(NGINX_ALT_SVC, $level['headers'], true)) {
+            $problems[] = "{$level['line']} gives no Alt-Svc";
+        }
+    }
+
+    return $problems;
+}
+
+/**
+ * A site of this repository's, as the render before HTTP/3 wrote it: its QUIC
+ * listeners and http3 with their comment, the server's Alt-Svc with the one
+ * that says why, and each location's Alt-Svc taken out — what a host holds
+ * before the change, for the change to find.
+ */
+function nginxWithoutHttp3(string $site): string
+{
+    return (string) preg_replace([
+        '/^    # HTTP\/3, over QUIC .*?^    http3 on;\n/ms',
+        '/^    # A browser that reads it .*?^    add_header Alt-Svc .*?;\n\n/ms',
+        '/^        add_header Alt-Svc .*;\n/m',
+    ], '', $site);
+}
+
 /**
  * Makes the project offer these installed languages through the same action
  * the Languages page uses — so a test cannot set up a state the application
@@ -10677,6 +10770,68 @@ function throughViteDevServer(Closure $test): mixed
     } finally {
         unlink($hotFile);
     }
+}
+
+/**
+ * A release's build in a public/ of the test's own, with Vite put back to read it: $files by path under public/
+ * ('build/assets/app-1.css' => 'body{}'), and a manifest naming each entry's file under build/
+ * ('resources/css/app.css' => 'assets/app-1.css'). The stylesheets a page writes in are compiled into $compiled
+ * (inlineStylesCompiledIn()), a scratch directory unless named.
+ *
+ * @param  array<string, string>  $entries
+ * @param  array<string, string>  $files
+ * @return array{public: string, compiled: string} the public directory, and where the stylesheets are compiled
+ */
+function useBuiltFiles(array $entries, array $files, ?string $compiled = null): array
+{
+    $public = makeScratchDir('built-files', ['', '/build/assets']);
+
+    foreach ($files as $path => $contents) {
+        file_put_contents("{$public}/{$path}", $contents);
+    }
+
+    $manifest = [];
+
+    foreach ($entries as $entry => $file) {
+        $manifest[$entry] = ['file' => $file, 'src' => $entry, 'isEntry' => true];
+    }
+
+    file_put_contents($public.'/build/manifest.json', json_encode($manifest));
+
+    app()->usePublicPath($public);
+    test()->withVite();
+
+    return ['public' => $public, 'compiled' => inlineStylesCompiledIn($compiled)];
+}
+
+/**
+ * The stylesheets a page writes in (App\Support\Assets\InlineStyles) compiled into $directory, a scratch directory
+ * unless named, rather than beside the checkout's compiled views.
+ *
+ * @return string the directory
+ */
+function inlineStylesCompiledIn(?string $directory = null): string
+{
+    $directory ??= makeScratchDir('inline-styles');
+    app()->instance(InlineStyles::class, new InlineStyles($directory));
+
+    return $directory;
+}
+
+/**
+ * The site's stylesheets the head of a page's $html writes in, in order; and
+ * the ones it links, by address.
+ *
+ * @return array{styles: list<string>, sheets: list<string>}
+ */
+function pageStylesIn(string $html): array
+{
+    $head = HTMLDocument::createFromString($html)->head;
+
+    return [
+        'styles' => array_map(fn (Element $style): string => $style->textContent, iterator_to_array($head?->querySelectorAll('style[data-site-styles]') ?? [], false)),
+        'sheets' => array_map(fn (Element $link): string => (string) $link->getAttribute('href'), iterator_to_array($head?->querySelectorAll('link[rel="stylesheet"]') ?? [], false)),
+    ];
 }
 
 /**
@@ -11557,7 +11712,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11805,7 +11960,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11872,6 +12027,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
+        'RATEGURU_BOOTSTRAPSVC_QUIC_LISTENER_INSTALLER_BIN' => $scratch.'/bin/quic-listener-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -13288,6 +13444,8 @@ function bsvcWriteStubs(string $scratch): void
             printf '{$log} %s\\n' "\$*" >> "\${STUB_LOG}/{$log}.log"
             [[ -e "\${STUB_TOGGLES}/{$log}-t-fail" ]] && exit 1
             [[ -e "\${STUB_TOGGLES}/{$log}-unfit-module" ]] && exit 1
+            # A site whose installed file is damaged fails the test, as Nginx would, until the committed one replaces it.
+            [[ "{$log}" == nginx ]] && grep -qs 'DAMAGED' "\${STUB_FS}/etc/nginx/sites-available/rateguru-staging" && exit 1
             exit 0
             STUB);
     }
@@ -13327,7 +13485,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -13355,6 +13513,8 @@ function bsvcWriteStubs(string $scratch): void
                 *--apply*)
                     [[ -x "${STUB_TOGGLES}/${me}-apply-hook" ]] && "${STUB_TOGGLES}/${me}-apply-hook"
                     [[ -e "${STUB_TOGGLES}/${me}-apply-fail" ]] && exit 1
+                    # The QUIC listener's own nginx -t: every site installed beside it is tested with it.
+                    if [[ "${me}" == quic-listener-installer ]] && ! "$(dirname "$0")/nginx" -t; then exit 1; fi
                     touch "${STUB_TOGGLES}/${me}-compliant"
                     if [[ "${me}" == mail-capture-installer ]]; then
                         touch "${STUB_TOGGLES}/verify-mail-capture-compliant"
@@ -13675,7 +13835,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'trusted-proxies-installer', 'quic-listener-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13711,6 +13871,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_TRUSTED_PROXIES_INSTALLER_BIN' => $scratch.'/bin/trusted-proxies-installer',
+        'RATEGURU_BOOTSTRAPSVC_QUIC_LISTENER_INSTALLER_BIN' => $scratch.'/bin/quic-listener-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
@@ -14664,8 +14825,8 @@ function publicHttpStubs(): array
                         echo "nginx: [emerg] the configuration without the public site is refused" >&2
                         exit 1
                     fi
-                    # The current public-active render alone: a live site's refresh refused.
-                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                    # The current public-active render alone, by its own word: a live site's refresh refused.
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-current-render" ]] && grep -qF "return 200 \"${STUB_RENDER_WORD}\\n\";" "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
                         echo "nginx: [emerg] the current render is refused" >&2
                         exit 1
                     fi
@@ -14840,7 +15001,7 @@ function publicHttpStubs(): array
                         respond 426 "" ""
                         exit 0
                     fi
-                    [[ -e "${STUB_TOGGLES}/app-down-with-current-render" ]] && grep -q 'location = /.well-known/rateguru-render' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
+                    [[ -e "${STUB_TOGGLES}/app-down-with-current-render" ]] && grep -qF "return 200 \"${STUB_RENDER_WORD}\\n\";" "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14874,6 +15035,7 @@ function publicHttpStubs(): array
  *   sites       name => content, replacing the sites-enabled the host carries
  *   registry    the installed registry's JSON (default: the committed one)
  *   ipv6        IPv6 on loopback, as publicHttpIpv6() lays it out (default: available)
+ *   quic        the host's one QUIC listener in conf.d (default: there)
  *
  * @return array{scratch: string, fs: string, state: string, log: string, toggles: string, bin: string, run: string, env: array<string, string>}
  */
@@ -14904,6 +15066,12 @@ function publicHttpHost(array $options = []): array
     foreach ($sites as $name => $content) {
         file_put_contents($fs.'/etc/nginx/sites-available/'.$name, $content);
         symlink('/etc/nginx/sites-available/'.$name, $fs.'/etc/nginx/sites-enabled/'.$name);
+    }
+
+    // The host's one QUIC listener, as Prepare lays it down before any site
+    // that speaks HTTP/3.
+    if ($options['quic'] ?? true) {
+        file_put_contents($fs.'/etc/nginx/conf.d/rateguru-quic.conf', publicHttpQuicListener());
     }
 
     foreach (publicHttpStubs() as $name => $body) {
@@ -14958,8 +15126,35 @@ function publicHttpHost(array $options = []): array
             'STUB_STATE' => $scratch.'/state',
             'STUB_LOG' => $scratch.'/log',
             'STUB_TOGGLES' => $scratch.'/toggles',
+            // What tells the current public-active render from every earlier one.
+            'STUB_RENDER_WORD' => publicHttpsRenderWord(),
         ],
     ];
+}
+
+/** The word the current public-active render answers at /.well-known/rateguru-render. */
+function publicHttpsRenderWord(): string
+{
+    static $word = null;
+
+    if ($word === null) {
+        expect(preg_match('/^RENDER_PROOF_BODY="([^"]+)"$/m', File::get(infraScript('prepare-public-https')), $found))->toBe(1);
+        $word = $found[1];
+    }
+
+    return $word;
+}
+
+/** The host's one QUIC listener, exactly as install-quic-listener renders it. */
+function publicHttpQuicListener(): string
+{
+    static $listener = null;
+
+    return $listener ??= publicHttpBash(<<<'BASH'
+        set -Eeuo pipefail
+        source infrastructure/scripts/install-quic-listener
+        render_listener
+        BASH);
 }
 
 /**
@@ -15177,7 +15372,7 @@ function publicHttpsRender(string $state, string $render = ''): string
  *
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-proxy-upload-limit'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-http3'): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
@@ -18055,6 +18250,112 @@ function analyticsClick(string $browser, TrafficCampaign $campaign, array $attri
     ]);
 }
 
+/** The prices in force saved again by whoever is signed in, with those of the goals given and of no other: goal id => price. */
+function priceGoals(array $prices): TrafficPriceSet
+{
+    $set = TrafficPriceSet::current();
+
+    return app(SaveTrafficPricesAction::class)->prices(auth()->user(), $set->only(['account_price', 'post_bonus', 'returned_bonus', 'login_price']), $set->id, goalPrices: $prices);
+}
+
+/**
+ * A finished run in which each goal has the chances told, by step, for the
+ * whole site.
+ *
+ * @param  array<int, array<string, float|int>>  $chances
+ */
+function goalChances(array $chances, bool $thin = false): TrafficChanceRun
+{
+    $run = TrafficChanceRun::query()->create([
+        'status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'visits_scanned' => 40, 'started_at' => now(), 'finished_at' => now(),
+        'goals' => Funnel::query()->whereIn('id', array_keys($chances))->pluck('lock_version', 'id')->all(), 'goals_counted_at' => now(),
+    ]);
+
+    foreach ($chances as $goalId => $steps) {
+        foreach ($steps as $step => $chance) {
+            TrafficGoalChance::query()->create(['run_id' => $run->id, 'goal_id' => $goalId, 'slice_key' => '*', 'step' => $step, 'visitors' => 100, 'reached' => (int) ($chance * 100), 'chance' => $chance, 'thin' => $thin]);
+        }
+    }
+
+    return $run;
+}
+
+/** The worth of the visits that come from now on counts by the goals with a price. */
+function countByGoals(): TrafficPriceSet
+{
+    return app(SaveTrafficPricesAction::class)->countBy(auth()->user(), true, TrafficPriceSet::current()->id);
+}
+
+/** A paid click of a new visitor on the game, matured, that did the steps told a minute apart; the marks are those of the visit's own. */
+function paidVisit(string $browser, string $at, array $did = [], array $marks = [], array $visit = []): TrafficVisit
+{
+    $arrived = CarbonImmutable::parse('2026-11-'.$at, 'UTC');
+
+    return cameAndDid($browser, $at, [AnalyticsStep::Arrived, ...$did], visit: [
+        'channel' => TrafficChannel::Network,
+        'source_id' => test()->source->id,
+        'game_id' => test()->game->id,
+        'click_hash' => hash('sha256', $browser.$at),
+        'holds_until' => $arrived->addDay(),
+        'country' => 'US',
+        ...array_fill_keys($marks, $arrived->addMinute()),
+        ...$visit,
+    ]);
+}
+
+/** A postback of the goal on the source, on since ten in the morning. */
+function tellsOf(Funnel $goal, array $attributes = []): TrafficPostbackRule
+{
+    return TrafficPostbackRule::factory()->create([
+        'source_id' => test()->source->id, 'event' => TrafficEvent::FunnelGoal, 'goal_id' => $goal->id, 'enabled' => true, 'told_since' => CarbonImmutable::parse('2026-11-20 10:00:00'),
+        'url_template' => 'https://pb.example.com/c?id={click_id}&e={event}&v={value}', ...$attributes,
+    ]);
+}
+
+/** A click of the source that brought the goal at “day hour:minute” of November, and what became of its postback, sent by the rule given; by one removed since with none given. */
+function broughtGoal(Funnel $goal, string $browser, string $at, TrafficPostbackStatus|TrafficPostbackSkip|null $became, array $visit = [], ?TrafficPostbackRule $by = null): TrafficConversion
+{
+    $click = paidVisit($browser, $at, visit: ['campaign_id' => null, ...$visit]);
+    $conversion = TrafficConversion::factory()->create([
+        'visit_id' => $click->id, 'source_id' => $click->source_id, 'event' => TrafficEvent::FunnelGoal, 'goal_id' => $goal->id, 'goal_key' => $goal->id,
+        'occurred_at' => $click->arrived_at->addMinutes(5), 'postback_skip' => $became instanceof TrafficPostbackSkip ? $became : null,
+    ]);
+
+    if ($became instanceof TrafficPostbackStatus) {
+        TrafficPostback::factory()->create(['conversion_id' => $conversion->id, 'source_id' => $click->source_id, 'event' => TrafficEvent::FunnelGoal, 'status' => $became, 'rule_id' => $by?->id]);
+    }
+
+    return $conversion;
+}
+
+/** Voting on a post, within a week of landing. */
+function votersGoal(array $attributes = []): Funnel
+{
+    return keptFunnel('Voted within a week', [FunnelStepType::Landed, FunnelStepType::Voted], ['is_goal' => true, ...$attributes]);
+}
+
+function builtIn(BuiltInGoal $goal): Funnel
+{
+    return Funnel::query()->where('built_in', $goal)->sole();
+}
+
+/** Forty clicks: ten confirmed an account, four of them published a post, eight voted; twenty started the game, all of those who confirmed among them. */
+function fortyClicks(): void
+{
+    foreach (range(1, 40) as $n) {
+        $did = [
+            ...($n <= 10 ? [AnalyticsStep::SignedUp, AnalyticsStep::Confirmed] : []),
+            ...($n <= 4 ? [AnalyticsStep::FirstPost] : []),
+            ...($n > 30 && $n <= 38 ? [AnalyticsStep::PostVoted] : []),
+        ];
+        $marks = [...($n <= 20 ? ['started_at'] : []), ...($n <= 10 ? ['signup_at', 'account_at'] : []), ...($n <= 4 ? ['post_published_at'] : [])];
+        $click = paidVisit('p'.$n, '05 10:'.str_pad((string) $n, 2, '0', STR_PAD_LEFT), $did, $marks);
+    }
+
+    // The stays under a click are kept by then: who came back would have been seen to.
+    TrafficVisitStay::query()->create(['visit_id' => $click->id, 'began_at' => '2026-11-05 20:00:00', 'last_at' => '2026-11-05 20:00:00']);
+}
+
 /**
  * A funnel on the list, as it was saved.
  *
@@ -18063,6 +18364,37 @@ function analyticsClick(string $browser, TrafficCampaign $campaign, array $attri
 function keptFunnel(string $name, array $steps = [FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::SignedUp], array $attributes = []): Funnel
 {
     return Funnel::query()->forceCreate(['name' => $name, 'definition' => funnelOf($steps)->toArray(), 'is_goal' => false, 'lock_version' => 1, ...$attributes]);
+}
+
+/**
+ * A person a traffic period sent to a version, by its number, who started the
+ * game there on 'dd HH:MM' of November 2026: a play on a visit of its own —
+ * or on the one given — and the moment of its start. On an assignment given,
+ * one more play of it.
+ */
+function playerInPeriod(GameTrafficPeriod $period, int $version, int $person, string $started, ?GameAssignment $assignment = null, ?int $visit = null): GameAssignment
+{
+    $at = CarbonImmutable::parse('2026-11-'.$started, 'UTC');
+    $of = $period->versions->firstWhere('number', $version);
+    $visit ??= analyticsVisit('player-'.$person.'-'.$started, ['network_day' => $at->toDateString(), 'arrived_at' => $at])->id;
+    $assignment ??= GameAssignment::query()->forceCreate([
+        'game_id' => $period->game_id, 'audience' => $period->audience, 'visitor_hash' => hash('sha256', 'player-'.$person.'-'.$of->id.'-'.$period->id),
+        'version_id' => $of->id, 'period_id' => $period->id, 'assigned_at' => $at, 'last_seen_at' => $at,
+    ]);
+    startedPlay($of, $person, $at, $visit, ['assignment_id' => $assignment->id, 'audience' => $period->audience, 'visitor_hash' => $assignment->visitor_hash]);
+
+    return $assignment;
+}
+
+/** A play of a version begun by a person on a visit, with the event and the moment of its start. */
+function startedPlay(GameVersion $version, int $person, CarbonImmutable $at, int $visit, array $of = []): GameAttempt
+{
+    $of += ['audience' => GameAudience::Anonymous, 'visitor_hash' => hash('sha256', 'player-'.$person)];
+    $attempt = GameAttempt::factory()->create(['game_id' => $version->game_id, 'version_id' => $version->id, 'traffic_visit_id' => $visit, 'started_at' => $at, ...$of]);
+    GameEvent::query()->forceCreate(['game_id' => $version->game_id, 'version_id' => $version->id, 'attempt_id' => $attempt->id, 'type' => GameEventType::Started, 'occurred_at' => $at, ...$of]);
+    moment($person, AnalyticsStep::GameStarted, $at, ['subject' => $version->game_id, 'version_id' => $version->id, 'visit_id' => $visit, 'session_id' => $visit]);
+
+    return $attempt;
 }
 
 /** The moments as read up to now, so funnels can be counted. */
@@ -18076,6 +18408,15 @@ function chooseFromMenu(mixed $page, string $button, string $item): void
 {
     $page->click($button);
     $found = "[...document.querySelectorAll('.rg-admin-menu__item')].find((item) => item.checkVisibility() && item.textContent.includes(".json_encode($item).'))';
+    waitForScript($page, $found.' !== undefined');
+    $page->script($found.'.click()');
+}
+
+/** Opens a filter of an admin screen, the button it is told by, and chooses the value that reads so. */
+function chooseFromFilter(mixed $page, string $button, string $value): void
+{
+    $page->click($button);
+    $found = "[...document.querySelectorAll('{$button}-menu [role=menuitemradio]')].find((item) => item.checkVisibility() && item.textContent.trim() === ".json_encode($value).')';
     waitForScript($page, $found.' !== undefined');
     $page->script($found.'.click()');
 }
@@ -18735,4 +19076,84 @@ function warmPageSql(string $url, ?User $viewer = null): array
     DB::disableQueryLog();
 
     return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
+}
+
+/**
+ * Another version of the draft's game, of so many rounds, published from a
+ * content set of its own with the same flow.
+ *
+ * @param  array{admin: User, game: Game, set: GameContentSet, flow: GameFlow}  $draft
+ */
+function versionOfRounds(array $draft, int $rounds): GameVersion
+{
+    $set = publishableGameDraft($rounds, $draft['admin'])['set'];
+    $set->forceFill(['game_id' => $draft['game']->id])->save();
+
+    return app(PublishGameVersionAction::class)->handle($draft['admin'], $draft['game']->fresh(), $set->id, $draft['flow']->id);
+}
+
+/**
+ * A play of the version by a guest (their browser by a name) or a member,
+ * begun at a moment: the first so many rounds answered, one a second, the
+ * result got to a second after, and what it did, each so many seconds after
+ * the result — or before it —: an event, or an event and where it led or what
+ * it was of.
+ *
+ * @param  array<int, GameEventType|array{0: GameEventType, 1: string}>  $did
+ */
+function gamePlay(GameVersion $version, string|User $who, CarbonImmutable $at, int $answered = 0, bool $saw = false, array $did = []): GameAttempt
+{
+    $guest = $who instanceof User
+        ? ['audience' => GameAudience::Authenticated, 'user_id' => $who->id, 'visitor_hash' => null]
+        : ['audience' => GameAudience::Anonymous, 'user_id' => null, 'visitor_hash' => hash('sha256', $who)];
+    $attempt = GameAttempt::factory()->create(['version_id' => $version->id, ...$guest, 'started_at' => $at, 'last_activity_at' => $at]);
+    $event = fn (GameEventType $type, CarbonImmutable $when, ?string $where = null) => (new GameEvent)->forceFill([
+        'game_id' => $version->game_id, 'version_id' => $version->id, 'attempt_id' => $attempt->id, ...$guest, 'type' => $type, 'step_type' => $where, 'occurred_at' => $when,
+    ])->save();
+
+    $event(GameEventType::Started, $at);
+
+    foreach (range(0, $answered) as $round) {
+        $round === $answered ?: GameAnswer::query()->forceCreate([
+            'attempt_id' => $attempt->id, 'round_index' => $round, 'round_key' => "r{$round}", 'option_position' => 0, 'outcome' => 'correct', 'points' => 1, 'answered_at' => $at->addSeconds($round + 1),
+        ]);
+    }
+
+    $seenAt = $at->addSeconds($answered + 1);
+    $did += $saw ? [0 => [GameEventType::ResultViewed, GameFlowStepType::FullResult->value]] : [];
+    ksort($did);
+
+    foreach ($did as $after => $act) {
+        [$type, $where] = is_array($act) ? $act : [$act, null];
+        $event($type, $seenAt->addSeconds($after), $where);
+    }
+
+    return $attempt;
+}
+
+/**
+ * So many people who start the version at a moment — at 10:00 of 10 November
+ * 2026 where none is given —, so many of whom answer each of its rounds in
+ * turn, a minute apart, the last of them seeing the result.
+ *
+ * @param  list<int>  $answered
+ */
+function wentThrough(GameVersion $version, string $name, int $started, array $answered, ?CarbonImmutable $at = null): void
+{
+    $at ??= CarbonImmutable::parse('2026-11-10 10:00', 'UTC');
+    $of = ['subject' => $version->game_id, 'version_id' => $version->id];
+
+    for ($person = 1; $person <= $started; $person++) {
+        moment(browserKey($name.$person), AnalyticsStep::GameStarted, $at, $of);
+
+        foreach ($answered as $index => $people) {
+            if ($person <= $people) {
+                moment(browserKey($name.$person), AnalyticsStep::RoundAnswered, $at->addMinutes($index + 1), [...$of, 'detail' => (string) ($index + 1)]);
+            }
+        }
+
+        if ($person <= (array_last($answered) ?? 0)) {
+            moment(browserKey($name.$person), AnalyticsStep::ResultSeen, $at->addMinutes(count($answered) + 1), [...$of, 'detail' => 's3']);
+        }
+    }
 }

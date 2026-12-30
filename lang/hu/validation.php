@@ -24,7 +24,7 @@ return [
     'exists' => 'A(z) :attribute mezőben kiválasztott érték érvénytelen.',
     'image' => 'A(z) :attribute mezőnek képnek kell lennie.',
     'integer' => 'A(z) :attribute mezőnek egész számnak kell lennie.',
-    'lowercase' => 'A(z) :attribute mező csak kisbetűket tartalmazhat.',
+    'lowercase' => 'A(z) :attribute mező nem tartalmazhat nagybetűket.',
     'mimes' => 'A(z) :attribute mezőnek a következő típusú fájlnak kell lennie: :values.',
     'not_regex' => 'A(z) :attribute mező formátuma érvénytelen.',
     'regex' => 'A(z) :attribute mező formátuma érvénytelen.',

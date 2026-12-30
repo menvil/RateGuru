@@ -17,24 +17,16 @@ use Livewire\Livewire;
 
 /** public/ with one built file of each kind, and the manifest that names them. */
 beforeEach(function () {
-    $this->public = makeScratchDir('built-files', ['', '/build/assets']);
+    $this->files = ['build/assets/app-1.js' => 'run()', 'build/assets/app-1.css' => '@font-face{src:url(/build/assets/inter-1.woff2)}body{}', 'build/assets/inter-1.woff2' => 'a font'];
+    $this->public = useBuiltFiles([
+        'resources/js/app.js' => 'assets/app-1.js',
+        'resources/css/app.css' => 'assets/app-1.css',
+        'resources/css/filament/admin/theme.css' => 'assets/theme-1.css',
+        'resources/js/push.js' => 'assets/push-1.js',
+        'resources/js/games.js' => 'assets/games-1.js',
+    ], $this->files)['public'];
     // An older chunk the release before had as well: it would tell nothing.
     file_put_contents($this->public.'/build/assets/a-chunk-0.js', 'unchanged()');
-    $this->files = ['build/assets/app-1.js' => 'run()', 'build/assets/app-1.css' => 'body{}', 'build/assets/inter-1.woff2' => 'a font'];
-
-    foreach ($this->files as $path => $contents) {
-        file_put_contents("{$this->public}/{$path}", $contents);
-    }
-
-    file_put_contents($this->public.'/build/manifest.json', json_encode([
-        'resources/js/app.js' => ['file' => 'assets/app-1.js', 'src' => 'resources/js/app.js', 'isEntry' => true],
-        'resources/css/app.css' => ['file' => 'assets/app-1.css', 'src' => 'resources/css/app.css', 'isEntry' => true],
-        'resources/css/filament/admin/theme.css' => ['file' => 'assets/theme-1.css', 'src' => 'resources/css/filament/admin/theme.css', 'isEntry' => true],
-        'resources/js/push.js' => ['file' => 'assets/push-1.js', 'src' => 'resources/js/push.js', 'isEntry' => true],
-        'resources/js/games.js' => ['file' => 'assets/games-1.js', 'src' => 'resources/js/games.js', 'isEntry' => true],
-    ]));
-    $this->app->usePublicPath($this->public);
-    $this->withVite();
     Http::preventStrayRequests();
 });
 
@@ -64,7 +56,8 @@ it('loads scripts and styles from the site itself until an administrator names a
 
     $this->get(route('feed'))->assertOk()
         ->assertSee('src="'.asset('build/assets/app-1.js').'"', escape: false)
-        ->assertSee('href="'.asset('build/assets/app-1.css').'"', escape: false)
+        // The styles are in the page, and name their fonts on the site.
+        ->assertSee('<style data-site-styles>@font-face{src:url('.asset('build/assets/inter-1.woff2').')}body{}</style>', escape: false)
         ->assertDontSee('crossorigin="anonymous"', escape: false);
 });
 
@@ -74,8 +67,8 @@ it('loads them from the static address, over one connection, and the administrat
     $this->get(route('feed'))->assertOk()
         ->assertSee('<link rel="preconnect" href="https://static.example.test" crossorigin>', escape: false)
         ->assertSee('src="https://static.example.test/build/assets/app-1.js"', escape: false)
-        ->assertSee('<link rel="preload" as="style" href="https://static.example.test/build/assets/app-1.css" crossorigin="anonymous"', escape: false)
-        ->assertSee('<link rel="stylesheet" href="https://static.example.test/build/assets/app-1.css" data-navigate-track="reload" crossorigin="anonymous"', escape: false)
+        // The styles are in the page, and name their fonts at the static address, as they did while linked from there.
+        ->assertSee('<style data-site-styles>@font-face{src:url(https://static.example.test/build/assets/inter-1.woff2)}body{}</style>', escape: false)
         ->assertDontSee(asset('build/assets'), escape: false)
         // Only what Vite built is there.
         ->assertSee(asset('favicon.svg'), escape: false);

@@ -85,6 +85,19 @@ final readonly class AnalyticsPeriod
         return new self($period->preset, $first->toDateString(), $last->toDateString(), $today, $keptDays, $now);
     }
 
+    /**
+     * Days whoever counts over them knows by themselves, with no address to
+     * mistrust: taken as they are given, one still to come too, as a
+     * network's day can be ahead of UTC's.
+     */
+    public static function ofDays(string $fromDay, string $toDay, CarbonImmutable $now): self
+    {
+        $now = $now->utc();
+        $today = $now->startOfDay();
+
+        return new self(ReportPeriod::CUSTOM, $fromDay, $toDay, $today, self::length(min($fromDay, $today->toDateString()), $today->toDateString()), $now);
+    }
+
     public function isCustom(): bool
     {
         return $this->preset === ReportPeriod::CUSTOM;

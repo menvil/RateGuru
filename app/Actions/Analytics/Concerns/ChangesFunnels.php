@@ -9,6 +9,7 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Funnel;
 use App\Models\FunnelEvent;
 use App\Models\User;
+use App\Queries\Traffic\GoalUsesQuery;
 use App\Support\Analytics\Funnels\FunnelName;
 
 /**
@@ -43,6 +44,43 @@ trait ChangesFunnels
         }
 
         return $funnel;
+    }
+
+    /**
+     * Refuses what would take a goal away from the campaigns judged by it,
+     * from the networks told of it, or from the prices. Under the goal's lock:
+     * a campaign, a postback or a price given it at that moment waits for this
+     * one, and finds it as it leaves it (SaveTrafficCampaignAction,
+     * SaveTrafficSourceAction, SaveTrafficPricesAction).
+     *
+     * @param  string  $instead  what can be done of the campaigns
+     *
+     * @throws CannotManageTrafficException
+     */
+    private function refuseWhileInUse(Funnel $funnel, string $instead): void
+    {
+        $uses = app(GoalUsesQuery::class);
+        $campaigns = $uses->campaigns([$funnel->id])[$funnel->id] ?? [];
+
+        if ($campaigns !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of '.GoalUsesQuery::named($campaigns).'. '.$instead);
+        }
+
+        $flows = $uses->flows([$funnel->id])[$funnel->id] ?? [];
+
+        if ($flows !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” is the goal of the games’ flows '.GoalUsesQuery::named($flows).'. '.$instead);
+        }
+
+        $networks = $uses->networks([$funnel->id])[$funnel->id] ?? [];
+
+        if ($networks !== []) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” has a postback to '.GoalUsesQuery::named($networks).'. Remove it in Traffic sources → Sources first.');
+        }
+
+        if (isset($uses->prices()[$funnel->id])) {
+            throw CannotManageTrafficException::because('“'.$funnel->name.'” has a price. Take it off in Traffic sources → Value first.');
+        }
     }
 
     /**

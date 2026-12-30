@@ -6,6 +6,7 @@ use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Models\TrafficSpendDay;
 use App\Models\TrafficVisit;
 use App\Support\Traffic\Money\TrafficMoney;
+use App\Support\Traffic\Reports\TrafficReportFilter;
 
 /**
  * Spend as the Spend tab reconciles it (docs/architecture/traffic.md,
@@ -32,6 +33,37 @@ final class TrafficSpendQuery implements RawSqlPersistenceBoundary
             ->filter(fn (array $row): bool => TrafficMoney::of($row['amount'])->isPositive())
             ->values()
             ->all();
+    }
+
+    /**
+     * What was spent with no visit to share it over, of what a report's
+     * filter leaves: each campaign's, and what a source spent on none — a
+     * banner's or a link's price on the days nobody came. None once only a
+     * game's, a device's or a country's visits are kept: that spend has none.
+     *
+     * @return array{campaigns: array<int, string>, sources: array<int, string>}
+     */
+    public function waiting(TrafficReportFilter $filter): array
+    {
+        $waiting = ['campaigns' => [], 'sources' => []];
+        $where = $filter->where;
+        $sourceId = isset($where['source_id']) ? (int) $where['source_id'] : null;
+        $campaignId = isset($where['campaign_id']) ? (int) $where['campaign_id'] : null;
+
+        // Of unpaid traffic there is none either.
+        if (array_intersect_key($where, array_flip(['game_id', 'device', 'country'])) !== [] || (array_key_exists('source_id', $where) && $sourceId === null)) {
+            return $waiting;
+        }
+
+        foreach ($this->unallocated($filter->fromDay, $filter->toDay, $sourceId) as ['source_id' => $source, 'campaign_id' => $campaign, 'amount' => $amount]) {
+            if ($campaign === null && $campaignId === null && ($where['channel'] ?? 'placement') === 'placement') {
+                $waiting['sources'][$source] = $amount;
+            } elseif ($campaign !== null && in_array($campaignId, [null, $campaign], true) && ($where['channel'] ?? 'network') === 'network') {
+                $waiting['campaigns'][$campaign] = $amount;
+            }
+        }
+
+        return $waiting;
     }
 
     /**

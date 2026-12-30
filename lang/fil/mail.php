@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Kumpirmahin ang iyong email address',
-        'line' => 'Kumpirmahin ang iyong email address para matapos ang pag-set up ng iyong account.',
+        'line' => 'Kumpirmahin na ito ang iyong email address.',
         'action' => 'Kumpirmahin ang email address',
         'expires' => 'Made-delete ang account na hindi nakumpirma sa loob ng :days araw mula nang mag-sign up.',
-        'ignore' => 'Kung hindi ka gumawa ng account, wala ka nang kailangang gawin.',
+        'ignore' => 'Kung hindi ikaw ito, wala ka nang kailangang gawin.',
     ],
 
     'reset' => [

@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Yeni bir düello olduğunda haberiniz olsun ister misiniz?', 'body' => 'Bir rakip rövanşa hazır olduğunda da haber veririz. Günde en fazla bir bildirim, asla görsel yok.'],
         'feed' => ['title' => 'Yeni bir şey olduğunda size haber verelim mi?', 'body' => 'Yeni düellolar, rövanşlar ve henüz sayılmamış oylarınız. Günde en fazla bir bildirim, asla görsel yok.'],
         'any' => ['title' => 'Bildirimleri açalım mı?', 'body' => 'Yeni düellolar, rövanşlar ve henüz sayılmamış oylarınız. Günde en fazla bir bildirim.'],
-        'ios' => ['title' => 'Yeni düelloları iPhone’unuzda öğrenin', 'body' => 'iPhone ve iPad’de bildirimler, Ana Ekran’a eklenen siteden gelir. Siteyi eklemek on saniye sürer.'],
+        'ios' => ['title' => 'Yeni düelloları iPhone’unuzda öğrenin', 'body' => 'iPhone ve iPad’de bildirimler, Ana Ekran’a eklenen siteden gelir.'],
         'notify' => 'Bana bildir',
         'not_now' => 'Şimdi değil',
         'how' => 'Nasıl yapılır?',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Rövanşlar', 'description' => 'Yenildiğiniz bir rakip rövanşa hazır olduğunda.'],
         'votes_waiting' => ['title' => 'Henüz sayılmayan oylar', 'description' => 'Oylarınız henüz sayılmadığında.'],
         'come_back' => ['title' => 'Yenilikler', 'description' => 'Birkaç gündür uğramadığınızda.'],
-        'top_of_day' => ['title' => 'Günün en iyileri', 'description' => 'O gün en çok oy alan gönderiler.'],
+        'top_of_day' => ['title' => 'En iyi gönderiler', 'description' => 'Sitede en yüksek puanlı gönderiler.'],
     ],
 ];

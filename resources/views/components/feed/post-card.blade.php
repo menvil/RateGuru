@@ -13,6 +13,9 @@
         'canVote' => $viewerState['canVote'] ?? false,
         'waiting' => $viewerState['waiting'] ?? false,
     ] : null;
+    // As the reader's language writes a number, beside the arrow and in the sentence read out.
+    $commentsCount = (int) ($post->comments_count ?? 0);
+    $commentsShown = \App\Support\Locale\LocalNumber::format($commentsCount);
 @endphp
 {{-- The list's key goes on the card itself, so a redrawn list keeps each card with its post. --}}
 <x-ui.card
@@ -58,7 +61,7 @@
             <x-posts.author-byline :post="$post" in-card />
         </div>
 
-        <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
+        <h2 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
             @if($post->exists)
                 {{-- The one control that opens the post: its own address, for search engines and a new tab — which a
                      modified click opens alone — while a plain click, or Enter on it, opens its panel as a click
@@ -78,7 +81,7 @@
             @else
                 {{ $post->title }}
             @endif
-        </h3>
+        </h2>
 
         @if($post->truncated_description)
             <p {{ \App\Support\Locale\WrittenText::dir($post->truncated_description) }} class="mt-2 break-words text-[13px] leading-snug text-rg-muted">{{ $post->truncated_description }}</p>
@@ -167,9 +170,9 @@
                     icon="comment"
                     wire:click="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }}, focus: 'comments' })"
                 >
-                    <span data-comments-count>{{ $post->comments_count ?? 0 }}</span>
+                    <span data-comments-count>{{ $commentsShown }}</span>
                 </x-ui.action-button>
-                <span class="sr-only" data-comments-label>{{ trans_choice('ui.comments.count', $post->comments_count ?? 0, ['count' => $post->comments_count ?? 0]) }}</span>
+                <span class="sr-only" data-comments-label>{{ trans_choice('ui.comments.count', $commentsCount, ['count' => $commentsShown]) }}</span>
                 @endif
                 @if($postCardSettings->featureEnabled('show_share_buttons'))
                 @if($post->exists)
@@ -244,7 +247,7 @@
 
                 <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" :title-key="$post->id" state="deleteOpen" size="sm" close-on-escape>
                     <div class="space-y-4">
-                        <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
+                        <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Locale\LocalNumber::format(\App\Support\Posts\PostRetention::days())]) }}</p>
 
                         <div class="flex justify-end gap-2">
                             <x-ui.button type="button" variant="ghost" x-on:click="deleteOpen = false">{{ __('ui.actions.cancel') }}</x-ui.button>

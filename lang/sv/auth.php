@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Tack för att du registrerade dig! Öppna länken som vi skickade till din e-postadress för att bekräfta den. Om mejlet inte har kommit fram kan vi skicka ett nytt.',
+        'intro' => 'Öppna länken som vi skickade till din e-postadress för att bekräfta den. Om mejlet inte har kommit fram kan vi skicka ett nytt.',
         'link_sent' => 'En ny bekräftelselänk har skickats till din nuvarande e-postadress.',
         'resend' => 'Skicka mejlet igen',
         'confirmed' => 'Din e-postadress är bekräftad.',

@@ -94,11 +94,23 @@ The reviewed boundaries are:
   can't parse six steps nested in one another —, each person's best attempt
   (`ROW_NUMBER()`), then the people of each step (`SUM(CASE WHEN …)`) and the
   median seconds between two (`AVG` over the middle ranks), a tie of a split
-  settled by its values, the one without last.
+  settled by its values, the one without last; and of the attempts that got to
+  the end at one moment the last begun (`ROW_NUMBER()` again).
+- `PeriodGoalQuery` for how many of the visitors a traffic period gave each
+  version reached a goal: a distinct count of its assignments by version
+  (`COUNT(DISTINCT …)`) over the plays `FunnelQuery` says ended in it, told by
+  their visit and the second they began, which each engine writes its own way.
 - `FunnelPeopleQuery` for the people of a step in Analytics → Funnels: over
   `FunnelQuery`'s one row a person, how many of each source, device, country
   and landing page together got to every step and how many of them went no
   further (`SUM(CASE WHEN …)`, grouped by the four), in one read.
+- `FunnelGamesQuery` for the game a step of a funnel starts, unfolded: the
+  moments `FunnelQuery`'s people got to the step, sorted once together with
+  the moments of the games (`UNION ALL`), the time each start has carried to
+  the rounds and the result after it (`MAX(…) OVER (PARTITION BY … ORDER BY
+  …)`), then the rounds each person answered in a version, a bit each in two
+  numbers (`SUM(DISTINCT CASE WHEN … THEN 1 << … END)`), and the one version
+  each counts in (`ROW_NUMBER()`), in one read.
 - `FunnelSpendQuery` for what the paid clicks of who enters a funnel cost: the
   whole and the part of it that is an estimate (`SUM(CASE WHEN …)`), in one
   statement.
@@ -160,7 +172,10 @@ The reviewed boundaries are:
   its attempts, answers, emails and events, per version, flow or content set,
   per device, country or country group of the recorded visits behind them, or
   per traffic period and version from the visitors each period assigned — the
-  result screens among them read with an `EXISTS` on the attempt's events —
+  result screens among them read with an `EXISTS` on the attempt's events;
+  the rounds several versions' attempts answered, those that got to their result, and
+  what each did first after it, the least id of its events within 30 minutes
+  joined by `UNION ALL` to the plays the same person began next;
   and the visitors, the people behind the attempts and those who started more
   than one, counted over rows grouped by person first rather than by a
   distinct count of every row; and of the attempts sent
@@ -222,6 +237,17 @@ The reviewed boundaries are:
 - `TrafficChanceSampleQuery` for the chances of an account: conditional counts
   of the matured visits that reached each step and of those that became
   accounts, per game, source, channel, device, country and rounds answered.
+- `GoalPostbacksQuery` for the Postbacks card of a goal: a `COUNT(*)` of the
+  clicks that brought it, and of those from before postbacks are kept, grouped
+  by source, campaign, the rule that sent it and what became of the postback of
+  each.
+- `TrafficGoalSampleQuery` for the chances of a goal with a price: the same
+  visits counted the same way, with those that brought the goal — each time it
+  is reached credited to the last visit it was reached from, by
+  `ROW_NUMBER()` over the attempts of `FunnelQuery` that ended at one moment,
+  and only the times that share nothing they counted, walked by a recursive read;
+  and, of a few people named, which of their visits did and when first, of the
+  times since the last one recorded of each.
 - `TrafficReachQuery` for how many of the impressions a network billed reached
   RateGuru: the network's impressions and amount per day, campaign, site and
   zone, and conditional counts of the visits of the same slices that came,

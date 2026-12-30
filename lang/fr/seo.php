@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Publications SFW',
-        'description' => 'Publications SFW sur :site : sans photos ni vidéos explicites.',
+        'description' => 'Publications SFW sur :site : sans nudité ni sexe explicites.',
     ],
     'post' => [
         'description' => ':title — découvrez et notez cette publication sur :site.',

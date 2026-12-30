@@ -53,7 +53,26 @@ it('offers the Duel on the result and takes the player to its ladder', function 
         ->assertSeeHtmlInOrder(['Duel · rival 1 of 2', '@alex', 'Beat <bdi>@alex</bdi>', 'Match the crowd 1 time or more', 'Accept the challenge'])
         ->call('acceptDuel')
         ->assertSeeHtml('data-duel-phase="ladder"')
-        ->assertSeeHtmlInOrder(['Ladder · 2 rivals', 'Beat 2 rivals in a row', '@alex', '@jessica', 'Boss', 'Play against @alex']);
+        ->assertSeeHtmlInOrder(['Ladder · 2 rivals', 'Beat 2 rivals in a row', 'The last rival is the boss.', '@alex', '@jessica', 'Boss', 'Play against @alex']);
+});
+
+it('speaks of no row of rivals and no boss on a ladder of one', function () {
+    $draft = publishableGameDraft(2);
+    $sam = User::factory()->persona()->create(['username' => 'sam']);
+    $set = duelSetAnsweredBy($draft, 'Solo', $sam, 1);
+    addDuelStep($draft, "{$sam->id}:{$set->id}");
+    liveDuelGame($draft);
+
+    $play = playToResult($draft['game']->slug, 2)->call('acceptDuel')
+        ->assertSeeHtmlInOrder(['Ladder · 1 rival', 'Beat 1 rival', '@sam'])
+        ->assertDontSeeHtml('data-testid="game-duel-ladder-text"')
+        ->assertDontSeeHtml('in a row')
+        ->call('fight');
+
+    fightOnPage($play, 2)
+        ->assertSeeHtml('data-duel-phase="champion"')
+        ->assertSeeHtml('You beat your rival.')
+        ->assertDontSeeHtml('in a row');
 });
 
 it('plays a fight with the rival\'s pick in each reveal, and leads a win on to the next rival', function () {
@@ -61,7 +80,7 @@ it('plays a fight with the rival\'s pick in each reveal, and leads a win on to t
         ->assertSeeHtml('data-duel-phase="round"')
         ->call('choose', 0, 0)
         ->assertSeeHtml('data-testid="game-duel-rival-pick"')
-        ->assertSeeHtml('<bdi>@alex</bdi> matched the crowd here')
+        ->assertSeeHtml('<bdi>@alex</bdi> scored here')
         ->call('next')
         ->call('choose', 0, 1)
         ->assertSeeHtml('<bdi>@alex</bdi> missed this one')

@@ -24,7 +24,7 @@ return [
     'exists' => 'Изабрана вредност поља :attribute није важећа.',
     'image' => 'Поље :attribute мора бити слика.',
     'integer' => 'Поље :attribute мора бити цео број.',
-    'lowercase' => 'Поље :attribute мора бити исписано малим словима.',
+    'lowercase' => 'Поље :attribute не сме да садржи велика слова.',
     'mimes' => 'Поље :attribute мора бити датотека типа: :values.',
     'not_regex' => 'Формат поља :attribute није исправан.',
     'regex' => 'Формат поља :attribute није исправан.',

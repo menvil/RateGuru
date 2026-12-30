@@ -14,6 +14,7 @@ enum TrafficCampaignEventKind: string
     case Archive = 'archive';
     case Spend = 'spend';
     case Target = 'target';
+    case Goal = 'goal';
 
     public function label(): string
     {
@@ -27,6 +28,7 @@ enum TrafficCampaignEventKind: string
             self::Archive => 'Archive',
             self::Spend => 'Spend',
             self::Target => 'Target',
+            self::Goal => 'Goal',
         };
     }
 }

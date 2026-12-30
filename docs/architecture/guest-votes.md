@@ -102,9 +102,11 @@ none.
   project offers that (`guest_actions_open_sign_up`), as for any guest action.
   Above its usual sign-in it lists the latest votes (`WaitingVotesSummary`) and
   — when Settings keeps it on — the taste match: how often the waiting votes
-  agree with most voters, from the third vote on (`TasteMatch`: a vote agrees
-  when nothing on the post, or in the question, has more votes than its choice;
-  a tie agrees).
+  agree with most voters, from the third vote that counts on (`TasteMatch`: a
+  vote agrees when nothing on the post, or in the question, has more votes than
+  its choice; a tie agrees, and the text says so — "the most popular, or tied
+  for it". A vote nobody else has voted beside yet counts neither way, nor
+  toward the three: "vote on 2 more" waits for votes that can be compared).
 - On a phone, upright or on its side, the sign-in dialog comes up from the
   bottom as a sheet, whatever opened it (`docs/dev/auth-modal.md`).
 

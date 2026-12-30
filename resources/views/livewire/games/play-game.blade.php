@@ -11,9 +11,10 @@
     {{-- Inside the root element: Livewire roots the component on the first element of this view. --}}
     @section('title', (empty($preview) ? '' : 'Preview · ').$play->pageTitle.' · '.$play->data['game']['site'])
     {{-- The game's own styles (resources/css/game.css) and the rounds and headlines of the steps
-         (resources/js/games.js), which no other page has. --}}
+         (resources/js/games.js), which no other page has. Each Livewire update draws the push again, unsent: the
+         styles come from their compiled file, which OPcache holds, so it costs next to nothing. --}}
     @pushOnce('page-styles', 'game-styles')
-        @vite('resources/css/game.css')
+        @inlineStyles('resources/css/game.css')
     @endPushOnce
     @push('page-scripts')
         @vite('resources/js/games.js')

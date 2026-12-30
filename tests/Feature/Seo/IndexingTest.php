@@ -55,7 +55,10 @@ it('keeps a post in, and answers Gone for one its author deleted', function () {
 
     expect($this->get(route('posts.show', $post))->assertOk()->headers->has(Indexing::HEADER))->toBeFalse();
 
-    $this->get(route('posts.show', $deleted->id))->assertStatus(410)->assertSee('data-testid="error-410"', false);
+    $this->get(route('posts.show', $deleted->id))->assertStatus(410)->assertSee('data-testid="error-410"', false)
+        // Gone, not missing: the post that was there is no longer available.
+        ->assertSee('<h1 class="text-xl font-bold text-rg-text">This post is no longer available.</h1>', false)
+        ->assertDontSee('Post not found');
     $this->get(route('posts.show', $neverPublic->id))->assertNotFound();
     $this->get(route('posts.show', $hidden->id))->assertNotFound();
 });

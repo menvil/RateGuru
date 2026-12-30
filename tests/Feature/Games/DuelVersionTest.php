@@ -19,6 +19,7 @@ use App\Support\Games\Flow\FlowIssue;
 use App\Support\Games\Flow\GameFlowValidator;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
+use App\Support\Games\Snapshot\GameVersionSnapshot;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -37,7 +38,7 @@ it('freezes the main set\'s Personas\' answers into a version published now', fu
     $version = app(PublishGameVersionAction::class)->handle($this->draft['admin'], $this->draft['game'], $this->draft['set']->id, $this->draft['flow']->id);
     $snapshot = $version->fresh()->read();
 
-    expect($version->snapshot_schema)->toBe(3)
+    expect($version->snapshot_schema)->toBe(GameVersionSnapshot::SCHEMA)
         ->and($snapshot->personas)->toHaveCount(1)
         ->and($snapshot->personas[0]->userId)->toBe($persona->id)
         ->and($snapshot->personas[0]->picks)->toBe(['r'.$rounds[0]->id => 0, 'r'.$rounds[1]->id => 1])

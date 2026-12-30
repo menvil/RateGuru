@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Postime SFW',
-        'description' => 'Postime SFW në :site: pa foto ose video eksplicite.',
+        'description' => 'Postime SFW në :site: pa lakuriqësi eksplicite ose seks.',
     ],
     'post' => [
         'description' => ':title — shihni dhe vlerësoni këtë postim në :site.',

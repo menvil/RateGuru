@@ -93,7 +93,7 @@
                                 <span role="cell" class="rg-admin-traffic__perf-label"><strong>{{ $time }}</strong><span class="rg-admin-traffic__note">{{ $day }}</span></span>
                                 <span role="cell">{{ $labels['source_id'][(string) $row->source_id] ?? '' }}</span>
                                 <span role="cell">@if (($visitors[$row->id] ?? null) !== null)@include('filament.pages.traffic-sources.journey-link', ['journey' => $visitors[$row->id]])@else—@endif</span>
-                                <span role="cell">{{ $row->event === \App\Enums\TrafficEvent::Goal ? 'Flow goal reached'.($row->goal !== null ? ' · '.str_replace('_', ' ', is_string($row->goal) ? $row->goal : $row->goal->value) : '') : $row->event->label() }}</span>
+                                <span role="cell">{{ $row->event === \App\Enums\TrafficEvent::Goal ? 'Flow goal reached'.($row->goal !== null ? ' · '.str_replace('_', ' ', is_string($row->goal) ? $row->goal : $row->goal->value) : '') : ($row->goalTold() ?? $row->event->label()) }}</span>
                                 <span role="cell" class="rg-admin-traffic__perf-label"><span>{{ \App\Support\Traffic\Money\TrafficMoney::fine($row->value) }}</span><span class="rg-admin-traffic__note">{{ $row->value_basis->label() }}</span></span>
                                 <span role="cell" class="rg-admin-traffic__note">{{ $row->postback_skip?->label() ?? 'Sent to the network' }}</span>
                             </div>

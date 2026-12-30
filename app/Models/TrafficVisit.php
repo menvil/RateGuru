@@ -272,6 +272,12 @@ class TrafficVisit extends Model
         return $this->hasMany(TrafficConversion::class, 'visit_id');
     }
 
+    /** @return HasMany<TrafficVisitGoal, $this> the goals with a price it brought, but the three its own marks tell */
+    public function goals(): HasMany
+    {
+        return $this->hasMany(TrafficVisitGoal::class, 'visit_id');
+    }
+
     /** @return HasMany<TrafficVisitPost, $this> */
     public function posts(): HasMany
     {

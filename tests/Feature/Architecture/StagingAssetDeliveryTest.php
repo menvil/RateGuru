@@ -85,3 +85,16 @@ it('takes the largest video upload, with room for the multipart envelope, at the
 
     expect(128 * 1024)->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes'));
 });
+
+it('answers over HTTP/3 on its public server with a plain QUIC listener, and says so on every answer', function () {
+    // The socket's options are the host's one QUIC listener's; every level with a header of its own says Alt-Svc.
+    expect(nginxHttp3Problems(stagingPublicServerBlock()))->toBe([]);
+
+    // Its internal endpoint and the redirect on port 80 stay as they were.
+    expect(preg_match_all('/^server \{\n.*?^\}/ms', stagingVhost(), $servers))->toBe(3);
+    foreach ($servers[0] as $server) {
+        if ($server !== stagingPublicServerBlock()) {
+            expect($server)->not->toContain('quic')->not->toContain('Alt-Svc');
+        }
+    }
+});

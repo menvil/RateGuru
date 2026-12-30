@@ -252,10 +252,11 @@ the visitor already had is an outcome priced on its own: the sign-in price
 times the group's share is what the visit is worth so far, and nothing more is
 expected of it; it never enters the chances and is never told to a network, the
 visitor being a known one. Other known visitors are worth nothing; a value set
-by hand on a game's Value tab counts always or while the data is thin — never
-for the account or a sign-in, which are priced on Traffic sources → Value: for
-the whole site, an account also per paid source. Prices
-and country groups are immutable sets: every visit keeps the set it arrived
+by hand (`traffic_step_values`, Traffic sources → Value → Values set by hand,
+`StepValuesByHand`; a game's Value tab shows it and leads there with
+`?hand=<game>.<step>`) counts always or while the data is thin — never for the
+account or a sign-in, which are priced above it: for the whole site, an account
+also per paid source. Prices and country groups are immutable sets: every visit keeps the set it arrived
 under, so a price change never recounts the past.
 
 A paid source — an ad network or a banner or link — can have an account price
@@ -282,6 +283,112 @@ nightly. The starting set prices an account $0.50, a first post $1 more, a
 return $0.20 more and a sign-in $0, and counts Tier 1 at 100 %, Tier 2 at 60 %
 and every other country — a visit whose country isn't known among them — at
 30 %.
+
+### Worth by goals
+
+A step can also be worth what the goals with a price make it: the chance of
+each goal from the step times its price, added up, at the country group's share
+(`GoalWorth`). Traffic sources → Value shows both, step by step
+(`StepWorthComparison`, `GoalWorthQuery`), and which of the two is in force: the
+one above until an administrator switches it. It is there only while
+`analytics.funnels.enabled` is on.
+
+- **The switch** (`SaveTrafficPricesAction::countBy()`,
+  `traffic_price_sets.by_goals`, off to begin with). It is a part of the prices,
+  so switching adds a set like any change of a price: every visit goes on being
+  counted as when it came, the history of the prices says who switched and when,
+  and switching back is the same step the other way. Every other save carries it
+  over — but a price saved by a release from before the switch, while a rollback
+  runs one: that set counts by accounts, and the switch is to be made again. By
+  goals only once each goal with a price was counted as it is now
+  (`SliceWorthQuery::uncounted()`); one with nothing to count it from yet is
+  named in the question, being worth nothing until there is. Whatever values something in force asks
+  `SliceWorthQuery` for the way its set counts, and gets a `SliceWorth`: a visit
+  and its postbacks by the visit's own set (`TrafficVisitWorth`), a game's pages
+  and Value by the current one. With `analytics.funnels.enabled` off, or no run
+  with the goals' chances left, everything counts by accounts whatever its set
+  says.
+- **A step.** A value set by hand counts as above, always or while the chance of
+  an account leans on the slice above; a sign-in keeps its own price; a known
+  visitor is worth nothing.
+- **A visit** (`GoalVisitValue`). So far: an account with its first post and its
+  return by the visit's own marks, as above, and the price of any other goal it
+  brought. Still to come: of the goals it hasn't brought and still has time
+  for, before an account the best of the steps it reached, each chance less the
+  part the visit's age has used up — taken from how soon accounts are confirmed,
+  for every goal: nothing else is known of how soon they come — and nothing once
+  the visit is closed; after an account, what an account leads on to. So a goal
+  of three months a visit brings after it is closed is counted when it comes, and
+  expected no longer until then. A settled visit tells its network the best step
+  it reached with the goals it brought in full, and never less than those. Every
+  night the visits with an account or a goal they brought are gone over for as
+  long as any goal can take, so what funnels switched off for a while took from
+  them is given back; Analytics is told of a day it no longer reads each night
+  only when what a visit brought changed or nothing more is expected of it.
+- **What a visit brought** (`RecordGoalsReachedAction`, `traffic_visit_goals`).
+  `analytics:refresh-visits` looks, right after it wrote the moments, at everyone
+  who took a step since the last time (`analytics_rollup_states.goals_recorded_to`)
+  and records each goal with a price they reached for one visit, credited as the
+  chances are, once and for good, with the first time it was reached; the visit's
+  worth follows at once. Only of visits whose own set counts by goals and gives
+  that goal a price. Its price taken off, a goal can be deleted; what it brought is
+  still worth what the visit's set says. Where two times can share what they
+  counted, as two threes of votes can, only those begun since the last recorded
+  of that person are looked at, so votes no longer kept never make others count
+  twice. While a goal fails, the others are recorded and the same moments are
+  looked through again, for half an hour (`goals_record_tries`); then it goes on
+  without them.
+- **The chances it is made of** are counted for every goal a set in use gives a
+  price (`PricedGoalsQuery::inUse()`): one that lost its price goes on being
+  counted for the visits that came while it had one. A run a goal can't be counted
+  for has that goal's chances of the run before.
+
+- **Prices** (`PricedGoalsQuery`). Three goals take the prices a set always has
+  (`BuiltInGoal::price()`): Account confirmed the account's, a source's own
+  included, Published a post and Came back within a week the two bonuses. Any other
+  goal can have one in `traffic_price_sets.goal_prices` (goal id → price), kept
+  and carried over as a source's own price is. A sign-in stays outside: it is
+  no goal. A goal with a price can't be deleted or made a plain funnel until
+  the price is taken off (`GoalUsesQuery`); archived, it goes on counting.
+- **Chances** (`WorkOutGoalChancesAction`, `traffic_goal_chances`). They are
+  worked out right after those of an account, for the same run, from the same
+  matured visits, over the same slices and with the same shrinking
+  (`TrafficGoalSampleQuery`, `ChanceCalculator`). What a visit brought is read
+  from the moments: every attempt at the goal that got to its end
+  (`FunnelQuery::finished()`) counts for one visit, the last of a new visitor's
+  an attempt ending then began on, matured or not: given to an earlier one until
+  the later had matured, it would count for both in turn. Where two times a
+  person got there can share what they did — three votes, or steps in any order — only those that share
+  nothing count, walked in the order they ended
+  (`TrafficGoalSampleQuery::timesApart()`), so nothing brought is counted twice.
+  It rather counts too little there: an attempt takes the first votes after it
+  began, so of two votes on one visit and four on the next only the first three
+  count, for the first visit. Steps in any order count for the visit of the
+  first step the attempt came to, from its earliest moment on. A
+  visit is asked only for a goal it had the whole time for, and only from the
+  day every way to do each step of the goal was recorded and is still kept — a
+  guest's vote goes after 90 days, a member's stays; a return under a paid click
+  is seen whole since the stays under it are kept
+  (`FunnelQuery::recordedWholeSince()`). Of a goal with a step nobody took yet
+  there is no chance, nor of one whose time limit outlasts what is kept of its
+  steps (`isOutOfReach()`), which the page says.
+- **When.** Nightly with the rest, and within five minutes of a change of the
+  goals with a price or of what one of them counts
+  (`traffic:work-out-worth --when-changed`); a new price alone moves no chance.
+  While the moments aren't up to date the goals wait and the last chances stay.
+  The open visits that count by goals are then brought up to date by them.
+  Each goal is written with the version of it that was counted
+  (`traffic_chance_runs.goals`); one that fails leaves the others theirs, is
+  tried three times and then left until the next night (`goals_failed`). A new
+  run is read once each of its goals was asked for, and only the last three
+  runs keep theirs.
+
+The two differ, with the same prices, for four reasons: an account counts for
+the visit whose source's window it came in above, and here for the last visit
+within the goal's week; the bonuses are one rate for every account above, and
+here each a chance of its own from the very step; a goal is counted from those
+of the visits above that had its whole time, so from fewer and older ones; and a
+goal beside the three has no part in the worth above at all.
 
 ## Conversions
 
@@ -328,6 +435,67 @@ import (`UrlImportValidator::validateFor`): http or https on 80 or 443, every DN
 answer public, the connection pinned to the checked IP, no redirects, no proxy,
 16 KB of answer at most. The click ID is filled in only at sending, so the log
 never keeps it in the address.
+
+### Postbacks of a goal
+
+A rule can be of a goal of Analytics → Funnels instead of a mark of the visit
+(`TrafficEvent::FunnelGoal`, `traffic_postback_rules.goal_id`): of the goal
+reached whole, or of a step on the way of one whose steps are in order
+(`goal_step`, `GoalPostback`), for every campaign of the source or for one
+(`campaign_id`). Its steps, their order and the time are the goal's own, so
+nothing in code says what it is made of.
+
+`TellGoalsReachedAction` looks for them in `analytics:refresh-visits`, right
+after the goals visits brought are recorded and in the same way
+(`LooksThroughNewSteps`, a place of its own in `goals_told_to`): the goals of
+everyone who took a step since the last time, credited to a visit as the
+chances are, so a network hears of one a minute or two after it was reached.
+Each is one `traffic_conversions` row per visit and goal (`goal_key`, the goal
+again, 0 for a visit's own event: a unique index takes two nulls for
+different), and `PostbackPlanner` says as of any other whether it is sent. A
+goal can take longer than the network keeps the click: then it is counted and
+not sent, and the editor says so before the rule is saved. One that ends in a
+confirmed account has the seven days after the window an account has.
+
+A game's flow can have such a goal too (`docs/architecture/games.md`, "Goals"):
+then a rule on Flow goal reached tells of it as of any goal of a flow, by the
+visit the play came on, worth the goal's own price, or without one what the
+visit is worth by then (`TrafficConversion::$goal` is `funnel:` and its ID, its
+`step` null). A rule of that event and one of the goal itself are two postbacks.
+
+- **What a click is told of once**: no two rules that are on can be of one
+  goal and the same clicks, nor the site's own Account goal beside a rule of
+  "New account confirmed". A click told at a step on the way isn't told again
+  at the end. A time told of for one click isn't told of for another of the same
+  person, should the first no longer count — its visitor signed in to an account
+  they had, and is known since.
+- **From when on** (`told_since`): from the moment the rule is switched on,
+  turned to another goal, step or campaign, or its goal is saved with other
+  steps. What was reached before is never told, nor what is found over seven
+  days after it was reached. The place kept is forgotten while no rule is on.
+- **`{value}`**: the goal's price in the visit's own set, or what the visit is
+  worth so far where it has none or is told at a step on the way. `{event}` is
+  `funnel_goal`; `{goal_code}` tells one goal from another.
+- **The goal's own fate** (`ChangesFunnels`): one with a rule, on or off, can't
+  be deleted or made no goal. Archived, its rules are switched off, and stay so
+  when it is restored. A step a rule is sent at can't be taken from it. A source
+  is saved with its goals held, so neither can overtake the other.
+
+- **Where it is seen** (`GoalPostbacksQuery`): the goal's own screen has a
+  Postbacks card (`GoalPostbacks`), the clicks that got there in the page's days
+  by what became of each (`GoalPostbackOutcome`), read from `traffic_conversions`
+  and `traffic_postbacks` and never counted anew. A click is under the rule that
+  sent it (`rule_id`), or the one that would, had it been sent; those told of by
+  a rule since removed or given to another campaign have a row of their own.
+  Conversions outlive their postbacks, so of one older than those are kept
+  (`traffic.retention_days.postbacks`) the card says so rather than "not sent". Campaigns by goal says of each campaign
+  whether its network is told of its goal. Both lead to the source's editor by
+  `tell`, a goal's ID or a goal's and a campaign's ("12-34"), which begins a rule
+  that is off unless those clicks have one.
+
+A release from before this knows neither the event nor the columns: before
+going back to one, take such rules off and roll the migrations back, which
+removes their conversions and postbacks too.
 
 ## Spend
 
@@ -1838,6 +2006,46 @@ the card's total is the summary's sum, its paid part How accounts come's. A
 game's Analytics tab counts its anonymous sign-ups the same way from the game's
 visits.
 
+### Campaigns by goal
+
+At the foot of Campaigns, while `analytics.funnels.enabled` is on: how many of
+the people each campaign brought reached a goal, a funnel marked as one
+(docs/architecture/analytics.md, "Saved funnels and goals"). The tab's other
+tables read visits and stay as they are; this one is a Livewire component of its
+own (`CampaignGoals`), so nothing on the page waits for it.
+
+- **Whose goal.** `traffic_campaigns.goal_id`, or none for the confirmed
+  account (`BuiltInGoal::Account`). `SaveTrafficCampaignAction` takes one that is
+  offered, or the one the campaign has already, under a shared lock of its row
+  held until the campaign is saved; the change is a line of the campaign's
+  history. Deleting a funnel or making it no goal locks the same row and refuses
+  while a campaign has it (`GoalUsesQuery`); archiving doesn't, and an archived
+  goal goes on counting for the campaigns that have it.
+- **Which rows.** The campaigns the table above lists (`CampaignsInStageQuery`),
+  and of every stage together the banners and links, by source; those with
+  neither a visit nor a price in the period are only counted in the note.
+- **What is counted.** `FunnelQuery::byPaidCampaign()`: the goal of paid traffic
+  alone, everyone under the source and the campaign of the visit they entered
+  on, in one statement for all campaigns. The page's filters are added to who
+  enters the goal (`FunnelAudience::within()`), a game's as a landing on it; a
+  goal of people the filters leave out is not counted, and the table says so, of
+  the campaigns' own goals as well. Somebody who came by several clicks is in the
+  row of the one that got them furthest; while that one still has time, the
+  share counts what those before it came to, as it does in the funnel itself.
+- **What one cost.** All the campaign cost under the same filters by how many
+  reached the goal, with what no visit took of it (`TrafficSpendQuery::waiting()`):
+  a day billed to a campaign nobody came by, a banner's price on the days nobody
+  came. None of that while only a game's, a device's or a country's visits are
+  kept, since it has none; the campaigns' and the banners' tables above count
+  the same.
+- **When.** The visits and spend are read first, as they are now, so they are
+  those of the tables above. Then comes each goal the table needs, one a request,
+  kept for 10 minutes for whoever asks next (`CampaignGoalReadings`) by what it
+  counts and not by its name. A goal only some campaigns have is held in the
+  page for those alone, or 300 campaigns with goals of their own would outgrow a
+  Livewire request. No goal is counted over more than `analytics.max_range_days`,
+  nor while the moments can't be read.
+
 ## Reach
 
 `TrafficReachQuery` sets the impressions a network billed beside the visits
@@ -2115,7 +2323,11 @@ Record site visits is on, on every page of the site it records. No consent is
 asked for it, so Record site visits ships off and switching it on is the
 owner's decision. No IP address is kept: only a keyed hash on the click's
 details, for 90 days. A visit keeps its session's source, campaign, creative,
-landing and campaign tags for as long as the visit, 400 days; an account's
+landing and campaign tags for as long as the visit, 400 days, and, where the
+worth counts by goals, which goals with a price it brought and when
+(`traffic_visit_goals`) — of a goal narrowed to one post, then, that the browser
+opened or voted on that post, longer than its other posts are kept: give a price
+to such a goal only where that is meant; an account's
 attribution keeps the source key and the device of the visit it is credited
 to — a network and its class or a paid source, mobile or desktop — for as
 long as the attribution. The posts a

@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Ačiū, kad užsiregistravote! Atidarykite nuorodą iš laiško, kurį jums išsiuntėme, kad patvirtintumėte savo el. pašto adresą. Jei laiško negavote, galime išsiųsti kitą.',
+        'intro' => 'Atidarykite nuorodą iš laiško, kurį jums išsiuntėme, kad patvirtintumėte savo el. pašto adresą. Jei laiško negavote, galime išsiųsti kitą.',
         'link_sent' => 'Nauja patvirtinimo nuoroda išsiųsta jūsų dabartiniu el. pašto adresu.',
         'resend' => 'Siųsti laišką dar kartą',
         'confirmed' => 'Jūsų el. pašto adresas patvirtintas.',

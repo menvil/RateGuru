@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Vill du veta när det kommer en ny duell?', 'body' => 'Och när en motståndare är redo för en returmatch. Högst en notis om dagen, aldrig några bilder.'],
         'feed' => ['title' => 'Vill du att vi meddelar dig när det finns något nytt?', 'body' => 'Nya dueller, returmatcher och dina röster som ännu inte har räknats. Högst en notis om dagen, aldrig några bilder.'],
         'any' => ['title' => 'Slå på notiser?', 'body' => 'Nya dueller, returmatcher och dina röster som ännu inte har räknats. Högst en notis om dagen.'],
-        'ios' => ['title' => 'Få nya dueller på din iPhone', 'body' => 'På iPhone och iPad kommer notiser från webbplatsen du har lagt till på hemskärmen. Det tar tio sekunder att lägga till den.'],
+        'ios' => ['title' => 'Få nya dueller på din iPhone', 'body' => 'På iPhone och iPad kommer notiser från webbplatsen du har lagt till på hemskärmen.'],
         'notify' => 'Meddela mig',
         'not_now' => 'Inte nu',
         'how' => 'Visa hur',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Returmatcher', 'description' => 'När en motståndare som du har förlorat mot är redo för en returmatch.'],
         'votes_waiting' => ['title' => 'Röster som inte räknas än', 'description' => 'När dina röster ännu inte har räknats.'],
         'come_back' => ['title' => 'Nytt', 'description' => 'När du inte har varit här på några dagar.'],
-        'top_of_day' => ['title' => 'Dagens populäraste', 'description' => 'Inläggen som fick flest röster den dagen.'],
+        'top_of_day' => ['title' => 'Toppinlägg', 'description' => 'Inläggen med högst betyg på webbplatsen.'],
     ],
 ];

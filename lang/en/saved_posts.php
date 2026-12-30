@@ -3,7 +3,7 @@
 return [
     'save' => 'Save',
     'saved' => 'Saved',
-    'unsave' => 'Unsave',
+    'unsave' => 'Remove from saved',
     'save_post' => 'Save post',
     'saved_posts' => 'Saved posts',
     'page_title' => 'Saved posts',

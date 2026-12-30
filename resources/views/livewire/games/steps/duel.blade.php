@@ -6,6 +6,7 @@
     ladder beaten. A guest's save block sits on the screens the step asks for
     it on. Continue goes on from the Duel to the next step of the flow.
 --}}
+@use('App\Support\Locale\LocalNumber')
 @php
     $duel = $data['duel'];
     $count = count($duel['rivals'] ?? []);
@@ -29,11 +30,14 @@
         @switch($duel['phase'])
             @case('ladder')
                 <div class="rg-game__duel-head">
-                    <p class="rg-game__eyebrow">{{ trans_choice('games.duel.ladder_eyebrow', $count, ['count' => $count]) }}</p>
+                    <p class="rg-game__eyebrow">{{ trans_choice('games.duel.ladder_eyebrow', $count, ['count' => LocalNumber::format($count)]) }}</p>
                     <h1 class="rg-game__title" {{ $texts['ladder_title']->dir() }}>{{ $texts['ladder_title'] }}</h1>
-                    <p class="rg-game__lead">{{ __('games.duel.ladder_text') }}</p>
+                    {{-- It speaks of fights after fights and a boss at the end: a ladder of one rival has neither. --}}
+                    @if ($count > 1)
+                        <p class="rg-game__lead" data-testid="game-duel-ladder-text">{{ __('games.duel.ladder_text') }}</p>
+                    @endif
                 </div>
-                <ol class="rg-game__ladder" aria-label="{{ trans_choice('games.duel.ladder_eyebrow', $count, ['count' => $count]) }}">
+                <ol class="rg-game__ladder" aria-label="{{ trans_choice('games.duel.ladder_eyebrow', $count, ['count' => LocalNumber::format($count)]) }}">
                     @foreach ($duel['rivals'] as $rival)
                         <li>@include('livewire.games.steps.duel.rival', ['rival' => $rival, 'count' => $count, 'state' => $rival['beaten'] !== null ? 'beaten' : ($duel['at'] === $rival['place'] ? 'current' : 'next')])</li>
                     @endforeach
@@ -44,7 +48,7 @@
             @case('lost')
             @case('champion')
                 <div class="rg-game__duel-head rg-game__duel-head--center">
-                    <p class="rg-game__eyebrow">{{ __('games.duel.rival_of', ['place' => $duel['rival']['place'] ?? 1, 'count' => $count]) }}</p>
+                    <p class="rg-game__eyebrow">{{ __('games.duel.rival_of', ['place' => LocalNumber::format($duel['rival']['place'] ?? 1), 'count' => LocalNumber::format($count)]) }}</p>
                     @php($title = $texts[['won' => 'win_title', 'lost' => 'lose_title', 'champion' => 'champion_title'][$duel['phase']]])
                     <h1 class="rg-game__title rg-game__title--verdict" {{ $title->dir() }} data-testid="game-duel-title">{{ $title }}</h1>
                     @if ($duel['phase'] === 'champion')
@@ -97,7 +101,7 @@
             @case('gate')
                 <div class="rg-game__duel-head">
                     {{-- The gate stands before the boss, or before an earlier rival where the step says so. --}}
-                    <p class="rg-game__eyebrow">{{ ($duel['next']['boss'] ?? false) ? __('games.duel.gate_eyebrow') : __('games.duel.rival_of', ['place' => $duel['next']['place'] ?? 1, 'count' => $count]) }}</p>
+                    <p class="rg-game__eyebrow">{{ ($duel['next']['boss'] ?? false) ? __('games.duel.gate_eyebrow') : __('games.duel.rival_of', ['place' => LocalNumber::format($duel['next']['place'] ?? 1), 'count' => LocalNumber::format($count)]) }}</p>
                     <h1 class="rg-game__title rg-game__title--sm" {{ $texts['gate_title']->dir() }} data-testid="game-duel-title">{{ $texts['gate_title'] }}</h1>
                 </div>
                 @if ($duel['next'] !== null)
@@ -128,7 +132,7 @@
                     @break
                 @case('lost')
                     @if ($duel['rematchesLeft'] !== null && $duel['rematchesLeft'] > 0)
-                        <p class="rg-game__note rg-game__note--center">{{ trans_choice('games.duel.rematches_left', $duel['rematchesLeft'], ['count' => $duel['rematchesLeft']]) }}</p>
+                        <p class="rg-game__note rg-game__note--center">{{ trans_choice('games.duel.rematches_left', $duel['rematchesLeft'], ['count' => LocalNumber::format($duel['rematchesLeft'])]) }}</p>
                         <button type="button" class="rg-game__button rg-game__button--primary rg-game__button--wide" wire:click="rematch" wire:loading.attr="disabled" data-testid="game-duel-rematch">
                             <span><bdi>{{ $texts['rematch_button'] }}</bdi> <span class="rg-mirror-rtl" aria-hidden="true">→</span></span>
                         </button>

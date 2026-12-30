@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW-berichten',
-        'description' => 'SFW-berichten op :site: zonder expliciete foto’s en video’s.',
+        'description' => 'SFW-berichten op :site: zonder expliciet naakt of seks.',
     ],
     'post' => [
         'description' => ':title – bekijk en beoordeel dit bericht op :site.',

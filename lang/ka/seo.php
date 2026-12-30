@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW პოსტები',
-        'description' => 'SFW პოსტები :site-ზე: 18+ კონტენტის გარეშე.',
+        'description' => 'SFW პოსტები :site-ზე: აშკარა სიშიშვლისა და სექსის გარეშე.',
     ],
     'post' => [
         'description' => ':title — ნახეთ და შეაფასეთ ეს პოსტი :site-ზე.',

@@ -12,6 +12,7 @@ enum BuiltInGoal: string
     case Account = 'account';
     case Published = 'published';
     case Returned = 'returned';
+    case ReturnedWeek = 'returned_week';
     case NewAccount = 'new_account';
     case SignedUp = 'signed_up';
     case PostOpened = 'post_opened';
@@ -34,6 +35,7 @@ enum BuiltInGoal: string
             self::Account => 'an account is confirmed',
             self::Published => 'a new member publishes a first post',
             self::Returned => 'a new member comes back the day after signing up',
+            self::ReturnedWeek => 'a new member comes back on another day within a week of signing up',
             self::NewAccount => 'a new visitor signs up and confirms the account',
             self::SignedUp => 'someone signs up',
             self::PostOpened => 'a post is opened',
@@ -55,5 +57,36 @@ enum BuiltInGoal: string
     public function isOfGame(): bool
     {
         return in_array($this, [self::Completed, self::Shared, self::Replayed, self::NextGame, self::Feed, self::Page, self::Email], true);
+    }
+
+    /**
+     * The same goal as a game counts it itself, at the moment it is reached
+     * and of the play alone: a flow is offered that one instead.
+     */
+    public function ofFlow(): ?GameFlowGoal
+    {
+        return match ($this) {
+            self::Account => GameFlowGoal::Account,
+            self::NewAccount => GameFlowGoal::NewAccount,
+            self::Completed => GameFlowGoal::Completed,
+            self::Shared => GameFlowGoal::Shared,
+            self::Replayed => GameFlowGoal::Replayed,
+            self::NextGame => GameFlowGoal::NextGame,
+            self::Feed => GameFlowGoal::Feed,
+            self::Page => GameFlowGoal::Page,
+            self::Email => GameFlowGoal::Email,
+            default => null,
+        };
+    }
+
+    /** Which price of a set of prices is this goal's own (TrafficPriceSet); none of a goal priced like those administrators make. */
+    public function price(): ?string
+    {
+        return match ($this) {
+            self::Account => 'account_price',
+            self::Published => 'post_bonus',
+            self::ReturnedWeek => 'returned_bonus',
+            default => null,
+        };
     }
 }

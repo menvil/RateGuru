@@ -104,6 +104,89 @@ final readonly class FunnelDefinition
         return new self($this->steps, $this->order, $this->window, $this->audience->withTraffic($traffic));
     }
 
+    /** The same funnel, of those of the people who are among the others too; null when nobody it lets in can be. */
+    public function among(FunnelAudience $others): ?self
+    {
+        $both = $this->audience->within($others);
+
+        return $both === null ? null : new self($this->steps, $this->order, $this->window, $both);
+    }
+
+    /** The same funnel as far as one of its steps, itself when it has no more. */
+    public function upTo(int $steps): self
+    {
+        return $steps >= count($this->steps) ? $this : new self(array_slice($this->steps, 0, max(1, $steps)), $this->order, $this->window, $this->audience);
+    }
+
+    /**
+     * The same asked of a game's players, each from their start of it. How
+     * they came to it — landed, saw the game — is behind them, and the start
+     * of this game or of any that follows is the start itself, whichever
+     * version it is narrowed to; whatever else the funnel begins with comes
+     * after it. What is then asked of a play of any game is asked of this
+     * one, until the player goes on to another. The time and who enters stay
+     * as they are.
+     *
+     * @throws InvalidFunnelException when it can't be asked so
+     */
+    public function fromGame(int $game): self
+    {
+        if ($this->order === FunnelOrder::AnyOrder) {
+            throw new InvalidFunnelException('Its steps are in any order, so it can’t be counted from the start of a game.');
+        }
+
+        $ofThis = fn (FunnelStep $step): bool => in_array($step->numberOf('game'), [null, $game], true);
+        $rest = $this->steps;
+
+        while ($rest !== [] && ($rest[0]->type === FunnelStepType::Landed || ($rest[0]->type === FunnelStepType::GameSeen && $ofThis($rest[0])))) {
+            array_shift($rest);
+        }
+
+        if ($rest !== [] && $rest[0]->type === FunnelStepType::GameStarted && $ofThis($rest[0])) {
+            array_shift($rest);
+        }
+
+        if ($rest === []) {
+            throw new InvalidFunnelException('It ends where the game starts, so everyone who plays reaches it.');
+        }
+
+        if (count($rest) === self::MOST_STEPS) {
+            throw new InvalidFunnelException('It has '.self::MOST_STEPS.' steps already, so the start of the game can’t be put before them.');
+        }
+
+        if (array_any($rest, fn (FunnelStep $step): bool => $step->numberOf('game') === $game && $step->numberOf('version') !== null)) {
+            throw new InvalidFunnelException('It asks for a step in one version of the game, and those who play another can’t take it.');
+        }
+
+        return new self([FunnelStep::of(FunnelStepType::GameStarted, ['game' => $game]), ...self::ofPlay($rest, $game)], $this->order, $this->window, $this->audience);
+    }
+
+    /**
+     * The steps after a start of a game, those of any game narrowed to it as
+     * long as they are of that play: up to the step that leads to a game anew.
+     *
+     * @param  non-empty-list<FunnelStep>  $steps
+     * @return non-empty-list<FunnelStep>
+     */
+    private static function ofPlay(array $steps, int $game): array
+    {
+        foreach ($steps as $at => $step) {
+            if (in_array($step->type, [FunnelStepType::GameSeen, FunnelStepType::GameStarted], true)) {
+                break;
+            }
+
+            if ($step->type->isGames() && $step->numberOf('game') === null) {
+                $steps[$at] = FunnelStep::fromArray([...$step->toArray(), 'game' => $game]);
+            }
+
+            if ($step->wordOf('did') === 'next_game') {
+                break;
+            }
+        }
+
+        return $steps;
+    }
+
     /** @return array{steps: list<array<string, int|string|bool>>, order: string, window: string, audience: array<string, int|string|bool>} */
     public function toArray(): array
     {

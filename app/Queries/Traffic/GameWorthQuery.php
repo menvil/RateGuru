@@ -6,12 +6,10 @@ use App\Enums\TrafficStepValueMode;
 use App\Enums\TrafficValueBasis;
 use App\Models\Game;
 use App\Models\GameContentSet;
-use App\Models\GameVersion;
-use App\Models\TrafficChanceRun;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficStepChance;
+use App\Support\Traffic\Worth\GoalWorth;
 use App\Support\Traffic\Worth\Slice;
-use App\Support\Traffic\Worth\StepWorth;
 use App\Support\Traffic\Worth\TrafficStep;
 use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
@@ -25,41 +23,58 @@ use Brick\Math\BigDecimal;
  * and the value set by hand; with what an account brings there — at a paid
  * source's own account price when it has one, at the site's for an unpaid
  * channel, and for every source at once at the sources' prices mixed as the
- * slice's accounts came from them.
+ * slice's accounts came from them. Counted by accounts or by the goals with
+ * a price, as the prices in force are (SliceWorthQuery).
+ *
+ * @phpstan-import-type Part from GoalWorth
  */
 final class GameWorthQuery
 {
-    public function __construct(private readonly TrafficWorthQuery $worth) {}
+    public function __construct(private readonly TrafficWorthQuery $worth, private readonly SliceWorthQuery $slices) {}
 
     /** How many rounds a game's steps are laid out for: its longest version, else its first content set. */
     public function rounds(Game $game): int
     {
-        $published = (int) GameVersion::query()->where('game_id', $game->id)->max('round_count');
+        return $this->roundsOf([(int) $game->id])[(int) $game->id];
+    }
 
-        if ($published > 0) {
-            return $published;
+    /**
+     * The same of several games, all of them read at once.
+     *
+     * @param  list<int>  $gameIds
+     * @return array<int, int> by game, each of those given
+     */
+    public function roundsOf(array $gameIds): array
+    {
+        if ($gameIds === []) {
+            return [];
         }
 
-        $set = GameContentSet::query()->where('game_id', $game->id)->whereNull('archived_at')->orderBy('position')->orderBy('id')->first();
+        $rounds = Game::query()->whereKey($gameIds)->withMax('versions', 'round_count')->get('id')
+            ->mapWithKeys(fn (Game $game): array => [(int) $game->id => (int) $game->getAttribute('versions_max_round_count')])->filter();
+        $unpublished = array_values(array_diff($gameIds, $rounds->keys()->all()));
+        $sets = $unpublished === [] ? [] : GameContentSet::query()->whereIn('game_id', $unpublished)->whereNull('archived_at')
+            ->withCount('rounds')->orderBy('position')->orderBy('id')->get()
+            ->unique('game_id')->mapWithKeys(fn (GameContentSet $set): array => [(int) $set->game_id => (int) $set->getAttribute('rounds_count')])->all();
 
-        return max(1, $set === null ? 0 : $set->rounds()->count());
+        return array_map(fn (int $count): int => max(1, $count), $rounds->all() + $sets + array_fill_keys($gameIds, 0));
     }
 
     /** What a new visitor who opens the game is worth, every source, device and country; null before any working-out. */
     public function visitor(Game $game): ?BigDecimal
     {
-        $run = $this->worth->lastRun();
+        $slice = new Slice((int) $game->id);
+        $set = TrafficPriceSet::current();
+        $worth = $this->slices->of($set, $slice);
 
-        if ($run === null) {
+        if ($worth->run === null) {
             return null;
         }
 
-        $slice = new Slice((int) $game->id);
-        $set = TrafficPriceSet::current();
-        $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
+        $prices = $this->worth->pricesFor($set->worth(), $worth->run, $slice);
 
         // At the country groups' shares as the game's visitors spread over them, as the tab's own steps count it.
-        return StepWorth::of($slice, 'opened', $prices, $this->mix($run, (int) $game->id, null, null, null, $set), false, $this->worth->manualValues((int) $game->id)['opened'] ?? null, $this->worth->table($run, $slice))['value'];
+        return $worth->step('opened', $prices, $this->worth->percent($worth->run, $slice, $set), manual: $this->worth->manualValues((int) $game->id)['opened'] ?? null)['value'];
     }
 
     /**
@@ -76,37 +91,39 @@ final class GameWorthQuery
      *     returnRate: float,
      *     prices: WorthPrices,
      *     priced: 'site'|'own'|'mix',
+     *     goals: list<Part>|null,
      * }
      */
     public function slice(Game $game, int $rounds, ?int $sourceId = null, ?string $channel = null, ?string $device = null, ?string $group = null): array
     {
-        $run = $this->worth->lastRun();
         $slice = new Slice((int) $game->id, $sourceId, $sourceId === null ? $channel : null, $device, $group);
-        $table = $this->worth->table($run, $slice);
         $set = TrafficPriceSet::current();
+        $worth = $this->slices->of($set, $slice);
+        $run = $worth->run;
         $prices = $this->worth->pricesFor($set->worth(), $run, $slice);
-        $percent = $group === null ? $this->mix($run, (int) $game->id, $sourceId, $sourceId === null ? $channel : null, $device, $set) : (int) (collect($set->country_groups)->firstWhere('key', $group)['percent'] ?? 100);
+        $percent = $this->worth->percent($run, $slice, $set);
         $manual = $this->worth->manualValues((int) $game->id);
         $own = $run === null ? collect() : TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', $slice->key())->get(['step', 'visitors', 'slice_accounts', 'stands_on'])->keyBy('step');
         $opened = (int) ($own['opened']->visitors ?? 0);
         $steps = [];
 
         foreach (TrafficStep::all($rounds) as $step) {
-            $now = StepWorth::of($slice, $step, $prices, $percent, false, $manual[$step] ?? null, $table);
-            $worked = isset($manual[$step]) ? StepWorth::of($slice, $step, $prices, $percent, false, null, $table)['value'] : $now['value'];
+            $now = $worth->step($step, $prices, $percent, manual: $manual[$step] ?? null);
+            $worked = isset($manual[$step]) ? $worth->step($step, $prices, $percent)['value'] : $now['value'];
             $steps[$step] = [
                 'value' => $now['value'],
                 'worked' => $worked,
                 'basis' => $now['basis'],
                 'chance' => $now['chance'],
-                'thin' => $table->of($slice, $step)['thin'],
+                'thin' => $worth->isThin($step),
                 'reached' => $opened > 0 && isset($own[$step]) ? min(1.0, (int) $own[$step]->visitors / $opened) : null,
                 'manual' => in_array($step, ['account', 'login'], true) ? null : $manual[$step] ?? null,
             ];
         }
 
-        $postRate = $table->of($slice, 'post_bonus')['chance'];
-        $returnRate = $table->of($slice, 'returned_bonus')['chance'];
+        // How often accounts post and come back: no part of the worth by goals, each of which has a chance of its own.
+        $postRate = $worth->table->of($slice, 'post_bonus')['chance'];
+        $returnRate = $worth->table->of($slice, 'returned_bonus')['chance'];
         $accounts = (int) ($own['opened']->slice_accounts ?? 0);
         $stands = (string) ($own['opened']->stands_on ?? '');
 
@@ -116,9 +133,9 @@ final class GameWorthQuery
             'visitors' => $opened,
             'thin' => $accounts < 30,
             'stands' => $stands === '' || $stands === $slice->key() ? null : $stands,
-            'worked' => ! $table->isEmpty(),
+            'worked' => ! $worth->isEmpty(),
             'percent' => $percent,
-            'account' => $prices->account($postRate, $returnRate, $percent),
+            'account' => $worth->account($prices, $percent),
             'postRate' => $postRate,
             'returnRate' => $returnRate,
             'prices' => $prices,
@@ -129,24 +146,8 @@ final class GameWorthQuery
                 $sourceId === null && $slice->channel === null && array_sum($this->worth->ownPriceAccounts($set->worth(), $run, $slice)[0]) > 0 => 'mix',
                 default => 'site',
             },
+            // What each goal adds to an account, where the worth counts by goals.
+            'goals' => $worth->accountParts($prices, $percent),
         ];
-    }
-
-    /**
-     * Every group's worth share at once, as the slice's visitors are spread
-     * over the groups in the last run; a full share before any run counted
-     * them.
-     */
-    private function mix(?TrafficChanceRun $run, int $gameId, ?int $sourceId, ?string $channel, ?string $device, TrafficPriceSet $set): int
-    {
-        if ($run === null) {
-            return 100;
-        }
-
-        $groups = collect($set->country_groups)->mapWithKeys(fn (array $group): array => [(new Slice($gameId, $sourceId, $channel, $device, (string) $group['key']))->key() => (int) $group['percent']]);
-        $visitors = TrafficStepChance::query()->where('run_id', $run->id)->where('step', 'opened')->whereIn('slice_key', $groups->keys()->all())->pluck('visitors', 'slice_key');
-        $total = (int) $visitors->sum();
-
-        return $total === 0 ? 100 : (int) round($visitors->reduce(fn (int $sum, mixed $count, string $key): int => $sum + (int) $count * (int) $groups[$key], 0) / $total);
     }
 }

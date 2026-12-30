@@ -30,8 +30,12 @@ final class SetTrafficStepValueAction
 
     public function __construct(private readonly GameWorthQuery $worth) {}
 
-    /** @throws CannotManageTrafficException|ValidationException */
-    public function set(User $admin, Game $game, string $step, mixed $value, TrafficStepValueMode $mode, ?string $note = null): TrafficStepValue
+    /**
+     * @param  bool  $unlessSet  leave the value the step has, and answer with it, should it have been given one meanwhile (wasRecentlyCreated)
+     *
+     * @throws CannotManageTrafficException|ValidationException
+     */
+    public function set(User $admin, Game $game, string $step, mixed $value, TrafficStepValueMode $mode, ?string $note = null, bool $unlessSet = false): TrafficStepValue
     {
         // The steps as the Value tab lays them out: for a game not yet published, by its first content set's rounds.
         $steps = array_values(array_diff(TrafficStep::all($this->worth->rounds($game)), ['account', 'login']));
@@ -41,15 +45,18 @@ final class SetTrafficStepValueAction
             'note' => ['nullable', 'string', 'max:200'],
         ])->validate();
 
-        return DB::transaction(function () use ($admin, $game, $step, $value, $mode, $note): TrafficStepValue {
+        return DB::transaction(function () use ($admin, $game, $step, $value, $mode, $note, $unlessSet): TrafficStepValue {
             $locked = $this->lockAdministrator($admin);
 
-            return TrafficStepValue::query()->updateOrCreate(['game_id' => $game->id, 'step' => $step], [
+            $of = ['game_id' => $game->id, 'step' => $step];
+            $values = [
                 'value' => TrafficMoney::stored($value, 4),
                 'mode' => $mode,
                 'note' => $note !== null && trim($note) !== '' ? trim($note) : null,
                 'set_by_user_id' => $locked->id,
-            ]);
+            ];
+
+            return $unlessSet ? TrafficStepValue::query()->createOrFirst($of, $values) : TrafficStepValue::query()->updateOrCreate($of, $values);
         });
     }
 

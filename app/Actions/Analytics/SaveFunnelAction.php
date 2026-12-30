@@ -7,9 +7,11 @@ use App\Enums\FunnelEventKind;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Funnel;
+use App\Models\TrafficPostbackRule;
 use App\Models\User;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelName;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -20,7 +22,9 @@ use Illuminate\Validation\ValidationException;
  * by the field it is about — a step by its place —, and nothing is written.
  * One edited is saved only at the version its editor was drawn from
  * (lock_version); one saved as it was changes nothing. What changed is a line
- * of the funnel's history.
+ * of the funnel's history. A goal networks are told of is told by its new
+ * steps from then on: what was reached before isn't told by them, and a
+ * postback of a step it no longer has is moved first.
  */
 final class SaveFunnelAction
 {
@@ -74,10 +78,39 @@ final class SaveFunnelAction
                 throw CannotManageTrafficException::because('This funnel is archived. Restore it to change it.');
             }
 
+            if ($funnel->is_goal && ! $saved['is_goal']) {
+                $this->refuseWhileInUse($funnel, 'Give them another goal before it stops being one.');
+            }
+
             $changes = $this->changes($funnel, $saved);
+
+            if (self::countsNow($funnel) !== $saved['definition']) {
+                $this->tellByNewSteps($funnel, $saved['definition']);
+            }
 
             return $changes === [] ? $funnel : $this->change($funnel, $locked, $saved, FunnelEventKind::Changed, implode('. ', $changes));
         });
+    }
+
+    /** @return array<string, mixed> what it counts, read again: one saved before something could be told apart from its default isn't a change */
+    private static function countsNow(Funnel $funnel): array
+    {
+        return rescue(fn (): array => $funnel->counts()->toArray(), $funnel->definition, false);
+    }
+
+    /** @param  array<string, mixed>  $definition  what the goal counts from now on */
+    private function tellByNewSteps(Funnel $goal, array $definition): void
+    {
+        $rules = TrafficPostbackRule::query()->where('goal_id', $goal->id)->with('source:id,name')->get();
+        $changed = (new Funnel)->forceFill(['definition' => $definition]);
+
+        foreach ($rules as $rule) {
+            if ($rule->goal_step !== null && ! GoalPostback::canStopAt($changed, $rule->goal_step)) {
+                throw CannotManageTrafficException::because('The postback to “'.$rule->source?->name.'” is sent at step '.$rule->goal_step.', which would no longer be a step on the way. Change that in Traffic sources → Sources first.');
+            }
+        }
+
+        TrafficPostbackRule::query()->where('goal_id', $goal->id)->where('enabled', true)->update(['told_since' => now()]);
     }
 
     /**
@@ -87,8 +120,7 @@ final class SaveFunnelAction
     private function changes(Funnel $funnel, array $saved): array
     {
         $changes = $funnel->name === $saved['name'] ? [] : ["Renamed from “{$funnel->name}”"];
-        // Read again, so one saved before something could be told apart from its default isn't a change.
-        $before = rescue(fn (): array => $funnel->counts()->toArray(), $funnel->definition, false);
+        $before = self::countsNow($funnel);
 
         foreach (['steps' => 'Steps changed', 'order' => 'Order changed', 'window' => 'Time changed', 'audience' => 'Who enters changed'] as $part => $said) {
             if (($before[$part] ?? null) !== $saved['definition'][$part]) {

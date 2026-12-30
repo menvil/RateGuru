@@ -21,14 +21,7 @@
         @if ($row['broken'] !== null)
             <span class="rg-admin-funnels__broken">{{ $row['broken'] }}</span>
         @else
-            <span class="rg-admin-funnels__steps">
-                @foreach ($row['steps'] as $step)
-                    @unless ($loop->first)
-                        <x-admin.ui.icon name="arrow-right" :size="12" class="rg-admin-funnels__to" />
-                    @endunless
-                    <span class="rg-admin-funnels__step" title="{{ $step['line'] }}">{{ $step['name'] }}@if ($step['of'] !== null)<span class="rg-admin-funnels__step-of">{{ $step['of'] }}</span>@endif</span>
-                @endforeach
-            </span>
+            @include('livewire.admin.funnel-list.steps', ['steps' => $row['steps']])
         @endif
     </div>
     <div class="rg-admin-table__cell rg-admin-funnels__text" role="cell">{{ $row['order'] }}</div>
@@ -71,12 +64,12 @@
             @endif
             @if (! $row['builtIn'])
                 @if ($row['archived'])
-                    <x-admin.ui.menu-item icon="archive-restore" wire:click="unarchive({{ $row['id'] }}, {{ $row['version'] }})">Take out of the archive</x-admin.ui.menu-item>
+                    <x-admin.ui.menu-item icon="archive-restore" :hint="$row['told'] ? 'Its postbacks stay off' : null" wire:click="unarchive({{ $row['id'] }}, {{ $row['version'] }})">Take out of the archive</x-admin.ui.menu-item>
                 @else
-                    <x-admin.ui.menu-item icon="archive" hint="Kept to be read, offered nowhere" wire:click="archive({{ $row['id'] }}, {{ $row['version'] }})">Archive</x-admin.ui.menu-item>
+                    <x-admin.ui.menu-item icon="archive" :hint="'Kept to be read, offered nowhere'.($row['told'] ? '; its postbacks are switched off' : '')" wire:click="archive({{ $row['id'] }}, {{ $row['version'] }})">Archive</x-admin.ui.menu-item>
                 @endif
                 <div class="rg-admin-menu__separator" role="separator"></div>
-                <x-admin.ui.menu-item icon="trash-2" tone="danger" wire:click="delete({{ $row['id'] }}, {{ $row['version'] }})">Delete</x-admin.ui.menu-item>
+                <x-admin.ui.menu-item icon="trash-2" tone="danger" :disabled="$row['keptFor'] !== null" :hint="$row['keptFor']" wire:click="delete({{ $row['id'] }}, {{ $row['version'] }})">Delete</x-admin.ui.menu-item>
             @endif
         </x-admin.ui.row-menu>
     </div>

@@ -9,6 +9,7 @@ use App\Enums\GameOnwardKind;
 use App\Enums\TrafficDevice;
 use App\Filament\Pages\Experiments\ExperimentsView;
 use App\Filament\Pages\ExperimentsPage;
+use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Resources\Games\GameResource;
 use App\Models\Game;
@@ -71,6 +72,7 @@ final class GameAnalyticsView
     public function __construct(
         private readonly GameMetricsQuery $metrics,
         private readonly TrafficReportQuery $reports,
+        private readonly GameStepsView $steps,
     ) {}
 
     /**
@@ -125,6 +127,7 @@ final class GameAnalyticsView
             ? null
             : $metrics->sentToPost($scope, $ratingVersions);
         $focus = $versionId !== null ? $versions->get($versionId) : self::busiest($versions, $byVersion);
+        $steps = $this->steps->read($scope, $versions, $byVersion);
         $other = $audience === GameAudience::Anonymous ? GameAudience::Authenticated : GameAudience::Anonymous;
         $visitorCounts = [$audience->value => $total->visitors, $other->value => $metrics->visitors($scope->with(audience: $other))];
         // Traffic sources follows the page's device; its own switch narrows it only while the page is of every device.
@@ -167,7 +170,9 @@ final class GameAnalyticsView
                 $earlier === null ? null : ($audience === GameAudience::Anonymous ? self::anonymousFunnel($earlier, 0, $emailVersions !== [], [], $ways, $asksForRatings, $askedToRate === null ? null : 0) : self::playerFunnel($earlier, $ways, $asksForRatings, $askedToRate === null ? null : 0)),
             ),
             'compared' => $earlier !== null,
-            'focus' => $focus !== null ? self::focus($focus, $metrics, $scope, $byVersion[(int) $focus->id] ?? new GameFunnel, $versionId === null) : null,
+            'focus' => $focus !== null ? self::focus($focus, $metrics, $scope, $byVersion[(int) $focus->id] ?? new GameFunnel, $versionId === null, $steps['seen'][(int) $focus->id] ?? 0, $steps['kept']) : null,
+            'steps' => $steps['compared'],
+            'after' => $steps['after'],
             'breakdownRows' => self::breakdownRows($breakdown, $breakdown === 'version' ? $byVersion : $metrics->funnels($scope, $breakdown, $countryGroups), $versions, $audience, $groups),
             'signups' => $audience === GameAudience::Anonymous
                 ? self::signups($reports->gameSignups((int) $game->id, $from, $until, $versionId, UnconfirmedAccountsQuery::cutoff(), $visits), (bool) TrafficSetting::current()->capture_enabled, $versionId !== null)
@@ -185,6 +190,8 @@ final class GameAnalyticsView
             'window' => $window->name,
             'gameId' => (int) $game->id,
             'gameTitle' => $game->title,
+            // The same days, where the funnels with this game are listed under the figures (GameFunnels).
+            'funnelDays' => config('analytics.funnels.enabled') && GrowthAnalyticsPage::canAccess() ? array_filter($window->links) : null,
         ];
     }
 
@@ -732,9 +739,10 @@ final class GameAnalyticsView
      * The rounds and results of the version the figures look into: the one
      * chosen, or the busiest of the window.
      *
+     * @param  string  $kept  how long results are kept, where the window begins before: that nobody is seen at one may be that
      * @return array<string, mixed>
      */
-    private static function focus(GameVersion $version, GameMetricsQuery $metrics, GameMetricsScope $scope, GameFunnel $funnel, bool $chosenForYou): array
+    private static function focus(GameVersion $version, GameMetricsQuery $metrics, GameMetricsScope $scope, GameFunnel $funnel, bool $chosenForYou, int $seen, string $kept): array
     {
         $snapshot = $version->read();
         $reach = $metrics->reach($scope, (int) $version->id);
@@ -745,7 +753,7 @@ final class GameAnalyticsView
         foreach ($snapshot->rounds as $index => $round) {
             $answered = $reach[$index] ?? 0;
             $rounds[] = [
-                'label' => 'Round '.($index + 1),
+                'label' => $version->scale()->mark($index + 1),
                 'question' => $round->question->english(),
                 'unscored' => ! $round->scored,
                 'bar' => $funnel->started > 0 ? min(100, round($answered * 100 / $funnel->started, 1)) : 0,
@@ -762,8 +770,9 @@ final class GameAnalyticsView
             'ladder' => $snapshot->duel !== null ? self::ladder($snapshot, $metrics->ladder($scope, (int) $version->id), $version->label(), $scope->audience) : null,
             'label' => $version->label(),
             'note' => ($chosenForYou ? "{$version->label()} has the most attempts here; choose a version above to see another. " : '')
-                .'Of the '.number_format($funnel->started).' '.str('attempt')->plural($funnel->started).' started, how many answered each round.',
+                .'Of the '.number_format($funnel->started).' '.str('attempt')->plural($funnel->started).' started, how many answered each round.'.$kept,
             'rounds' => $rounds,
+            'seen' => ['bar' => $funnel->started > 0 ? min(100, round($seen * 100 / $funnel->started, 1)) : 0, 'reached' => self::percent($seen, $funnel->started), 'count' => number_format($seen)],
             'resultsNote' => number_format($completed).' completed '.str('attempt')->plural($completed).', by the result each earned.',
             'results' => array_map(fn ($profile): array => [
                 'label' => $profile->name->english(),

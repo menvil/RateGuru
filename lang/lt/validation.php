@@ -24,7 +24,7 @@ return [
     'exists' => 'Pasirinkta lauko „:attribute“ reikšmė netinkama.',
     'image' => 'Laukas „:attribute“ turi būti paveikslėlis.',
     'integer' => 'Laukas „:attribute“ turi būti sveikasis skaičius.',
-    'lowercase' => 'Laukas „:attribute“ turi būti parašytas mažosiomis raidėmis.',
+    'lowercase' => 'Lauke „:attribute“ negali būti didžiųjų raidžių.',
     'mimes' => 'Laukas „:attribute“ turi būti šio tipo failas: :values.',
     'not_regex' => 'Lauko „:attribute“ formatas netinkamas.',
     'regex' => 'Lauko „:attribute“ formatas netinkamas.',

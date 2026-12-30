@@ -109,6 +109,22 @@ Prepare and preview a game first; switch games on when it is live.
    is skipped for visitors the chosen game gives no version to. A flow may end
    on Share, which then offers the way to the feed.
 
+   **Goal of this flow**, over the steps, is the one thing a play counts as
+   having achieved: the game's analytics, the comparison of versions and a
+   Flow goal reached postback all count it. Left on **Follow the steps** it is
+   what the steps lead to. **Change** lists the goals in groups: **In the
+   game** are those the game counts itself, at the moment they are reached;
+   **Your goals** and **On the whole site** are the goals of Growth →
+   Analytics → Funnels, asked from the start of this game on. The card then
+   shows the steps it asks for. Each goal says whether this flow reaches it
+   and, if not, which step to add. A goal from Funnels is found in the
+   recorded visits a minute or two later and counts for the last play begun
+   before it was reached, on the site as in the game: so a game can be judged
+   by votes, comments, a medal or a return a week later. Its price and its own
+   postbacks stay in Traffic sources and work without any game. A published
+   version keeps its goal as it was: change the goal, in the flow or in
+   Funnels, and it counts from the next version you publish.
+
    **Duel** comes right after Full Result: a ladder of rivals, each a Persona
    on a content set of its own, the last one the boss. **Add rival** takes the
    next free set with Personas who answered it (Content → Personas) and its
@@ -231,7 +247,8 @@ the period picker's calendar (click the first day, then the last) — the same
 presets as Traffic sources and Growth → Analytics: visitors, starts,
 completion, emails, new accounts and sign-ins (or, for logged-in players,
 shares and repeat players), the funnel, how many attempts reached each round,
-which results players got — and, for a version with a Duel, its ladder step by
+which results players got, how versions compare step by step, what players did
+after the result — and, for a version with a Duel, its ladder step by
 step: of the people shown the result, how many took the challenge, fought
 each rival, met the gate and went on without saving (where the gate allows it), confirmed an account
 from the Duel and beat the boss, with the rematches after losses and the save
@@ -278,6 +295,38 @@ split beside one as "Everyone else". **Results** opens the period in Growth →
 Experiments, where its versions are compared metric by metric
 (docs/admin/experiments.md); the same link is on each period of the Traffic
 tab. A period deleted there stays listed here.
+
+With two versions or more played in the period, **The game, step by step** sets
+up to three of them — those with the most plays — beside each other: of the
+plays each began, how many got halfway, to the last round and to the result —
+also where a guest is asked for an account before it opens.
+**Share of the way** compares versions of different lengths fairly: halfway is
+round 3 of 5 in one and round 4 of 7 in another, and the row names them.
+**Every round** goes round by round instead, and says **No such step** where a
+version has no such round. Under each share is how many plays that is and how
+far it is from the first version's, in percentage points; it is coloured only
+once it is unlikely to be chance. As everywhere here, versions are a fair
+comparison only inside one traffic period: choose its days.
+
+**After the result** tells the first thing each play did once it got to its
+result: went to a post, to the feed, to a page or to the next game, played
+again, shared, took the Duel, began to sign up, left an email — or **Left**,
+having done none of these for half an hour. Every play counts once, so the
+rows add up to 100 %; results of the last half hour aren't counted yet. Where
+a version opens the post by itself, the row says so: nobody has to press
+anything there. It is of the version chosen above, or of the same versions as
+the card before it. **Rounds reached** of one version ends with those who got
+to the result. Results are kept for 400 days: of plays longer ago only the
+rounds are known, and the cards say so.
+
+**Funnels and goals with this game** lists the funnels built on Growth →
+Analytics → Funnels that have a step of this game, or of any game: how many
+entered in the days chosen above and how many got to the end — of the latest 93
+of them where more are chosen, which the note under the list says. They belong
+there, not to the game, and the figures above need none; the version, group,
+device and country chosen above don't apply to them. Click a name to open the
+funnel, or **New funnel with this game** to follow people beyond the game: to a
+sign-up, a post or a return.
 
 The same analytics, with a chooser of the games not archived, is Growth →
 Analytics → **Games** (docs/admin/analytics.md), read for the period and device

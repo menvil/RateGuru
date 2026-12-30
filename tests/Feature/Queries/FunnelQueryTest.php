@@ -282,6 +282,40 @@ it('gives a moment of one second to the step fewer others can be', function (arr
     expect(countFunnel(funnelOf([FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStep::of(FunnelStepType::PostOpened, ['post' => 8])]))->people)->toBe([1, 1, 1]);
 })->with(['recorded one way' => [[7, 8]], 'and the other' => [[8, 7]]]);
 
+it('tells a game played again of the play before the one that begins with it', function () {
+    $of = ['subject' => 3];
+    // Played before the days counted, and again in them, in the very second it was asked for.
+    moment(1, AnalyticsStep::GameStarted, '01 10:00', $of);
+    moment(1, AnalyticsStep::GameReplayed, '02 10:00', $of);
+    moment(1, AnalyticsStep::GameStarted, '02 10:00', $of);
+    // Both in them.
+    moment(2, AnalyticsStep::GameStarted, '02 09:50', $of);
+    moment(2, AnalyticsStep::GameStarted, '02 10:00', $of);
+    moment(2, AnalyticsStep::GameReplayed, '02 10:00', $of);
+    $funnel = funnelOf([FunnelStepType::GameStarted, FunnelStep::of(FunnelStepType::AfterResult, ['did' => 'replay'])]);
+
+    expect(countFunnel($funnel, funnelPeriod('2026-11-02'))->people)->toBe([2, 1])
+        ->and(countFunnel($funnel)->people)->toBe([2, 2]);
+});
+
+it('keeps what came before a game played again before it, though all of it was in one second', function (FunnelWindow $window) {
+    $of = ['subject' => 3, 'session_id' => 7];
+    // Finished, asked for again and begun again at once, however the three were recorded.
+    foreach ([[AnalyticsStep::GameFinished, AnalyticsStep::GameReplayed, AnalyticsStep::GameStarted], [AnalyticsStep::GameStarted, AnalyticsStep::GameReplayed, AnalyticsStep::GameFinished]] as $person => $recorded) {
+        moment($person + 1, AnalyticsStep::GameStarted, '02 10:00', $of);
+        array_map(fn (AnalyticsStep $step) => moment($person + 1, $step, '02 10:05', $of), $recorded);
+    }
+    // A start and a finish of one second, with nothing played again in it, stand in the order of the funnel.
+    moment(3, AnalyticsStep::GameStarted, '02 10:00', $of);
+    moment(3, AnalyticsStep::GameFinished, '02 10:00', $of);
+    // The second play alone: neither the finish nor the replay is of it.
+    moment(4, AnalyticsStep::GameStarted, '01 10:00', $of);
+    array_map(fn (AnalyticsStep $step) => moment(4, $step, '02 10:05', $of), [AnalyticsStep::GameFinished, AnalyticsStep::GameReplayed, AnalyticsStep::GameStarted]);
+    $funnel = funnelOf([FunnelStepType::GameStarted, FunnelStepType::GameFinished, FunnelStep::of(FunnelStepType::AfterResult, ['did' => 'replay'])], $window);
+
+    expect(countFunnel($funnel, funnelPeriod('2026-11-02'))->people)->toBe([4, 3, 2]);
+})->with([FunnelWindow::Week, FunnelWindow::Visit]);
+
 it('narrows a step to what it is saved with', function (FunnelStepType $type, array $refinement, array $moment, array $other) {
     [$step, $attributes] = $moment;
     [$otherStep, $otherAttributes] = $other;
@@ -369,6 +403,34 @@ it('counts each source of the visit the first step was on, the most people first
         ->and(app(FunnelQuery::class)->by(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp]), funnelPeriod('2026-11-01', '2026-11-30'), AnalyticsDimension::Source, 1))->toHaveCount(1);
 });
 
+it('counts each campaign and banner the first step’s paid click was of, whatever the funnel’s own traffic', function (array $audience) {
+    $visits = [
+        1 => analyticsVisit('ann', ['network_day' => '2026-11-02', 'source_key' => 'paid:3', 'campaign_key' => 'paid:31']),
+        2 => analyticsVisit('bob', ['network_day' => '2026-11-02', 'source_key' => 'paid:3', 'campaign_key' => 'paid:31']),
+        3 => analyticsVisit('cid', ['network_day' => '2026-11-02', 'source_key' => 'paid:3', 'campaign_key' => 'paid:32']),
+        // A banner has no campaign.
+        4 => analyticsVisit('dan', ['network_day' => '2026-11-02', 'source_key' => 'paid:4']),
+        5 => analyticsVisit('eve', ['network_day' => '2026-11-02', 'source_key' => 'direct']),
+        // A link's own tag is no campaign bought here.
+        6 => analyticsVisit('fay', ['network_day' => '2026-11-02', 'source_key' => 'google:organic', 'campaign_key' => 'tag:spring']),
+    ];
+    fillAnalyticsRollup();
+    readMoments();
+
+    foreach ($visits as $person => $visit) {
+        moment($person, AnalyticsStep::Arrived, '02 10:00', ['visit_id' => $visit->id, 'session_id' => $visit->id]);
+
+        if ($person !== 2) {
+            moment($person, AnalyticsStep::SignedUp, '02 11:00');
+        }
+    }
+
+    $rows = app(FunnelQuery::class)->byPaidCampaign(funnelOf([FunnelStepType::Landed, FunnelStepType::SignedUp], audience: $audience), funnelPeriod());
+
+    expect(collect($rows)->mapWithKeys(fn (array $row): array => [$row['source'].' '.($row['campaign'] ?? '—') => $row['figures']->people])->sortKeys()->all())
+        ->toBe(['3 31' => [2, 1], '3 32' => [1, 1], '4 —' => [1, 1]]);
+})->with(['any' => [[]], 'paid' => [['traffic' => 'paid']], 'unpaid' => [['traffic' => 'unpaid']]]);
+
 it('settles a tie of a split by its values, the one without last', function () {
     foreach ([1 => null, 2 => 'US', 3 => 'DE'] as $person => $country) {
         moment($person, AnalyticsStep::Arrived, '02 10:00', ['visit_id' => analyticsVisit("visitor-{$person}", ['network_day' => '2026-11-02', 'country' => $country])->id]);
@@ -386,7 +448,8 @@ it('is nothing until the moments are of every day, and none of a period nobody c
     app()->forgetScopedInstances();
 
     expect(app(FunnelQuery::class)->figures(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod()))->toBeNull()
-        ->and(app(FunnelQuery::class)->by(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod(), AnalyticsDimension::Source, 10))->toBe([]);
+        ->and(app(FunnelQuery::class)->by(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod(), AnalyticsDimension::Source, 10))->toBe([])
+        ->and(app(FunnelQuery::class)->byPaidCampaign(funnelOf([FunnelStepType::Landed, FunnelStepType::Voted]), funnelPeriod()))->toBeNull();
 });
 
 /**

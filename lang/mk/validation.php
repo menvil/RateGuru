@@ -24,7 +24,7 @@ return [
     'exists' => 'Избраната вредност за :attribute е невалидна.',
     'image' => 'Полето :attribute мора да биде слика.',
     'integer' => 'Полето :attribute мора да биде цел број.',
-    'lowercase' => 'Полето :attribute мора да биде со мали букви.',
+    'lowercase' => 'Полето :attribute не смее да содржи големи букви.',
     'mimes' => 'Полето :attribute мора да биде датотека од тип: :values.',
     'not_regex' => 'Форматот на полето :attribute е невалиден.',
     'regex' => 'Форматот на полето :attribute е невалиден.',

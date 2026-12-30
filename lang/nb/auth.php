@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Takk for at du registrerte deg! Åpne lenken vi sendte til e-postadressen din, for å bekrefte den. Hvis e-posten ikke har kommet, kan vi sende en ny.',
+        'intro' => 'Åpne lenken vi sendte til e-postadressen din, for å bekrefte den. Hvis e-posten ikke har kommet, kan vi sende en ny.',
         'link_sent' => 'En ny bekreftelseslenke er sendt til den nåværende e-postadressen din.',
         'resend' => 'Send e-posten på nytt',
         'confirmed' => 'E-postadressen din er bekreftet.',

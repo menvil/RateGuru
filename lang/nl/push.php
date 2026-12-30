@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Wilt u weten wanneer er een nieuw duel is?', 'body' => 'En wanneer een tegenstander klaar is voor een revanche. Maximaal één melding per dag, zonder afbeeldingen.'],
         'feed' => ['title' => 'Zullen we u laten weten wanneer er iets nieuws is?', 'body' => 'Nieuwe duels, revanches en uw stemmen die nog niet meetellen. Maximaal één melding per dag, zonder afbeeldingen.'],
         'any' => ['title' => 'Meldingen aanzetten?', 'body' => 'Nieuwe duels, revanches en uw stemmen die nog niet meetellen. Maximaal één melding per dag.'],
-        'ios' => ['title' => 'Nieuwe duels op uw iPhone', 'body' => 'Op iPhone en iPad komen meldingen alleen binnen als u de site aan uw beginscherm hebt toegevoegd. Toevoegen duurt tien seconden.'],
+        'ios' => ['title' => 'Nieuwe duels op uw iPhone', 'body' => 'Op iPhone en iPad komen meldingen alleen binnen als u de site aan uw beginscherm hebt toegevoegd.'],
         'notify' => 'Meldingen aanzetten',
         'not_now' => 'Niet nu',
         'how' => 'Uitleg bekijken',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanches', 'description' => 'Als een tegenstander van wie u hebt verloren, klaar is voor een revanche.'],
         'votes_waiting' => ['title' => 'Stemmen die nog niet meetellen', 'description' => 'Als uw stemmen nog niet zijn meegeteld.'],
         'come_back' => ['title' => 'Wat is er nieuw', 'description' => 'Als u hier een paar dagen niet bent geweest.'],
-        'top_of_day' => ['title' => 'Top van de dag', 'description' => 'De berichten waarop die dag het meest is gestemd.'],
+        'top_of_day' => ['title' => 'Topberichten', 'description' => 'De best beoordeelde berichten op de site.'],
     ],
 ];

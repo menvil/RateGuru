@@ -24,7 +24,7 @@ return [
     'exists' => 'Valoarea selectată pentru :attribute nu este validă.',
     'image' => 'Câmpul :attribute trebuie să fie o imagine.',
     'integer' => 'Câmpul :attribute trebuie să fie un număr întreg.',
-    'lowercase' => 'Câmpul :attribute trebuie să conțină doar litere mici.',
+    'lowercase' => 'Câmpul :attribute nu poate conține litere mari.',
     'mimes' => 'Câmpul :attribute trebuie să fie un fișier de tipul: :values.',
     'not_regex' => 'Formatul câmpului :attribute nu este valid.',
     'regex' => 'Formatul câmpului :attribute nu este valid.',

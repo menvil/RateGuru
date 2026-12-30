@@ -1,10 +1,11 @@
 <?php
 
 /*
- * A stylesheet holds one subject — the sign-in sheet, a game's round, the
- * pager — so it can be read whole and a change to one subject touches one
- * file. A file that has grown past STYLESHEET_LINE_LIMIT lines holds several
- * and is split by subject, keeping the rules in the order they apply.
+ * A stylesheet holds one subject — the sign-in sheet, a game's round, a
+ * static page's text — so it can be read whole and a change to one subject
+ * touches one file. A file that has grown past STYLESHEET_LINE_LIMIT lines
+ * holds several and is split by subject, keeping the rules in the order they
+ * apply.
  */
 
 const STYLESHEET_LINE_LIMIT = 1000;

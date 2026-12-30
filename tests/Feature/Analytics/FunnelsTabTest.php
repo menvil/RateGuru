@@ -138,7 +138,7 @@ it('lists what administrators saved, the latest first, and reads its figures aft
     keptFunnel('To an account');
     keptFunnel('Reads a post', [FunnelStepType::Landed, FunnelStepType::PostOpened], ['is_goal' => true]);
 
-    $list = funnelList()->assertSeeInOrder(['Reads a post', 'To an account', 'Built-in goals · 17'])->assertSee('Counting…')->assertDontSee('Signed up in');
+    $list = funnelList()->assertSeeInOrder(['Reads a post', 'To an account', 'Built-in goals · 18'])->assertSee('Counting…')->assertDontSee('Signed up in');
 
     expect(array_column($list->viewData('own'), 'name'))->toBe(['Reads a post', 'To an account'])
         ->and(funnelCells($list, 'To an account'))->toBe(['state' => 'reading'])
@@ -239,7 +239,7 @@ it('unfolds the site’s own goals, listed first of all when goals alone are ask
     keptFunnel('Not a goal');
     keptFunnel('Mine', attributes: ['is_goal' => true]);
 
-    $list = funnelList()->assertDontSee('Counts when')->call('toggleBuiltIn')->assertSee('For the whole site · 10')->assertSee('In a game · 7')->assertSee('Counts when');
+    $list = funnelList()->assertDontSee('Counts when')->call('toggleBuiltIn')->assertSee('For the whole site · 11')->assertSee('In a game · 7')->assertSee('Counts when');
     $goals = funnelList(['only' => 'goals'])->assertSee('Counts when')->assertDontSee('Not a goal');
 
     expect(collect($list->viewData('builtInGroups'))->sum(fn (array $group): int => count($group['rows'])))->toBe(count(BuiltInGoal::cases()))

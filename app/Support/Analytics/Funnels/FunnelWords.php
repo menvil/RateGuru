@@ -5,6 +5,7 @@ namespace App\Support\Analytics\Funnels;
 use App\Enums\AuthTrigger;
 use App\Enums\FunnelStepType;
 use App\Support\Geo\Countries;
+use Carbon\CarbonImmutable;
 
 /**
  * A funnel in words: each step as its kind and what narrows it, and who
@@ -44,6 +45,31 @@ final readonly class FunnelWords
         ['name' => $name, 'of' => $of] = $this->step($step);
 
         return $of === null ? $name : $name.': '.$of;
+    }
+
+    /**
+     * What to say of the steps after the first that were recorded only since
+     * some day of those counted, or never: whoever did them sooner reads as
+     * if they hadn't.
+     *
+     * @param  list<string|null>  $since  the first day each step was recorded on (FunnelQuery::recordedSince())
+     * @param  string  $fromDay  the first day counted
+     * @return list<string>
+     */
+    public static function recordedLate(FunnelDefinition $funnel, array $since, string $fromDay): array
+    {
+        $late = [];
+
+        foreach ($since as $step => $day) {
+            if ($step > 0 && ($day === null || $day > $fromDay)) {
+                $label = $funnel->steps[$step]->type->label();
+                $late[] = $day === null
+                    ? '“'.$label.'” was never recorded yet, so nobody can have reached it.'
+                    : '“'.$label.'” was first recorded on '.CarbonImmutable::parse($day, 'UTC')->format('j M Y').': of those who came sooner some may have done it unrecorded.';
+            }
+        }
+
+        return array_values(array_unique($late));
     }
 
     public function who(FunnelAudience $audience): string

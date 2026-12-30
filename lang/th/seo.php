@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'โพสต์ SFW',
-        'description' => 'โพสต์ SFW บน :site ไม่มีภาพหรือวิดีโอโจ่งแจ้ง',
+        'description' => 'โพสต์ SFW บน :site ไม่มีการเปลือยหรือเนื้อหาทางเพศอย่างโจ่งแจ้ง',
     ],
     'post' => [
         'description' => ':title — ดูและให้คะแนนโพสต์นี้บน :site',

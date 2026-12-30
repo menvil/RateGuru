@@ -24,7 +24,7 @@ return [
     'exists' => 'Im Feld „:attribute“ ist ein ungültiger Wert ausgewählt.',
     'image' => 'Die Datei im Feld „:attribute“ muss ein Bild sein.',
     'integer' => 'Im Feld „:attribute“ muss eine ganze Zahl stehen.',
-    'lowercase' => 'Im Feld „:attribute“ dürfen nur Kleinbuchstaben stehen.',
+    'lowercase' => 'Im Feld „:attribute“ dürfen keine Großbuchstaben stehen.',
     'mimes' => 'Die Datei im Feld „:attribute“ muss einen dieser Typen haben: :values.',
     'not_regex' => 'Das Feld „:attribute“ hat ein ungültiges Format.',
     'regex' => 'Das Feld „:attribute“ hat ein ungültiges Format.',

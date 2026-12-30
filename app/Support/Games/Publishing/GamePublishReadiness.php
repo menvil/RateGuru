@@ -9,6 +9,7 @@ use App\Models\GameFlow;
 use App\Models\GameFlowStep;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowFacts;
+use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Flow\FlowIssue;
 use App\Support\Games\Flow\GameFlowValidator;
 
@@ -70,7 +71,14 @@ final readonly class GamePublishReadiness
         }
 
         $steps = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
-        $flowIssues = GameFlowValidator::issues($steps, $flow->goal, $facts);
+        $goal = $flow->namedGoal();
+        $flowIssues = GameFlowValidator::issues($steps, $goal, $facts);
+        // A flow is no set's own: how many rounds there are is known only of the two together.
+        $past = $goal === null || $content->rounds === [] ? null : FlowGoalRules::roundPast($goal, count($content->rounds));
+
+        if ($past !== null) {
+            $lines[] = new ReadinessLine('flow', false, "The flow's goal “{$goal->label()}” is reached at round {$past}, and the content set has ".count($content->rounds).'. Choose another goal in Flow, or a longer set.');
+        }
 
         foreach ($flow->steps as $index => $step) {
             if ($step->type !== GameFlowStepType::NextGame) {

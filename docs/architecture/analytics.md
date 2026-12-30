@@ -731,6 +731,14 @@ marks of the days that changed with it, or one that knows other steps
 (`moments_of`): a new step is filled from what was recorded before it. A day read again by itself takes the
 members of the days beside it along once anything of its visits changed.
 
+Right after, where what a visit is worth counts by goals, the goals with a price
+those steps reached are recorded of the visits that brought them
+(`RecordGoalsReachedAction`, `docs/architecture/traffic.md`, "Worth by goals"),
+after them the goals networks are told of (`TellGoalsReachedAction`, there too,
+"Postbacks of a goal"), and last the plays marked that reached a goal of the
+list their flow has (`MarkFlowGoalsReachedAction`, `docs/architecture/games.md`,
+"Goals"), its own place kept in `flow_goals_marked_to`.
+
 When an account goes (`ForgetMemberMomentsAction`), what its visits recorded
 is given to whoever each visit is without it — the browser's new number, or
 the other account of a shared one. What the account did goes with one never
@@ -768,8 +776,10 @@ refused as it is made (`InvalidFunnelException`, with the step it is about).
   attempt that got furthest, the earliest of several.
 - **In order**, a step counts at its first moment after the one before it,
   never the same moment; steps of one second count in the funnel's order, one
-  that can be several of them for the earliest it is needed for. A step not
-  taken ends the attempt, whatever came later.
+  that can be several of them for the earliest it is needed for. A game played
+  again starts in the second that is asked for: that start comes after what the
+  play before ended with. A step not taken ends the attempt, whatever came
+  later.
 - **In any order**, the first step counts wherever it is among the others, and
   the steps from it on that were all done within the time of each other.
 - **Within one visit**, all of it is of one session (above), read to the end of
@@ -845,7 +855,25 @@ Of a million people, who they are takes as long as the figures, and so does the
 list; a page of it, the first or the last, a few hundredths of a second, and one
 person as long as a page.
 
-They are shown in a drawer over the funnel's screen (`FunnelPeople`), a
+**The game a step starts, unfolded** (`FunnelGamesQuery`) is about the same
+people again: those who got to the step (`FunnelQuery::arrivals()`), each in
+the one version of a game they started there — of several, the one they got
+furthest in, the first of as far —, so the versions add up to the step. Of each
+version, how many got to each of its marks (`GameVersion::scale()`) and to the
+result (`PlaysInside`). A start counts while the funnel would count it: from
+the moment they got to the step until their attempt was over, within the one
+visit where that is the time they have; a round and a result only after a start
+of the same version, and each by its own moment, never told by a later one: a
+play begun before, in another tab, can be gone on with. Of two games begun in
+one second either can be the one that got there. So of a step narrowed to a
+version, in order, a mark has as many people as a funnel with that round as its
+next step would; of any version it can have fewer, each person counting in one
+of them alone, and of a funnel in any order too, which takes a round from
+before the start as well. The moments of the step's people and of the games are
+sorted once, together: about as long as the funnel's own figures, for 30 days
+one to two seconds on the site measured above.
+
+The people of a step are shown in a drawer over the funnel's screen (`FunnelPeople`), a
 component of its own: drawn at once, then who they are, then the list, each
 kept as the figures are, so another tab, page or value counts only what it has
 not counted yet. What is looked at in it — the step, who, what they are told
@@ -868,12 +896,14 @@ A funnel is saved under a name no other has (`funnels`, `SaveFunnelAction`):
 what it counts, as `FunnelDefinition` stores it, and whether it is a goal — a
 goal is a funnel marked as one, its last step what is reached. At most 200.
 
-- **The site's own goals** (`BuiltInGoal`, 17 rows the migration writes) are of
+- **The site's own goals** (`BuiltInGoal`, 18 rows the migrations write) are of
   the whole site, from any arrival, or of a game, from its start. Nobody
   changes, archives or deletes them; one is copied to make another. What one
   counts changes with a migration alone.
 - **Deleting** only marks a funnel, so Undo (`RestoreFunnelAction`) brings it
-  back as it was; not while another has taken its name. **Archiving** takes it
+  back as it was; not while another has taken its name. A goal campaigns are
+  judged by is neither deleted nor made a plain funnel (docs/architecture/traffic.md,
+  "Campaigns by goal"). **Archiving** takes it
   off wherever funnels and goals are picked, its figures still read, until
   `UnarchiveFunnelAction` offers it again.
 - **A name** is compared as it looks: in any case, with one space between
@@ -907,11 +937,24 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
   most are lost** is the step from which the largest share of them went
   on no further; a step recorded only since a day inside the period says so, and
   from one not recorded yet as the period before began nothing is compared.
+- **A game unfolded** (`inside` in the address: the step, and the version
+  looked at where it isn't the one most started) stands under its step
+  (`UnfoldedGame`), read after the screen's own figures and kept as they are.
+  While another funnel stands beside this one nothing is unfolded.
 - **A split** (`FunnelQuery::by()`) puts each person under what the visit
   they entered on was — its device, country, source, campaign or landing page —
   so the groups add up to everyone who entered. The first twenty are kept, the
   rest counted together: by their own figures, or — of more values than are
-  read, as campaign tags can have — as everyone but those shown.
+  read, as campaign tags can have — as everyone but those shown. Traffic
+  sources splits a goal the same way, by paid source and campaign together
+  (`byPaidCampaign()`).
+- **A game's own analytics** lists the funnels with a step in the game
+  (`GameFunnels`): of those saved and not archived, the ones narrowed to it
+  first, then those of any game, with the figures of the page's days read as
+  the list's are (`ReadsFunnelFigures`) — of more days than Analytics reads at a
+  time (`analytics.max_range_days`), of the latest, which the card says. It leads to a funnel's screen and, by
+  `build=game-{id}`, to the editor with the game's start, a round, its result
+  and a sign-up begun. Nothing of the game's own figures comes from a funnel.
 - **What each step cost** is there for a funnel only paid visits enter. It is
   what the clicks of its audience cost on the period's days
   (`FunnelSpendQuery`), whether their page ran or not, by how many got to the
@@ -936,6 +979,17 @@ looked at in it, and whose editor is open (`BuildsFunnels`).
   component of its own for each, so counting never holds up the building. What
   a funnel names already is offered whatever became of it (`FunnelChoices`).
   Closing it with something changed asks first.
+- **From another tab** (`openAsFunnel()`) a new one starts with the steps of a
+  card, or the way from a campaign to an account (`FunnelStart`), of the people
+  the tab is narrowed to: `build=as-{start}` in the address and the audience in
+  `for`, read back as a saved one is. The registration card's other pages take
+  in a game's, which a funnel's don't, and the editor says so.
+- **A goal over Overview's sources** (`SourceGoals`) is a component under the
+  table, which stays the tab's own: it counts the goal chosen by source, of the
+  page's days and device alone as the table is (`FunnelReadings::sources()`),
+  and hands the figures to the column's cells in the browser. The goal is the
+  page's state and no part of what Overview is kept by, so choosing one reads
+  nothing of the tab again.
 
 #### The figures kept, and read ahead
 
@@ -1115,6 +1169,34 @@ winner yet while it runs, and for an ended period that the versions didn't
 clearly differ or that there was too little to tell. `SampleRatioCheck` checks
 the assignments against the shares (chi-square, untested below five expected
 visitors a version) and flags a split that looks off below p < 0.001.
+
+**By any goal.** Under a period's table `PeriodGoals` compares its versions by a
+goal of Analytics → Funnels, whichever the flow has. `FunnelDefinition::fromGame()`
+asks the goal of the game's players: a landing, the game seen and the start of
+any game or of any version of this one become the start of this one, whatever
+else the goal begins with comes after it, and what is asked of a play of any
+game is asked of this one until the player goes on to another. `PeriodGoalQuery`
+takes the starts `FunnelQuery` says ended in the goal and the period's plays, each
+by the visit it was begun on and the second it began — which is what its start
+was recorded as — and counts the period's assignments whose plays are among both,
+each once: so the rate is of the same visitors as every other figure of the
+period, a play after its end among them. Each time the goal was reached counts
+for one play, the last begun before it (`FunnelQuery::finishedLast()`), as it
+does for one visit in Traffic sources: what one play brought is never another's,
+though both were on one visit or in two periods. `PeriodComparison` tells the difference and how sure it is by the
+same rule. The two are brought together by a union grouped by visit and second,
+no join: no engine can tell how many plays end in the goal, and one that expects
+a few looks each up on its own. The starts are read a day beyond the plays on
+both sides, as a paid visit's day is its network's, and as many days after as the
+goal gives, for a later play to take what is its own. A play begun on no recorded
+visit has no moments and reaches nothing. `PeriodGoalQuery::untold()` refuses, with the reason,
+a period longer than `analytics.max_range_days` and one that began before what
+the goal counts is kept from (`traffic.retention_days.visit_details` of what is
+done with posts, `games.retention_days.events` of plays): guests' votes go sooner
+than members', so what is left would favour whichever version signs up more.
+The count is made once a goal is chosen, after the page is drawn, and kept as
+the tabs' figures are (`PeriodGoalReadings`, `AnalyticsReadCache`) by what the
+goal counts; the page keeps the goal in its address.
 
 Delete period hides an ended period (`game_traffic_periods.hidden_at`,
 `HideGameTrafficPeriodAction`): Experiments stops listing it and offering it in

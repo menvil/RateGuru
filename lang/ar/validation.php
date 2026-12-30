@@ -24,7 +24,7 @@ return [
     'exists' => 'قيمة :attribute المحددة غير صالحة.',
     'image' => 'يجب أن يكون حقل :attribute صورة.',
     'integer' => 'يجب أن يكون حقل :attribute عددًا صحيحًا.',
-    'lowercase' => 'يجب أن يكون حقل :attribute بأحرف صغيرة.',
+    'lowercase' => 'لا يمكن أن يحتوي حقل :attribute على أحرف كبيرة.',
     'mimes' => 'يجب أن يكون حقل :attribute ملفًا من نوع: :values.',
     'not_regex' => 'صيغة حقل :attribute غير صالحة.',
     'regex' => 'صيغة حقل :attribute غير صالحة.',

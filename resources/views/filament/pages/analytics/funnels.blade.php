@@ -10,7 +10,7 @@
      * control that asked for it is drawn anew with it, and has the focus
      * again; where it is no more, what it led to has it.
      */
-    $view = $data['funnel'] === '' ? ['funnel-list', $data['only']] : ['funnel-screen', $data['funnel'], $data['split'], $data['with'], $data['traffic'], $data['before'] ? 'before' : '', $data['over'] ? 'over' : ''];
+    $view = $data['funnel'] === '' ? ['funnel-list', $data['only']] : ['funnel-screen', $data['funnel'], $data['split'], $data['with'], $data['traffic'], $data['before'] ? 'before' : '', $data['over'] ? 'over' : '', $data['inside']];
     $key = implode(' ', [...$view, $data['period'], $data['from'], $data['to']]);
 @endphp
 
@@ -34,7 +34,7 @@
     @if ($data['funnel'] === '')
         <livewire:admin.funnel-list :period="$data['period']" :from="$data['from']" :to="$data['to']" :only="$data['only']" :key="$key" />
     @else
-        <livewire:admin.funnel-screen :funnel-id="(int) $data['funnel']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :split="$data['split']" :with="$data['with']" :before="$data['before']" :traffic="$data['traffic']" :over="$data['over']" :key="$key" />
+        <livewire:admin.funnel-screen :funnel-id="(int) $data['funnel']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :split="$data['split']" :with="$data['with']" :before="$data['before']" :traffic="$data['traffic']" :over="$data['over']" :inside="$data['inside']" :key="$key" />
     @endif
 </div>
 
@@ -43,5 +43,5 @@
 @endif
 
 @if ($data['building'] !== '')
-    <livewire:admin.funnel-editor :build="$data['building']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :key="'funnel-editor-'.$data['building']" />
+    <livewire:admin.funnel-editor :build="$data['building']" :period="$data['period']" :from="$data['from']" :to="$data['to']" :who="$data['builtFor']" :key="'funnel-editor-'.$data['building'].($data['builtFor'] === [] ? '' : '-'.md5(serialize($data['builtFor'])))" />
 @endif

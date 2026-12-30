@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameAudience;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnwardKind;
+use App\Enums\GameScale;
 use App\Enums\GameVersionStatus;
 use App\Support\Games\Flow\FlowGoalRules;
 use App\Support\Games\Flow\FlowStepDraft;
@@ -31,7 +33,8 @@ use LogicException;
  * @property GameVersionStatus $status
  * @property int $content_set_id
  * @property int $flow_id
- * @property GameFlowGoal|null $goal
+ * @property GameFlowGoal|null $goal of those the game counts itself, when it was published with one of them
+ * @property int|null $goal_id of those of Analytics → Funnels, when it was published with one of them: what it counted then is in the snapshot
  * @property array<string, mixed> $snapshot
  * @property int $snapshot_schema
  * @property int $round_count
@@ -75,6 +78,7 @@ class GameVersion extends Model
             'content_set_id' => 'integer',
             'flow_id' => 'integer',
             'goal' => GameFlowGoal::class,
+            'goal_id' => 'integer',
             'snapshot' => 'array',
             'snapshot_schema' => 'integer',
             'round_count' => 'integer',
@@ -93,9 +97,25 @@ class GameVersion extends Model
     }
 
     /** The goal the version counts: the one it was published with. */
-    public function flowGoal(): GameFlowGoal
+    public function flowGoal(): FlowGoal
     {
         return $this->goal ?? $this->read()->flowGoal ?? FlowGoalRules::defaultFor($this->read()->flowSteps());
+    }
+
+    /** What the way through it is counted in, as it was published: how far its players got is counted so, whatever its game becomes. */
+    public function scale(): GameScale
+    {
+        return $this->read()->mechanic->scale();
+    }
+
+    /**
+     * The goal of Analytics → Funnels it was published with, as it is called now.
+     *
+     * @return BelongsTo<Funnel, $this>
+     */
+    public function listedGoal(): BelongsTo
+    {
+        return $this->belongsTo(Funnel::class, 'goal_id')->withTrashed();
     }
 
     public function label(): string
@@ -142,6 +162,12 @@ class GameVersion extends Model
         }
 
         return array_values(array_filter(GameOnwardKind::cases(), fn (GameOnwardKind $way): bool => in_array($way, $ways, true)));
+    }
+
+    /** Whether a step that can send a visitor of the audience to a post (reachedBy()) takes them there by itself, with nothing pressed. */
+    public function opensPostByItself(GameAudience $audience): bool
+    {
+        return array_any($this->read()->flowSteps(), fn (FlowStepDraft $step): bool => $step->sendsToPost() && self::reachedBy($step, $audience) && (bool) $step->setting('auto_open'));
     }
 
     /**

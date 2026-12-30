@@ -2,11 +2,11 @@
     /*
      * A game's Value tab (GameValue), as the reference draws it: what each
      * step of a play is worth in the slice the filters name, grouped as
-     * playing, after the result, on the site and the account, each settable
-     * by hand in place but the account and a sign-in, which link to the
-     * prices on Traffic sources → Value; beside it what a new visitor and an
-     * account are worth, at whose account price, each source's figures, the
-     * game's paid traffic and its postbacks.
+     * playing, after the result, on the site and the account, each leading to
+     * Traffic sources → Value, where a step is set by hand and the account
+     * and a sign-in are priced; beside it what a new visitor and an account
+     * are worth, at whose account price, each source's figures, the game's
+     * paid traffic and its postbacks.
      */
     $fine = fn ($amount): string => \App\Support\Traffic\Money\TrafficMoney::fine($amount);
     $brief = fn ($amount): string => \App\Support\Traffic\Money\TrafficMoney::brief($amount);
@@ -23,7 +23,7 @@
                     <h2 class="rg-admin-games__value-title">What each step is worth</h2>
                     <x-admin.ui.button size="sm" :href="$pricesUrl" trailing-icon="arrow-right">Outcome prices</x-admin.ui.button>
                 </div>
-                <p class="rg-admin-games__value-intro">Worked out, not typed in: the chance that a visitor who reached a step ends up a confirmed account, times what an account brings. Outcome prices are set once for the whole site, an account’s also per paid source; here you see what they make each step of {{ $title }} worth, by source, device and country group.</p>
+                <p class="rg-admin-games__value-intro">Worked out, not typed in: {{ $byGoals ? 'for each goal with a price, the chance that a visitor who reached a step reaches it times that price, added up' : 'the chance that a visitor who reached a step ends up a confirmed account, times what an account brings' }}. Prices are set once for the whole site, an account’s also per paid source; here you see what they make each step of {{ $title }} worth, by source, device and country group.</p>
 
                 <div class="rg-admin-games__value-filters">
                     <select class="rg-admin-games__select rg-admin-games__value-source" wire:model.live="source" aria-label="Source" data-testid="game-value-source">
@@ -63,7 +63,7 @@
                                 <span role="columnheader"><span class="rg-admin-sr-only">Set by hand</span></span>
                             </div>
                             @foreach ($rows[$key] as $row)
-                                <div @class(['rg-admin-games__value-row', 'rg-admin-games__value-row--editing' => $editing === $row['step']]) role="row" wire:key="value-{{ $row['step'] }}" data-testid="game-value-{{ $row['step'] }}">
+                                <div class="rg-admin-games__value-row" role="row" wire:key="value-{{ $row['step'] }}" data-testid="game-value-{{ $row['step'] }}">
                                     <span class="rg-admin-games__value-step" role="cell">
                                         <span class="rg-admin-games__value-sign" aria-hidden="true"><x-admin.ui.icon :name="$row['icon']" :size="14" /></span>
                                         <span class="rg-admin-games__value-step-text">
@@ -99,36 +99,11 @@
                                         @endif
                                     </span>
                                     <span role="cell">
-                                        @if ($row['editable'])
-                                            <x-admin.ui.icon-button icon="pencil" :label="'Set '.$row['name'].' by hand'" size="sm" wire:click="editStep('{{ $row['step'] }}')" data-testid="game-value-edit-{{ $row['step'] }}" />
+                                        @if ($row['byHandUrl'] !== null)
+                                            <x-admin.ui.icon-button icon="pencil" :label="'Set '.$row['name'].' by hand'" size="sm" :href="$row['byHandUrl']" data-testid="game-value-by-hand-{{ $row['step'] }}" />
                                         @endif
                                     </span>
                                 </div>
-                                @if ($editing === $row['step'])
-                                    <form class="rg-admin-games__value-editor" wire:submit="saveValue" data-testid="game-value-editor">
-                                        <div class="rg-admin-games__value-editor-fields">
-                                            <label class="rg-admin-field rg-admin-games__value-editor-amount">
-                                                <span class="rg-admin-label">Worth</span>
-                                                <span class="rg-admin-games__value-money">
-                                                    <span aria-hidden="true">$</span>
-                                                    <input type="text" inputmode="decimal" class="rg-admin-input" aria-label="{{ $row['name'] }} in dollars" wire:model="editValue" autocomplete="off" />
-                                                </span>
-                                            </label>
-                                            <div class="rg-admin-field">
-                                                <span class="rg-admin-label">When</span>
-                                                <x-admin.ui.segmented label="When" :options="['always' => 'Always', 'thin' => 'Only while data is thin']" :value="$editMode" wire:model="editMode" compact />
-                                            </div>
-                                        </div>
-                                        <p class="rg-admin-games__note">One worth for every source, device and country of {{ $title }}. It changes postbacks and the expected value of visits still inside their window, from now on. Visits whose outcome is known keep their real value.</p>
-                                        <div class="rg-admin-games__value-editor-actions">
-                                            <x-admin.ui.button size="sm" variant="primary" type="submit">Save</x-admin.ui.button>
-                                            <x-admin.ui.button size="sm" wire:click="cancelEdit">Cancel</x-admin.ui.button>
-                                            @if ($row['manual'])
-                                                <x-admin.ui.button size="sm" variant="ghost" wire:click="clearValue">Back to worked out</x-admin.ui.button>
-                                            @endif
-                                        </div>
-                                    </form>
-                                @endif
                             @endforeach
                         </div>
                     </section>

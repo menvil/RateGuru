@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Games\ApplyGameTrafficAction;
+use App\Actions\Games\ChangeGameFlowAction;
 use App\Actions\Games\ChangeGameVersionAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
@@ -15,6 +16,7 @@ use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\TrafficSource;
 use App\Support\Games\Traffic\TrafficScope;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -41,6 +43,28 @@ it('draws the publish report for the chosen set and flow, and publishes once ask
         ->assertSee('Publish V2');
 
     expect(GameVersion::query()->sole()->number)->toBe(1);
+});
+
+it('reads the goals of the flows once, however many there are', function () {
+    $goal = votersGoal();
+    $this->draft['flow']->forceFill(['goal_id' => $goal->id])->save();
+    $queries = 0;
+    DB::listen(function (QueryExecuted $query) use (&$queries): void {
+        $queries += (int) str_contains($query->sql, 'funnels');
+    });
+    $draw = function () use (&$queries): int {
+        $queries = 0;
+        Livewire::test(GameVersions::class, ['record' => $this->draft['game']->id]);
+
+        return $queries;
+    };
+    $ofOne = $draw();
+
+    foreach (range(1, 3) as $copy) {
+        app(ChangeGameFlowAction::class)->create($this->draft['admin'], $this->draft['game'], 'Copy '.$copy, null, $this->draft['flow']->id);
+    }
+
+    expect($draw())->toBe($ofOne);
 });
 
 it('holds Publish back while a round needs attention, saying which', function () {

@@ -23,7 +23,7 @@
 >
     @if ($showHeader)
         <div class="flex items-center justify-between gap-3">
-            <h3 class="text-base font-bold text-rg-text">{{ __('ui.comments.title_with_count', ['count' => $this->totalComments]) }}</h3>
+            <h3 class="text-base font-bold text-rg-text">{{ __('ui.comments.title_with_count', ['count' => \App\Support\Locale\LocalNumber::format($this->totalComments)]) }}</h3>
             <div
                 class="relative"
                 x-data="{ open: false, menuId: $id('comments-sort-menu') }"

@@ -81,7 +81,7 @@ return [
     ],
 
     'verify_email' => [
-        'intro' => 'Bedankt voor uw registratie! Open de link in onze e-mail om uw adres te bevestigen. Is de e-mail niet aangekomen, dan kunnen we een nieuwe sturen.',
+        'intro' => 'Open de link in onze e-mail om uw adres te bevestigen. Is de e-mail niet aangekomen, dan kunnen we een nieuwe sturen.',
         'link_sent' => 'Er is een nieuwe bevestigingslink verzonden naar uw huidige e-mailadres.',
         'resend' => 'E-mail opnieuw versturen',
         'confirmed' => 'Uw e-mailadres is bevestigd.',

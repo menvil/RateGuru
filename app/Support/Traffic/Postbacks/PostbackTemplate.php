@@ -2,6 +2,8 @@
 
 namespace App\Support\Traffic\Postbacks;
 
+use App\Enums\TrafficEvent;
+
 /**
  * A postback address as the administrator types it: what may be in it, and
  * what each placeholder becomes. An http or https address on a host name
@@ -103,7 +105,23 @@ final class PostbackTemplate
             $groups[self::destination($template, (string) ($rule['goal_code'] ?? ''), (string) ($rule['event'] ?? ''))][] = $key;
         }
 
+        // Rules of two campaigns are never of one click.
+        $groups = array_map(fn (array $keys): array => array_values(array_filter($keys, fn (int|string $key): bool => array_any($keys, fn (int|string $other): bool => $other !== $key && self::shareClicks($rules[$key], $rules[$other])))), $groups);
+
         return array_values(array_filter($groups, fn (array $keys): bool => count($keys) > 1));
+    }
+
+    /**
+     * Whether two rules can be of the same click: not those of two campaigns.
+     *
+     * @param  array<string, mixed>  $one
+     * @param  array<string, mixed>  $other
+     */
+    private static function shareClicks(array $one, array $other): bool
+    {
+        $campaign = fn (array $rule): int => ($rule['event'] ?? '') === TrafficEvent::FunnelGoal->value ? (int) ($rule['campaign_id'] ?? 0) : 0;
+
+        return $campaign($one) === 0 || $campaign($other) === 0 || $campaign($one) === $campaign($other);
     }
 
     /** Where an address reports to, as the network tells one goal from another. */

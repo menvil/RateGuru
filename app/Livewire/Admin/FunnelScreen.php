@@ -8,17 +8,22 @@ use App\Enums\FunnelStepType;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Filament\Pages\Analytics\AnalyticsReadCache;
 use App\Filament\Pages\Analytics\FunnelReadings;
+use App\Filament\Pages\Analytics\UnfoldedGame;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\Funnel;
 use App\Queries\Analytics\AnalyticsRollupGate;
+use App\Queries\Analytics\FunnelGamesQuery;
 use App\Queries\Analytics\FunnelNamesQuery;
 use App\Queries\Analytics\FunnelQuery;
+use App\Queries\Traffic\GoalUsesQuery;
+use App\Queries\Traffic\PricedGoalsQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\Funnels\FunnelAudience;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 use App\Support\Analytics\Funnels\FunnelFigures;
 use App\Support\Analytics\Funnels\FunnelReport;
 use App\Support\Analytics\Funnels\FunnelWords;
+use App\Support\Analytics\Funnels\PlaysInside;
 use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\ReportPeriod;
 use Carbon\CarbonImmutable;
@@ -31,7 +36,8 @@ use Throwable;
 /**
  * One funnel of Analytics → Funnels: how many entered in the page's period
  * and got to each step, who may still, how long each took and where most are
- * lost — beside the period before when asked —; who entered, split by what
+ * lost — beside the period before when asked —; the game a step starts,
+ * unfolded round by round when asked; who entered, split by what
  * the visit they entered on was; what a person at each step cost, of a funnel
  * everyone enters by a paid click; and the funnel beside another, both of the
  * same traffic.
@@ -46,8 +52,9 @@ use Throwable;
  *
  * @phpstan-import-type Kept from FunnelFigures
  * @phpstan-import-type Split from FunnelReadings
+ * @phpstan-import-type Kept from PlaysInside as Plays
  *
- * @phpstan-type Reading array{figures?: Kept, split?: Split, spend?: string|null, estimated?: string|null, at: string}
+ * @phpstan-type Reading array{figures?: Kept, split?: Split, spend?: string|null, estimated?: string|null, plays?: Plays, at: string}
  */
 final class FunnelScreen extends Component
 {
@@ -90,6 +97,10 @@ final class FunnelScreen extends Component
     /** Whether two funnels compared are drawn one over the other rather than side by side. */
     #[Locked]
     public bool $over = false;
+
+    /** The step whose game is unfolded, by its number, with a dash and a version when one was chosen; or none. */
+    #[Locked]
+    public string $inside = '';
 
     /** @var array<string, Reading|false> what was read so far, by what it is (wanted()); false for what couldn't be read */
     #[Locked]
@@ -196,6 +207,11 @@ final class FunnelScreen extends Component
         $since ??= [];
         $blind = $compares === null ? null : self::blind($since, $compares);
 
+        $uses = app(GoalUsesQuery::class);
+        $campaigns = $uses->campaigns([$funnel->id])[$funnel->id] ?? [];
+        $networks = $uses->networks([$funnel->id])[$funnel->id] ?? [];
+        $flows = $uses->flows([$funnel->id])[$funnel->id] ?? [];
+
         return view('livewire.admin.funnel-screen', [
             'funnel' => [
                 'id' => $funnel->id,
@@ -205,6 +221,11 @@ final class FunnelScreen extends Component
                 'builtIn' => $funnel->built_in !== null,
                 'reached' => $funnel->built_in?->reached(),
                 'archived' => $funnel->isArchived(),
+                'campaigns' => $campaigns === [] ? null : GoalUsesQuery::named($campaigns),
+                'networks' => $networks === [] ? null : GoalUsesQuery::named($networks),
+                'flows' => $flows === [] ? null : GoalUsesQuery::named($flows),
+                'price' => ($price = app(PricedGoalsQuery::class)->prices()[$funnel->id] ?? null) === null ? null : TrafficMoney::exact($price),
+                'keptFor' => GoalUsesQuery::keeps($campaigns, $networks, $flows, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
                 'inOrder' => $counts->order === FunnelOrder::InOrder,
                 'window' => $counts->window->label(),
                 'who' => $words->narrowed($counts->audience) ?: ['Everyone'],
@@ -219,6 +240,8 @@ final class FunnelScreen extends Component
             'earlier' => $compares === null ? null : $this->figures('before'),
             'blind' => $blind,
             'steps' => $now === null || $another !== null ? [] : $report->steps($now, $compares === null ? null : $this->figures('before'), $blind),
+            'unfolds' => $now === null ? [] : array_values(array_filter(range(1, count($counts->steps)), fn (int $step): bool => $now->people[$step - 1] > 0 && FunnelGamesQuery::canUnfold($counts, $step))),
+            'unfolded' => $this->unfolded($counts, $period),
             'notes' => $now === null ? [] : self::notes($counts, $words, $now, $since, $blind, $period, alone: $another === null),
             'changed' => $now === null || $compares === null ? FunnelReport::points(null, null) : FunnelReport::points($now->conversion(self::fewest()), $blind === null ? $this->figures('before')?->conversion(self::fewest()) : null),
             'splits' => self::SPLITS,
@@ -227,13 +250,18 @@ final class FunnelScreen extends Component
             'comparison' => $another === null || $anotherCounts === null ? null : $this->comparison($another, $anotherCounts, $counts, $words),
             'offered' => $this->offered(),
             'spent' => $counts->audience->isPaid() ? $this->spent($report, $counts, $words, $now) : null,
+            'postbacks' => ! $funnel->is_goal || ! config('analytics.funnels.enabled') ? null : [
+                'given' => ['goalId' => $funnel->id, 'period' => $this->period, 'from' => $this->from, 'to' => $this->to],
+                // Drawn anew for other days, for the goal changed, and as the figures are refreshed.
+                'key' => 'goal-postbacks-'.md5(implode(' ', [$funnel->id, $this->of, $this->since])),
+            ],
             'waiting' => $reads ? count($this->unread($period)) : 0,
             'readAt' => $this->readAt(),
         ]);
     }
 
     /** The period as a sentence says it. */
-    private static function during(AnalyticsPeriod $period): string
+    public static function during(AnalyticsPeriod $period): string
     {
         return match (true) {
             $period->isCustom() => 'in these days',
@@ -245,8 +273,9 @@ final class FunnelScreen extends Component
     }
 
     /**
-     * What the screen shows, in the order it is read: its figures; those of
-     * the two funnels compared, or of the period before; who entered; and
+     * What the screen shows, in the order it is read: its figures; the game
+     * unfolded; those of the two funnels compared, or of the period before;
+     * who entered; and
      * what they cost. Each is named with all it depends on beside the days
      * and the funnel itself.
      *
@@ -259,6 +288,7 @@ final class FunnelScreen extends Component
 
         return array_values(array_filter([
             'now',
+            $another === null && $funnel !== null && ($step = $this->unfolds($this->counts($funnel))) !== null ? 'inside '.$step : null,
             ...($another === null ? [] : ['one '.$this->traffic, 'other '.$this->traffic.' '.$another->id.'.'.$another->lock_version]),
             $this->compared() ? 'before' : null,
             $this->split === '' ? null : 'split '.$this->split,
@@ -321,6 +351,12 @@ final class FunnelScreen extends Component
             return $read === null ? null : ['split' => $read['split'], 'at' => $read['readAt']->toIso8601String()];
         }
 
+        if ($kind === 'inside') {
+            $read = $count ? $readings->inside($counts, $period, (int) $of, $since) : $readings->findInside($counts, $period, (int) $of, $since);
+
+            return $read === null ? null : ['plays' => $read['plays']->toArray(), 'at' => $read['readAt']->toIso8601String()];
+        }
+
         if ($kind === 'spend') {
             $read = $count ? $readings->spend($counts->audience, $period, $since) : $readings->findSpend($counts->audience, $period, $since);
 
@@ -338,6 +374,40 @@ final class FunnelScreen extends Component
         $read = $this->read[$what] ?? null;
 
         return is_array($read) && isset($read['figures']) ? FunnelFigures::fromArray($read['figures']) : null;
+    }
+
+    /** The step whose game is unfolded; none that starts no game, as the funnel is now. */
+    private function unfolds(?FunnelDefinition $counts): ?int
+    {
+        $step = (int) strtok($this->inside, '-');
+
+        return $counts !== null && $step > 0 && FunnelGamesQuery::canUnfold($counts, $step) ? $step : null;
+    }
+
+    /**
+     * The game unfolded, as it is drawn (UnfoldedGame), under which step; or
+     * that it is being read, couldn't be, or is of no version still there.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function unfolded(FunnelDefinition $counts, AnalyticsPeriod $period): ?array
+    {
+        $step = $this->unfolds($counts);
+
+        if ($step === null) {
+            return null;
+        }
+
+        $read = $this->read['inside '.$step] ?? null;
+
+        if (! is_array($read) || ! isset($read['plays'])) {
+            return ['step' => $step, 'state' => $read === false ? 'failed' : 'reading'];
+        }
+
+        $chosen = explode('-', $this->inside)[1] ?? null;
+        $game = UnfoldedGame::read(PlaysInside::fromArray($read['plays']), $chosen === null ? null : (int) $chosen, $period, self::fewest());
+
+        return ['step' => $step, 'state' => $game === null ? 'gone' : 'read', ...$game ?? []];
     }
 
     /**

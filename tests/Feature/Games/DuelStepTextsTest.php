@@ -67,6 +67,17 @@ it('says a text still in the site\'s words in the site\'s own line, its plural f
         ->and((new DuelTexts($step, 'ru', 5, 0))->text('ladder_title')->toHtml())->toBe(e(trans_choice('games.duel.ladder_title', 5, ['count' => 5], 'ru')));
 });
 
+it('says how many rivals the champion beat, never a row of one, and 21 as many as there were', function (string $locale, array $said) {
+    app()->setLocale($locale);
+    $step = duelStepWith(['champion_text' => ['en' => DuelDefaultTexts::in('en')['champion_text'], $locale => DuelDefaultTexts::in($locale)['champion_text']]]);
+
+    expect(array_map(fn (int $count): string => (new DuelTexts($step, $locale, $count, $count))->text('champion_text')->toHtml(), [1, 3, 21]))->toBe($said);
+})->with([
+    'English' => ['en', ['You beat your rival.', 'You beat all 3 rivals in a row.', 'You beat all 21 rivals in a row.']],
+    'Russian' => ['ru', ['Вы победили 1 соперника.', 'Вы победили всех 3 соперников подряд.', 'Вы победили 21 соперника.']],
+    'Ukrainian' => ['uk', ['Ви перемогли 1 суперника.', 'Ви перемогли всіх 3 суперників поспіль.', 'Ви перемогли 21 суперника.']],
+]);
+
 it('says a text in the site\'s English words in the player\'s language, where it has no translation there', function () {
     app()->setLocale('ru');
     $step = duelStepWith(['lose_title' => ['en' => 'Almost!']]);

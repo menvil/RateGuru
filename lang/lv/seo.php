@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW ieraksti',
-        'description' => 'SFW ieraksti vietnē :site: bez atklāta satura attēliem un video.',
+        'description' => 'SFW ieraksti vietnē :site: bez atklāta kailuma un seksa.',
     ],
     'post' => [
         'description' => ':title — apskatiet un novērtējiet šo ierakstu vietnē :site.',

@@ -2,6 +2,8 @@
 
 namespace App\Support\Games\Flow;
 
+use App\Contracts\Games\FlowGoal;
+use App\Enums\FunnelStepType;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameOnward;
@@ -9,6 +11,7 @@ use App\Enums\GamePageDestination;
 use App\Enums\GameResultOffer;
 use App\Enums\GameSignupMode;
 use App\Enums\GameStepAudience;
+use App\Support\Analytics\Funnels\FunnelStep;
 
 /**
  * Which step of a flow reaches a goal, and the goal a flow has when it names
@@ -19,17 +22,28 @@ use App\Enums\GameStepAudience;
  * the visitor there: voting or commenting asks for an account, and a sign-up
  * within the goal's window counts. When Full Result sends the visitor on to a
  * post or the feed, it is the way in, and the steps after it are never shown.
+ *
+ * A goal of Analytics → Funnels needs a way to each thing it asks of the play
+ * itself; what it asks of the visitor on the site afterwards, or never, no
+ * flow keeps them from.
  */
 final class FlowGoalRules
 {
     /**
      * The index of the step that reaches the goal, or null when nothing in the
-     * flow can. The game finished and played again are always within reach.
+     * flow can — or when a goal of the list is reached on the site alone. The
+     * game finished and played again are always within reach.
      *
      * @param  list<FlowStepDraft>  $steps
      */
-    public static function stepFor(array $steps, GameFlowGoal $goal): ?int
+    public static function stepFor(array $steps, FlowGoal $goal): ?int
     {
+        if (! $goal instanceof GameFlowGoal) {
+            $asked = $goal instanceof ListedGoal ? $goal->inTheGame() : [];
+
+            return $asked === [] ? null : self::stepAsked($steps, array_last($asked));
+        }
+
         $result = self::indexOf($steps, GameFlowStepType::FullResult);
         $onward = $result === null ? GameOnward::Next : $steps[$result]->onward();
 
@@ -50,9 +64,99 @@ final class FlowGoalRules
     }
 
     /** @param  list<FlowStepDraft>  $steps */
-    public static function reaches(array $steps, GameFlowGoal $goal): bool
+    public static function reaches(array $steps, FlowGoal $goal): bool
     {
-        return $goal->needs() === null || self::stepFor($steps, $goal) !== null;
+        return self::missing($steps, $goal) === null;
+    }
+
+    /**
+     * What the flow lacks to reach the goal, in words, and the step the editor
+     * offers to add for it, if one would do; null when it can. Of a goal of
+     * the list, the first of what it asks of the play that the flow has no way
+     * to; nothing is lacking of one that can't be asked of a game at all, whose
+     * reason is its own (ListedGoal::$problem).
+     *
+     * @param  list<FlowStepDraft>  $steps
+     * @return array{needs: string, fix: GameFlowStepType|null}|null
+     */
+    public static function missing(array $steps, FlowGoal $goal): ?array
+    {
+        if ($goal instanceof GameFlowGoal) {
+            $needs = $goal->needs();
+
+            return $needs === null || self::stepFor($steps, $goal) !== null ? null : ['needs' => $needs, 'fix' => $goal->fix()];
+        }
+
+        foreach ($goal instanceof ListedGoal ? $goal->inTheGame() : [] as $asked) {
+            $like = self::goalLike($asked);
+
+            if ($like !== null) {
+                if (! self::reaches($steps, $like)) {
+                    return self::missing($steps, $like);
+                }
+
+                // Played again is within reach of a flow with no step of its own for it.
+                continue;
+            }
+
+            $step = self::stepAsked($steps, $asked);
+
+            if ($step === null) {
+                return $asked->type === FunnelStepType::DuelReached
+                    ? ['needs' => 'a Duel step', 'fix' => GameFlowStepType::Duel]
+                    : ['needs' => 'the step of the flow it asks for, which this flow doesn’t have', 'fix' => null];
+            }
+
+            if ($asked->type === FunnelStepType::DuelReached && ($asked->numberOf('at') ?? 1) > max(1, count(DuelStepSettings::of($steps[$step]->settings)->rungs))) {
+                return ['needs' => 'a Duel with '.$asked->numberOf('at').' rivals or more', 'fix' => null];
+            }
+        }
+
+        return null;
+    }
+
+    /** The round a goal of the list asks for that a game of so many never gets to; null when it gets to all of them. */
+    public static function roundPast(FlowGoal $goal, int $rounds): ?int
+    {
+        $asked = array_map(fn (FunnelStep $step): int => $step->type === FunnelStepType::RoundReached ? (int) $step->numberOf('at') : 0, $goal instanceof ListedGoal ? $goal->inTheGame() : []);
+
+        return $asked !== [] && max($asked) > $rounds ? max($asked) : null;
+    }
+
+    /** The goal of the game's own that is reached where a step a funnel asks of a play is done; null when none is. */
+    private static function goalLike(FunnelStep $asked): ?GameFlowGoal
+    {
+        return match ($asked->type) {
+            FunnelStepType::GameEmail => GameFlowGoal::Email,
+            FunnelStepType::AfterResult => match ($asked->wordOf('did')) {
+                'post' => GameFlowGoal::PostOpened,
+                'feed' => GameFlowGoal::Feed,
+                'page' => GameFlowGoal::Page,
+                'next_game' => GameFlowGoal::NextGame,
+                'share' => GameFlowGoal::Shared,
+                default => GameFlowGoal::Replayed,
+            },
+            default => null,
+        };
+    }
+
+    /**
+     * Which step of the flow what a funnel asks of a play is done on.
+     *
+     * @param  list<FlowStepDraft>  $steps
+     */
+    private static function stepAsked(array $steps, FunnelStep $asked): ?int
+    {
+        $like = self::goalLike($asked);
+
+        return match (true) {
+            $like !== null => self::stepFor($steps, $like),
+            $asked->type === FunnelStepType::DuelReached => self::indexOf($steps, GameFlowStepType::Duel),
+            $asked->type === FunnelStepType::ResultSeen => self::indexOf($steps, GameFlowStepType::FullResult),
+            // By its key alone: every play records it now, and one asked for by its type is of the plays before that.
+            $asked->type === FunnelStepType::FlowStep => array_find_key($steps, fn (FlowStepDraft $step): bool => $step->key === $asked->wordOf('key')),
+            default => self::indexOf($steps, GameFlowStepType::Game),
+        };
     }
 
     /**
@@ -61,7 +165,7 @@ final class FlowGoalRules
      *
      * @param  list<FlowStepDraft>  $steps
      */
-    public static function viaSite(array $steps, GameFlowGoal $goal): bool
+    public static function viaSite(array $steps, FlowGoal $goal): bool
     {
         if (! in_array($goal, [GameFlowGoal::Account, GameFlowGoal::NewAccount], true)) {
             return false;

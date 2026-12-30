@@ -13,7 +13,7 @@
             @endif
             <h2 class="mt-3 text-xs font-semibold uppercase tracking-wide text-rg-muted">{{ __('engagement.medals.how') }}</h2>
             <p class="mt-1 text-sm text-rg-text2">{{ $medal['description'] }}</p>
-            <p class="mt-3 text-xs text-rg-muted" data-testid="medal-rarity">{{ __('engagement.medals.rarity', ['share' => $medal['rarity']]) }}</p>
+            <p class="mt-3 text-xs text-rg-muted" data-testid="medal-rarity">{{ __('engagement.medals.rarity', ['share' => \App\Support\Locale\LocalNumber::decimal($medal['rarity'], 1)]) }}</p>
             @if ($mine !== null)
                 <p class="mt-1 text-xs font-semibold text-rg-good" data-testid="medal-mine">{{ __('engagement.medals.earned_on', ['date' => $mine->awarded_at->locale(app()->getLocale())->isoFormat('LL')]) }}</p>
             @endif

@@ -24,7 +24,7 @@ return [
     'exists' => 'Il valore selezionato per :attribute non è valido.',
     'image' => 'Il campo :attribute deve essere un’immagine.',
     'integer' => 'Il campo :attribute deve essere un numero intero.',
-    'lowercase' => 'Il campo :attribute deve contenere solo lettere minuscole.',
+    'lowercase' => 'Il campo :attribute non può contenere lettere maiuscole.',
     'mimes' => 'Il campo :attribute deve essere un file di tipo :values.',
     'not_regex' => 'Il formato del campo :attribute non è valido.',
     'regex' => 'Il formato del campo :attribute non è valido.',

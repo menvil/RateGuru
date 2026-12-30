@@ -28,7 +28,7 @@ return [
         'game' => ['title' => 'Norite sužinoti, kai atsiras nauja dvikova?', 'body' => 'Ir kai varžovas bus pasiruošęs revanšui. Daugiausia vienas pranešimas per dieną, jokių nuotraukų.'],
         'feed' => ['title' => 'Pranešti, kai atsiras kas nors naujo?', 'body' => 'Naujos dvikovos, revanšai ir jūsų balsai, kurie dar laukia, kol bus įskaityti. Daugiausia vienas pranešimas per dieną, jokių nuotraukų.'],
         'any' => ['title' => 'Įjungti pranešimus?', 'body' => 'Naujos dvikovos, revanšai ir jūsų balsai, kurie dar laukia, kol bus įskaityti. Daugiausia vienas pranešimas per dieną.'],
-        'ios' => ['title' => 'Sužinokite apie naujas dvikovas „iPhone“ telefone', 'body' => '„iPhone“ ir „iPad“ įrenginiuose pranešimai gaunami iš svetainės, įtrauktos į pradžios ekraną. Įtraukti ją galima per dešimt sekundžių.'],
+        'ios' => ['title' => 'Sužinokite apie naujas dvikovas „iPhone“ telefone', 'body' => '„iPhone“ ir „iPad“ įrenginiuose pranešimai gaunami iš svetainės, įtrauktos į pradžios ekraną.'],
         'notify' => 'Pranešti man',
         'not_now' => 'Ne dabar',
         'how' => 'Parodyti, kaip',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => 'Revanšai', 'description' => 'Kai varžovas, kuriam pralaimėjote, pasiruošęs revanšui.'],
         'votes_waiting' => ['title' => 'Dar neįskaityti balsai', 'description' => 'Kai jūsų balsai dar neįskaityti.'],
         'come_back' => ['title' => 'Kas naujo', 'description' => 'Kai kelias dienas čia neužsukate.'],
-        'top_of_day' => ['title' => 'Dienos geriausi', 'description' => 'Įrašai, už kuriuos tą dieną balsuota daugiausia.'],
+        'top_of_day' => ['title' => 'Geriausi įrašai', 'description' => 'Geriausiai įvertinti įrašai svetainėje.'],
     ],
 ];

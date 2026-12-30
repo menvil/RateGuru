@@ -207,6 +207,20 @@
                 } }} Target is yours, not the network’s: what you are ready to pay for a confirmed account.</span>
             </div>
 
+            @if ($campaign['goals'] !== null)
+                <div class="rg-admin-field">
+                    <label class="rg-admin-label" for="rg-admin-campaign-goal">Goal</label>
+                    <select id="rg-admin-campaign-goal" class="rg-admin-traffic__select" wire:model="campaignDraft.goal_id" aria-describedby="rg-admin-campaign-goal-note">
+                        <option value="">As every campaign: a confirmed account</option>
+                        @foreach ($campaign['goals'] as $goal)
+                            <option value="{{ $goal['id'] }}">{{ $goal['name'] }}</option>
+                        @endforeach
+                    </select>
+                    @error('goal_id')<p class="rg-admin-games__note rg-admin-games__note--danger">{{ $message }}</p>@enderror
+                    <span id="rg-admin-campaign-goal-note" class="rg-admin-traffic__note">What this campaign is bought for: Campaigns by goal judges it by this one. Goals are made in Analytics, under Funnels.</span>
+                </div>
+            @endif
+
             <fieldset class="rg-admin-field rg-admin-games__radio-rows">
                 <legend class="rg-admin-label">Spend is counted from</legend>
                 @foreach (['' => ['As the source counts it', 'The way '.$campaign['source'].' counts its spend, for this campaign too.'], 'price' => ['This campaign’s price × visits', 'Its price above for each visit, from the day you choose. Earlier days keep theirs.']] as $mode => [$name, $help])

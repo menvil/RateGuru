@@ -24,6 +24,8 @@ use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Filament\Concerns\ChoosesReportPeriod;
 use App\Filament\Pages\TrafficSources\TrafficSourcesView;
 use App\Filament\Support\AdminNavigationGroup;
+use App\Livewire\Admin\CampaignGoals;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\TrafficApiConnection;
 use App\Models\TrafficBlock;
@@ -34,11 +36,14 @@ use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\User;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
+use App\Queries\Traffic\CampaignGoalsQuery;
+use App\Queries\Traffic\CampaignsInStageQuery;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Postbacks\PostbackAttempt;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Geo\Countries;
 use App\Support\Traffic\Blocking\BlockRule;
+use App\Support\Traffic\Postbacks\GoalPostback;
 use App\Support\Traffic\Presets\SourceDefaults;
 use App\Support\Traffic\Reports\ReportPeriod;
 use App\Support\Traffic\Reports\SiteZoneList;
@@ -51,6 +56,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
@@ -180,9 +186,17 @@ final class TrafficSourcesPage extends Page
     #[Url(except: '')]
     public mixed $edit = '';
 
+    /** Beside a source opened to be edited: the goal its network is to be told of, “12”, or of one campaign's clicks alone, “12-34”. Its postbacks are shown first, with one begun for these clicks unless they have theirs. */
+    #[Url(except: '')]
+    public mixed $tell = '';
+
     /** The campaign panel: a campaign's id. */
     #[Url(except: '')]
     public mixed $camp = '';
+
+    /** Value: the step of a game to set by hand, “12.started”, as a game's Value tab leads here. */
+    #[Url(except: '')]
+    public mixed $hand = '';
 
     #[Url(except: 'postbacks')]
     public mixed $log = 'postbacks';
@@ -232,6 +246,14 @@ final class TrafficSourcesPage extends Page
     #[Url(except: 'all')]
     public mixed $stage = 'all';
 
+    /** Campaigns by goal: the goal every campaign is judged by, by its ID, or each by its own (CampaignGoals::OWN). */
+    #[Url(except: CampaignGoals::OWN)]
+    public mixed $goal = CampaignGoals::OWN;
+
+    /** Another beside it, the same way; none for one alone. */
+    #[Url(as: 'beside', except: '')]
+    public mixed $goalBeside = '';
+
     /** @var array{day: string, amount: string} */
     public array $spendEntry = ['day' => '', 'amount' => ''];
 
@@ -244,11 +266,17 @@ final class TrafficSourcesPage extends Page
     /** @var array<int|string, string> each paid source's own account price, as typed on Value by source id; blank counts the site's */
     public array $accountPrices = [];
 
+    /** @var array<int|string, string> the price of every other goal that has one, as typed on Value by the goal's id; blank or taken away, it has none */
+    public array $goalPrices = [];
+
     /** @var list<array{key: string, name: string, percent: int|string, countries: string}> */
     public array $groups = [];
 
     #[Locked]
     public int $pricesFrom = 0;
+
+    /** Whether how the worth is counted is about to be changed: the question is on screen. */
+    public bool $asksCounting = false;
 
     /** @var array<string, mixed> what the administrator typed to connect a network's API, by the keys its connector asks for; cleared once used, never shown */
     public array $secrets = [];
@@ -285,6 +313,7 @@ final class TrafficSourcesPage extends Page
 
         if ($this->edit !== '') {
             $this->openEditor((string) $this->edit);
+            $this->beginPostback();
         }
 
         if ($this->camp !== '') {
@@ -337,7 +366,24 @@ final class TrafficSourcesPage extends Page
     {
         $this->tab = $tab;
         $this->pageNumber = 1;
+        $this->hand = '';
         $this->normalize();
+    }
+
+    /** Another value set by hand was opened, or a new one begun: the address opens that one from now on. */
+    #[On('step-by-hand-opened')]
+    #[Renderless]
+    public function rememberStepByHand(mixed $open): void
+    {
+        $this->hand = self::stepByHand($open);
+    }
+
+    /** The form of a value set by hand was closed: the address no longer opens it. */
+    #[On('step-by-hand-closed')]
+    #[Renderless]
+    public function forgetStepByHand(): void
+    {
+        $this->hand = '';
     }
 
     /**
@@ -686,9 +732,44 @@ final class TrafficSourcesPage extends Page
         $this->edit = (string) $source->id;
     }
 
+    /** From Campaigns by goal: the postbacks of a campaign's network, with one of its goal begun for it unless it has one. */
+    #[On('tell-network')]
+    public function tellNetwork(mixed $source, mixed $goal, mixed $campaign): void
+    {
+        $this->openEditor(is_numeric($source) ? (string) (int) $source : '');
+        $this->tell = is_numeric($goal) && is_numeric($campaign) ? (int) $goal.'-'.(int) $campaign : '';
+        $this->beginPostback();
+    }
+
+    /** One begun is off, and nothing is saved, until the administrator does both. */
+    private function beginPostback(): void
+    {
+        $source = is_numeric($this->edit) && $this->tell !== '' ? TrafficSource::query()->where('type', TrafficSourceType::Network)->find((int) $this->edit) : null;
+        // The goal, and the campaign where it is of one.
+        $asked = preg_match('/\A([1-9]\d{0,17})(?:-([1-9]\d{0,17}))?\z/', (string) $this->tell, $ids) === 1;
+        $campaignId = isset($ids[2]) ? (int) $ids[2] : null;
+        $goal = ! $asked || $source === null || ! config('analytics.funnels.enabled') ? null : Funnel::query()->where('is_goal', true)->find((int) $ids[1]);
+        $isTheirs = $source !== null && ($campaignId === null || TrafficCampaign::query()->where('source_id', $source->id)->whereKey($campaignId)->exists());
+        $has = $goal !== null && GoalPostback::isAmong($this->draft['rules'], $goal, $campaignId);
+
+        // Of a goal archived there is only what is there already, to be removed.
+        if ($goal === null || ! $isTheirs || ($goal->isArchived() && ! $has)) {
+            $this->tell = '';
+
+            return;
+        }
+
+        if (! $has) {
+            $this->addRule();
+            $begun = array_key_last($this->draft['rules']);
+            // The network is told at one address, whatever of.
+            $this->draft['rules'][$begun] = [...$this->draft['rules'][$begun], 'event' => TrafficEvent::FunnelGoal->value, 'goal_id' => (string) $goal->id, 'campaign_id' => (string) $campaignId, 'url_template' => $this->draft['rules'][0]['url_template'] ?? ''];
+        }
+    }
+
     public function closeEditor(): void
     {
-        $this->edit = '';
+        $this->edit = $this->tell = '';
         $this->draft = ['source' => [], 'rules' => []];
         $this->secrets = [];
         $this->resetErrorBag();
@@ -708,7 +789,7 @@ final class TrafficSourcesPage extends Page
 
     public function addRule(): void
     {
-        $this->draft['rules'][] = ['id' => null, 'event' => TrafficEvent::Goal->value, 'goal_code' => '', 'needs_event' => '', 'url_template' => '', 'enabled' => false];
+        $this->draft['rules'][] = ['id' => null, 'event' => TrafficEvent::Goal->value, 'goal_code' => '', 'needs_event' => '', 'url_template' => '', 'enabled' => false, 'goal_id' => '', 'goal_step' => '', 'campaign_id' => ''];
     }
 
     /**
@@ -720,6 +801,11 @@ final class TrafficSourcesPage extends Page
     {
         if (preg_match('/^rules\.(\d+)\.event$/', $key, $match) === 1 && $value === TrafficEvent::Settled->value && ($this->draft['rules'][(int) $match[1]]['needs_event'] ?? '') === '') {
             $this->draft['rules'][(int) $match[1]]['needs_event'] = TrafficEvent::Started->value;
+        }
+
+        // Another goal has other steps: it is told once reached, until a step is chosen again.
+        if (preg_match('/^rules\.(\d+)\.goal_id$/', $key, $match) === 1) {
+            $this->draft['rules'][(int) $match[1]]['goal_step'] = '';
         }
     }
 
@@ -748,7 +834,9 @@ final class TrafficSourcesPage extends Page
         }
 
         $this->resetErrorBag();
+        $this->tell = '';
         $this->openEditor((string) $source->id);
+        $this->dispatch('postbacks-changed');
         $this->toast('Source saved');
     }
 
@@ -895,6 +983,7 @@ final class TrafficSourcesPage extends Page
 
     // Campaigns ------------------------------------------------------------
 
+    #[On('open-campaign')]
     public function openCampaign(mixed $id): void
     {
         $campaign = is_numeric($id) ? TrafficCampaign::query()->find((int) $id) : null;
@@ -915,6 +1004,7 @@ final class TrafficSourcesPage extends Page
             'devices' => $campaign->devices ?? [],
             'format' => (string) $campaign->format,
             'game_id' => $campaign->game_id === null ? '' : (string) $campaign->game_id,
+            'goal_id' => $campaign->goal_id === null ? '' : (string) $campaign->goal_id,
             'target_cpa' => (string) $campaign->target_cpa,
             'daily_budget' => (string) $campaign->daily_budget,
             'spend_mode' => $campaign->spend_mode->value ?? '',
@@ -994,6 +1084,7 @@ final class TrafficSourcesPage extends Page
         }
 
         $this->openCampaign($campaign->id);
+        $this->dispatch('campaigns-changed');
         $this->toast('Campaign saved');
     }
 
@@ -1045,6 +1136,7 @@ final class TrafficSourcesPage extends Page
             $this->campaignLockVersion = $changed->lock_version;
         }
 
+        $this->dispatch('campaigns-changed');
         $this->toast($done);
     }
 
@@ -1137,13 +1229,30 @@ final class TrafficSourcesPage extends Page
 
     // Value ----------------------------------------------------------------
 
-    /** Saves the site's prices with each paid source's own account price as typed beside it, as one new set. */
+    /** Another goal to be given a price: a line for it, blank until one is typed. */
+    public function addGoalPrice(mixed $goal): void
+    {
+        $found = is_numeric($goal) ? app(CampaignGoalsQuery::class)->find((int) $goal) : null;
+
+        if ($found !== null && $found->built_in?->price() === null) {
+            $this->goalPrices[$found->id] ??= '';
+        }
+    }
+
+    public function removeGoalPrice(mixed $goal): void
+    {
+        if (is_numeric($goal)) {
+            unset($this->goalPrices[(int) $goal]);
+        }
+    }
+
+    /** Saves the site's prices with each paid source's own account price and each other goal's as typed beside them, as one new set. */
     public function savePrices(): void
     {
         $sourcePrices = array_filter($this->accountPrices, fn (mixed $price, int|string $sourceId): bool => ctype_digit((string) $sourceId), ARRAY_FILTER_USE_BOTH);
 
         try {
-            $saved = app(SaveTrafficPricesAction::class)->prices($this->admin(), $this->prices, $this->pricesFrom, $sourcePrices);
+            $saved = app(SaveTrafficPricesAction::class)->prices($this->admin(), $this->prices, $this->pricesFrom, $sourcePrices, config('analytics.funnels.enabled') ? $this->goalPrices : null);
         } catch (ValidationException $exception) {
             $this->setErrorBag($exception->validator->errors());
             // Said aloud too: a source's price can be wrong far from the button that saved it.
@@ -1159,6 +1268,39 @@ final class TrafficSourcesPage extends Page
         // The country groups stay as typed: the set saved carried over the ones they were drawn from.
         $this->drawPriceFields($saved);
         $this->toast('Prices saved. Visits from now on count by them; earlier ones keep theirs.');
+    }
+
+    /** Asks before the worth counts by goals, or by accounts again. */
+    public function askCounting(): void
+    {
+        $this->asksCounting = (bool) config('analytics.funnels.enabled');
+    }
+
+    public function closeCounting(): void
+    {
+        $this->asksCounting = false;
+    }
+
+    /** From now on the worth counts by the goals with a price, or by accounts. */
+    public function countBy(mixed $what): void
+    {
+        $this->asksCounting = false;
+
+        if (! in_array($what, ['goals', 'accounts'], true)) {
+            return;
+        }
+
+        try {
+            $saved = app(SaveTrafficPricesAction::class)->countBy($this->admin(), $what === 'goals', $this->pricesFrom);
+        } catch (CannotManageTrafficException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return;
+        }
+
+        // The prices and the groups stay as typed: the set saved carried over the ones they were drawn from.
+        $this->pricesFrom = $saved->id;
+        $this->toast($what === 'goals' ? 'The worth counts by goals. Visits from now on follow it; earlier ones keep theirs.' : 'The worth counts by accounts again. Visits from now on follow it; earlier ones keep theirs.');
     }
 
     public function saveGroups(): void
@@ -1336,7 +1478,10 @@ final class TrafficSourcesPage extends Page
         $this->signupsBy = is_string($this->signupsBy) && array_key_exists($this->signupsBy, TrafficSourcesView::SIGNUP_DIMENSIONS) ? $this->signupsBy : 'source';
         $this->listBy = $this->listBy === 'site' ? 'site' : 'zone';
         $this->listColumns = $this->listColumns === 'quality' ? 'quality' : 'money';
-        $this->stage = in_array($this->stage, ['test', 'optimise', 'scale', 'paused', 'new', 'archived'], true) ? $this->stage : 'all';
+        $this->stage = in_array($this->stage, CampaignsInStageQuery::STAGES, true) ? $this->stage : 'all';
+        $this->goal = $this->readGoal($this->goal) ?? CampaignGoals::OWN;
+        $beside = $this->readGoal($this->goalBeside);
+        $this->goalBeside = $beside === null || $beside === $this->goal ? '' : $beside;
         $this->spendSource = is_numeric($this->spendSource) ? (string) (int) $this->spendSource : '';
         $this->spendOpen = array_values(array_map('intval', array_filter($this->spendOpen, 'is_numeric')));
         $this->q = is_string($this->q) ? mb_substr($this->q, 0, 80) : '';
@@ -1360,7 +1505,25 @@ final class TrafficSourcesPage extends Page
         $this->logFilter = $this->logFilter === 'failed' ? 'failed' : 'all';
         $this->pageNumber = is_numeric($this->pageNumber) ? max(1, (int) $this->pageNumber) : 1;
         $this->edit = is_string($this->edit) || is_int($this->edit) ? (string) $this->edit : '';
+        $this->tell = (is_string($this->tell) || is_int($this->tell)) && preg_match('/^\d{1,18}(-\d{1,18})?$/D', (string) $this->tell) === 1 ? (string) $this->tell : '';
+        $this->hand = self::stepByHand($this->hand);
         $this->camp = is_numeric($this->camp) ? (string) (int) $this->camp : '';
+    }
+
+    /** The step of a game an address names, “12.started”; nothing of anything else. */
+    private static function stepByHand(mixed $open): string
+    {
+        return is_string($open) && preg_match('/^\d+\.[a-z0-9_]+$/D', $open) === 1 ? $open : '';
+    }
+
+    /** A goal as the address or the picker names it; none of what isn't one. */
+    private function readGoal(mixed $goal): ?string
+    {
+        return match (true) {
+            $goal === CampaignGoals::OWN => CampaignGoals::OWN,
+            is_int($goal), is_string($goal) && ctype_digit($goal) && strlen($goal) < 19 => app(CampaignGoalsQuery::class)->find((int) $goal) === null ? null : (string) (int) $goal,
+            default => null,
+        };
     }
 
     /** Value's prices and each paid source's own account price as a set has them, the set the next save of either draft is drawn from. */
@@ -1371,6 +1534,7 @@ final class TrafficSourcesPage extends Page
         $money = fn (string $amount): string => number_format((float) $amount, max(2, strlen(rtrim((string) substr((string) strrchr($amount, '.'), 1), '0'))), '.', '');
         $this->prices = ['account_price' => $money((string) $set->account_price), 'post_bonus' => $money((string) $set->post_bonus), 'returned_bonus' => $money((string) $set->returned_bonus), 'login_price' => $money((string) $set->login_price)];
         $this->accountPrices = array_map($money, $set->sourceAccountPrices());
+        $this->goalPrices = array_map($money, $set->goalPrices());
     }
 
     /** Value's country groups as a set has them, the set the next save of either draft is drawn from. */

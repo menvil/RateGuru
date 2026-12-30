@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Erősítse meg az e-mail-címét',
-        'line' => 'Erősítse meg az e-mail-címét, hogy befejezze a fiókja beállítását.',
+        'line' => 'Erősítse meg, hogy ez az Ön e-mail-címe.',
         'action' => 'E-mail-cím megerősítése',
         'expires' => 'Azt a fiókot, amelyet a regisztrációtól számított :days napon belül nem erősítenek meg, töröljük.',
-        'ignore' => 'Ha nem Ön hozott létre fiókot, nincs teendője.',
+        'ignore' => 'Ha nem Ön volt, nincs teendője.',
     ],
 
     'reset' => [

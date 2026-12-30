@@ -112,7 +112,8 @@ enters is part of each funnel.
 - **Acquisition funnel**: landing visitors, game starters, completers, reached
   the goal, saw the sign-up form, signed up, accounts confirmed, activated. Each
   step counts people, not attempts. **See an example journey** opens one of the
-  funnel's people on the Journeys tab.
+  funnel's people on the Journeys tab, **Open as a funnel** its steps in the
+  builder, but the game's goal and the sign-up form (Funnels, below).
 - **Visitors per hour, day or week**: one day by the hour, up to 31 days by the
   day, longer periods by blocks of 7 days, on a scale of round values. The line
   above the bars names the busiest one with its count; point at a bar, tap it
@@ -133,7 +134,12 @@ enters is part of each funnel.
   against the rest. A source past the ten biggest takes the last place, the
   tenth moving into "Other referrals". A campaign named by its tag may come by
   any source, so none is lit for it.
-  **Sort** by visitors or a rate.
+  **Sort** by visitors or a rate. **Goal** adds a column with how many of each
+  source's people reached any goal of the Funnels tab, and the share of those
+  whose time for it is over: "Too early" while everyone still has time, "—" of
+  fewer than 30 people. It is counted after the table is drawn, which takes a
+  few seconds on a busy month, and kept for 10 minutes; under the table it says
+  when, with **Count again**.
   Campaigns and their creatives are on the **Campaigns** tab, narrowed to the
   same source.
 - **Referral performance**: share clicks on game results, results shared, the
@@ -183,7 +189,9 @@ Everyone who came to any page of the site, games or not:
   empty; the source, campaign and device filters narrow the people who landed.
   **Offer new guests sign-up when they vote** in Project settings lets you
   try which state of the dialog a guest's vote should open; the split by what
-  opened the dialog shows what came of it.
+  opened the dialog shows what came of it. **Open as a funnel** takes the steps
+  everyone takes, however they sign up, and the landing chosen to the builder
+  (Funnels, below).
 
 A browser's post history is kept 90 days. A period reaching further back shows
 "—" for the post figures rather than part of them.
@@ -218,6 +226,8 @@ A browser's post history is kept 90 days. A period reaching further back shows
   **Unpaid**; spend that reached no visit in these days has a row of its own.
   The best creative by activation, among those with 500 visitors or more, is
   marked **Best activation rate**. A game row opens the game on the Games tab.
+  The funnel icon on a campaign builds a funnel of its people: landed, opened a
+  post, voted, signed up.
   **Sort** by visitors, either rate or cost per registration.
 
 ## Tracking links
@@ -357,7 +367,7 @@ changing none of them.
 **The list.** Every funnel and goal with who entered in the period, how many
 got to the end, the share they are, and the change against the period before.
 **Goals** leaves the goals alone: a goal is a funnel marked as one, its last
-step what is reached. The site's own 17 goals (Built-in goals) can't be changed;
+step what is reached. The site's own 18 goals (Built-in goals) can't be changed;
 copy one to make your own.
 
 **Building one.** **New funnel**, or **Start from a template**. For each step
@@ -371,6 +381,14 @@ many times, or on which later day. Then:
   only people never seen before, all by the visit the first step was on.
 
 What it counts for the last 7 days is under the form as you build it.
+
+A card or a campaign of another tab starts one too, with **Open as a funnel** or
+the funnel icon, of the source, campaign and device chosen there. A funnel has six
+steps at most, so not every step of a card is in it; the line under the name says
+which are left out. Its figures differ from the card's too: a funnel takes its
+steps one after another within a week, a campaign's within a day, while the card
+counts whoever did each of them at any time of the period. Change what you like, then **Save**; until then
+nothing is kept.
 
 **One funnel**, opened by its name:
 
@@ -387,6 +405,20 @@ What it counts for the last 7 days is under the form as you build it.
 - **Compare with…** sets another funnel beside it, both of the same traffic.
 - **What each step costs** is there when only paid visits enter: what their
   clicks cost, by how many got to the step.
+
+**The game inside a step.** Under a step where a game was started, **Unfold the
+game** shows how far the same people got in it: round by round, then to the
+result, with what share of those who started that is and where most were lost.
+Each person is counted in one version of a game: of those they started at this
+step, the one they got furthest in. Choose another above the rounds. The rounds
+are counted from the step on, for as long as the funnel gives. So a round can
+have more people than the one before it: someone went on with a game they had
+begun earlier. A funnel with a round of one version as its next step shows the
+same number when its start is narrowed to that version and its steps are in
+order. Otherwise it can show more: it also counts those who went further in
+another version, and in any order those who answered the round before they
+started. The step's own figures don't change, and it folds back with **Fold the
+game**.
 
 **The people of a step.** **Who stopped here** under a step opens those who did
 it and not the next in the time they had; under the last step, those who got to
@@ -408,5 +440,31 @@ Counting takes a few seconds on a busy month; the figures are then kept for 10
 minutes for every administrator, and those of the funnels opened last are read
 again before you ask. **Refresh** counts them now.
 
+Funnels with a step in a game are listed under that game's own analytics too,
+**Funnels and goals with this game**; **New funnel with this game** there starts
+one from the game's start to a sign-up.
+
 **Archive** takes a funnel off wherever funnels are picked and keeps its
-figures; **Delete** can be undone from the message that follows.
+figures; **Delete** can be undone from the message that follows. A goal a
+campaign is judged by (Traffic sources → Campaigns) is archived, not deleted;
+the list and its own screen say which campaigns those are. So is one a game's
+flow has (Growth → Games → Flow); a version published with it keeps what it
+counted then, whatever becomes of the goal. One with a price
+(Traffic sources → Value), said there as "Worth $0.05", can be deleted once the
+price is taken off. One a network is told of, "Postback to PopAds", once its
+postbacks are removed in Traffic sources → Sources; archiving it switches them
+off.
+
+A goal's own screen ends with **Postbacks**: which networks are told of it, for
+which campaigns, at which step and since when; how many of their clicks got
+there in the days chosen, and of those how many postbacks the network took, are
+on the way, came after it stopped taking the click, or weren't sent, with the
+reasons under the table; and the ten latest clicks that got there, each with its
+visitor's journey. A click is counted only while a postback of the goal is on,
+on the UTC day it got there, while the steps above count who entered in those
+days, so the two differ. What became of a postback is kept for 90 days: of older
+clicks only that they got there. **Tell a network…** opens that network's
+postbacks in Traffic sources with one for this goal begun: give it the network's
+goal ID, choose the campaign, switch it on and save. The site's own **Account**
+goal is told of by "New account confirmed" as well: a network with that postback
+needs no other, and can't have both on.

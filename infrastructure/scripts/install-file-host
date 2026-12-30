@@ -37,7 +37,9 @@
 # itself and reloads Nginx after it.
 #
 # Every change is put to nginx -t before Nginx is reloaded, and then to a real
-# request over the name; either refusing it puts back what was there.
+# request over the name; either refusing it puts back what was there. A site
+# speaks HTTP/3 beside the host's one QUIC listener (install-quic-listener),
+# and is written only where that one's --verify passes.
 #
 # Modes, each for one --host of one --target and each as root:
 #   --check          read-only: what --apply would do
@@ -83,6 +85,9 @@ SYSTEMCTL_BIN="$(gated_default RATEGURU_FILEHOST_SYSTEMCTL_BIN systemctl)"
 CERTBOT_BIN="$(gated_default RATEGURU_FILEHOST_CERTBOT_BIN certbot)"
 CURL_BIN="$(gated_default RATEGURU_FILEHOST_CURL_BIN curl)"
 OPENSSL_BIN="$(gated_default RATEGURU_FILEHOST_OPENSSL_BIN openssl)"
+# The host's one QUIC listener, asked read-only before a site that speaks
+# HTTP/3 is written.
+QUIC_LISTENER_BIN="$(gated_default RATEGURU_FILEHOST_QUIC_LISTENER_BIN "${SCRIPT_DIR}/install-quic-listener")"
 
 FILE_OWNER="$(gated_default RATEGURU_FILEHOST_FILE_OWNER root)"
 FILE_GROUP="$(gated_default RATEGURU_FILEHOST_FILE_GROUP root)"
@@ -109,6 +114,12 @@ ACME_PATH=".well-known/acme-challenge"
 # one; what Vite built for good, since a changed file has another name.
 MEDIA_CACHE_CONTROL="public, max-age=604800"
 STATIC_CACHE_CONTROL="public, max-age=31536000, immutable"
+
+# HTTP/3, as every site of the host this repository renders speaks it: a plain
+# QUIC listener, whose socket options are the host's one QUIC listener's
+# (install-quic-listener), and Alt-Svc telling the browser, for a day.
+QUIC_LISTENER_FILE="/etc/nginx/conf.d/rateguru-quic.conf"
+ALT_SVC='h3=":443"; ma=86400'
 
 # --- Output ---------------------------------------------------------------------
 
@@ -227,6 +238,11 @@ render_site() {
         "server {" \
         "    listen 443 ssl http2;" \
         "    listen [::]:443 ssl http2;" \
+        "    # HTTP/3, over QUIC on UDP port 443. The socket's options are the host's" \
+        "    # one QUIC listener's (${QUIC_LISTENER_FILE}), never a site's." \
+        "    listen 443 quic;" \
+        "    listen [::]:443 quic;" \
+        "    http3 on;" \
         "" \
         "    server_name ${NAME};" \
         "" \
@@ -234,6 +250,11 @@ render_site() {
         "    ssl_certificate_key ${LETSENCRYPT}/live/${NAME}/privkey.pem;" \
         "    ssl_protocols TLSv1.2 TLSv1.3;" \
         "    ssl_prefer_server_ciphers off;" \
+        "" \
+        "    # A browser that reads it asks over HTTP/3 next, for a day. The folder" \
+        "    # served below has headers of its own, so it inherits none from here and" \
+        "    # says this again." \
+        "    add_header Alt-Svc '${ALT_SVC}' always;" \
         "" \
         "    access_log /var/log/nginx/${SITE}-access.log;" \
         "    error_log /var/log/nginx/${SITE}-error.log;" \
@@ -279,7 +300,8 @@ render_media_files() {
         "        add_header Cache-Control \"${MEDIA_CACHE_CONTROL}\";" \
         "        # A page of the site reads a picture's bytes to share it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
-        "        add_header X-Content-Type-Options \"nosniff\";"
+        "        add_header X-Content-Type-Options \"nosniff\";" \
+        "        add_header Alt-Svc '${ALT_SVC}' always;"
     render_timing
     render_no_listing
     printf '%s\n' \
@@ -317,7 +339,8 @@ render_static_files() {
         "        # A browser runs a page's module script, and draws with its font, from" \
         "        # another host only where that host lets it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
-        "        add_header X-Content-Type-Options \"nosniff\";"
+        "        add_header X-Content-Type-Options \"nosniff\";" \
+        "        add_header Alt-Svc '${ALT_SVC}' always;"
     render_timing
     render_no_listing
     printf '%s\n' \
@@ -526,6 +549,14 @@ change_site() {
     if [[ -e "${enabled}" && ! -L "${enabled}" ]]; then
         fail "${ENABLED_DIR}/${SITE} is not a link — nothing was changed; take it away by hand"
     fi
+    # The site speaks HTTP/3 with a plain QUIC listener, which works only beside
+    # the host's one QUIC listener: without it no server gives the socket
+    # reuseport, and the workers share one socket that spreads a connection's
+    # packets among them. Written without QUIC instead, the site would be
+    # another file than the render, which --verify could not tell from drift.
+    if [[ "${wanted}" == install ]] && ! "${QUIC_LISTENER_BIN}" --verify >/dev/null 2>&1; then
+        fail "the host's one QUIC listener is not in place (install-quic-listener --verify fails), and ${SITE} speaks HTTP/3 beside it alone — Prepare Host installs the listener first; nothing was changed"
+    fi
 
     BACKUP="$(mktemp -d)"
     RESTORE_LINK="$(readlink "${enabled}" 2>/dev/null || true)"
@@ -726,4 +757,7 @@ main() {
     esac
 }
 
-main "$@"
+# Sourced, it defines the render and runs nothing.
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi

@@ -7,6 +7,7 @@ use App\Models\Game;
 use App\Models\GameAttempt;
 use App\Models\GameEvent;
 use App\Models\ProjectSettings;
+use Carbon\CarbonImmutable;
 
 use function Pest\Laravel\actingAs;
 
@@ -106,3 +107,26 @@ it('shows another game chosen from the chooser, puts it in the address, and leav
 
     $page->assertNoJavaScriptErrors();
 });
+
+it('compares the versions by the share of the way, then round by round, inside the card', function (int $width) {
+    $draft = ['admin' => auth()->user(), 'game' => $this->first->fresh(), 'set' => $this->version->contentSet, 'flow' => $this->version->flow];
+    $versions = [versionOfRounds($draft, 5), versionOfRounds($draft, 7)];
+    $at = CarbonImmutable::now()->subHours(2);
+    foreach ([[5, true, GameEventType::ShareClicked], [5, true, null], [3, false, null], [1, false, null], [7, true, [GameEventType::Exit, 'post']], [4, false, null]] as $index => [$answered, $saw, $did]) {
+        gamePlay($versions[$index < 4 ? 0 : 1], 'player-'.$index, $at, $answered, $saw, $did === null ? [] : [5 => $did]);
+    }
+
+    $page = visitAnalyticsGames('/admin/analytics?tab=games', $width);
+    $shown = fn (string $row): bool => $page->script("document.querySelector('[data-testid=\"{$row}\"]').checkVisibility()");
+    expect($shown('game-way-halfway'))->toBeTrue()->and($shown('game-mark-mark-7'))->toBeFalse();
+    $page->script("document.querySelector('[data-testid=\"game-analytics-steps\"]').scrollIntoView({ block: 'start' })");
+    $page->screenshot(filename: "game-steps-way-{$width}");
+
+    $page->click('[data-testid="game-analytics-steps-by"] [role="radio"]:has-text("Every round")');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-mark-mark-7\"]').checkVisibility()", true, 5.0);
+    expect($shown('game-way-halfway'))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-testid=\"game-after-share\"]').textContent.replace(/\\s+/g, ' ')"))->toContain('50.0%')
+        ->and($page->script('document.documentElement.scrollWidth <= window.innerWidth'))->toBeTrue();
+    $page->screenshot(filename: "game-steps-rounds-{$width}");
+    $page->assertNoJavaScriptErrors();
+})->with([1440, 390]);

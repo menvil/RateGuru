@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Confirmați adresa de e-mail',
-        'line' => 'Confirmați adresa de e-mail pentru a finaliza configurarea contului.',
+        'line' => 'Confirmați că aceasta este adresa dumneavoastră de e-mail.',
         'action' => 'Confirmați adresa de e-mail',
         'expires' => 'Zile pentru confirmarea contului după înregistrare: :days. Un cont neconfirmat în acest termen este șters.',
-        'ignore' => 'Dacă nu ați creat un cont, nu trebuie să faceți nimic.',
+        'ignore' => 'Dacă nu ați fost dumneavoastră, nu trebuie să faceți nimic.',
     ],
 
     'reset' => [

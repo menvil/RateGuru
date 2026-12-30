@@ -83,7 +83,7 @@ window.rgFocusWhenShown = function (field, attemptsLeft = FOCUS_ATTEMPTS) {
 // Alpine data of the site's sign-in screen. The step is the screen's own; it tells the page around it which one it
 // is on (auth-email-step), so the sign-in dialog can name it and count the sign-up form once it is really shown. On a
 // standalone page there is no dialog, and the screen counts that form itself.
-window.rgEmailFirst = function ({ step = 'email', email = '', page = false, messages = {} } = {}) {
+window.rgEmailFirst = function ({ step = 'email', email = '', page = false, passwordRequestUrl = '', messages = {} } = {}) {
     return {
         step,
         email,
@@ -129,6 +129,37 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
                     this.checking = false;
                 }
             }
+        },
+
+        // "Forgot your password?" on the email step, which sends the form that emails the link to the address typed. The
+        // field itself says whether there is one, not the screen's copy of it: a browser that fills the field in as the
+        // page loads may not say so until the person does something. An address — one the field takes — goes along;
+        // with none the person is led to the form that asks for it: in the dialog its own, empty, on a page the page.
+        forgotPassword(event) {
+            const field = event.currentTarget.closest('form').elements.email;
+
+            if (field.value.trim() === '') {
+                event.preventDefault();
+                this.error = '';
+
+                if (page) {
+                    window.location.assign(passwordRequestUrl);
+                } else {
+                    this.$dispatch('open-auth-modal', { mode: 'forgot-password', blank: true });
+                }
+
+                return;
+            }
+
+            if (! field.reportValidity()) {
+                event.preventDefault();
+
+                return;
+            }
+
+            // The address the link form takes as it is sent (password-link-form) is this one.
+            this.email = field.value;
+            this.error = '';
         },
 
         // Back to the email: what the server refused for the last one no longer stands, and a lookup still on its

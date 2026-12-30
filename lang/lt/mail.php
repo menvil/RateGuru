@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Patvirtinkite savo el. pašto adresą',
-        'line' => 'Patvirtinkite savo el. pašto adresą, kad užbaigtumėte paskyros kūrimą.',
+        'line' => 'Patvirtinkite, kad tai jūsų el. pašto adresas.',
         'action' => 'Patvirtinti el. pašto adresą',
         'expires' => 'Paskyra, nepatvirtinta per :days dienas nuo registracijos, ištrinama.',
-        'ignore' => 'Jei paskyros nekūrėte, nieko daryti nereikia.',
+        'ignore' => 'Jei tai buvote ne jūs, nieko daryti nereikia.',
     ],
 
     'reset' => [

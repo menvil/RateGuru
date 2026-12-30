@@ -162,9 +162,9 @@ parameters:
             -
                 class: App\Queries\Games\GameMetricsQuery
                 methods: [selectRaw]
-                reason: 'A game''s figures need conditional and distinct counts of its attempts, answers, emails and events — per version, flow or content set, per device, country or country group of the recorded visits behind them, or per traffic period and version from the visitors each period assigned — and its visitors and players, the people with more than one attempt among them, counted from rows grouped by person first, without hydrating the rows; every value is bound.; a period''s funnel over the hours of its assignments counted is the sums of those hours (analytics_period_hours) summed again, the assignments of the hours since and of those changed read the same way and joined by UNION ALL in one read'
+                reason: 'A game''s figures need conditional and distinct counts of its attempts, answers, emails and events — per version, flow or content set, per device, country or country group of the recorded visits behind them, or per traffic period and version from the visitors each period assigned — and its visitors and players, the people with more than one attempt among them, counted from rows grouped by person first, without hydrating the rows; every value is bound.; a period''s funnel over the hours of its assignments counted is the sums of those hours (analytics_period_hours) summed again, the assignments of the hours since and of those changed read the same way and joined by UNION ALL in one read; what each attempt did first after its result is the least id of its events within minutes of it, joined by UNION ALL to the plays the same person began next'
                 bindings: required
-                behaviorTests: [tests/Feature/Queries/GameMetricsQueryTest.php, tests/Feature/Analytics/AnalyticsPeriodHoursTest.php]
+                behaviorTests: [tests/Feature/Games/Admin/GameVersionStepsTest.php, tests/Feature/Queries/GameMetricsQueryTest.php, tests/Feature/Analytics/AnalyticsPeriodHoursTest.php]
                 status: approved
             -
                 class: App\Queries\Traffic\TrafficReportQuery
@@ -195,6 +195,20 @@ parameters:
                 behaviorTests: [tests/Feature/Traffic/TrafficWorthTest.php]
                 status: approved
             -
+                class: App\Queries\Traffic\GoalPostbacksQuery
+                methods: [selectRaw]
+                reason: 'The Postbacks card of a goal counts the clicks that brought it by source, campaign, the rule that sent it and what became of their postback with one grouped COUNT(*), and those of them from before postbacks are kept with a conditional SUM, without hydrating every conversion of the period; every value is bound.'
+                bindings: required
+                behaviorTests: [tests/Feature/Analytics/GoalPostbacksCardTest.php]
+                status: approved
+            -
+                class: App\Queries\Traffic\TrafficGoalSampleQuery
+                methods: [selectRaw, fromRaw]
+                reason: 'Working out the chances of a goal with a price needs, per game, source, channel, device, country and rounds answered, conditional counts of the visits that reached each step and of those that brought the goal, each reaching of it credited to the last visit it was reached from by ROW_NUMBER() over a person''s attempts that ended at one moment, and, where two attempts can share what they count, only those that share nothing, walked in the order they ended by a WITH RECURSIVE read through fromRaw, without hydrating up to millions of visit rows; portable, every value bound, every column named by the query.'
+                bindings: required
+                behaviorTests: [tests/Feature/Traffic/GoalWorthTest.php, tests/Feature/Traffic/WorthByGoalsInForceTest.php]
+                status: approved
+            -
                 class: App\Queries\Analytics\AnalyticsVisitsQuery
                 methods: [selectRaw, orderByRaw, fromRaw, havingRaw]
                 reason: 'Growth → Analytics counts people, not visits: conditional COUNT(DISTINCT CASE WHEN … THEN visitor_hash END) and sums over a period''s visits — per source, campaign, creative, landing, device, country, city, game or version with the people past the top groups, or too few to list, counted together and those of no value counted apart or left out when asked, per value asked for, per group of a dimension''s columns among values of its first — the five campaign tags of the sessions of some campaigns —, per pair of two dimensions'' values, per day, per hour or per block of days between bound boundaries — ordered by the people of each group; the sums of what the paid clicks cost per dimension or nested dimensions; the first day each value came on; and the result shares of the attempts played on them, without hydrating up to millions of visit rows; and, where the cells of each day''s people fit a read, the same figures, splits and lists as the size of the union of the cells'' roaring bitmaps (rb_cardinality(rb_or_agg(…))) and their sums, the people who came back as a recursive fold of the period''s days (WITH RECURSIVE, rb_or and rb_and a day) read through fromRaw, and what the figures leave out, what the paid clicks cost (HAVING a paid click) and the first day of each value from every paid click''s sums and the people the cells keep; every value is bound and every grouping column comes from AnalyticsDimension.'
@@ -211,9 +225,16 @@ parameters:
             -
                 class: App\Queries\Analytics\FunnelQuery
                 methods: [selectRaw, whereRaw, orderByRaw, fromRaw]
-                reason: 'Analytics → Funnels counts the people who took the steps an administrator picked one after another and in time: the next moment of each step after every row by windows over a person''s moments, from the last step back to the second (MIN(CASE WHEN … END) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), RANGE … PRECEDING over the first second of a day for coming back, LAG for several posts), each step''s windows a query of a WITH read through fromRaw, which SQLite can parse where it can''t the same nested, each person''s best attempt by ROW_NUMBER(), then the people of each step (SUM(CASE WHEN …)) and the median seconds between two (AVG over the middle ranks), a tie of a split settled by its values, none last (CASE WHEN … IS NULL) — in one read of millions of moments, never one person at a time; portable, every value bound, every column and every step''s place named by the query.'
+                reason: 'Analytics → Funnels counts the people who took the steps an administrator picked one after another and in time: the next moment of each step after every row by windows over a person''s moments, from the last step back to the second (MIN(CASE WHEN … END) OVER (… ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), RANGE … PRECEDING over the first second of a day for coming back, LAG for several posts), each step''s windows a query of a WITH read through fromRaw, which SQLite can parse where it can''t the same nested, each person''s best attempt by ROW_NUMBER(), then the people of each step (SUM(CASE WHEN …)) and the median seconds between two (AVG over the middle ranks), a tie of a split settled by its values, none last (CASE WHEN … IS NULL), of the attempts that got to the end at one moment the last begun (ROW_NUMBER()), and in a second with a game played again its start put after it (MAX(CASE WHEN … END) OVER (PARTITION BY the person and the second)) — in one read of millions of moments, never one person at a time; portable, every value bound, every column and every step''s place named by the query.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/FunnelQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Analytics\PeriodGoalQuery
+                methods: [selectRaw]
+                reason: 'How many of the visitors a traffic period gave each version reached a goal is one distinct count of its assignments (COUNT(DISTINCT …) … GROUP BY version) over its plays and the starts FunnelQuery says ended in the goal, brought together by a union grouped by the visit and the second each began (MAX(…)); the second of a recorded moment is the one expression written for each engine, and nothing in any of them is but columns and constants the query names.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/PeriodGoalQueryTest.php]
                 status: approved
             -
                 class: App\Queries\Analytics\FunnelPeopleQuery
@@ -221,6 +242,13 @@ parameters:
                 reason: 'Who the people of each step of a funnel are is told for every step at once: over FunnelQuery''s one row a person, how many of each source, device, country and landing page together got to the step, how many of them have had all the time the funnel gives, and how many of those went no further (SUM(CASE WHEN … THEN 1 ELSE 0 END), grouped by the four) — without reading up to millions of people; portable, every value bound, every column and every step''s place named by the query.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/FunnelPeopleQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Analytics\FunnelGamesQuery
+                methods: [selectRaw]
+                reason: 'How far the people of a funnel''s step got in the version of a game each started there is told of all of them in one read: the moments they got to the step (FunnelQuery) sorted once together with the moments of the games, the end of each start''s time carried to the rounds and the result after it (MAX(…) OVER (PARTITION BY … ORDER BY …)), then the rounds each person answered in a version, a bit each in two numbers (SUM(DISTINCT CASE WHEN … THEN 1 << … END)), and the one version each counts in (ROW_NUMBER() OVER (…)) — portable, every value bound and every column named by the query; joined instead, a planner that can''t tell how many people got there looks each of them up on its own.'
+                bindings: required
+                behaviorTests: [tests/Feature/Queries/FunnelGamesQueryTest.php]
                 status: approved
             -
                 class: App\Queries\Analytics\FunnelSpendQuery

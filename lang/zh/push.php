@@ -28,7 +28,7 @@ return [
         'game' => ['title' => '有新对决时，想收到通知吗？', 'body' => '对手准备好再战时也会通知您。每天最多一条通知，绝不含图片。'],
         'feed' => ['title' => '有新内容时，想收到通知吗？', 'body' => '新对决、再战，以及您待计入的投票。每天最多一条通知，绝不含图片。'],
         'any' => ['title' => '要开启通知吗？', 'body' => '新对决、再战，以及您待计入的投票。每天最多一条通知。'],
-        'ios' => ['title' => '在 iPhone 上接收新对决通知', 'body' => '在 iPhone 和 iPad 上，通知由添加到主屏幕的网站发送。添加网站只需十秒。'],
+        'ios' => ['title' => '在 iPhone 上接收新对决通知', 'body' => '在 iPhone 和 iPad 上，通知由添加到主屏幕的网站发送。'],
         'notify' => '通知我',
         'not_now' => '以后再说',
         'how' => '教我怎么做',
@@ -54,6 +54,6 @@ return [
         'rematch' => ['title' => '再战', 'description' => '曾击败您的对手准备好再战时。'],
         'votes_waiting' => ['title' => '尚未计入的投票', 'description' => '您的投票尚未计入时。'],
         'come_back' => ['title' => '新内容', 'description' => '当您几天没有访问网站时。'],
-        'top_of_day' => ['title' => '今日热门', 'description' => '当天获得最多投票的帖子。'],
+        'top_of_day' => ['title' => '热门帖子', 'description' => '网站上评分最高的帖子。'],
     ],
 ];

@@ -151,7 +151,7 @@ return [
     ],
     'boards' => [
         'title' => 'Mga leaderboard',
-        'description' => 'Sino ang nangunguna sa mga laro ngayong linggo, ngayong buwan at sa lahat ng panahon.',
+        'description' => 'Sino ang nangunguna sa mga laro sa bawat yugto ng panahon.',
         'none' => 'Walang aktibong leaderboard ngayon.',
         'all_games' => 'Lahat ng laro',
         'period_week' => 'Ngayong linggo',

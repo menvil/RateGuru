@@ -32,7 +32,8 @@ it('renders tls-ready: ACME and a redirect on port 80, Certbot\'s certificate an
         ->toContain("        add_header Retry-After 3600 always;\n        add_header Cache-Control \"no-store\" always;\n        default_type text/plain;\n        return 503 \"Service Unavailable\\n\";");
 
     $directives = implode("\n", array_filter(explode("\n", $render), static fn (string $line): bool => ! str_starts_with(ltrim($line), '#')));
-    foreach (['default_server', 'fastcgi', 'php', 'proxy_pass', 'auth_basic', 'Strict-Transport-Security', '/home/www/rateguru', 'index ', 'archive'] as $forbidden) {
+    // Closed to everyone, it stays on TCP: no QUIC listener, and nothing that sends a browser to one.
+    foreach (['default_server', 'fastcgi', 'php', 'proxy_pass', 'auth_basic', 'Strict-Transport-Security', '/home/www/rateguru', 'index ', 'archive', 'quic', 'http3', 'Alt-Svc'] as $forbidden) {
         expect(str_contains($directives, $forbidden))->toBeFalse("tls-ready renders {$forbidden}");
     }
     expect(substr_count($directives, 'root '))->toBe(1);
@@ -54,7 +55,7 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->toContain("    client_max_body_size 64m;\n")
         // Text answers go out compressed, and a browser keeps every fingerprinted build file for good.
         ->toContain("    gzip on;\n    gzip_vary on;\n    gzip_comp_level 5;\n    gzip_min_length 1024;\n")
-        ->toContain("    location /build/assets/ {\n        add_header Cache-Control \"public, max-age=31536000, immutable\";\n\n        try_files \$uri =404;\n    }\n")
+        ->toContain("    location /build/assets/ {\n        add_header Cache-Control \"public, max-age=31536000, immutable\";\n        ".NGINX_ALT_SVC."\n\n        try_files \$uri =404;\n    }\n")
         ->toContain("    location ^~ /storage/media/ {\n        add_header Cache-Control \"public, max-age=604800\";\n")
         ->toContain("        location ~ /\\. {\n            deny all;\n        }\n\n")
         ->toContain("        location ~ \\.avif\$ {\n            types { }\n            default_type image/avif;\n            try_files \$uri =404;\n        }\n\n        try_files \$uri =404;\n    }\n")
@@ -62,7 +63,7 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->toContain("    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {\n        client_max_body_size 96m;\n")
         ->toContain("        fastcgi_param SCRIPT_FILENAME \$realpath_root/index.php;\n")
         // The render's own word, which --refresh reads to prove the change was taken.
-        ->toContain("    location = /.well-known/rateguru-render {\n        add_header Cache-Control \"no-store\" always;\n        default_type text/plain;\n        return 200 \"proxy-upload-limit\\n\";\n    }\n")
+        ->toContain("    location = /.well-known/rateguru-render {\n        add_header Cache-Control \"no-store\" always;\n        ".NGINX_ALT_SVC."\n        default_type text/plain;\n        return 200 \"http3\\n\";\n    }\n")
         ->not->toContain($target['staging-main']['application_root'])
         ->not->toContain($target['staging-main']['php_fpm']['socket'])
         ->not->toContain('default_server')
@@ -75,6 +76,30 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
     expect((int) ($limit[1] ?? 0) * 1024 * 1024)
         ->toBeGreaterThan((int) config('uploads.videos.max_upload_kilobytes') * 1024 + 64 * 1024)
         ->toBeLessThanOrEqual(((int) config('uploads.videos.max_upload_kilobytes') + 1024) * 1024);
+});
+
+it('speaks HTTP/3 on the live site with a plain QUIC listener, and says so on every answer, as staging does', function () {
+    $render = publicHttpsRender('public-active');
+    expect(preg_match_all('/^server \{\n.*?^\}\n?/ms', $render, $servers))->toBe(2);
+    [$http, $https] = $servers[0];
+
+    // The 443 server listens for QUIC beside TCP, and gives the socket no option: those are the host's
+    // one QUIC listener's. Every level that sets a header of its own says Alt-Svc again.
+    expect(nginxHttp3Problems($https))->toBe([])
+        ->and(nginxHttp3Problems(stagingPublicServerBlock()))->toBe([])
+        ->and($https)->toContain("    listen 443 ssl;\n    listen [::]:443 ssl;\n")
+        ->toContain('/etc/nginx/conf.d/rateguru-quic.conf')
+        ->and(substr_count($render, NGINX_ALT_SVC))->toBe(4);
+
+    // Port 80 only sends a browser on to HTTPS, and says nothing of HTTP/3.
+    expect($http)->not->toContain('quic')->not->toContain('Alt-Svc');
+
+    // The live site and staging listen for QUIC the same way.
+    $http3 = static fn (string $block): array => array_values(array_filter(
+        array_map('trim', explode("\n", executableSourceLines($block))),
+        static fn (string $line): bool => str_contains($line, ' quic') || $line === 'http3 on;',
+    ));
+    expect($http3($https))->toBe($http3(stagingPublicServerBlock()))->toBe(['listen 443 quic;', 'listen [::]:443 quic;', 'http3 on;']);
 });
 
 it('types AVIF post media as staging does, behind the dotfile rule and with the week\'s cache', function () {
@@ -868,7 +893,7 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
     // must recognise to replace — and is not the current render.
     preg_match('/^EARLIER_PUBLIC_ACTIVE_RENDERS=\(([^)]*)\)$/m', File::get(infraScript('prepare-public-https')), $list);
     $names = preg_split('/\s+/', trim($list[1]));
-    expect($names)->toContain('no-media-locations')->toContain('no-avif-type')->toContain('no-live-updates')->toContain('no-proxy-upload-limit');
+    expect($names)->toContain('no-media-locations')->toContain('no-avif-type')->toContain('no-live-updates')->toContain('no-proxy-upload-limit')->toContain('no-http3');
     foreach ($names as $name) {
         expect(publicHttpsRender('public-active', $name))
             ->toBe(File::get(base_path("tests/Fixtures/public-https/public-active-{$name}.conf")), "the earlier render {$name}")
@@ -888,10 +913,22 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
         ->not->toContain('/build/assets/')
         ->toContain("    client_max_body_size 64m;\n");
 
-    // The render before an upload had to fit Cloudflare's proxy differs from the current one by the upload
+    // The render before HTTP/3 differs from the current one by its QUIC listeners and their comment, its
+    // Alt-Svc lines and the one comment that says why, and the render's own word, alone.
+    preg_match('/^    # HTTP\/3, over QUIC .*?^    http3 on;\n/ms', $current, $quic);
+    preg_match('/^    # A browser that reads it asks over HTTP\/3 next.*?^    add_header Alt-Svc .*?;\n\n/ms', $current, $altSvc);
+    expect([$quic[0] ?? null, $altSvc[0] ?? null])->not->toContain(null);
+    $tcp = publicHttpsRender('public-active', 'no-http3');
+    expect($tcp)->toBe(str_replace(
+        [$quic[0], $altSvc[0], '        '.NGINX_ALT_SVC."\n", "        return 200 \"http3\\n\";\n"],
+        ['', '', '', "        return 200 \"proxy-upload-limit\\n\";\n"],
+        $current,
+    ));
+
+    // The render before an upload had to fit Cloudflare's proxy differs from that one by the upload
     // location's comment and limit, and the render's own word, alone.
-    preg_match('/^    # Livewire\'s file upload endpoint .*?^        client_max_body_size 96m;\n/ms', $current, $upload);
-    preg_match('/^    # Which render this is: .*?^    location = \/\.well-known\/rateguru-render \{\n.*?^    \}\n\n/ms', $current, $word);
+    preg_match('/^    # Livewire\'s file upload endpoint .*?^        client_max_body_size 96m;\n/ms', $tcp, $upload);
+    preg_match('/^    # Which render this is: .*?^    location = \/\.well-known\/rateguru-render \{\n.*?^    \}\n\n/ms', $tcp, $word);
     expect([$upload[0] ?? null, $word[0] ?? null])->not->toContain(null);
     $proxied = publicHttpsRender('public-active', 'no-proxy-upload-limit');
     expect($proxied)->toBe(str_replace([$upload[0], $word[0]], [implode("\n", [
@@ -902,7 +939,7 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
         '    location ~ ^/livewire(-[0-9a-f]+)?/upload-file$ {',
         '        client_max_body_size 128m;',
         '',
-    ]), ''], $current));
+    ]), ''], $tcp));
 
     // The render before live updates differs from that one by their count and their location alone.
     preg_match('/^# Every live-updates connection .*?\n\n/ms', $proxied, $zone);
@@ -937,7 +974,10 @@ it('refreshes a live site from an earlier render to the current one with one val
         ->toContain('PASS     application:health')
         ->toContain("/.well-known/rateguru-render is not the current render's word, as an earlier render serves it — the change, and any return from it, can be proved")
         ->toContain('PASS     https:tits.guru@127.0.0.1                    a verified certificate, and / is HTTP 200 from the application')
-        ->toContain("PASS     https:tits.guru@127.0.0.1:render             /.well-known/rateguru-render is HTTP 200 with the current render's word (proxy-upload-limit) — the current render is served")
+        ->toContain("PASS     https:tits.guru@127.0.0.1:render             /.well-known/rateguru-render is HTTP 200 with the current render's word (http3) — the current render is served")
+        // What the current render needs beside it: the host's one QUIC listener.
+        ->toContain('PASS     nginx:quic:*:443')
+        ->toContain('PASS     nginx:quic:[::]:443')
         ->toContain('REFRESH: PASS');
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
 
@@ -951,7 +991,7 @@ it('refreshes a live site from an earlier render to the current one with one val
 
     [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
     expect($exit)->toBe(0, $output);
-})->with(['no-media-locations', 'no-avif-type', 'no-live-updates', 'no-proxy-upload-limit']);
+})->with(['no-media-locations', 'no-avif-type', 'no-live-updates', 'no-proxy-upload-limit', 'no-http3']);
 
 it('tells a live site whose Nginx still serves the earlier render, and reloads it', function () {
     // The current render written and Nginx never told, as a refresh killed before its reload leaves it.
@@ -968,7 +1008,7 @@ it('tells a live site whose Nginx still serves the earlier render, and reloads i
     expect($exit)->toBe(1, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true]);
 
-    file_put_contents($this->host['state'].'/live-public', publicHttpsRender('public-active', 'no-proxy-upload-limit'));
+    file_put_contents($this->host['state'].'/live-public', publicHttpsRender('public-active', 'no-http3'));
     publicHttpResetLogs($this->host);
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(0, $output);
@@ -996,7 +1036,7 @@ it('puts a live site\'s earlier render back when its refresh fails', function (s
     expect($exit)->toBe(1, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true, 'changed' => false]);
     expect($output)->toContain($reported)->toContain('RESTORED: the public site is public-active again');
-    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-proxy-upload-limit'));
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-http3'));
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe($mutations);
 })->with([
     'nginx -t refuses the current render' => ['nginx-t-fail-with-current-render', 'nginx -t fails with public-active in place', ''],
@@ -1031,7 +1071,7 @@ it('puts the earlier render back when the application stops answering under the 
     expect($exit)->toBe(1, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true]);
     expect($output)->toContain('/ answered HTTP 502 — not the application')->toContain('RESTORED: the public site is public-active again');
-    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-proxy-upload-limit'));
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-http3'));
 });
 
 it('holds a failed refresh\'s return to the answers its proof judged, not to a later look', function () {
@@ -1057,8 +1097,8 @@ it('closes a live site that holds an earlier render, and keeps GO LIVE from open
     // Already open: GO LIVE is not the way to change its render.
     [$exit, $output] = publicHttpsRun($this->host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(1, $output);
-    expect($output)->toContain('public-active with the earlier render no-proxy-upload-limit — the site is already open; --refresh takes it to the current render');
-    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-proxy-upload-limit'));
+    expect($output)->toContain('public-active with the earlier render no-http3 — the site is already open; --refresh takes it to the current render');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-http3'));
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
 
     // Closing it never waits on its render.
@@ -1066,6 +1106,76 @@ it('closes a live site that holds an earlier render, and keeps GO LIVE from open
     expect($exit)->toBe(0, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'deactivate', 'status' => 'pass', 'state' => 'tls-ready', 'changed' => true, 'rolled_back' => false]);
     expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('tls-ready'));
+});
+
+it('writes a render that speaks HTTP/3 only beside the host\'s one QUIC listener, and closes a live site without it all the same', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    $listener = $this->host['fs'].'/etc/nginx/conf.d/rateguru-quic.conf';
+    unlink($listener);
+    $site = file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE);
+
+    // Prepare lays the listener down first: a refresh on a host without it changes nothing.
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)
+        ->toContain('FAIL     nginx:quic:*:443                             no server gives UDP *:443 reuseport — the host\'s one QUIC listener (/etc/nginx/conf.d/rateguru-quic.conf, which Prepare installs) comes before a site that speaks HTTP/3')
+        ->toContain('FAIL     nginx:quic:[::]:443')
+        ->toContain('REFRESH: REFUSED');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe($site);
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+
+    // With it, the refresh goes through; without it again, Verify fails the live site that speaks HTTP/3.
+    file_put_contents($listener, publicHttpQuicListener());
+    expect(publicHttpsRun($this->host, 'refresh', $env)[0])->toBe(0);
+    unlink($listener);
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain('FAIL     nginx:quic:*:443')->toContain('VERIFY: FAIL');
+
+    // Closing it never waits on the listener; GO LIVE, which writes the render that speaks HTTP/3, does.
+    [$exit, $output] = publicHttpsRun($this->host, 'deactivate', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'deactivate', 'status' => 'pass', 'state' => 'tls-ready']);
+    expect($output)->not->toContain('nginx:quic');
+
+    publicHttpResetLogs($this->host);
+    [$exit, $output] = publicHttpsRun($this->host, 'activate', $env, 'tits-guru', ['--confirm-public']);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain('FAIL     nginx:quic:*:443')->toContain('ACTIVATE: REFUSED');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('tls-ready'));
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+});
+
+it('takes the QUIC socket\'s options from the host\'s one QUIC listener alone', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+
+    // Another server holds reuseport where the listener would: a site of the host's that is not ours.
+    unlink($this->host['fs'].'/etc/nginx/conf.d/rateguru-quic.conf');
+    file_put_contents($this->host['fs'].'/etc/nginx/sites-available/other-quic', "server {\n    listen 443 quic reuseport;\n    listen [::]:443 quic reuseport;\n    ssl_reject_handshake on;\n}\n");
+    symlink('/etc/nginx/sites-available/other-quic', $this->host['fs'].'/etc/nginx/sites-enabled/other-quic');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)
+        ->toContain('the options of UDP *:443 come from /etc/nginx/sites-enabled/other-quic, not from the host\'s one QUIC listener /etc/nginx/conf.d/rateguru-quic.conf alone')
+        ->toContain('REFRESH: REFUSED');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-http3'));
+
+    // Beside the listener, any other option of the socket is a second server giving them.
+    file_put_contents($this->host['fs'].'/etc/nginx/conf.d/rateguru-quic.conf', publicHttpQuicListener());
+    file_put_contents($this->host['fs'].'/etc/nginx/sites-available/other-quic', "server {\n    listen [::]:443 quic rcvbuf=1m;\n    server_name n8n.example;\n}\n");
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)
+        ->toContain('PASS     nginx:quic:*:443')
+        ->toContain('the options of UDP [::]:443 come from /etc/nginx/conf.d/rateguru-quic.conf, /etc/nginx/sites-enabled/other-quic');
+
+    // A QUIC listener of another site's own that gives no option is no one's business, nor is one on an
+    // address of its own, which is another socket: the refresh goes through.
+    file_put_contents($this->host['fs'].'/etc/nginx/sites-available/other-quic', "server {\n    listen 443 quic;\n    listen [::]:443 quic;\n    listen 127.0.0.1:443 quic reuseport;\n    server_name n8n.example;\n}\n");
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active'));
 });
 
 it('refreshes only a live site it knows, of an active, deployed and healthy target', function (callable $arrange, string $reported) {

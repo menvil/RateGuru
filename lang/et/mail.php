@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Kinnitage oma e-posti aadress',
-        'line' => 'Konto seadistamise lõpetamiseks kinnitage oma e-posti aadress.',
+        'line' => 'Kinnitage, et see on teie e-posti aadress.',
         'action' => 'Kinnita e-posti aadress',
         'expires' => 'Konto, mida ei kinnitata :days päeva jooksul pärast registreerumist, kustutatakse.',
-        'ignore' => 'Kui te kontot ei loonud, ei pea te midagi tegema.',
+        'ignore' => 'Kui see polnud teie, ei pea te midagi tegema.',
     ],
 
     'reset' => [

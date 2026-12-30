@@ -1,0 +1,113 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034 # every name below is read by the scripts that source it
+#
+# nginx-config-analysis — Nginx's configuration read the way Nginx reads it. A
+# sourced library, never executed.
+#
+# Two scripts judge the host's listeners, and they read them here, so that
+# the two can never read one directive differently:
+#
+#   prepare-public-http    the loaded configuration, from nginx -T, for the
+#                          public site's routing and its QUIC listener
+#                          (prepare-public-https judges it through this one);
+#   install-quic-listener  the files of conf.d and sites-enabled, as nginx -T
+#                          would print them — nginx -T prints nothing at all
+#                          for a configuration where two servers give one
+#                          socket its options, which is the very thing it
+#                          looks for.
+#
+# NGINX_CONFIG_DEFS holds jq definitions, for a program that reads nginx -T's
+# text as one string (jq -Rs):
+#
+#   files            the text split into {path, text} by nginx -T's own
+#                    "# configuration file PATH:" lines
+#   tokens           a file's text tokenized by Nginx's own rules: a quoted
+#                    string is one token, # opens a comment only where a token
+#                    starts, { } ; stand alone except the { of a ${variable}.
+#                    A directive is every token up to its ;, however many
+#                    lines it takes
+#   servers($path)   every server block of the http context in a file, with
+#                    its listen, server_name and root, and any listen or
+#                    server_name outside a server
+#   socket           the socket a listen directive's words open:
+#                    {socket, addr, port, default}, *:443 for 443, *:443 and
+#                    0.0.0.0:443 alike
+#   quic             whether a listen directive's words listen for QUIC
+#   socket_option    whether a listen parameter is an option of the socket
+#                    rather than of the server: Nginx takes those from one
+#                    server of an address and port, and refuses every site
+#                    over a second
+#   quic_listeners   every QUIC listener of every server, as
+#                    {file, socket, options, listen}: the socket it opens, the
+#                    options of the socket it gives, and the directive itself
+
+read -r -d '' NGINX_CONFIG_DEFS <<'JQ' || true
+def files:
+  split("\n")
+  | reduce .[] as $line ({done: [], cur: null};
+      if ($line | test("^# configuration file .+:$")) then
+        (if .cur == null then . else .done += [.cur] end)
+        | .cur = {path: ($line | capture("^# configuration file (?<p>.+):$").p), lines: []}
+      elif .cur == null then .
+      else .cur.lines += [$line]
+      end)
+  | (if .cur == null then .done else .done + [.cur] end)
+  | map({path, text: (.lines | join("\n"))});
+
+def tokens:
+  [ scan("\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|#[^\\n]*|[{};]|(?:\\$\\{[^}]*\\}|[^\\s{};\"'#])(?:\\$\\{[^}]*\\}|[^\\s{};])*") ]
+  | map(select(startswith("#") | not)
+        | if startswith("\"") or startswith("'") then {t: .[1:-1], q: true} else {t: ., q: false} end);
+
+def servers($path):
+  reduce (.text | tokens)[] as $k ({stack: [], stmt: [], servers: [], loose: [], srv: null};
+    if ($k.q | not) and $k.t == "{" then
+      (.stmt[0] // "") as $name
+      | (if $name == "server" and ((.stack | length) == 0 or (.stack | last) == "http") then
+           .srv = (.servers | length)
+           | .servers += [{file: $path, n: (.servers | length), depth: ((.stack | length) + 1), listen: [], names: [], root: null}]
+         else . end)
+      | .stack += [$name]
+      | .stmt = []
+    elif ($k.q | not) and $k.t == "}" then
+      (if .srv != null and (.stack | length) == .servers[.srv].depth then .srv = null else . end)
+      | .stack |= .[:-1]
+      | .stmt = []
+    elif ($k.q | not) and $k.t == ";" then
+      (.stmt[0] // "") as $d
+      | (.stmt[1:]) as $args
+      | (if .srv != null and (.stack | length) == .servers[.srv].depth then
+           if $d == "listen" then .servers[.srv].listen += [$args]
+           elif $d == "server_name" then .servers[.srv].names += ($args | map(ascii_downcase))
+           elif $d == "root" then .servers[.srv].root = ($args[0] // null)
+           else . end
+         elif (.stack | length) == 0 and ($d == "listen" or $d == "server_name") then
+           .loose += [$d]
+         else . end)
+      | .stmt = []
+    else
+      .stmt += [$k.t]
+    end)
+  | {servers: (.servers | map(del(.depth))), loose: (.loose | unique | map({file: $path, directive: .}))};
+
+def socket:
+  .[0] as $a
+  | (.[1:] | any(. == "default_server" or . == "default")) as $default
+  | (if ($a | test("^[0-9]+$")) then {addr: "*", port: $a}
+     elif ($a | test("^\\[[^]]*\\]:[0-9]+$")) then ($a | capture("^(?<addr>\\[[^]]*\\]):(?<port>[0-9]+)$"))
+     elif ($a | test("^\\[[^]]*\\]$")) then {addr: $a, port: "80"}
+     elif ($a | startswith("unix:")) then {addr: $a, port: null}
+     elif ($a | test("^[^:]+:[0-9]+$")) then ($a | capture("^(?<addr>[^:]+):(?<port>[0-9]+)$"))
+     else {addr: $a, port: "80"} end)
+  | .addr |= (if . == "*" or . == "0.0.0.0" then "*" else . end)
+  | {socket: "\(.addr):\(.port)", addr, port, default: $default};
+
+def quic: .[1:] | any(. == "quic");
+
+def socket_option: IN("reuseport", "default_server", "default", "bind", "deferred")
+  or test("^(backlog|rcvbuf|sndbuf|ipv6only|fastopen|so_keepalive|accept_filter)=");
+
+def quic_listeners:
+  [files[] | servers(.path) | .servers[] | .file as $file | .listen[] | select(quic)
+   | {file: $file, socket: socket.socket, options: (.[1:] | map(select(socket_option))), listen: (["listen"] + . | join(" "))}];
+JQ

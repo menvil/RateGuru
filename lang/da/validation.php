@@ -24,7 +24,7 @@ return [
     'exists' => 'Den valgte værdi i feltet :attribute er ugyldig.',
     'image' => 'Feltet :attribute skal være et billede.',
     'integer' => 'Feltet :attribute skal være et heltal.',
-    'lowercase' => 'Feltet :attribute skal være med små bogstaver.',
+    'lowercase' => 'Feltet :attribute må ikke indeholde store bogstaver.',
     'mimes' => 'Feltet :attribute skal være en fil af typen: :values.',
     'not_regex' => 'Formatet af feltet :attribute er ugyldigt.',
     'regex' => 'Formatet af feltet :attribute er ugyldigt.',

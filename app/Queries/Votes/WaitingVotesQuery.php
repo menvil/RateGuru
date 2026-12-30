@@ -90,7 +90,7 @@ final class WaitingVotesQuery
 
     /**
      * How often the owner's waiting votes agree with most voters, by the counts as they are now: a vote on a post
-     * gone is left out.
+     * gone is left out, and so is one nobody else has voted beside.
      */
     public function tasteMatch(string $owner): TasteMatch
     {

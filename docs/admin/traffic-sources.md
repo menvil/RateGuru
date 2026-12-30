@@ -61,8 +61,28 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    link here. On a game's Value tab, picking that source shows its steps at
    its own price; All sources mixes the sources' own prices in as their
    accounts came, and says so.
-8. On each game's Value tab, set the other steps by hand while the data is
-   thin; then add a postback rule, **Send test**, and switch on **Send
+   With the Funnels tab on, any goal can have a price too: Value → **Other
+   goals with a price** → **+ Goal**, type it and **Save prices**. To begin
+   with those count only in **Worth by goals, beside today's** under it: each step
+   with the chance of every goal with a price, what that is worth, both worths
+   and the difference, for the game, source, device and countries you pick. A new
+   goal is counted within a few minutes, from visits at least two weeks old; "Why
+   the two differ" under the table says what each way counts.
+   When the table looks right, **What the worth counts** → **Count by goals**
+   puts it in force: every visit from then on is worth the goals it brings and
+   may still bring, and reports, the games' pages and the `{value}` of postbacks
+   follow. A network that bids by value can start to spend differently, so look
+   at the differences first. Visits that came before keep counting as when they
+   came, and postbacks already sent keep their value. **Count by accounts again** takes
+   it back the same way, for the visits from then on. Until a goal with a price
+   has been counted, the button waits and says for which. Both changes stand in
+   **Price changes** with who made them.
+8. On **Traffic sources → Value → Values set by hand**, set the other steps of
+   a game by hand while the data is thin: **Set a step**, pick the game and the
+   step, type what it is worth and when it counts — always, or while a slice has
+   fewer than 30 accounts — with a note why. The pencil and the bin change it
+   and take it off. A game's Value tab shows them beside the worked-out worth,
+   and its pencils lead there; then add a postback rule, **Send test**, and switch on **Send
    postbacks**. Send test calls the address with a made-up click ID and says
    what the network answered (its body, or the header a rule reads). PopAds
    refuses every click ID it did not issue, so its test always comes back
@@ -81,6 +101,16 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    settled rule a floor (Game started by default) unless the network bids on
    value. Country groups start at Tier 1 100 %, Tier 2 60 %, every other
    country 30 % (Value → Country groups).
+   For anything else, choose **A goal from Funnels** as the rule's When: a goal
+   of Analytics → Funnels, sent when it is reached or at a step on the way, for
+   every campaign or for one. The network is told once per click, a minute or
+   two after, and only of what is reached from the moment the rule is on. If
+   the goal can take longer than the network keeps a click, the editor says so:
+   whoever gets there later is counted in Logs → Milestones and not sent.
+   The goal's own screen in Analytics → Funnels shows what came of it, and its
+   **Tell a network…** leads here with the rule begun.
+   Archiving the goal switches its postbacks off, and restoring it leaves them
+   off; to delete it, or to make it no goal, remove its postbacks first.
 9. Block by hand first, then through the API on a test campaign, then let the
    block rule do it by itself (only once the connector is verified).
 
@@ -619,6 +649,41 @@ Logs → Blocks for the source in a new tab. The Blocked segment of Sites & zone
 lists every block in force, whatever the period: one that sent no click in it
 shows with no figures. **Active**, next to All, lists every site or zone not
 blocked, whatever its segment.
+
+## Campaigns by goal
+
+A confirmed account isn't what every campaign is bought for: one may bring
+readers, another players who finish a game. **Campaigns by goal**, at the foot
+of Campaigns, says for each campaign, banner and link how many of the people it
+brought reached a goal, the share they are, and what one of them cost.
+
+- **Goal** is what every campaign is judged by: any goal of Analytics →
+  Funnels, or **Each campaign's own**. **Beside it** puts another goal next to
+  the first.
+- A campaign's own goal is chosen in its panel, under **Goal**. Without one it
+  is a confirmed account. Each change is a line of its History.
+- **Postback** says whether the campaign's network is told of that goal: **Told
+  of it**; **The game's goal**, when all it is told of is whatever goal each
+  game has; or **Not told**. **Tell the network…** opens the network's
+  postbacks with one for this goal and campaign begun, off until you switch it
+  on and save. Under it, why nothing is sent for now: the source is paused or
+  ended, or all postbacks are off.
+- **Reached** counts so far, with how many still have time under it. **Share**
+  is of those whose time for the goal is over: "Too early" while everyone still
+  has time, "—" of fewer than 30 people. **Cost of one** is all that was spent
+  on the campaign in the period by how many reached the goal.
+- The rows are the campaigns of the stage chosen above that had a visit or a
+  price in the period, the most spent on first, and in All the banners and links
+  too. The filters at the top of the page narrow them.
+- People are counted here, each once, by the click they came by when they
+  started; the other tables count visits, so the two differ a little.
+- Goals are counted over 93 days at most. Counting takes a few seconds on a busy
+  month, and what was counted is then kept for 10 minutes; **Refresh** counts it
+  now. Visits and Spend are always those of this moment.
+
+A goal's name opens it in Analytics, over the same days. A goal a campaign has
+can't be deleted or stop being one: archive it, and it goes on counting for
+those campaigns without being offered to others.
 
 ## Period
 

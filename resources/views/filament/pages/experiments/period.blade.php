@@ -7,8 +7,9 @@
      * game's Traffic — then the periods of the same game and audience to
      * switch to, a hidden period's strip, what the figures say so far, every
      * version's rates against the reference version (TBL-01, one grid that
-     * scrolls sideways inside its card), and the ways to the game's Versions
-     * and Analytics.
+     * scrolls sideways inside its card), the versions compared by a goal of
+     * Analytics (PeriodGoals), and the ways to the game's Versions and
+     * Analytics.
      */
     $columns = '--rg-admin-table-columns: minmax(200px, 1.4fr) 64px 88px repeat('.count($heads ?? []).', minmax(120px, 1fr)); --rg-admin-table-min-width: '.(352 + 120 * count($heads ?? [])).'px';
 @endphp
@@ -99,6 +100,10 @@
             </div>
             <p class="rg-admin-experiments__foot">{{ $foot }}</p>
         </div>
+
+        @if ($byGoal)
+            <livewire:admin.period-goals :period-id="$periodId" :goal="$this->goal" :key="'period-goals-'.$periodId" />
+        @endif
 
         <div class="rg-admin-experiments__links">
             <x-admin.ui.button size="sm" icon="history" :href="$versionsUrl">Versions</x-admin.ui.button>

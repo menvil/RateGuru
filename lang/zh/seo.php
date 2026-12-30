@@ -6,7 +6,7 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'SFW 帖子',
-        'description' => ':site 上的 SFW 帖子：不含露骨的照片和视频。',
+        'description' => ':site 上的 SFW 帖子：不含露骨的裸露或性内容。',
     ],
     'post' => [
         'description' => ':title——在 :site 上查看并评价这篇帖子。',

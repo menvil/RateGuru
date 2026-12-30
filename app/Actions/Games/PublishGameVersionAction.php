@@ -5,6 +5,7 @@ namespace App\Actions\Games;
 use App\Actions\Games\Concerns\AppliesTrafficShares;
 use App\Actions\Games\Concerns\LocksGameDraft;
 use App\Enums\GameAudience;
+use App\Enums\GameFlowGoal;
 use App\Enums\GameSetRole;
 use App\Enums\GameVersionStatus;
 use App\Exceptions\Games\CannotManageGameException;
@@ -20,6 +21,7 @@ use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Drafts\ContentSetReport;
+use App\Support\Games\Flow\ListedGoal;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
@@ -96,8 +98,9 @@ final class PublishGameVersionAction
                 'content_set_id' => $set->id,
                 'flow_id' => $flow->id,
                 'snapshot' => $snapshot->toArray(),
-                'goal' => $snapshot->flowGoal,
-                'snapshot_schema' => GameVersionSnapshot::SCHEMA,
+                'goal' => $snapshot->flowGoal instanceof GameFlowGoal ? $snapshot->flowGoal : null,
+                'goal_id' => $snapshot->flowGoal instanceof ListedGoal ? $snapshot->flowGoal->id : null,
+                'snapshot_schema' => $snapshot->schema,
                 'round_count' => $snapshot->roundCount(),
                 'scored_round_count' => $snapshot->scoredRoundCount(),
                 'max_score' => $snapshot->maxScore(),

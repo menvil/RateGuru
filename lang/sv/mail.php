@@ -10,10 +10,10 @@ return [
 
     'verify' => [
         'subject' => 'Bekräfta din e-postadress',
-        'line' => 'Bekräfta din e-postadress för att slutföra registreringen.',
+        'line' => 'Bekräfta att det här är din e-postadress.',
         'action' => 'Bekräfta e-postadress',
         'expires' => 'Ett konto som inte bekräftas inom :days dagar efter registreringen raderas.',
-        'ignore' => 'Om du inte har skapat något konto behöver du inte göra något.',
+        'ignore' => 'Om det inte var du behöver du inte göra något.',
     ],
 
     'reset' => [

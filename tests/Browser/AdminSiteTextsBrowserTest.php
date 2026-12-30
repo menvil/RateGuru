@@ -176,12 +176,14 @@ it('opens a line\'s context with where it appears and every other language, sear
 });
 
 it('writes a right-to-left language right to left, each placeholder whole, inside a left-to-right screen', function () {
+    // A line of one form, in English and in every right-to-left language: its text is one box, written in the
+    // language's direction (a line with a number draws each of its forms in a box of its own).
     $rtl = rightToLeftLocales()[0];
-    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => $rtl, 'q' => 'auth.throttle'], false), 1440, 900);
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => $rtl, 'q' => 'games.duel.challenge_title'], false), 1440, 900);
 
     expect($page->script(<<<'JS'
         (() => {
-            const text = document.querySelector('[data-key="auth.throttle"] [role="cell"]:last-child .rg-admin-translation-row__source')
+            const text = document.querySelector('[data-key="games.duel.challenge_title"] [role="cell"]:last-child .rg-admin-translation-row__source')
             const placeholder = text.querySelector('.rg-admin-site-text__placeholder')
 
             return {
@@ -191,7 +193,7 @@ it('writes a right-to-left language right to left, each placeholder whole, insid
                 isolated: getComputedStyle(placeholder).unicodeBidi,
             }
         })()
-    JS))->toBe(['screen' => 'ltr', 'text' => 'rtl', 'placeholder' => ':seconds', 'isolated' => 'isolate']);
+    JS))->toBe(['screen' => 'ltr', 'text' => 'rtl', 'placeholder' => ':rival', 'isolated' => 'isolate']);
 });
 
 it('drops the answer to a drawer opening that comes after the drawer was closed', function () {

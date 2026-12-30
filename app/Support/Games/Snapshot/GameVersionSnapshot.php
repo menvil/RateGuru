@@ -2,9 +2,11 @@
 
 namespace App\Support\Games\Snapshot;
 
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameMechanic;
 use App\Support\Games\Flow\FlowStepDraft;
+use App\Support\Games\Flow\ListedGoal;
 use App\Support\Games\Results\ResultProfileCoverage;
 use App\Support\Games\Results\ResultProfileRange;
 use InvalidArgumentException;
@@ -25,6 +27,13 @@ final readonly class GameVersionSnapshot
      * read, without them.
      */
     public const SCHEMA = 3;
+
+    /**
+     * The shape of a flow with a goal of Analytics → Funnels: the fourth adds
+     * what it counts. Written of such a flow alone, so a release that doesn't
+     * know such goals reads every other version.
+     */
+    public const SCHEMA_WITH_LISTED_GOAL = 4;
 
     /**
      * @param  list<SnapshotRound>  $rounds
@@ -49,7 +58,7 @@ final readonly class GameVersionSnapshot
         public string $flowName,
         public array $steps,
         public array $locales,
-        public ?GameFlowGoal $flowGoal = null,
+        public ?FlowGoal $flowGoal = null,
         public array $personas = [],
         public ?SnapshotDuel $duel = null,
         public int $schema = self::SCHEMA,
@@ -58,7 +67,7 @@ final readonly class GameVersionSnapshot
     /** @param  array<string, mixed>  $data */
     public static function fromArray(array $data): self
     {
-        if (! in_array($data['schema'] ?? null, [1, 2, self::SCHEMA], true)) {
+        if (! in_array($data['schema'] ?? null, [1, 2, self::SCHEMA, self::SCHEMA_WITH_LISTED_GOAL], true)) {
             throw new InvalidArgumentException('Unknown game version snapshot schema.');
         }
 
@@ -82,7 +91,7 @@ final readonly class GameVersionSnapshot
             flowName: (string) $flow['name'],
             steps: array_values(array_map(fn (array $step): SnapshotStep => SnapshotStep::fromArray($step), (array) $flow['steps'])),
             locales: array_values(array_map('strval', (array) ($data['locales'] ?? []))),
-            flowGoal: GameFlowGoal::tryFrom((string) ($flow['goal'] ?? '')),
+            flowGoal: is_array($flow['listed_goal'] ?? null) ? ListedGoal::fromArray($flow['listed_goal']) : GameFlowGoal::tryFrom((string) ($flow['goal'] ?? '')),
             personas: SnapshotPersona::listFromArray((array) ($data['personas'] ?? [])),
             duel: isset($data['duel']) && is_array($data['duel']) ? SnapshotDuel::fromArray($data['duel']) : null,
             schema: (int) $data['schema'],
@@ -113,7 +122,8 @@ final readonly class GameVersionSnapshot
                 'id' => $this->flowId,
                 'name' => $this->flowName,
                 'steps' => array_map(fn (SnapshotStep $step): array => $step->toArray(), $this->steps),
-                ...($this->schema >= 2 ? ['goal' => $this->flowGoal?->value] : []),
+                ...($this->schema >= 2 ? ['goal' => $this->flowGoal instanceof GameFlowGoal ? $this->flowGoal->value : null] : []),
+                ...($this->schema >= self::SCHEMA_WITH_LISTED_GOAL ? ['listed_goal' => $this->flowGoal instanceof ListedGoal ? $this->flowGoal->toArray() : null] : []),
             ],
             'locales' => $this->locales,
             ...($this->schema >= 3 ? [
