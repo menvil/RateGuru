@@ -50,7 +50,7 @@ export default [
     },
     {
         files: ['resources/js/**/*.js'],
-        // The browsers the site supports, from package.json's browserslist: an
+        // The browsers the site supports, from .browserslistrc: an
         // API one of them lacks is reported where it is used.
         ...compat.configs['flat/recommended'],
     },
