@@ -1,0 +1,333 @@
+@layer components {
+    /* The people of a step, in a drawer over the funnel's screen */
+    .rg-admin-funnel__who {
+        margin-left: auto;
+    }
+
+    .rg-admin-funnel-people__top,
+    .rg-admin-funnel-people__who {
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnel-people__top {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-funnel-people__top:has(> .rg-admin-funnel-people__tabs) {
+        padding-top: 0;
+    }
+
+    .rg-admin-funnel-people__tabs {
+        margin-inline: calc(-1 * var(--rg-admin-space-5));
+    }
+
+    .rg-admin-funnel-people__tabs .rg-admin-tabs {
+        padding-inline: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-funnel-people__text {
+        max-width: 90ch;
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        color: var(--rg-admin-text-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-drawer__body > .rg-admin-funnel-people__text {
+        padding: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-funnel-people__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        margin-bottom: 8px;
+    }
+
+    .rg-admin-funnel-people__groups {
+        margin: 0 -8px;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-funnel-people__group {
+        display: grid;
+        grid-template-columns: minmax(120px, 1.1fr) minmax(80px, 2fr) 72px 64px 230px;
+        align-items: center;
+        column-gap: var(--rg-admin-space-4);
+        width: 100%;
+        min-height: 32px;
+        padding: 4px 8px;
+        border: 0;
+        border-radius: var(--rg-admin-radius-control);
+        background: transparent;
+        color: inherit;
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+        text-align: right;
+        cursor: pointer;
+    }
+
+    .rg-admin-funnel-people__group:hover {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-funnel-people__group[aria-pressed='true'] {
+        background: var(--rg-admin-surface-pill);
+        box-shadow: inset 2px 0 0 var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-funnel-people__group:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -1px;
+    }
+
+    .rg-admin-funnel-people__group b {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-funnel-people__group > span:first-child {
+        min-width: 0;
+        text-align: left;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-funnel-people__most {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-status-due-fg);
+    }
+
+    .rg-admin-funnel-people__group--head {
+        min-height: 0;
+        padding: 0 0 4px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        color: var(--rg-admin-text-tertiary);
+        cursor: default;
+    }
+
+    .rg-admin-funnel-people__group--head:hover {
+        background: transparent;
+    }
+
+    .rg-admin-funnel-people__note {
+        margin: 6px 0 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel-people__note--list {
+        margin: 0;
+        padding: 0 var(--rg-admin-space-5) var(--rg-admin-space-4);
+    }
+
+    .rg-admin-funnel-people__title {
+        margin: 0;
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5) 0;
+        scroll-margin-top: 8px;
+    }
+
+    /* Focused by the script alone, once another page of the people is drawn: marked for whoever got there by the keyboard. */
+    .rg-admin-funnel-people__title:focus {
+        outline: none;
+    }
+
+    .rg-admin-funnel-people__title:focus-visible,
+    .rg-admin-analytics__journey-funnel:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .rg-admin-funnel-people__bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 10px var(--rg-admin-space-5) 14px;
+    }
+
+    .rg-admin-funnel-people__search {
+        flex: 0 1 240px;
+        min-width: 180px;
+    }
+
+    .rg-admin-funnel-people__bar .rg-admin-condition__select {
+        flex: 0 1 auto;
+        width: auto;
+        max-width: 180px;
+        text-overflow: ellipsis;
+    }
+
+    .rg-admin-funnel-people__row {
+        display: grid;
+        grid-template-columns: 170px minmax(150px, 1.2fr) minmax(130px, 1fr) minmax(150px, 1.2fr) 124px;
+        align-items: center;
+        gap: 4px var(--rg-admin-space-4);
+        padding: 9px var(--rg-admin-space-5);
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+        line-height: 18px;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-funnel-people__row--head {
+        padding-block: 8px;
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-overline);
+        line-height: 16px;
+        font-weight: var(--rg-admin-weight-medium);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel-people__row > span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-funnel-people__row small {
+        display: block;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Said by the head of its column, where there is one. */
+    .rg-admin-funnel-people__said {
+        display: none;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-funnel-people__id {
+        font-family: var(--rg-admin-font-mono);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-funnel-people__open {
+        text-align: right;
+    }
+
+    .rg-admin-funnel-people__none {
+        margin: 0;
+        padding: var(--rg-admin-space-5);
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-funnel-people__list .rg-admin-pagination {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnel-people__log {
+        display: inline-flex;
+        flex: 1 1 240px;
+        align-items: center;
+        gap: 6px;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Journeys: opened from the people of a funnel's step */
+    .rg-admin-analytics__journey-funnel {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 14px;
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-analytics__journey-funnel:focus:not(:focus-visible) {
+        outline: none;
+    }
+
+    .rg-admin-analytics__journey-funnel p {
+        flex: 1 1 260px;
+        min-width: 0;
+        margin: 0;
+        overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 1023.98px) {
+        .rg-admin-funnel-people__row {
+            grid-template-columns: minmax(0, 1fr) auto;
+        }
+
+        .rg-admin-funnel-people__row > span {
+            grid-column: 1;
+        }
+
+        .rg-admin-funnel-people__row > .rg-admin-funnel-people__open {
+            grid-column: 2;
+            grid-row: 1 / 5;
+        }
+
+        .rg-admin-funnel-people__row--head {
+            display: none;
+        }
+
+        .rg-admin-funnel-people__said {
+            display: inline;
+        }
+    }
+
+    /* Narrower than its columns, the shares stay and the bars go. */
+    @media (max-width: 767.98px) {
+        .rg-admin-funnel-people__group {
+            grid-template-columns: minmax(0, 1fr) 56px 52px 88px;
+            column-gap: 10px;
+        }
+
+        .rg-admin-funnel-people__group > .rg-admin-analytics__track,
+        .rg-admin-funnel-people__group--head > span:nth-child(2) {
+            display: none;
+        }
+
+        .rg-admin-funnel-people__group--head {
+            align-items: end;
+        }
+    }
+
+    @media (max-width: 639.98px) {
+        .rg-admin-drawer--list {
+            width: 100vw;
+        }
+
+        .rg-admin-funnel-people__top,
+        .rg-admin-funnel-people__who,
+        .rg-admin-funnel-people__bar,
+        .rg-admin-funnel-people__row,
+        .rg-admin-funnel-people__title,
+        .rg-admin-funnel-people__none,
+        .rg-admin-funnel-people__note--list {
+            padding-inline: var(--rg-admin-space-4);
+        }
+
+        .rg-admin-funnel-people__tabs {
+            margin-inline: calc(-1 * var(--rg-admin-space-4));
+        }
+
+        .rg-admin-funnel-people__search {
+            flex: 1 1 100%;
+        }
+
+        .rg-admin-funnel-people__bar .rg-admin-condition__select {
+            flex: 1 1 130px;
+            max-width: none;
+        }
+    }
+}

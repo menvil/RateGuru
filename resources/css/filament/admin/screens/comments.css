@@ -1,0 +1,52 @@
+@layer components {
+    /* Comments (ListComments): the text in two lines, its id and read-only note, the post */
+    .rg-admin-comments__search {
+        width: 340px;
+    }
+
+    .rg-admin-comments__text {
+        display: -webkit-box;
+        overflow: hidden;
+        color: var(--rg-admin-text-strong);
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        text-decoration: none;
+        text-wrap: pretty;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+    }
+
+    .rg-admin-comments__text--link:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    /* Hidden, deleted by its author or removed for good: no longer in the thread. */
+    .rg-admin-comments__text--muted {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-comments__meta {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 2px;
+    }
+
+    .rg-admin-comments__read-only {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-comments__post {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-comments__created {
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        white-space: nowrap;
+    }
+}

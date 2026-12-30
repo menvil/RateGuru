@@ -1,0 +1,355 @@
+@layer components {
+    /* Analytics → Overview, under Traffic sources: the goal its column counts, and when it was read. */
+    .rg-admin-source-goals {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-5);
+        margin-top: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-source-goals p {
+        flex: 1 1 420px;
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-source-goals a {
+        color: var(--rg-admin-text-strong);
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
+    .rg-admin-source-goals__read {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-source-goals__skeleton {
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    /*
+     * Traffic sources → Campaigns, Campaigns by goal: a table as wide as the
+     * goals it is of, three figures each, scrolled inside its panel where
+     * that is narrower.
+     */
+    .rg-admin-campaign-goals {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-3);
+        min-width: 0;
+    }
+
+    .rg-admin-campaign-goals__choice {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-campaign-goals__table {
+        --rg-admin-table-columns: minmax(156px, 1.4fr) minmax(116px, 1fr) 124px 60px 70px repeat(var(--rg-admin-goal-columns), minmax(108px, 0.8fr) 68px 84px);
+        --rg-admin-table-min-width: calc(526px + var(--rg-admin-goal-columns) * 260px);
+        border-block: 1px solid var(--rg-admin-border-default);
+    }
+
+    /* Narrow, and none at the table's sides, which are the panel's own: so two goals fit a desktop's panel. */
+    .rg-admin-campaign-goals__table .rg-admin-table__cell {
+        padding-inline: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-campaign-goals__table .rg-admin-table__cell:first-child {
+        padding-left: 0;
+    }
+
+    .rg-admin-campaign-goals__table .rg-admin-table__cell:last-child {
+        padding-right: 0;
+    }
+
+    .rg-admin-campaign-goals__table > :last-child {
+        border-bottom: 0;
+    }
+
+    .rg-admin-campaign-goals__name {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .rg-admin-campaign-goals__title,
+    .rg-admin-campaign-goals__goal {
+        max-width: 100%;
+        font-size: var(--rg-admin-text-ui);
+        line-height: var(--rg-admin-leading-ui);
+        text-align: left;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-campaign-goals__title {
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-campaign-goals__told {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-campaign-goals__tell {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        text-align: left;
+        color: var(--rg-admin-text-strong);
+        text-decoration: underline;
+        text-decoration-color: var(--rg-admin-border-strong);
+        text-underline-offset: 3px;
+        cursor: pointer;
+    }
+
+    .rg-admin-campaign-goals__tell:hover {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-campaign-goals__title--link {
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+    }
+
+    .rg-admin-campaign-goals__title--link:hover,
+    .rg-admin-campaign-goals__goal:hover {
+        text-decoration: underline;
+    }
+
+    .rg-admin-campaign-goals__title--link:focus-visible,
+    .rg-admin-campaign-goals__tell:focus-visible,
+    .rg-admin-campaign-goals__goal:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+        border-radius: 2px;
+    }
+
+    .rg-admin-campaign-goals__meta {
+        display: block;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-campaign-goals__figure {
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    /* Where a goal's three figures begin, so two of them don't read as one. */
+    .rg-admin-campaign-goals__first {
+        display: flex;
+        flex-direction: column;
+        align-self: stretch;
+        align-items: flex-end;
+        justify-content: center;
+        border-left: 1px solid var(--rg-admin-border-default);
+    }
+
+    /* A goal's name is as long as its administrator made it; the whole of it is in the heading's title. */
+    .rg-admin-campaign-goals__clip {
+        display: -webkit-box;
+        overflow: hidden;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-campaign-goals__skeleton {
+        display: inline-block;
+        vertical-align: middle;
+    }
+
+    /* Traffic sources → Value: the worth by goals beside today's, and the goals with a price. */
+    .rg-admin-step-worth {
+        min-width: 0;
+    }
+
+    .rg-admin-step-worth__filters {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-step-worth__scroll {
+        margin-inline: -14px;
+    }
+
+    .rg-admin-step-worth__table {
+        /* An amount runs to the eighth decimal, "+$0.00000012". */
+        --rg-admin-table-columns: minmax(140px, 1.2fr) 108px 108px 116px repeat(var(--rg-admin-goal-columns), minmax(112px, 1fr));
+        --rg-admin-table-min-width: calc(472px + var(--rg-admin-goal-columns) * 112px);
+        border-block: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-step-worth__table > :last-child {
+        border-bottom: 0;
+    }
+
+    .rg-admin-step-worth__cell {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        padding-block: 6px;
+    }
+
+    .rg-admin-step-worth__why > summary {
+        cursor: pointer;
+        font-size: var(--rg-admin-text-ui);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-step-worth__why > ul {
+        margin-top: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-goal-price {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: var(--rg-admin-space-3);
+        align-items: center;
+        padding: 8px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: 13px;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-goal-price .rg-admin-input {
+        flex: none;
+        width: 88px;
+    }
+
+    .rg-admin-goal-price__name {
+        display: block;
+        overflow-wrap: anywhere;
+        color: inherit;
+    }
+
+    /* Traffic sources → Value: the steps set by hand, each on a line, and the form of one. */
+    .rg-admin-by-hand {
+        /* Scrolled to from a game's Value tab: clear of the bar that stays at the top. */
+        scroll-margin-top: 80px;
+    }
+
+    .rg-admin-by-hand__form {
+        scroll-margin-top: 80px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        gap: var(--rg-admin-space-3);
+        padding: 12px 14px;
+        border-top: 1px dashed var(--rg-admin-border-default);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-by-hand__form .rg-admin-games__select {
+        max-width: 100%;
+    }
+
+    .rg-admin-by-hand__of,
+    .rg-admin-by-hand__actions {
+        flex: 1 0 100%;
+    }
+
+    .rg-admin-by-hand__of {
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-by-hand__amount {
+        width: 140px;
+    }
+
+    .rg-admin-by-hand__money {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-by-hand__note-field {
+        flex: 1 1 220px;
+    }
+
+    .rg-admin-by-hand__list {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-by-hand__row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: var(--rg-admin-space-3);
+        align-items: center;
+        padding: 8px 14px;
+        border-top: 1px solid var(--rg-admin-border-default);
+        font-size: 13px;
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-by-hand__step,
+    .rg-admin-by-hand__worth {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .rg-admin-by-hand__worth {
+        align-items: flex-end;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-by-hand__note {
+        overflow-wrap: anywhere;
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-by-hand__tools {
+        display: flex;
+        gap: 4px;
+    }
+
+    .rg-admin-campaign-goals__foot {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-5);
+        font-size: var(--rg-admin-text-caption);
+        line-height: 18px;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-campaign-goals__foot p {
+        flex: 1 1 420px;
+        margin: 0;
+        text-wrap: pretty;
+    }
+
+    .rg-admin-campaign-goals__read {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        white-space: nowrap;
+    }
+}
