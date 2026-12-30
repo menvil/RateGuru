@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\GameFlowGoal;
+use App\Enums\GameVersionStatus;
 use App\Enums\TrafficEvent;
 use App\Enums\TrafficPostbackStatus;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -16,6 +17,7 @@ use App\Models\TrafficSource;
 use App\Models\TrafficStepValue;
 use App\Models\TrafficVisit;
 use App\Queries\Traffic\GameWorthQuery;
+use App\Support\Traffic\Money\TrafficMoney;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -217,6 +219,26 @@ it('tags a Goal postback on the goal the live versions count, not on a goal not 
             // The flow's own tag follows the flow as it is being edited.
             && $row($rows, 'shared')['goal'] === $this->draft['flow']->name
             && $row($rows, 'account')['goal'] === null);
+});
+
+it('lists a Goal postback of a goal of the list with that goal’s own price, on no step of the game', function () {
+    $this->actingAs($this->draft['admin']);
+    $voters = votersGoal();
+    $this->draft['flow']->forceFill(['goal_id' => $voters->id])->save();
+    liveGame([...$this->draft, 'game' => $this->draft['game']->fresh()]);
+    GameVersion::query()->where('number', 1)->update(['status' => GameVersionStatus::Retired]);
+    $source = TrafficSource::factory()->create(['name' => 'ExoClick main']);
+    TrafficPostbackRule::factory()->create(['source_id' => $source->id, 'event' => TrafficEvent::Goal, 'goal_code' => 'g1']);
+    $postback = fn (): array => Livewire::test(GameValue::class, ['record' => $this->draft['game']->id])->viewData('postbacks')[0];
+
+    // Without a price it sends what the visit is worth by then: up to its best step, a confirmed account.
+    expect($postback()['steps'])->toBe([])
+        ->and($postback()['range'])->toEndWith('–$0.500');
+
+    $set = priceGoals([$voters->id => '0.10']);
+    $percents = array_column($set->country_groups, 'percent');
+
+    expect($postback()['range'])->toBe(min($percents) === max($percents) ? '$0.10' : TrafficMoney::fine(0.1 * min($percents) / 100).'–'.TrafficMoney::fine(0.1 * max($percents) / 100));
 });
 
 it('lists a Visit settled postback with what it can send, without tagging every step', function () {

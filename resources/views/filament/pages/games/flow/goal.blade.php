@@ -3,7 +3,10 @@
     force and Change, which opens every goal with whether this flow reaches
     it — or leaves the goal to the steps; what makes it count and on which
     step; and, when nothing in the flow can reach it, the step that would —
-    or, when that step doesn't fit yet, what to change first.
+    or, when that step doesn't fit yet, what to change first. The goals of
+    Analytics → Funnels are in the menu beside those the game counts itself,
+    in groups; of one in force the card says what it asks for from the start
+    of this game on.
 
     Change works from the keyboard as the kit's filter dropdown does: Enter,
     Space or Down opens the goals on the one in force, Up and Down, Home and
@@ -88,25 +91,46 @@
                 x-on:keydown.escape.prevent.stop="close(true)"
                 x-on:keydown.tab="close(false)"
             >
-                @foreach ($goalCard['choices'] as $choice)
+                @foreach ($goalCard['groups'] as $group)
+                    <div role="group" @if ($group['title'] !== null) aria-label="{{ $group['title'] }}" @endif>
+                    @if ($group['title'] !== null)
+                        <p class="rg-admin-games__goal-group" aria-hidden="true">{{ $group['title'] }}</p>
+                    @endif
+                    @foreach ($group['choices'] as $choice)
                     @php($picked = $choice['value'] === $goal)
                     <button type="button" role="option" tabindex="-1" @class(['rg-admin-games__goal-option', 'rg-admin-games__goal-option--on' => $picked]) aria-selected="{{ $picked ? 'true' : 'false' }}" wire:click="$set('goal', @js($choice['value']))" x-on:click="close(true)" data-testid="game-flow-goal-option-{{ $choice['value'] === '' ? 'steps' : $choice['value'] }}">
                         <x-admin.ui.icon :name="$choice['icon']" :size="14" class="rg-admin-games__goal-option-icon" />
                         <span class="rg-admin-games__goal-option-text">
                             <span class="rg-admin-games__goal-option-name">{{ $choice['label'] }}</span>
-                            <span class="rg-admin-games__goal-option-short">{{ $choice['short'] }}</span>
+                            @if ($choice['short'] !== null)
+                                <span class="rg-admin-games__goal-option-short">{{ $choice['short'] }}</span>
+                            @endif
                             <span @class(['rg-admin-games__goal-option-state', 'rg-admin-games__goal-option-state--needs' => ! $choice['reachable']])>{{ $choice['status'] }}</span>
                         </span>
                         @if ($picked)
                             <x-admin.ui.icon name="check" :size="14" class="rg-admin-games__goal-option-check" />
                         @endif
                     </button>
+                    @endforeach
+                    </div>
                 @endforeach
                 <p class="rg-admin-games__goal-menu-foot">One goal per flow. A published version keeps its goal; a change here counts from the next version you publish.</p>
+                <p class="rg-admin-games__goal-menu-foot">Your goals are made in Analytics → Funnels. Their prices and postbacks belong to Traffic sources and work without any game.</p>
             </div>
         @endunless
     </div>
+    @if ($goalCard['gone'])
+        <x-admin.ui.inline-notice tone="danger" data-testid="game-flow-goal-gone">The goal chosen here is no longer among the goals of Analytics → Funnels. Choose another.</x-admin.ui.inline-notice>
+    @endif
     <p class="rg-admin-games__goal-counts">{{ $goalCard['goal']->counts() }}</p>
+    @if ($goalSteps !== null && $goalSteps['steps'] !== [])
+        <ol class="rg-admin-games__goal-steps" data-testid="game-flow-goal-steps">
+            @foreach ($goalSteps['steps'] as $line)
+                <li>{{ $line }}</li>
+            @endforeach
+        </ol>
+        <p class="rg-admin-games__goal-counts">{{ $goalSteps['window'] }} of the start of this game. A play begun on no recorded visit reaches nothing. <a class="rg-admin-link" href="{{ $goalSteps['href'] }}" target="_blank" rel="noopener">Open the goal</a></p>
+    @endif
     @if ($goalCard['reachable'])
         <p class="rg-admin-games__goal-where" data-testid="game-flow-goal-where"><x-admin.ui.icon name="chart-no-axes-column" :size="12" />{{ $goalCard['where'] }} Game analytics, version comparison and postbacks use this goal.</p>
     @else

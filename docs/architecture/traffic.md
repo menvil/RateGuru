@@ -457,6 +457,12 @@ goal can take longer than the network keeps the click: then it is counted and
 not sent, and the editor says so before the rule is saved. One that ends in a
 confirmed account has the seven days after the window an account has.
 
+A game's flow can have such a goal too (`docs/architecture/games.md`, "Goals"):
+then a rule on Flow goal reached tells of it as of any goal of a flow, by the
+visit the play came on, worth the goal's own price, or without one what the
+visit is worth by then (`TrafficConversion::$goal` is `funnel:` and its ID, its
+`step` null). A rule of that event and one of the goal itself are two postbacks.
+
 - **What a click is told of once**: no two rules that are on can be of one
   goal and the same clicks, nor the site's own Account goal beside a rule of
   "New account confirmed". A click told at a step on the way isn't told again

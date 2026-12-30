@@ -2,9 +2,9 @@
 
 namespace App\Support\Games\Publishing;
 
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameAdvanceMode;
 use App\Enums\GameDuelGate;
-use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameGuestResult;
 use App\Enums\GameOnward;
@@ -128,16 +128,16 @@ final class VersionChanges
      * The flow: its goal, its steps added, removed or put in another order,
      * and each step's audience, settings and texts.
      *
-     * @param  GameFlowGoal|null  $publishedGoal  the goal the version counts (GameVersion::flowGoal()), for a snapshot that froze none
+     * @param  FlowGoal|null  $publishedGoal  the goal the version counts (GameVersion::flowGoal()), for a snapshot that froze none
      * @return list<string>
      */
-    public static function flow(GameVersionSnapshot $published, GameVersionSnapshot $draft, ?GameFlowGoal $publishedGoal = null): array
+    public static function flow(GameVersionSnapshot $published, GameVersionSnapshot $draft, ?FlowGoal $publishedGoal = null): array
     {
         $changes = [];
         // A first-shape snapshot froze no goal: the goal its version counts stands in, and without one there is nothing to compare.
         $was = $published->flowGoal ?? $publishedGoal;
 
-        if ($was !== null && $draft->flowGoal !== null && $was !== $draft->flowGoal) {
+        if ($was !== null && $draft->flowGoal !== null && ! $was->is($draft->flowGoal)) {
             $changes[] = 'Goal';
         }
 

@@ -2,7 +2,7 @@
 
 namespace App\Events\Games;
 
-use App\Enums\GameFlowGoal;
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameMilestone;
 use App\Support\Games\Play\GameVisitor;
 
@@ -22,7 +22,7 @@ final readonly class GameMilestoneReached
         public ?int $visitId,
         public GameVisitor $visitor,
         public int $roundCount,
-        public ?GameFlowGoal $goal = null,
+        public ?FlowGoal $goal = null,
     ) {}
 
     public function isGoal(): bool

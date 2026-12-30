@@ -734,8 +734,10 @@ members of the days beside it along once anything of its visits changed.
 Right after, where what a visit is worth counts by goals, the goals with a price
 those steps reached are recorded of the visits that brought them
 (`RecordGoalsReachedAction`, `docs/architecture/traffic.md`, "Worth by goals"),
-and after them the goals networks are told of (`TellGoalsReachedAction`, there
-too, "Postbacks of a goal").
+after them the goals networks are told of (`TellGoalsReachedAction`, there too,
+"Postbacks of a goal"), and last the plays marked that reached a goal of the
+list their flow has (`MarkFlowGoalsReachedAction`, `docs/architecture/games.md`,
+"Goals"), its own place kept in `flow_goals_marked_to`.
 
 When an account goes (`ForgetMemberMomentsAction`), what its visits recorded
 is given to whoever each visit is without it — the browser's new number, or

@@ -261,11 +261,11 @@ final class JourneyQuery
             ])->values()->all(),
             'games' => $gameIds === [] ? [] : Game::query()->whereKey($gameIds)->get(['id', 'title', 'slug'])
                 ->mapWithKeys(fn (Game $game): array => [(int) $game->id => ['title' => (string) $game->title, 'slug' => (string) $game->slug]])->all(),
-            'versions' => $versionIds === [] ? [] : GameVersion::query()->whereKey($versionIds)->with('flow:id,name')->get(['id', 'number', 'flow_id', 'goal', 'round_count'])
+            'versions' => $versionIds === [] ? [] : GameVersion::query()->whereKey($versionIds)->with(['flow:id,name', 'listedGoal:id,name'])->get(['id', 'number', 'flow_id', 'goal', 'goal_id', 'round_count'])
                 ->mapWithKeys(fn (GameVersion $version): array => [(int) $version->id => [
                     'number' => (int) $version->number,
                     'flow' => $version->flow?->name,
-                    'goal' => $version->goal?->label(),
+                    'goal' => $version->goal?->label() ?? $version->listedGoal?->name,
                     'rounds' => (int) $version->round_count,
                 ]])->all(),
             'cut' => $cut || $postsCut,

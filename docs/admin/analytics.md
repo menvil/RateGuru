@@ -445,7 +445,9 @@ one from the game's start to a sign-up.
 **Archive** takes a funnel off wherever funnels are picked and keeps its
 figures; **Delete** can be undone from the message that follows. A goal a
 campaign is judged by (Traffic sources → Campaigns) is archived, not deleted;
-the list and its own screen say which campaigns those are. One with a price
+the list and its own screen say which campaigns those are. So is one a game's
+flow has (Growth → Games → Flow); a version published with it keeps what it
+counted then, whatever becomes of the goal. One with a price
 (Traffic sources → Value), said there as "Worth $0.05", can be deleted once the
 price is taken off. One a network is told of, "Postback to PopAds", once its
 postbacks are removed in Traffic sources → Sources; archiving it switches them

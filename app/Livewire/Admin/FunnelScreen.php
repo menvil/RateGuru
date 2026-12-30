@@ -210,6 +210,7 @@ final class FunnelScreen extends Component
         $uses = app(GoalUsesQuery::class);
         $campaigns = $uses->campaigns([$funnel->id])[$funnel->id] ?? [];
         $networks = $uses->networks([$funnel->id])[$funnel->id] ?? [];
+        $flows = $uses->flows([$funnel->id])[$funnel->id] ?? [];
 
         return view('livewire.admin.funnel-screen', [
             'funnel' => [
@@ -222,8 +223,9 @@ final class FunnelScreen extends Component
                 'archived' => $funnel->isArchived(),
                 'campaigns' => $campaigns === [] ? null : GoalUsesQuery::named($campaigns),
                 'networks' => $networks === [] ? null : GoalUsesQuery::named($networks),
+                'flows' => $flows === [] ? null : GoalUsesQuery::named($flows),
                 'price' => ($price = app(PricedGoalsQuery::class)->prices()[$funnel->id] ?? null) === null ? null : TrafficMoney::exact($price),
-                'keptFor' => GoalUsesQuery::keeps($campaigns, $networks, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
+                'keptFor' => GoalUsesQuery::keeps($campaigns, $networks, $flows, isset($uses->prices()[$funnel->id]), $funnel->isArchived()),
                 'inOrder' => $counts->order === FunnelOrder::InOrder,
                 'window' => $counts->window->label(),
                 'who' => $words->narrowed($counts->audience) ?: ['Everyone'],

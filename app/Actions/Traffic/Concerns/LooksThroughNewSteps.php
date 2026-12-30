@@ -9,12 +9,12 @@ use Closure;
 use Throwable;
 
 /**
- * How the goals visits reached are looked for right after the moments were
- * written (RecordGoalsReachedAction, TellGoalsReachedAction): whoever took a
- * step since the last time is looked at again, a few hundred people at a
- * time. How far it got is kept, so a pass cut short goes on from there; and
- * one a goal couldn't be asked in is made again, until it was tried for half
- * an hour: then it goes on without.
+ * How the goals people reached are looked for right after the moments were
+ * written (RecordGoalsReachedAction, TellGoalsReachedAction,
+ * MarkFlowGoalsReachedAction): whoever took a step since the last time is
+ * looked at again, a few hundred people at a time. How far it got is kept, so
+ * a pass cut short goes on from there; and one a goal couldn't be asked in is
+ * made again, until it was tried for half an hour: then it goes on without.
  */
 trait LooksThroughNewSteps
 {

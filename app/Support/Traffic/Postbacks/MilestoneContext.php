@@ -2,7 +2,7 @@
 
 namespace App\Support\Traffic\Postbacks;
 
-use App\Enums\GameFlowGoal;
+use App\Contracts\Games\FlowGoal;
 
 /**
  * What a game moment tells the tracker beyond the moment itself: the play it
@@ -16,6 +16,6 @@ final readonly class MilestoneContext
         public ?int $gameId = null,
         public ?int $versionId = null,
         public int $rounds = 0,
-        public ?GameFlowGoal $goal = null,
+        public ?FlowGoal $goal = null,
     ) {}
 }

@@ -2,6 +2,7 @@
 
 use App\Actions\Games\CreateGameAction;
 use App\Data\Games\GameGeneralData;
+use App\Enums\BuiltInGoal;
 use App\Enums\GameAudience;
 use App\Filament\Resources\Games\GameResource;
 use App\Models\GameAttempt;
@@ -209,9 +210,12 @@ it('chooses a flow’s goal from the keyboard, and closes the goals back to Chan
     $page->keys('[data-testid="game-flow-goal-change"]', 'ArrowDown');
     waitForScript($page, $focused, 'game-flow-goal-option-steps', 10.0);
     $page->keys(':focus', 'End');
-    waitForScript($page, $focused, 'game-flow-goal-option-completed', 10.0);
+    // The last of the whole site's: what it asks for from the start of this game is told on the card.
+    $medal = builtIn(BuiltInGoal::Medal);
+    waitForScript($page, $focused, 'game-flow-goal-option-funnel:'.$medal->id, 10.0);
     $page->keys(':focus', 'Enter');
-    waitForScript($page, "document.querySelector('.rg-admin-games__goal-name')?.textContent.trim()", 'Game finished', 10.0);
+    waitForScript($page, "document.querySelector('.rg-admin-games__goal-name')?.textContent.trim()", $medal->name, 10.0);
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"game-flow-goal-steps\"] li').length", count($medal->counts()->fromGame($this->draft['game']->id)->steps), 10.0);
     waitForScript($page, $focused, 'game-flow-goal-change', 10.0);
     waitForScript($page, $closed, true, 10.0);
 

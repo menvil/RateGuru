@@ -3,8 +3,8 @@
 namespace App\Actions\Games;
 
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
+use App\Contracts\Games\FlowGoal;
 use App\Enums\GameEventType;
-use App\Enums\GameFlowGoal;
 use App\Enums\GameMilestone;
 use App\Events\Games\GameMilestoneReached;
 use App\Models\GameAttempt;
@@ -37,9 +37,10 @@ final class GameMilestoneRecorder
 
     /**
      * The goal of the attempt's flow reached, by whatever reached it — a
-     * moment of the play, or an account confirmed for it.
+     * moment of the play, an account confirmed for it, or the last of the
+     * steps a goal of Analytics → Funnels asks for (MarkFlowGoalsReachedAction).
      */
-    public function markGoal(GameAttempt $attempt, GameVisitor $visitor, GameFlowGoal $goal): void
+    public function markGoal(GameAttempt $attempt, GameVisitor $visitor, FlowGoal $goal): void
     {
         $marked = GameAttempt::query()->whereKey($attempt->id)->whereNull('goal_reached_at')->update(['goal_reached_at' => now()]);
 
@@ -51,7 +52,7 @@ final class GameMilestoneRecorder
         $attempt->syncOriginalAttribute('goal_reached_at');
         // An account confirmed days after the play can reach its goal: the period's funnel counts it.
         $this->periodHours->ofAttempt($attempt);
-        $this->events->record(GameEventType::GoalReached, (int) $attempt->game_id, $visitor, attempt: $attempt, detail: ['step_type' => $goal->value]);
+        $this->events->record(GameEventType::GoalReached, (int) $attempt->game_id, $visitor, attempt: $attempt, detail: ['step_type' => $goal->key()]);
         event(new GameMilestoneReached('goal', (int) $attempt->game_id, (int) $attempt->version_id, (int) $attempt->id, $attempt->traffic_visit_id, $visitor, (int) $attempt->version->round_count, $goal));
     }
 

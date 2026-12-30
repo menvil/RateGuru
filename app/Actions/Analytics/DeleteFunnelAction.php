@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  * Deletes a funnel: it is only marked, so Undo (RestoreFunnelAction) brings
  * it back as it was. Only at the version it was shown at, when the caller
  * names one; deleting one already deleted changes nothing. A goal campaigns
- * are judged by is archived instead.
+ * are judged by, or a game's flow has, is archived instead.
  */
 final class DeleteFunnelAction
 {

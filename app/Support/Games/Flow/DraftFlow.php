@@ -55,7 +55,7 @@ final class DraftFlow
         }
 
         $flow = clone $saved;
-        $flow->setAttribute('goal', $draft->goal);
+        $flow->forceFill($draft->goalColumns())->unsetRelation('listedGoal');
         $flow->setRelation('steps', $steps);
 
         return $flow;

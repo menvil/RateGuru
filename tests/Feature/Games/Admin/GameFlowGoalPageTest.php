@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\BuiltInGoal;
+use App\Enums\FunnelStepType;
 use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Filament\Resources\Games\GameResource;
@@ -177,4 +179,59 @@ it('asks for rating groups on a Full Result saved before it could send to a post
         ->set('steps.2.settings', ['show_score' => true, 'show_profile' => true, 'share_enabled' => true, 'signup' => 'inline', 'onward' => 'post']);
 
     $page->call('toggleAsk', 'cuteness')->assertSet('steps.2.settings.ask_groups', 'cuteness');
+});
+
+it('offers the goals of the list beside the game’s own, each with what it needs of the flow', function () {
+    $voters = votersGoal();
+    $mail = keptFunnel('Left an email, then voted', [FunnelStepType::Landed, FunnelStepType::GameEmail, FunnelStepType::Voted], ['is_goal' => true]);
+    keptFunnel('Only a funnel');
+    keptFunnel('Archived goal', attributes: ['is_goal' => true, 'archived_at' => now()]);
+
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id]);
+    $groups = collect($page->viewData('goalCard')['groups'])->mapWithKeys(fn (array $group): array => [(string) $group['title'] => collect($group['choices'])->pluck('status', 'label')->all()]);
+
+    expect($groups->keys()->all())->toBe(['', 'Your goals', 'In the game', 'On the whole site'])
+        ->and($groups['Your goals'])->toBe(['Left an email, then voted' => 'Needs an Email Capture step', 'Voted within a week' => 'Reached on the site'])
+        ->and($groups['In the game'])->toHaveCount(count(GameFlowGoal::cases()))
+        ->and($groups['On the whole site'])->toHaveCount(9)->toHaveKey(builtIn(BuiltInGoal::Published)->name)
+        ->and($page->html())->not->toContain('Only a funnel')->not->toContain('Archived goal');
+
+    $page->set('goal', 'funnel:'.$voters->id)
+        ->assertSeeHtml('data-testid="game-flow-goal-steps"')
+        ->assertSeeInOrder(['Started a game: ', 'Voted'])
+        ->assertSee('Within 7 days of the start of this game.')
+        ->assertDontSee('Nothing in this flow can reach this goal.')
+        ->call('save')->assertHasNoErrors();
+
+    expect($this->draft['flow']->fresh()->goal_id)->toBe($voters->id);
+
+    // The step the goal needs, added from the card.
+    $page->set('goal', 'funnel:'.$mail->id)
+        ->assertSee('Nothing in this flow can reach this goal. Add an Email Capture step, or choose another goal.')
+        ->call('addGoalStep')
+        ->assertDontSee('Nothing in this flow can reach this goal.')
+        ->call('save')->assertHasNoErrors();
+
+    expect($this->draft['flow']->fresh()->goal_id)->toBe($mail->id);
+});
+
+it('says why a goal can’t be a game’s, and shows one archived only where it is in use', function () {
+    $ofGame = keptFunnel('The game’s own', [FunnelStepType::Landed, FunnelStepType::GameGoal], ['is_goal' => true]);
+    $page = Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->set('goal', 'funnel:'.$ofGame->id)
+        ->assertSee('This goal can’t be the goal of a game. It asks for the goal of a game itself. Choose another goal.')
+        ->assertDontSeeHtml('data-testid="game-flow-goal-steps"')
+        ->assertDontSeeHtml('data-testid="game-flow-goal-fix"');
+
+    $ofGame->forceFill(['archived_at' => now()])->save();
+    $page->call('$refresh')->assertSee('Archived: offered to no other flow')
+        ->call('save')->assertHasErrors('goal')
+        ->set('goal', '')->assertDontSee('Archived: offered to no other flow');
+});
+
+it('says a goal chosen is gone', function () {
+    Livewire::test(EditGameFlow::class, ['record' => $this->draft['game']->id])
+        ->set('goal', 'funnel:999999')
+        ->assertSeeHtml('data-testid="game-flow-goal-gone"')
+        ->call('save')->assertHasErrors('goal');
 });

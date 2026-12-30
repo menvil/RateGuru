@@ -70,7 +70,7 @@ final readonly class GamePublishReadiness
         }
 
         $steps = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
-        $flowIssues = GameFlowValidator::issues($steps, $flow->goal, $facts);
+        $flowIssues = GameFlowValidator::issues($steps, $flow->namedGoal(), $facts);
 
         foreach ($flow->steps as $index => $step) {
             if ($step->type !== GameFlowStepType::NextGame) {

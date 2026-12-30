@@ -124,7 +124,7 @@ final class VersionSnapshotBuilder
             flowName: $flow->name,
             steps: $steps,
             locales: array_keys($locales),
-            flowGoal: $flow->goal ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps)),
+            flowGoal: $flow->namedGoal() ?? FlowGoalRules::defaultFor(array_map(fn (SnapshotStep $step) => $step->draft(), $steps)),
             personas: self::personas($set),
             duel: $duel,
         );

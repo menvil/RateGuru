@@ -10,11 +10,13 @@ use App\Enums\GameFlowGoal;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStepAudience;
 use App\Exceptions\Games\CannotManageGameException;
+use App\Models\Funnel;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
 use App\Models\User;
 use App\Support\Games\Duel\DuelDefaultTexts;
 use App\Support\Games\Flow\GameFlowStepSettings;
+use App\Support\Games\Flow\ListedGoal;
 use App\Support\Locale\LocaleManager;
 use App\Support\Observability\DomainLogger;
 use App\Support\Translations\ProjectContentSection;
@@ -79,7 +81,8 @@ final class SaveGameFlowAction
             $rules["steps.*.texts.{$column}"] = ['nullable', 'string', 'max:'.$max];
         }
 
-        $rules['goal'] = ['nullable', Rule::enum(GameFlowGoal::class)];
+        // One of the game's own by its word, or one of Analytics → Funnels, which is looked up as it is saved.
+        $rules['goal'] = ListedGoal::idIn($draft->goal) !== null ? [] : ['nullable', Rule::enum(GameFlowGoal::class)];
 
         Validator::make(['steps' => $draft->steps, 'goal' => $draft->goal], $rules)->validate();
 
@@ -141,8 +144,8 @@ final class SaveGameFlowAction
 
             $gone = $existing->reject(fn (GameFlowStep $step): bool => in_array((int) $step->id, $kept, true));
             $gone->each(fn (GameFlowStep $step) => $step->delete());
-            $locked->forceFill(['goal' => $draft->goal]);
-            $changed = $changed || $gone->isNotEmpty() || $locked->isDirty('goal');
+            $locked->forceFill($this->goal($locked, $draft));
+            $changed = $changed || $gone->isNotEmpty() || $locked->isDirty(['goal', 'goal_id']);
 
             if ($changed) {
                 $locked->forceFill(['lock_version' => $locked->lock_version + 1])->save();
@@ -153,5 +156,30 @@ final class SaveGameFlowAction
         });
 
         $this->logger->info('game.flow.saved', ['game_id' => $flow->game_id, 'flow_id' => $flow->id, 'admin_id' => $admin->id]);
+    }
+
+    /**
+     * The goal the draft names, as the flow keeps it. One of Analytics →
+     * Funnels is held until the flow is saved: it isn't deleted, or made no
+     * goal, meanwhile. One archived is offered to no flow, and stays the goal
+     * of those that have it.
+     *
+     * @return array{goal: string|null, goal_id: int|null}
+     *
+     * @throws ValidationException
+     */
+    private function goal(GameFlow $flow, GameFlowDraft $draft): array
+    {
+        $columns = $draft->goalColumns();
+
+        if ($columns['goal_id'] !== null) {
+            $listed = Funnel::query()->whereKey($columns['goal_id'])->sharedLock()->first();
+
+            if ($listed === null || ! $listed->is_goal || ($listed->isArchived() && $flow->goal_id !== $listed->id)) {
+                throw ValidationException::withMessages(['goal' => 'This goal is no longer offered. Choose another.']);
+            }
+        }
+
+        return $columns;
     }
 }

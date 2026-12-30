@@ -287,7 +287,7 @@ final class GameVersions extends Page
                 'id' => (int) $flow->id,
                 'name' => $flow->name,
                 'chain' => $flow->steps->map(fn (GameFlowStep $step): string => $step->type->label())->implode(' → '),
-                'valid' => GameFlowValidator::issues($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), $flow->goal) === [],
+                'valid' => GameFlowValidator::issues($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), $flow->namedGoal()) === [],
             ])->all(),
             'readiness' => $readiness,
             'freezes' => $chosenSet !== null && $chosenFlow !== null ? $this->freezes($game, $chosenSet, $chosenFlow, $duelSets) : [],

@@ -15251,6 +15251,27 @@
         margin-top: 2px;
     }
 
+    .rg-admin-games__goal-group {
+        margin: 8px 0 2px;
+        padding: 0 8px;
+        font-size: 11px;
+        line-height: 16px;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-games__goal-steps {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        margin: 0;
+        padding-left: 18px;
+        list-style: decimal;
+        font-size: 12.5px;
+        line-height: 18px;
+        color: var(--rg-admin-text-strong);
+    }
+
     .rg-admin-games__goal-menu-foot {
         margin: 4px 0 0;
         padding: 8px 8px 4px;

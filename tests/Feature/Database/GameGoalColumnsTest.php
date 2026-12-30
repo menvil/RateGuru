@@ -56,5 +56,5 @@ it('keeps the checks of the game tables it added columns to', function () {
     expect($sql('game_attempts'))->toContain('"status" in')->toContain('"audience" in')
         ->and($sql('game_versions'))->toContain('"status" in')
         ->and(DB::getSchemaBuilder()->hasColumns('game_attempts', ['goal_reached_at', 'traffic_visit_id', 'onward_kind', 'onward_post_id', 'onward_at']))->toBeTrue()
-        ->and(DB::getSchemaBuilder()->hasColumn('game_versions', 'goal'))->toBeTrue();
+        ->and(DB::getSchemaBuilder()->hasColumns('game_versions', ['goal', 'goal_id']))->toBeTrue();
 })->skip(fn (): bool => DB::getDriverName() !== 'sqlite', 'SQLite is the engine that rebuilds a table and loses its checks.');

@@ -15,10 +15,11 @@ use Illuminate\Support\Facades\DB;
  * Archives a funnel: its figures are still read, and nothing offers it any
  * more. UnarchiveFunnelAction offers it again. Only at the version it was shown
  * at, when the caller names one; archiving one already archived changes
- * nothing. The postbacks of a goal are switched off with it, and stay off
- * once it is offered again: nothing is told to a network without somebody
- * switching it on — so their sources move to another version, and an editor of
- * one opened before then can't save them as they were.
+ * nothing. A flow of a game that has it as its goal keeps it. The postbacks of
+ * a goal are switched off with it, and stay off once it is offered again:
+ * nothing is told to a network without somebody switching it on — so their
+ * sources move to another version, and an editor of one opened before then
+ * can't save them as they were.
  */
 final class ArchiveFunnelAction
 {
