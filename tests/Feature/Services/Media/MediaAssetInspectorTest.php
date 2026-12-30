@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\MediaVariantName;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
@@ -51,6 +52,17 @@ it('reports a missing master and missing variant file as not existing', function
 
     expect($inspection->masterExists)->toBeFalse()
         ->and($inspection->variants->first()['exists'])->toBeFalse();
+});
+
+it('lists the variants by name, however the database gives them', function () {
+    $asset = MediaAsset::factory()->postImage()->create();
+    MediaVariant::factory()->named(MediaVariantName::PostDetail1920)->create(['media_asset_id' => $asset->id]);
+    MediaVariant::factory()->named(MediaVariantName::PostFeed640)->create(['media_asset_id' => $asset->id]);
+    $asset->setRelation('variants', $asset->variants()->orderByDesc('name')->get());
+
+    $names = app(MediaAssetInspector::class)->inspect($asset)->variants->map(fn (array $entry): string => $entry['variant']->storedName())->all();
+
+    expect($names)->toBe(['post_detail_1920', 'post_feed_640']);
 });
 
 it('reports the referencing user for an avatar asset', function () {
