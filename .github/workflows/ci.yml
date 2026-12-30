@@ -1080,6 +1080,47 @@ jobs:
           php artisan migrate:reset --force
           php artisan migrate --force
 
+  # The site's scripts against their own tests (tests/js), in jsdom, held to
+  # the coverage they have reached (vitest.config.js). Node alone: no PHP
+  # dependency, no database and no build.
+  frontend-unit-tests:
+    name: Frontend unit tests (Vitest)
+    runs-on: ubuntu-24.04
+    outputs:
+      lines: ${{ steps.vitest-results.outputs.lines }}
+      tests: ${{ steps.vitest-results.outputs.tests }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 26
+          cache: npm
+
+      - name: Install Node dependencies
+        run: npm ci
+
+      - name: Run the frontend unit tests
+        run: npm run test:js -- --reporter=default --reporter=json --outputFile.json=vitest-results.json
+
+      - name: Collect test results
+        id: vitest-results
+        if: always()
+        run: |
+          node -e '
+          const fs = require("fs");
+          const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {});
+          const results = read("vitest-results.json");
+          const coverage = read("coverage/js/coverage-summary.json");
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, [
+            `tests=${results.numTotalTests ?? "n/a"}`,
+            `lines=${coverage.total?.lines?.pct ?? "n/a"}`,
+            "",
+          ].join("\n"));
+          '
+
   dependency-audit:
     name: Dependency audit
     runs-on: ubuntu-24.04
@@ -1325,6 +1366,7 @@ jobs:
       - tests-architecture
       - migrations-mariadb
       - tests-sqlite
+      - frontend-unit-tests
       - dependency-audit
       - verify-shard-partition
       - mail-real-postfix
@@ -1380,6 +1422,9 @@ jobs:
           SQLITE_RESULT: ${{ needs['tests-sqlite'].result }}
           SQLITE_MIGRATIONS: ${{ needs['tests-sqlite'].outputs.migrations }}
           SQLITE_ROLLBACK: ${{ needs['tests-sqlite'].outputs.rollback }}
+          FRONTEND_UNIT_TESTS_RESULT: ${{ needs['frontend-unit-tests'].result }}
+          FRONTEND_UNIT_TESTS: ${{ needs['frontend-unit-tests'].outputs.tests }}
+          FRONTEND_UNIT_LINES: ${{ needs['frontend-unit-tests'].outputs.lines }}
           DEPENDENCY_AUDIT_RESULT: ${{ needs['dependency-audit'].result }}
           MAIL_REAL_POSTFIX_RESULT: ${{ needs['mail-real-postfix'].result }}
           PUBLIC_HTTP_REAL_NGINX_RESULT: ${{ needs['public-http-real-nginx'].result }}
@@ -1446,6 +1491,7 @@ jobs:
               `| Frontend build | ${details(process.env.FRONTEND_BUILD_RESULT, `${value('BUILD_FILES')} files · ${value('BUILD_SIZE')}`)} |`,
               `| Frontend lint | ${details(process.env.FRONTEND_LINT_RESULT, 'ESLint and Stylelint: no new problems · suppressions current')} |`,
               `| Tests & PostgreSQL | ${details(process.env.TESTS_RESULT, `${tests} tests · ${assertions} assertions · ${value('POSTGRES_MIGRATIONS')} migrations · seed passed`)} |`,
+              `| Frontend unit tests | ${details(process.env.FRONTEND_UNIT_TESTS_RESULT, `${value('FRONTEND_UNIT_TESTS')} tests · ${value('FRONTEND_UNIT_LINES')}% of lines · jsdom`)} |`,
               `| Browser tests | ${details(process.env.BROWSER_RESULT, `${browserTests} tests · Chromium · PostgreSQL`)} |`,
               `| Architecture tests (Pest) | ${details(process.env.ARCHITECTURE_RESULT, `${architectureTests} tests · 4 shards`)} |`,
               `| SQLite compatibility | ${details(process.env.SQLITE_RESULT, `Unit + Feature passed · ${value('SQLITE_MIGRATIONS')} migrations · seed passed · rollback ${value('SQLITE_ROLLBACK')}`)} |`,
@@ -1512,6 +1558,7 @@ jobs:
           ARCHITECTURE_RESULT: ${{ needs['tests-architecture'].result }}
           MARIADB_RESULT: ${{ needs['migrations-mariadb'].result }}
           SQLITE_RESULT: ${{ needs['tests-sqlite'].result }}
+          FRONTEND_UNIT_TESTS_RESULT: ${{ needs['frontend-unit-tests'].result }}
           DEPENDENCY_AUDIT_RESULT: ${{ needs['dependency-audit'].result }}
           SHARD_PARTITION_RESULT: ${{ needs['verify-shard-partition'].result }}
           MAIL_REAL_POSTFIX_RESULT: ${{ needs['mail-real-postfix'].result }}
@@ -1529,6 +1576,7 @@ jobs:
             "$ARCHITECTURE_RESULT" \
             "$MARIADB_RESULT" \
             "$SQLITE_RESULT" \
+            "$FRONTEND_UNIT_TESTS_RESULT" \
             "$DEPENDENCY_AUDIT_RESULT" \
             "$MAIL_REAL_POSTFIX_RESULT" \
             "$PUBLIC_HTTP_REAL_NGINX_RESULT" \
