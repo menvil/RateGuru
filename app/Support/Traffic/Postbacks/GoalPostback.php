@@ -6,6 +6,7 @@ use App\Enums\FunnelOrder;
 use App\Enums\FunnelStepType;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Models\Funnel;
+use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Analytics\Funnels\FunnelDefinition;
 
 /**
@@ -31,6 +32,18 @@ final class GoalPostback
     public static function endsInAccount(FunnelDefinition $goal): bool
     {
         return $goal->order === FunnelOrder::InOrder && array_last($goal->steps)->type === FunnelStepType::Confirmed;
+    }
+
+    /**
+     * For how many hours after a click its network can be told of it: while
+     * the source counts the click, and the days an account confirmed has after
+     * that — but no longer than the network keeps the click's ID.
+     */
+    public static function takes(FunnelDefinition $goal, int $attributionDays, ?int $clickIdHours): int
+    {
+        $hours = ($attributionDays + (self::endsInAccount($goal) ? UnconfirmedAccountsQuery::GRACE_DAYS : 0)) * 24;
+
+        return $clickIdHours === null || $clickIdHours <= 0 ? $hours : min($hours, $clickIdHours);
     }
 
     public static function canStopAt(Funnel $goal, int $step): bool

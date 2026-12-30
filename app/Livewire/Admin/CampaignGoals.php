@@ -5,6 +5,7 @@ namespace App\Livewire\Admin;
 use App\Enums\BuiltInGoal;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficEvent;
+use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Filament\Pages\GrowthAnalyticsPage;
@@ -13,6 +14,7 @@ use App\Filament\Pages\TrafficSourcesPage;
 use App\Models\Funnel;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficPostbackRule;
+use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
@@ -117,6 +119,9 @@ final class CampaignGoals extends Component
 
     /** @var Collection<int, TrafficPostbackRule>|null the postbacks that are on */
     private ?Collection $on = null;
+
+    /** Whether any postback is sent at all, once asked. */
+    private ?bool $sends = null;
 
     public function boot(): void
     {
@@ -415,19 +420,27 @@ final class CampaignGoals extends Component
     /**
      * Whether a campaign's network is told of the goal it is judged by: of
      * the goal itself, of the site's own milestone where that is the same, or
-     * only of whatever goal each game has.
+     * only of whatever goal each game has; and why nothing is sent for now,
+     * where nothing is.
      *
-     * @return 'goal'|'game'|'nothing'
+     * @return array{of: 'goal'|'game'|'nothing', but: string|null}
      */
-    private function told(int $sourceId, int $campaignId, Funnel $goal): string
+    private function told(int $sourceId, int $campaignId, Funnel $goal): array
     {
         $on = ($this->on ??= app(GoalPostbacksQuery::class)->on())->where('source_id', $sourceId);
-
-        return match (true) {
+        $of = match (true) {
             $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::FunnelGoal ? $rule->goal_id === $goal->id && $rule->isFor($campaignId) : $rule->event === TrafficEvent::Account && $goal->built_in === BuiltInGoal::Account) => 'goal',
             $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::Goal) => 'game',
             default => 'nothing',
         };
+        $status = $on->first()?->source?->status;
+
+        return ['of' => $of, 'but' => match (true) {
+            $of === 'nothing' => null,
+            ! ($this->sends ??= TrafficSetting::current()->postbacks_enabled) => 'All postbacks are off',
+            $status !== TrafficSourceStatus::Active => 'The source is '.lcfirst((string) $status?->label()),
+            default => null,
+        }];
     }
 
     /**

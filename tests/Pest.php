@@ -18311,8 +18311,8 @@ function tellsOf(Funnel $goal, array $attributes = []): TrafficPostbackRule
     ]);
 }
 
-/** A click of the source that brought the goal at “day hour:minute” of November, and what became of its postback. */
-function broughtGoal(Funnel $goal, string $browser, string $at, TrafficPostbackStatus|TrafficPostbackSkip|null $became, array $visit = []): TrafficConversion
+/** A click of the source that brought the goal at “day hour:minute” of November, and what became of its postback, sent by the rule given; by one removed since with none given. */
+function broughtGoal(Funnel $goal, string $browser, string $at, TrafficPostbackStatus|TrafficPostbackSkip|null $became, array $visit = [], ?TrafficPostbackRule $by = null): TrafficConversion
 {
     $click = paidVisit($browser, $at, visit: ['campaign_id' => null, ...$visit]);
     $conversion = TrafficConversion::factory()->create([
@@ -18321,7 +18321,7 @@ function broughtGoal(Funnel $goal, string $browser, string $at, TrafficPostbackS
     ]);
 
     if ($became instanceof TrafficPostbackStatus) {
-        TrafficPostback::factory()->create(['conversion_id' => $conversion->id, 'source_id' => $click->source_id, 'event' => TrafficEvent::FunnelGoal, 'status' => $became]);
+        TrafficPostback::factory()->create(['conversion_id' => $conversion->id, 'source_id' => $click->source_id, 'event' => TrafficEvent::FunnelGoal, 'status' => $became, 'rule_id' => $by?->id]);
     }
 
     return $conversion;

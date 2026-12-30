@@ -70,8 +70,9 @@
                             @if ($row['told'] === null)
                                 <span class="rg-admin-campaign-goals__meta">No postbacks</span>
                             @else
-                                <span class="rg-admin-campaign-goals__told"><x-admin.ui.icon :name="$row['told'] === 'nothing' ? 'unplug' : 'plug'" :size="13" />{{ ['goal' => 'Told of it', 'game' => 'The game’s goal', 'nothing' => 'Not told'][$row['told']] }}</span>
-                                @if ($row['told'] !== 'goal' && ! $row['goal']['archived'])
+                                <span class="rg-admin-campaign-goals__told"><x-admin.ui.icon :name="$row['told']['of'] === 'nothing' ? 'unplug' : 'plug'" :size="13" />{{ ['goal' => 'Told of it', 'game' => 'The game’s goal', 'nothing' => 'Not told'][$row['told']['of']] }}</span>
+                                @if ($row['told']['but'] !== null)<span class="rg-admin-campaign-goals__meta">{{ $row['told']['but'] }}</span>@endif
+                                @if ($row['told']['of'] !== 'goal' && ! $row['goal']['archived'])
                                     <button type="button" class="rg-admin-campaign-goals__tell" aria-label="Tell the network of {{ $row['name'] }} of “{{ $row['goal']['name'] }}”" x-on:click="$dispatch('tell-network', { source: {{ $row['source'] }}, goal: {{ $row['goal']['id'] }}, campaign: {{ $row['campaign'] }} })">Tell the network…</button>
                                 @endif
                             @endif

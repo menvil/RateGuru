@@ -64,9 +64,9 @@ it('leads from a goal, and from a campaign not told of its own, to the networkâ€
     $goal = votersGoal();
     $told = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'name' => 'US popunder', 'external_id' => '1001', 'goal_id' => $goal->id]);
     $other = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'name' => 'DE popunder', 'external_id' => '1002', 'goal_id' => $goal->id]);
-    tellsOf($goal, ['campaign_id' => $told->id, 'goal_code' => 'VOTE']);
+    $rule = tellsOf($goal, ['campaign_id' => $told->id, 'goal_code' => 'VOTE']);
     foreach ([TrafficPostbackStatus::Delivered, TrafficPostbackStatus::Delivered, TrafficPostbackStatus::Pending, TrafficPostbackSkip::ClickIdExpired, TrafficPostbackSkip::KnownVisitor] as $hour => $became) {
-        broughtGoal($goal, 'visitor '.$hour, '19 1'.$hour.':00', $became, ['campaign_id' => $told->id]);
+        broughtGoal($goal, 'visitor '.$hour, '19 1'.$hour.':00', $became, ['campaign_id' => $told->id], $rule);
     }
     paidVisit('of the other', '19 16:00', visit: ['campaign_id' => $other->id]);
 
@@ -98,5 +98,7 @@ it('leads from a goal, and from a campaign not told of its own, to the networkâ€
 
     eventually(fn () => expect(TrafficPostbackRule::query()->where('campaign_id', $other->id)->first()?->only(['goal_id', 'enabled']))->toBe(['goal_id' => $goal->id, 'enabled' => false]));
     waitForScript($page, "new URL(location.href).searchParams.has('tell')", false, 10.0);
+    // Where the administrator was, not back at the source's first pane.
+    expect($page->script("document.querySelector('{$editor} [role=\"tab\"][aria-selected=\"true\"]').textContent.trim()"))->toContain('Postbacks');
     $page->assertNoJavaScriptErrors();
 })->with([1440, 390]);

@@ -6,14 +6,25 @@
      */
 @endphp
 
-<div>
-    @if ($shown)
+<div @if ($state === 'reading') wire:init="load" @endif>
+    @if ($state === 'reading' || $state === 'failed')
+        <x-admin.ui.card flush class="rg-admin-funnel__card" data-testid="goal-postbacks">
+            <div class="rg-admin-funnel__card-head">
+                <div class="rg-admin-funnel__card-about">
+                    <h3 class="rg-admin-card__title">Postbacks</h3>
+                    <p class="rg-admin-card__description">{{ $state === 'failed' ? 'They couldn’t be read. Refresh to try again.' : 'Reading…' }}</p>
+                </div>
+            </div>
+        </x-admin.ui.card>
+    @elseif ($state === 'read')
         <x-admin.ui.card flush class="rg-admin-funnel__card" data-testid="goal-postbacks">
             <div class="rg-admin-funnel__card-head">
                 <div class="rg-admin-funnel__card-about">
                     <h3 class="rg-admin-card__title">Postbacks</h3>
                     <p class="rg-admin-card__description">
-                        @if ($rows === [])
+                        @if ($rows === [] && $accounts !== null)
+                            It has none of its own: the networks named below are told of it by the site’s own milestone.
+                        @elseif ($rows === [])
                             None: this goal is only watched here, and no ad network is told of it.
                         @else
                             Which ad networks are told when a click of theirs brings this goal. Nothing is sent of those who came without an ad: they have no click ID, and count in the steps above all the same.
@@ -29,7 +40,13 @@
                 @endif
             </div>
 
-            @if ($off && $rows !== [])
+            @if ($accounts !== null)
+                <div class="rg-admin-funnel__card-notice">
+                    <x-admin.ui.inline-notice data-testid="goal-postbacks-accounts">Every account confirmed is told to {{ $accounts }} by the postback of “New account confirmed”. What became of those is in Traffic sources → Logs.</x-admin.ui.inline-notice>
+                </div>
+            @endif
+
+            @if ($off && ($rows !== [] || $accounts !== null))
                 <div class="rg-admin-funnel__card-notice">
                     <x-admin.ui.inline-notice tone="warning" data-testid="goal-postbacks-off">Postbacks are switched off for the whole site, so no network is told of anything. They are switched on in Traffic sources → Sources, Send postbacks.</x-admin.ui.inline-notice>
                 </div>
@@ -38,7 +55,7 @@
             @if ($rows === [])
                 <p class="rg-admin-funnel__text">
                     {{ match (true) {
-                        $networks === null => 'A postback is added in Traffic sources, in the network’s own settings.',
+                        $networks === null => 'A goal in the archive is told to nobody. Take it out of the archive first.',
                         $networks === [] => 'There is no ad network yet. Add one in Traffic sources, and it can be told of this goal.',
                         default => 'Have a network learn from it: choose the network, and for which of its campaigns it is told. Only clicks that get there from then on are sent.',
                     } }}
@@ -64,12 +81,15 @@
                                     @else
                                         <span class="rg-admin-funnel__group">{{ $row['campaign'] }}</span>
                                     @endif
-                                    <span class="rg-admin-funnel__note">{{ $row['network'] }}{{ $row['on'] === false ? ' · off' : '' }}</span>
+                                    <span class="rg-admin-funnel__note">{{ $row['network'] }}{{ $row['state'] === null ? '' : ' · '.$row['state'] }}</span>
                                 </div>
                                 <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell"><span class="rg-admin-funnel__wrap">{{ $row['when'] ?? '—' }}</span></div>
                                 <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell"><span class="rg-admin-funnel__wrap">{{ $row['code'] ?? '—' }}</span></div>
                                 <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $row['takes'] ?? '—' }}</div>
-                                <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-funnel__group" role="cell">{{ number_format($row['reached']) }}</div>
+                                <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-table__cell--padded" role="cell">
+                                    <span class="rg-admin-funnel__group">{{ number_format($row['reached']) }}</span>
+                                    @if ($row['forgotten'] > 0)<span class="rg-admin-funnel__note rg-admin-funnel__line" title="What became of a postback is kept for {{ config('traffic.retention_days.postbacks') }} days">{{ number_format($row['forgotten']) }} no longer kept</span>@endif
+                                </div>
                                 <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-table__cell--padded" role="cell">
                                     <span class="rg-admin-funnel__group">{{ number_format($row['sent']) }}</span>
                                     @if ($row['waiting'] > 0)<span class="rg-admin-funnel__note rg-admin-funnel__line">{{ number_format($row['waiting']) }} on the way</span>@endif
@@ -81,7 +101,7 @@
                     </div>
                 </div>
                 <p class="rg-admin-funnel__text" data-testid="goal-postbacks-why">
-                    Clicks that got there {{ $during }}, whenever they were made; the steps above count who entered then.
+                    Clicks that got there {{ $during }}, by UTC days, while a postback of it was on, whenever they were made. The steps above count who entered then, on or off.
                     @if ($why !== [])
                         Not told of: {{ collect($why)->map(fn (int $clicks, string $reason): string => number_format($clicks).' — '.lcfirst($reason))->implode('; ') }}.
                     @endif

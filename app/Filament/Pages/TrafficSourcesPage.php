@@ -13,6 +13,7 @@ use App\Actions\Traffic\SaveTrafficPricesAction;
 use App\Actions\Traffic\SaveTrafficSettingsAction;
 use App\Actions\Traffic\SaveTrafficSourceAction;
 use App\Actions\Traffic\SendTestPostbackAction;
+use App\Enums\BuiltInGoal;
 use App\Enums\GeoEdition;
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficCampaignDetail;
@@ -745,16 +746,19 @@ final class TrafficSourcesPage extends Page
     {
         $source = is_numeric($this->edit) && $this->tell !== '' ? TrafficSource::query()->where('type', TrafficSourceType::Network)->find((int) $this->edit) : null;
         [$goalId, $campaignId] = [...array_map(intval(...), explode('-', (string) $this->tell)), 0];
-        $goal = $source === null || ! config('analytics.funnels.enabled') ? null : Funnel::query()->offered()->where('is_goal', true)->find($goalId);
+        $goal = $source === null || ! config('analytics.funnels.enabled') ? null : Funnel::query()->where('is_goal', true)->find($goalId);
+        $isTheirs = $source !== null && ($campaignId === 0 || TrafficCampaign::query()->where('source_id', $source->id)->whereKey($campaignId)->exists());
+        // Every account is told of by the site's own milestone too, and not by both.
+        $has = $goal !== null && array_any($this->draft['rules'], fn (array $rule): bool => $rule['event'] === TrafficEvent::FunnelGoal->value
+            ? (int) $rule['goal_id'] === $goal->id && ($goal->isArchived() || in_array((int) $rule['campaign_id'], [0, $campaignId], true))
+            : $goal->built_in === BuiltInGoal::Account && $rule['event'] === TrafficEvent::Account->value);
 
-        if ($source === null || $goal === null) {
+        // Of a goal archived there is only what is there already, to be removed.
+        if ($goal === null || ! $isTheirs || ($goal->isArchived() && ! $has)) {
             $this->tell = '';
 
             return;
         }
-
-        $campaignId = $campaignId === 0 ? 0 : (int) TrafficCampaign::query()->where('source_id', $source->id)->whereKey($campaignId)->value('id');
-        $has = array_any($this->draft['rules'], fn (array $rule): bool => $rule['event'] === TrafficEvent::FunnelGoal->value && (int) $rule['goal_id'] === $goal->id && in_array((int) $rule['campaign_id'], [0, $campaignId], true));
 
         if (! $has) {
             $this->addRule();

@@ -666,7 +666,8 @@ brought reached a goal, the share they are, and what one of them cost.
   of it**; **The game's goal**, when all it is told of is whatever goal each
   game has; or **Not told**. **Tell the network…** opens the network's
   postbacks with one for this goal and campaign begun, off until you switch it
-  on and save.
+  on and save. Under it, why nothing is sent for now: the source is paused or
+  ended, or all postbacks are off.
 - **Reached** counts so far, with how many still have time under it. **Share**
   is of those whose time for the goal is over: "Too early" while everyone still
   has time, "—" of fewer than 30 people. **Cost of one** is all that was spent
