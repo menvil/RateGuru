@@ -123,7 +123,7 @@ function rgApplyTheme(pref) {
 // A theme the visitor chose: shown, and kept in this browser.
 window.rgSetTheme = function (pref) {
     rgApplyTheme(pref);
-    try { localStorage.setItem('rateguru.theme.preference', pref); } catch (e) {}
+    try { localStorage.setItem('rateguru.theme.preference', pref); } catch { /* No storage, as in private browsing: shown, and not kept. */ }
     // Every theme button on the page names the theme in use: they all follow.
     window.dispatchEvent(new CustomEvent('rg-theme-applied'));
 };
@@ -135,7 +135,7 @@ window.rgSetTheme = function (pref) {
 document.addEventListener('livewire:navigated', function () {
     var STORAGE_KEY = 'rateguru.theme.preference';
     var stored = null;
-    try { stored = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    try { stored = localStorage.getItem(STORAGE_KEY); } catch { /* No storage: the page's own preference stands. */ }
     var root = document.documentElement;
     var pref = root.dataset.themeSource === 'user'
         ? (root.dataset.themePreference || 'system')

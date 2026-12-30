@@ -34,7 +34,7 @@ function rgTrafficSend(signal, arrival, fields) {
             headers: { 'X-CSRF-TOKEN': csrf ? csrf.content : '', 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
             body: body.toString(),
         }).catch(function () {});
-    } catch (e) {
+    } catch {
         return Promise.resolve();
     }
 }
@@ -155,7 +155,7 @@ function rgPresenceGraphics() {
         }
 
         return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(renderer) ? 'software' : 'hw';
-    } catch (e) {
+    } catch {
         return 'none';
     }
 }
@@ -170,7 +170,9 @@ function rgPresenceAutomation() {
         marks |= window.Cypress ? 8 : 0;
         marks |= Object.keys(window).some(function (key) { return /^(__playwright|__pw|\$?cdc_)/.test(key); }) ? 16 : 0;
         marks |= document.documentElement.getAttribute('webdriver') !== null ? 32 : 0;
-    } catch (e) {}
+    } catch {
+        // A property that throws as it is read: the marks found before it are the ones reported.
+    }
 
     return marks;
 }
@@ -180,7 +182,7 @@ function rgPresenceBrowser() {
 
     try {
         framed = window.top !== window.self;
-    } catch (e) {
+    } catch {
         framed = true;
     }
 
@@ -188,7 +190,9 @@ function rgPresenceBrowser() {
 
     try {
         zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
-    } catch (e) {}
+    } catch {
+        // A browser that will not say its time zone: the report goes without one.
+    }
 
     return {
         wd: navigator.webdriver ? 1 : 0,
@@ -274,7 +278,9 @@ function rgPresenceReport(state, leaving) {
             if (navigator.sendBeacon('/visit/signal', body)) {
                 return;
             }
-        } catch (e) {}
+        } catch {
+            // A beacon the browser refused outright goes the ordinary way below as well.
+        }
     }
 
     rgTrafficSignals = rgTrafficSignals
@@ -413,7 +419,9 @@ var rgSpeedHidden = (function () {
 
     try {
         history = performance.getEntriesByType ? performance.getEntriesByType('visibility-state') : [];
-    } catch (e) {}
+    } catch {
+        // No history to read: judged from whether the page is hidden now, below.
+    }
 
     if (document.prerendering) {
         return Infinity;
@@ -452,7 +460,7 @@ function rgSpeedObserve(type, options, each) {
         observer.observe(Object.assign({ type: type, buffered: true }, options || {}));
 
         return observer;
-    } catch (e) {
+    } catch {
         return null;
     }
 }
@@ -465,7 +473,9 @@ function rgSpeedTakeWaiting() {
         if (rgSpeedEvents) {
             rgSpeedEvents.takeRecords().sort(function (a, b) { return a.startTime - b.startTime; }).forEach(rgSpeedInteraction);
         }
-    } catch (e) {}
+    } catch {
+        // Records the browser would not hand over: the report goes with the interactions it has already.
+    }
 }
 
 // Which page each interaction began on, by its first event — the number of the page measured then, or 0 — kept for the
@@ -578,14 +588,14 @@ function rgSpeedFrom(url) {
 
     try {
         host = new URL(url, location.href).host;
-    } catch (e) {
+    } catch {
         return 'other';
     }
 
     var hostOf = function (address) {
         try {
             return address ? new URL(address).host : null;
-        } catch (e) {
+        } catch {
             return null;
         }
     };
