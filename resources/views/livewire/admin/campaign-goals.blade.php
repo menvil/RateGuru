@@ -2,8 +2,8 @@
     /*
      * Traffic sources → Campaigns, Campaigns by goal, the table under its
      * goals (CampaignGoals): a row for each campaign, banner and link with
-     * visits or a price in these days — the goal it is judged by, its visits
-     * and spend, and for each goal chosen how many reached it, the share and
+     * visits or a price in these days — the goal it is judged by, whether its
+     * network is told of it, its visits and spend, and for each goal chosen how many reached it, the share and
      * what one cost. A figure not read yet is a skeleton in its place. The
      * table scrolls sideways inside the card where it is narrower.
      */
@@ -42,6 +42,7 @@
                 <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                     <div class="rg-admin-table__cell" role="columnheader">Campaign</div>
                     <div class="rg-admin-table__cell" role="columnheader">Its goal</div>
+                    <div class="rg-admin-table__cell" role="columnheader">Postback</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Visits</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="columnheader">Spend</div>
                     @foreach ($columns as $column)
@@ -64,6 +65,17 @@
                         <div class="rg-admin-table__cell rg-admin-table__cell--padded rg-admin-campaign-goals__name" role="cell">
                             <a class="rg-admin-campaign-goals__goal" href="{{ $row['goal']['href'] }}">{{ $row['goal']['name'] }}</a>
                             <span class="rg-admin-campaign-goals__meta">{{ $row['own'] ? 'Its own' : 'As every campaign' }}{{ $row['goal']['archived'] ? ' · archived' : '' }}</span>
+                        </div>
+                        <div class="rg-admin-table__cell rg-admin-table__cell--padded rg-admin-campaign-goals__name" role="cell" data-testid="campaign-goals-told">
+                            @if ($row['told'] === null)
+                                <span class="rg-admin-campaign-goals__meta">No postbacks</span>
+                            @else
+                                <span class="rg-admin-campaign-goals__told"><x-admin.ui.icon :name="$row['told']['of'] === 'nothing' ? 'unplug' : 'plug'" :size="13" />{{ ['goal' => 'Told of it', 'game' => 'The game’s goal', 'nothing' => 'Not told'][$row['told']['of']] }}</span>
+                                @if ($row['told']['but'] !== null)<span class="rg-admin-campaign-goals__meta">{{ $row['told']['but'] }}</span>@endif
+                                @if ($row['told']['of'] !== 'goal' && ! $row['goal']['archived'])
+                                    <button type="button" class="rg-admin-campaign-goals__tell" aria-label="Tell the network of {{ $row['name'] }} of “{{ $row['goal']['name'] }}”" x-on:click="$dispatch('tell-network', { source: {{ $row['source'] }}, goal: {{ $row['goal']['id'] }}, campaign: {{ $row['campaign'] }} })">Tell the network…</button>
+                                @endif
+                            @endif
                         </div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $row['visits'] }}</div>
                         <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $row['spend'] }}</div>
@@ -89,7 +101,7 @@
                 @empty
                     @foreach (range(1, 3) as $line)
                         <div class="rg-admin-table__row" role="row" wire:key="campaign-goals-waiting-{{ $line }}">
-                            @foreach (['120px', '96px', '44px', '52px', ...array_merge(...array_fill(0, count($columns), ['44px', '44px', '52px']))] as $width)
+                            @foreach (['120px', '96px', '88px', '44px', '52px', ...array_merge(...array_fill(0, count($columns), ['44px', '44px', '52px']))] as $width)
                                 <div class="rg-admin-table__cell rg-admin-table__cell--padded" role="cell"><x-admin.ui.skeleton :width="$width" height="14px" /></div>
                             @endforeach
                         </div>

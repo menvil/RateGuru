@@ -61,15 +61,6 @@ beforeEach(function () {
     $this->voters = votersGoal();
 });
 
-/** A postback of the goal on the source, on since ten in the morning. */
-function tellsOf(Funnel $goal, array $attributes = []): TrafficPostbackRule
-{
-    return TrafficPostbackRule::factory()->create([
-        'source_id' => test()->source->id, 'event' => TrafficEvent::FunnelGoal, 'goal_id' => $goal->id, 'enabled' => true, 'told_since' => CarbonImmutable::parse('2026-11-20 10:00:00'),
-        'url_template' => 'https://pb.example.com/c?id={click_id}&e={event}&v={value}', ...$attributes,
-    ]);
-}
-
 /** A paid click with its network's ID that did the steps told a minute apart. */
 function clickThatDid(string $browser, string $at, array $did, array $visit = [], ?string $clickId = 'CLICK'): TrafficVisit
 {

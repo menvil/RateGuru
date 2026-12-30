@@ -63,19 +63,19 @@ function campaignGoalRows(mixed $page): array
 it('counts every campaign’s goal by itself, then the goal chosen and another beside it, each kept in the address', function (int $width) {
     $page = visitAdminEditor('/admin/traffic-sources?tab=campaigns&period=30d', $width);
 
-    // Nobody signed up: every campaign's own goal is the confirmed account.
+    // Nobody signed up: every campaign's own goal is the confirmed account, and no postback tells its network of it.
     expect(campaignGoalRows($page))->toBe([
-        ['Account confirmed As every campaign', '10', '$3.00', '0', '0.0%', '—'],
-        ['Account confirmed As every campaign', '8', '$2.40', '0', '0.0%', '—'],
+        ['Account confirmed As every campaign', 'Not told Tell the network…', '10', '$3.00', '0', '0.0%', '—'],
+        ['Account confirmed As every campaign', 'Not told Tell the network…', '8', '$2.40', '0', '0.0%', '—'],
     ]);
 
     chooseFromFilter($page, '#rg-admin-traffic-goal', 'Opened a post');
     waitForScript($page, "document.querySelector('.rg-admin-campaign-goals__table')?.textContent.includes('Reached “Opened a post”')");
-    expect(array_map(fn (array $row): array => array_slice($row, 3), campaignGoalRows($page)))->toBe([['6', '60.0%', '$0.500'], ['2', '25.0%', '$1.20']]);
+    expect(array_map(fn (array $row): array => array_slice($row, 4), campaignGoalRows($page)))->toBe([['6', '60.0%', '$0.500'], ['2', '25.0%', '$1.20']]);
 
     chooseFromFilter($page, '#rg-admin-traffic-goal-with', 'Each campaign’s own');
-    waitForScript($page, "document.querySelectorAll('.rg-admin-campaign-goals__table [role=columnheader]').length", 10);
-    expect(array_map(fn (array $row): array => array_slice($row, 3), campaignGoalRows($page)))->toBe([['6', '60.0%', '$0.500', '0', '0.0%', '—'], ['2', '25.0%', '$1.20', '0', '0.0%', '—']])
+    waitForScript($page, "document.querySelectorAll('.rg-admin-campaign-goals__table [role=columnheader]').length", 11);
+    expect(array_map(fn (array $row): array => array_slice($row, 4), campaignGoalRows($page)))->toBe([['6', '60.0%', '$0.500', '0', '0.0%', '—'], ['2', '25.0%', '$1.20', '0', '0.0%', '—']])
         ->and($page->script('new URLSearchParams(location.search).get("goal") + " " + new URLSearchParams(location.search).get("beside")'))->toBe($this->readers->id.' own')
         // Two goals fit a desktop's panel whole; on a phone the table scrolls inside it, and the page never does.
         ->and($page->script("(({scrollWidth, clientWidth}) => scrollWidth <= clientWidth)(document.querySelector('.rg-admin-campaign-goals .rg-admin-table__scroll'))"))->toBe($width > 1000)
@@ -92,7 +92,7 @@ it('opens a campaign from its row and judges it by the goal it is given the mome
     $page->select('#rg-admin-campaign-goal', (string) $this->readers->id)->press('Save');
 
     waitForScript($page, "document.querySelectorAll('[data-testid=\"campaign-goals-row\"]')[1]?.innerText.includes('Its own')");
-    expect(array_map(fn (array $row): array => array_slice($row, 3), campaignGoalRows($page)))->toBe([['0', '0.0%', '—'], ['2', '25.0%', '$1.20']])
+    expect(array_map(fn (array $row): array => array_slice($row, 4), campaignGoalRows($page)))->toBe([['0', '0.0%', '—'], ['2', '25.0%', '$1.20']])
         // Its panel, still open, has the change in its history.
         ->and($page->script("document.body.innerText.includes('Judged by the goal “Opened a post”')"))->toBeTrue();
 });

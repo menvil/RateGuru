@@ -222,6 +222,10 @@ The reviewed boundaries are:
 - `TrafficChanceSampleQuery` for the chances of an account: conditional counts
   of the matured visits that reached each step and of those that became
   accounts, per game, source, channel, device, country and rounds answered.
+- `GoalPostbacksQuery` for the Postbacks card of a goal: a `COUNT(*)` of the
+  clicks that brought it, and of those from before postbacks are kept, grouped
+  by source, campaign, the rule that sent it and what became of the postback of
+  each.
 - `TrafficGoalSampleQuery` for the chances of a goal with a price: the same
   visits counted the same way, with those that brought the goal — each time it
   is reached credited to the last visit it was reached from, by
