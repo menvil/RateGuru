@@ -1,19 +1,23 @@
 <?php
 
 use App\Enums\MediaAuditIssueType;
+use App\Enums\MediaStatus;
+use App\Jobs\ImportVideoAssetJob;
 use App\Models\MediaAsset;
 use App\Models\MediaAuditIssue;
 use App\Models\MediaAuditRun;
 use App\Models\User;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 use function Pest\Laravel\actingAs;
 
 /**
  * Media diagnostics in a real browser: the screen at each width, a figure of
- * the overview narrowing the issues to what it counts, and purging an asset
- * from the inspector, which waits for the acknowledgement.
+ * the overview narrowing the issues to what it counts, purging an asset from
+ * the inspector, which waits for the acknowledgement, and a failed video
+ * tried again, which Processing counts at once.
  */
 beforeEach(function () {
     Storage::fake('public');
@@ -27,6 +31,9 @@ beforeEach(function () {
         ->create(['media_asset_id' => MediaAsset::factory()->postImage()->create()->id, 'disk' => 'public', 'path' => 'posts/2026/09/28/8f3c2a91e1.jpg']);
     $this->missingVariant = MediaAuditIssue::factory()->for($this->run, 'run')->ofType(MediaAuditIssueType::MissingVariantFile)
         ->create(['media_asset_id' => MediaAsset::factory()->postImage()->create()->id, 'disk' => 'public', 'path' => 'posts/2026/10/03/a9f2c4/post_feed_640.webp']);
+    // A failed video with nothing in it to break a line at.
+    [, $this->video] = draftVideoPost(User::factory()->create(), MediaStatus::Failed, attributes: ['title' => str_repeat('Eveninglight', 8)]);
+    $this->video->forceFill(['processing_error' => str_repeat('unreadable/', 30), 'metadata' => ['import' => ['url' => 'https://videos.example/clip.mp4']]])->save();
     $this->purgeable = MediaAuditIssue::factory()->for($this->run, 'run')->ofType(MediaAuditIssueType::PurgeableAsset)
         ->create(['media_asset_id' => $this->asset->id, 'disk' => 'public', 'path' => $this->asset->path]);
 });
@@ -41,6 +48,7 @@ it('draws the screen in Admin v2 at every width, the issues scrolling inside the
 
             return {
                 headings: [...document.querySelectorAll('h1')].map((h) => h.textContent.trim()),
+                blocks: [...document.querySelectorAll('[data-testid="media-processing"], [data-testid="failed-upload"]')].every((block) => block.scrollWidth <= block.clientWidth),
                 columns: [...document.querySelectorAll('[role="columnheader"]')].map((cell) => cell.textContent.trim()),
                 rows: grid.querySelectorAll('[role="row"]').length - 1,
                 topBar: [...document.querySelectorAll('.rg-admin-topbar .rg-admin-button')].map((button) => button.textContent.trim()),
@@ -50,6 +58,7 @@ it('draws the screen in Admin v2 at every width, the issues scrolling inside the
         })()
     JS))->toBe([
         'headings' => ['Media diagnostics'],
+        'blocks' => true,
         'columns' => ['Severity', 'Issue type', 'Asset ID', 'Variant', 'Disk', 'Path', 'Detected', 'Actions'],
         'rows' => 3,
         'topBar' => ['Refresh', 'Run full audit'],
@@ -75,6 +84,27 @@ it('narrows the issues to what a figure of the overview counts', function () {
         'trigger' => 'Issue type: Missing variant file',
         'address' => 'missing_variant_file',
     ]);
+});
+
+it('tries a failed video again: it leaves the list, and Processing counts it as waiting at once', function () {
+    Queue::fake();
+    $page = visitAdminEditor('/admin/media-diagnostics');
+    $value = fn (string $label): string => "[...document.querySelectorAll('[data-testid=\"media-processing-videos\"] .rg-admin-media__tile')].find((tile) => tile.querySelector('.rg-admin-overline').textContent === '{$label}').querySelector('.rg-admin-media__tile-value').textContent.trim().split(/\\s/)[0]";
+
+    expect($page->script($value('Failed in 24 h')))->toBe('1');
+
+    // The figure leads to the list, which stops clear of the top bar.
+    $page->click('[data-testid="media-processing-videos"] a.rg-admin-media__tile');
+    waitForScript($page, 'location.hash', '#rg-admin-media-failed');
+    waitForScript($page, "document.querySelector('#rg-admin-media-failed').getBoundingClientRect().top >= document.querySelector('.rg-admin-topbar').getBoundingClientRect().bottom && document.querySelector('#rg-admin-media-failed').getBoundingClientRect().top < innerHeight");
+
+    $page->click('[data-testid="failed-upload"] .rg-admin-button');
+
+    waitForScript($page, "document.querySelectorAll('[data-testid=\"failed-upload\"]').length", 0);
+    waitForScript($page, $value('In progress'), '1');
+    waitForScript($page, $value('Failed in 24 h'), '0');
+    waitForScript($page, "document.querySelector('.rg-admin-toast')?.textContent.includes('Upload #{$this->video->id} is being tried again')");
+    Queue::assertPushed(ImportVideoAssetJob::class, 1);
 });
 
 it('says the path was copied only when the clipboard took it', function () {

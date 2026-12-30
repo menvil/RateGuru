@@ -6,6 +6,10 @@ use App\Jobs\GenerateMediaVariantsJob;
 use App\Jobs\RunMediaAuditJob;
 use App\Models\FailedJob;
 use App\Services\Media\Exceptions\MediaAuditAlreadyRunningException;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Generator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -85,6 +89,64 @@ final class FailedMediaJobReader
         }
 
         return $count;
+    }
+
+    /**
+     * Each picture's last failure at having its copies made since then,
+     * without what was thrown: cheap enough to be asked every minute.
+     *
+     * @return array<int, array{uuid: string, at: CarbonImmutable}> by asset id
+     */
+    public function lastVariantFailuresSince(CarbonInterface $since, ?int $assetId = null): array
+    {
+        $last = [];
+
+        foreach ($this->variantFailures($assetId, $since) as $failure) {
+            $last[$failure['assetId']] = ['uuid' => $failure['uuid'], 'at' => $failure['at']];
+        }
+
+        return $last;
+    }
+
+    /** @return list<string> the uuids of every failure at making one picture's copies */
+    public function variantFailureUuids(int $assetId): array
+    {
+        return array_column(iterator_to_array($this->variantFailures($assetId), false), 'uuid');
+    }
+
+    /**
+     * @param  list<string>  $uuids
+     * @return array<string, string> what was thrown, in short, by uuid
+     */
+    public function reasons(array $uuids): array
+    {
+        return FailedJob::query()->whereIn('uuid', $uuids)->get(['uuid', 'exception'])
+            ->mapWithKeys(fn (FailedJob $row): array => [(string) $row->uuid => $this->summarizeException((string) $row->exception)])
+            ->all();
+    }
+
+    /** @return Generator<int, array{assetId: int, uuid: string, at: CarbonImmutable}> the oldest first */
+    private function variantFailures(?int $assetId = null, ?CarbonInterface $since = null): Generator
+    {
+        $rows = FailedJob::query()
+            ->when($since !== null, fn (Builder $query) => $query->where('failed_at', '>=', $since))
+            // Narrowed by the serialized id, in which nothing needs escaping (SCAN_LIMIT says why a class name
+            // cannot be): what is parsed below is what counts.
+            ->when($assetId !== null, fn (Builder $query) => $query->where('payload', 'like', "%mediaAssetId%i:{$assetId};%"))
+            ->orderBy('failed_at')
+            ->orderBy('id')
+            ->select(['id', 'uuid', 'payload', 'failed_at'])
+            ->cursor();
+
+        foreach ($rows as $row) {
+            $payload = json_decode((string) $row->payload, true);
+            $command = $payload['data']['command'] ?? null;
+            $found = is_string($command) && ($payload['displayName'] ?? null) === GenerateMediaVariantsJob::class ? $this->extractMediaAssetId($command) : null;
+
+            if ($found !== null && ($assetId === null || $found === $assetId)) {
+                yield ['assetId' => $found, 'uuid' => (string) $row->uuid, 'at' => CarbonImmutable::parse((string) $row->failed_at)];
+            }
+        }
     }
 
     /** @return Collection<int, FailedMediaJobRecord> newest failure first */
