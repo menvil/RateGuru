@@ -316,5 +316,19 @@ describe('games', () => {
 
             expect(fit).toHaveBeenCalledTimes(2);
         });
+
+        it('watches nothing once it has left the page, though the fonts come in after', async () => {
+            let fontsIn;
+            override(document, 'fonts', { ready: new Promise((resolve) => (fontsIn = resolve)) });
+            const resizing = stubResizeObserver();
+            const line = headline({ width: 0 });
+
+            line.init();
+            line.destroy();
+            fontsIn();
+            await settle();
+
+            expect(resizing.observers.filter((observer) => observer.observed.length > 0)).toEqual([]);
+        });
     });
 });

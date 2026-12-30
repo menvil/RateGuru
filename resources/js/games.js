@@ -108,6 +108,8 @@ const register = () => {
     window.Alpine.data('rgGameLine', () => {
         // What watches a headline drawn with no width, until it has one.
         let waiting = null;
+        // Taken off the page: a fitting still due — the fonts arriving — finds nothing to do.
+        let destroyed = false;
 
         const stopWaiting = () => {
             waiting?.disconnect();
@@ -121,10 +123,15 @@ const register = () => {
             },
 
             destroy() {
+                destroyed = true;
                 stopWaiting();
             },
 
             fit() {
+                if (destroyed) {
+                    return;
+                }
+
                 const el = this.$el;
                 const lines = Number(el.dataset.lines ?? 1) > 1 ? 2 : 1;
                 const cap = parseFloat(getComputedStyle(el).getPropertyValue('--rg-game-line-cap')) || 64;
