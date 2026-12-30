@@ -37,6 +37,9 @@ describe('a moment after the post on the Timing tabs', () => {
         ['', 60, null],
         ['-1', 60, null],
         ['Infinity', 60, null],
+        // A number, but past what can be counted in seconds: no moment the server can take.
+        ['1e308', 60, null],
+        ['1e20', 60, null],
     ])('reads %o typed in units of %i seconds as %o', (text, perUnit, seconds) => {
         expect(typedOffset(text, perUnit)).toBe(seconds);
     });
@@ -82,6 +85,10 @@ describe('a moment after the post on the Timing tabs', () => {
         expect(input.value).toBe('1.5');
 
         input.value = '1,5';
+        data.commit(input);
+        expect(input.value).toBe('1.5');
+
+        input.value = '1e308';
         data.commit(input);
         expect(input.value).toBe('1.5');
 

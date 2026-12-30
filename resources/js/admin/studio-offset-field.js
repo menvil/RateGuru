@@ -5,12 +5,14 @@ export function offsetValue(seconds, perUnit) {
 }
 
 // The moment after the post, in seconds, that `text` typed in units of `perUnit` seconds says: the whole field as a
-// number — `2h` is not 2 — a comma read as a point. Null for anything else, or for a moment before the post.
+// number — `2h` is not 2 — a comma read as a point. Null for anything else, for a moment before the post, or for one
+// too large to count in whole seconds, which the server cannot take, as the comment dialog's moment refuses one.
 export function typedOffset(text, perUnit) {
     const trimmed = String(text).trim().replace(',', '.');
     const number = trimmed === '' ? Number.NaN : Number(trimmed);
+    const seconds = Math.round(number * perUnit);
 
-    return Number.isFinite(number) && number >= 0 ? Math.round(number * perUnit) : null;
+    return number >= 0 && Number.isSafeInteger(seconds) ? seconds : null;
 }
 
 /*
