@@ -10,7 +10,8 @@ export const textarea = (config) => ({
     limit: config.limit,
     current: config.current,
     choose(text) {
-        const field = this.$el.querySelector('textarea');
+        // Called from a preset's chip: there $el is the chip, and the field is the component's own, under $root.
+        const field = this.$root.querySelector('textarea');
 
         field.value = text;
         field.dispatchEvent(new Event('input', { bubbles: true }));

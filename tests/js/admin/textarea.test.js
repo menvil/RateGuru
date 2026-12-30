@@ -10,11 +10,13 @@ describe('a textarea of the kit’s', () => {
     });
 
     it('puts a preset in the field as if it were typed, and focuses it', () => {
-        const root = html('<div><textarea></textarea></div>');
+        const root = html('<div><div><button type="button" class="rg-admin-preset">Spam</button></div><textarea></textarea></div>');
+        const chip = root.querySelector('button');
         const input = root.querySelector('textarea');
         const typed = [];
         input.addEventListener('input', (event) => typed.push([event.bubbles, input.value]));
-        const field = component(textarea({ length: 0, limit: 160, current: '' }), { $el: root });
+        // As Alpine calls it from the chip's x-on:click: $el is the chip, $root the field's root.
+        const field = component(textarea({ length: 0, limit: 160, current: '' }), { $el: chip, $root: root });
 
         field.choose('Thanks for voting');
 
