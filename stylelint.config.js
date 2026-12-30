@@ -33,6 +33,9 @@ export default {
         // one after its own at-rules (a @theme block, a @source line) is not
         // dropped as a browser would drop it.
         'no-invalid-position-at-import-rule': [true, { ignoreAtRules: tailwindAtRules }],
+        // Tailwind's own at-rules take what Tailwind reads, not CSS: `@apply flex`
+        // is a list of its utilities, which no browser grammar describes.
+        'at-rule-prelude-no-invalid': [true, { ignoreAtRules: tailwindAtRules }],
 
         // Colours come from the tokens.
         'color-no-hex': [true, { message: fromTokens }],
