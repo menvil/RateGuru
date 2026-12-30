@@ -64,8 +64,11 @@ it('draws no voting component on a card: a list of cards carries one voting for 
         expect($html)->toContain('data-testid="post-upvote-button-'.$post->id.'"')
             ->toContain('data-testid="rating-voting-type-'.$post->id.'"')
             ->toContain('data-testid="rating-voting-attribute-'.$post->id.'"')
-            ->toContain('rgCardVoting('.$post->id.')');
+            ->toContain('rgPostCard('.$post->id.', false)');
     }
+
+    // The card's data keeps its votes (card-voting.js), for the post it names.
+    expect(file_get_contents(resource_path('js/post-card.js')))->toContain('window.rgCardVoting(postId)');
 })->with([
     'the feed' => [fn () => route('feed')],
     'a profile' => [fn () => route('profile.show', 'card_lister')],

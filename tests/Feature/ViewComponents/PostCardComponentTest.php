@@ -250,10 +250,14 @@ it('renders feed card vote error placeholder below footer actions', function () 
 
     $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
 
+    // The card's own data hears the page's refused votes (post-card.js), for its own post.
     expect($html)
-        ->toContain('x-on:post-vote-error.window')
+        ->toContain('x-data="rgPostCard('.$post->id.', false)"')
         ->toContain('data-testid="post-card-vote-error"')
-        ->toContain('postVoteError');
+        ->toContain('postVoteError')
+        ->and(file_get_contents(resource_path('js/post-card.js')))
+        ->toContain("listen('post-vote-error'")
+        ->toContain('this.postVoteError = event.detail.message');
 });
 
 it('says which card is the post open in the drawer, not only shows it', function (bool $selected) {
@@ -275,7 +279,9 @@ it('clears its vote error once a vote on its post goes through', function () {
 
     $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
 
-    expect($html)->toContain('x-on:post-voted.window="if ($event.detail.postId === '.$post->id.') postVoteError = \'\'"');
+    expect($html)->toContain('x-data="rgPostCard('.$post->id.', false)"')
+        ->and(file_get_contents(resource_path('js/post-card.js')))
+        ->toMatch("/listen\\('post-voted', \\(event\\) => \\{\\s*if \\(event\\.detail\\.postId === postId\\) \\{\\s*this\\.postVoteError = '';/");
 });
 
 it('does not render report button for unsaved post preview', function () {
