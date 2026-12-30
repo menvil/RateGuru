@@ -941,15 +941,18 @@ it('draws a row menu as a menu button over a menu fixed to the window', function
         ->toMatch('/role="menu"[^>]*hidden/')
         // Drawn anew under it, the page leaves an open menu open.
         ->toMatch('/role="menu"[^>]*wire:ignore\.self/')
-        ->toContain('this.$refs.menu.hidden = false')
-        // A scroll that moves its button, or a resize, closes it, so it never floats away from its row.
-        ->toContain('this.onScroll = () => this.position() !== this.anchor && this.close(false)')
-        ->toContain("window.addEventListener('scroll', this.onScroll, true)")
-        ->toContain("window.addEventListener('resize', this.onResize)")
+        ->toContain('x-data="rgAdminRowMenu"')
         ->toMatch('/<button type="button" role="menuitem" tabindex="-1" class="rg-admin-menu__item" wire:click="deactivate\(4\)">/')
         ->toMatch('/<a href="\/admin\/translation-center" role="menuitem" tabindex="-1" class="rg-admin-menu__item">/')
         ->toContain('<span class="rg-admin-menu__hint">Hide from navigation and uploads</span>')
         ->toContain('class="rg-admin-menu__item rg-admin-menu__item--danger"');
+
+    expect((string) file_get_contents(resource_path('js/admin/row-menu.js')))
+        ->toContain('this.$refs.menu.hidden = false;')
+        // A scroll that moves its button, or a resize, closes it, so it never floats away from its row.
+        ->toContain('this.onScroll = () => this.position() !== this.anchor && this.close(false);')
+        ->toContain("window.addEventListener('scroll', this.onScroll, true);")
+        ->toContain("window.addEventListener('resize', this.onResize);");
 });
 
 it('keeps an unavailable menu item in the menu with its reason, doing nothing', function () {
