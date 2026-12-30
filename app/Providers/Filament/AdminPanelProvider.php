@@ -56,9 +56,11 @@ use Filament\Support\Colors\Color;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
@@ -66,6 +68,9 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /** The admin's own scripts, Vite's entry: every admin page loads them. */
+    public const SCRIPTS = 'resources/js/admin/admin.js';
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -267,6 +272,12 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(
                 PanelsRenderHook::SCRIPTS_AFTER,
                 fn (): string => view('filament.alpine.scroll-lock')->render(),
+            )
+            // Every page: the admin's own scripts, built by Vite as the theme is — the Alpine components the
+            // pages draw with, registered before Alpine starts (resources/js/admin/admin.js).
+            ->renderHook(
+                PanelsRenderHook::SCRIPTS_AFTER,
+                fn (): Htmlable => app(Vite::class)(self::SCRIPTS),
             )
             ->navigationGroups(AdminNavigationGroup::all())
             // Admin v2 is light only; a dark page inside a light shell, with

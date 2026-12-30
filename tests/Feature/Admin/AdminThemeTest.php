@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Providers\Filament\AdminPanelProvider;
 
 /**
  * The admin panel's custom Filament theme: one compiled Vite entry that layers
@@ -43,7 +44,8 @@ it('builds the admin theme alongside the application assets', function () {
     expect($input[1] ?? '')
         ->toContain("'resources/css/app.css'")
         ->toContain("'resources/js/app.js'")
-        ->toContain("'".ADMIN_THEME_ENTRY."'");
+        ->toContain("'".ADMIN_THEME_ENTRY."'")
+        ->toContain("'".AdminPanelProvider::SCRIPTS."'");
 });
 
 it('layers the Admin v2 tokens and components on Filament\'s own theme', function () {
@@ -60,6 +62,7 @@ it('layers the Admin v2 tokens and components on Filament\'s own theme', functio
         '../../../../app/Filament/**/*',
         '../../../../resources/views/filament/**/*',
         '../../../../resources/views/components/admin/**/*',
+        '../../../../resources/js/admin/**/*',
     ]);
 
     foreach ($imports[1] as $import) {
@@ -95,6 +98,22 @@ it('loads the theme on admin pages through Vite', function () {
         ->assertOk()
         ->assertSee('http://vite.test/'.ADMIN_THEME_ENTRY, false)
         ->assertDontSee("input[type='file']:not(:disabled)::file-selector-button", false));
+});
+
+it('loads the admin\'s own scripts on every admin page through Vite', function () {
+    // As the theme above: through a dev server the page names the entry it loads, and carries none of its code.
+    $html = throughViteDevServer(fn (): string => $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertOk()->getContent());
+
+    expect(substr_count($html, '<script type="module" src="http://vite.test/'.AdminPanelProvider::SCRIPTS.'"'))->toBe(1)
+        ->and($html)->not->toContain("Alpine.data('rgAdminDateTimeField'");
+});
+
+it('registers in the admin\'s scripts the components the kit\'s fields name', function () {
+    expect((string) file_get_contents(base_path(AdminPanelProvider::SCRIPTS)))
+        ->toContain("Alpine.data('rgAdminDateTimeField', dateTimeField)")
+        ->toContain("Alpine.data('rgAdminDateRangeField', dateRangeField)")
+        ->and((string) file_get_contents(resource_path('views/components/admin/ui/date-time-field.blade.php')))->toContain('x-data="rgAdminDateTimeField({')
+        ->and((string) file_get_contents(resource_path('views/components/admin/ui/date-range-field.blade.php')))->toContain('x-data="rgAdminDateRangeField({');
 });
 
 it('keeps the theme additive: Admin v2 rules never restyle Filament components', function () {

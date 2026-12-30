@@ -702,9 +702,11 @@ it('counts a date-only field\'s days by the calendar, across a day whose midnigh
 it('bounds an empty date field by its min and its max apart, so one with only a min opens at that min and not on today', function () {
     $html = (string) $this->blade('<x-admin.ui.date-time-field date-only label="Day" id="day" value="" min="2027-03-01" />');
 
-    expect($html)
+    expect($html)->toContain("min: '2027-03-01'")
+        ->toContain('max: null')
+        ->and((string) file_get_contents(resource_path('js/admin/date-time-field.js')))
         ->toContain('const start = this.chosen ?? this.clamp(')
-        ->toContain('return Math.min(this.maximum ?? Infinity, Math.max(this.minimum ?? -Infinity, at))');
+        ->toContain('return Math.min(this.maximum ?? Infinity, Math.max(this.minimum ?? -Infinity, at));');
 });
 
 it('draws an empty date-only field as its placeholder, and reads only a day as its value', function (string $value) {
@@ -800,10 +802,18 @@ it('gives a date range field whose end may stay open No end, and says a range ha
 it('binds a date range field\'s two days to Livewire, each as wire:model binds one', function () {
     $html = (string) $this->blade('<x-admin.ui.date-range-field label="Dates" id="dates" from="2026-11-12" to="" from-model="draft.source.fixed_from" to-model="draft.source.fixed_to" />');
 
+    // The field names the properties, and its script entangles with them; the days it was drawn with are the properties'.
     expect($html)
-        ->toContain("from: \$wire.\$entangle('draft.source.fixed_from'),")
-        ->toContain("to: \$wire.\$entangle('draft.source.fixed_to'),")
+        ->toContain("fromModel: 'draft.source.fixed_from',")
+        ->toContain("toModel: 'draft.source.fixed_to',")
+        ->toContain('from: null,')
+        ->toContain('to: null,')
         ->not->toContain('wire:model')
+        ->and((string) file_get_contents(resource_path('js/admin/date-range-field.js')))
+        ->toContain('from: config.fromModel ? this.$wire.$entangle(config.fromModel) : config.from,')
+        ->toContain('to: config.toModel ? this.$wire.$entangle(config.toModel) : config.to,');
+
+    expect($html)
         // The trigger still reads as the server drew it before the script runs.
         ->toMatch('/x-text="shown"\s*>From 12 Nov 2026<\/span>/');
 });
@@ -813,7 +823,7 @@ it('draws a date range field in place: the calendar alone, with the longest rang
 
     expect($html)
         ->toContain('class="rg-admin-date-range rg-admin-date-range--inline"')
-        ->toMatch('/role="group" aria-label="Custom range"\s+x-data="\{/')
+        ->toMatch('/role="group" aria-label="Custom range"\s+x-data="rgAdminDateRangeField\(\{/')
         ->toContain('most: 93')
         ->toContain('inline: true')
         ->toMatch('/<div\s+class="rg-admin-date-range__body"\s+wire:ignore\s*>/')

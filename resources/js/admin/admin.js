@@ -1,0 +1,15 @@
+// The administration's own scripts, loaded on every admin page by the panel (AdminPanelProvider) as the admin theme
+// is: the Alpine components its kit draws with. A page's x-data names one and passes it the page's data; what it does
+// is here, never in the page.
+//
+// A module runs once the page is parsed, after Livewire's own script has set window.Alpine and before
+// DOMContentLoaded, when Livewire starts Alpine: so every component is registered before Alpine draws the page.
+import { dateRangeField } from './date-range-field.js';
+import { dateTimeField } from './date-time-field.js';
+
+const register = (Alpine) => {
+    Alpine.data('rgAdminDateTimeField', dateTimeField);
+    Alpine.data('rgAdminDateRangeField', dateRangeField);
+};
+
+window.Alpine ? register(window.Alpine) : document.addEventListener('alpine:init', () => register(window.Alpine), { once: true });
