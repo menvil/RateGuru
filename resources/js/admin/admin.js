@@ -1,11 +1,13 @@
 // The administration's own scripts, loaded on every admin page by the panel (AdminPanelProvider) as the admin theme
-// is: the Alpine components its kit draws with, and the lock that keeps the page still under its dialogs and drawers.
-// A page's x-data names a component and passes it the page's data; what it does is here, never in the page. A screen
-// with a component of its own loads it beside this one, from pages/.
+// is: the Alpine components its kit draws with, the lock that keeps the page still under its dialogs and drawers, and
+// what an editor page counts its unsaved changes with. A page's x-data names a component and passes it the page's
+// data; what it does is here, never in the page. A screen with a component of its own loads it beside this one, from
+// pages/.
 import { onAlpine } from './register.js';
 import { combobox } from './combobox.js';
 import { dateRangeField } from './date-range-field.js';
 import { dateTimeField } from './date-time-field.js';
+import { registerEditorStore, savedValuesChanged, valuesChanged } from './editor.js';
 import { filterDropdown } from './filter-dropdown.js';
 import { periodPicker } from './period-picker.js';
 import { rowMenu } from './row-menu.js';
@@ -13,8 +15,15 @@ import { registerScrollLock, watchScrollLock } from './scroll-lock.js';
 import { sidebar } from './sidebar.js';
 import { toastStack } from './toast-stack.js';
 
+// Called by name from the editor pages' bindings, so they are the page's own: not a module's.
+// eslint-disable-next-line no-restricted-syntax -- the editor pages' x-effect and beforeunload bindings call it
+window.rgAdminEditorChanges = savedValuesChanged;
+// eslint-disable-next-line no-restricted-syntax -- the editor pages' x-effect and beforeunload bindings call it
+window.rgAdminEditorListChanges = valuesChanged;
+
 onAlpine((Alpine) => {
     registerScrollLock(Alpine);
+    registerEditorStore(Alpine);
     Alpine.data('rgAdminDateTimeField', dateTimeField);
     Alpine.data('rgAdminDateRangeField', dateRangeField);
     Alpine.data('rgAdminRowMenu', rowMenu);

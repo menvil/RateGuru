@@ -2,7 +2,7 @@
     An editor page saves from the top bar (NAV-02): its unsaved state in the
     due colour, Discard to put the saved values back, and Save — which also
     waits while the page says the draft cannot be saved. The page keeps the
-    `adminEditor` store this reads in step (filament.pages.editor.script) and
+    `adminEditor` store this reads in step (resources/js/admin/editor.js) and
     listens for the events these buttons dispatch.
 
     $unsaved is the note while anything is unsaved: null counts the changes

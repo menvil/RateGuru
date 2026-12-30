@@ -82,6 +82,8 @@ class AdminPanelProvider extends PanelProvider
     public const PAGE_SCRIPTS = [
         TranslationCenterPage::class => 'resources/js/admin/pages/translation-center.js',
         SiteTextsPage::class => 'resources/js/admin/pages/site-texts.js',
+        CreateStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
+        EditStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
     ];
 
     public function panel(Panel $panel): Panel

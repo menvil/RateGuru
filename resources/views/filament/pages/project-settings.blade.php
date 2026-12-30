@@ -3,7 +3,7 @@
      * Project settings (ProjectSettingsPage): the header band with the
      * installation preset, the tabs, and the open tab. Everything is one
      * draft, saved together from the top bar; the browser counts the unsaved
-     * changes from the draft against `saved` (filament.pages.editor.script)
+     * changes from the draft against `saved` (resources/js/admin/editor.js)
      * and compares the draft with the preset as it is typed.
      */
     use App\Filament\Pages\ProjectSettingsPage;
@@ -60,8 +60,6 @@
     {{-- Its Translate links and the other admin pages are plain links: leaving asks first while anything is unsaved, as the other editors do. --}}
     x-on:beforeunload.window="if (rgAdminEditorChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header rg-admin-settings__header" aria-labelledby="rg-admin-settings-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-settings-title" class="rg-admin-page-header__title">Project settings</h1>

@@ -2,6 +2,9 @@
 
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
+use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
+use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Models\User;
 use App\Providers\Filament\AdminPanelProvider;
 
@@ -120,7 +123,9 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
 
     expect($scripts('/admin'))->toBe([AdminPanelProvider::SCRIPTS])
         ->and($scripts(TranslationCenterPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[TranslationCenterPage::class]])
-        ->and($scripts(SiteTextsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[SiteTextsPage::class]]);
+        ->and($scripts(SiteTextsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[SiteTextsPage::class]])
+        ->and($scripts(StudioPlanResource::getUrl('create')))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[CreateStudioPlan::class]])
+        ->and(AdminPanelProvider::PAGE_SCRIPTS[EditStudioPlan::class])->toBe(AdminPanelProvider::PAGE_SCRIPTS[CreateStudioPlan::class]);
 
     // Each is built, and registers the component its screen's x-data names.
     $config = (string) file_get_contents(base_path('vite.config.js'));
@@ -136,6 +141,10 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
 
 it('registers in the admin\'s scripts the components the kit\'s fields name', function () {
     expect((string) file_get_contents(base_path(AdminPanelProvider::SCRIPTS)))
+        // What an editor page counts its unsaved changes with: its bindings call these by name.
+        ->toContain('window.rgAdminEditorChanges = savedValuesChanged;')
+        ->toContain('window.rgAdminEditorListChanges = valuesChanged;')
+        ->toContain('registerEditorStore(Alpine);')
         ->toContain("Alpine.data('rgAdminDateTimeField', dateTimeField)")
         ->toContain("Alpine.data('rgAdminDateRangeField', dateRangeField)")
         ->and((string) file_get_contents(resource_path('views/components/admin/ui/date-time-field.blade.php')))->toContain('x-data="rgAdminDateTimeField({')

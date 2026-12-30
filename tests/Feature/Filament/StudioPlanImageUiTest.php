@@ -348,10 +348,12 @@ it('hands a dropped file and a picked one to the same upload, and saves nothing 
     expect($html)
         ->toContain('x-on:drop.prevent="send($event.dataTransfer?.files?.[0])"')
         ->toContain('x-on:change="send($event.target.files[0]); $event.target.value = \'\'"')
-        ->toContain("this.\$wire.upload('photo', file")
+        ->toContain('x-data="rgAdminStudioMedia(')
         // Nothing binds the file to the draft: the upload is the only way in.
         ->not->toContain('wire:model="photo"')
-        ->not->toContain('Save the draft first');
+        ->not->toContain('Save the draft first')
+        // Both go to the media's own upload (rgAdminStudioMedia).
+        ->and((string) file_get_contents(resource_path('js/admin/studio-plan.js')))->toContain("this.\$wire.upload('photo', file");
 });
 
 it('imports a photo from a direct link without Save, through the safe importer, leaving no temporary file and the post\'s source untouched', function () {
@@ -631,10 +633,10 @@ it('imports a link it kept once more after the photo was removed or replaced by 
 it('forgets in the browser what it sent once a photo is kept or removed, and learns whether there is one', function () {
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])->html())
         ->toContain('x-on:rg-studio-photo-kept.window="imported = { link: \'\', post: \'\' }; saved = $event.detail.saved; if (! saved) previewing = false"')
-        ->toMatch('/x-init="\\s*saved = false\\n/');
+        ->toContain('x-init="saved = false; watchStart()"');
 
     expect(Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->withImage()->create()->id])->html())
-        ->toMatch('/x-init="\\s*saved = true\\n/');
+        ->toContain('x-init="saved = true; watchStart()"');
 });
 
 it('keeps the choice of a new photo out of the way while a chosen file is on its way, and offers none beside a saved one', function () {

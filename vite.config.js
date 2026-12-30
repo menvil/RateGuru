@@ -8,7 +8,7 @@ export default defineConfig({
             // game.css, games.js and push.js load only on the pages that name them in their head (layouts.app); the
             // admin theme and the admin's scripts only on the admin panel (AdminPanelProvider).
             input: ['resources/css/app.css', 'resources/css/game.css', 'resources/js/app.js', 'resources/js/games.js', 'resources/js/push.js', 'resources/css/filament/admin/theme.css', 'resources/js/admin/admin.js',
-                'resources/js/admin/pages/translation-center.js', 'resources/js/admin/pages/site-texts.js'],
+                'resources/js/admin/pages/translation-center.js', 'resources/js/admin/pages/site-texts.js', 'resources/js/admin/pages/studio-plan.js'],
             refresh: true,
         }),
         tailwindcss(),

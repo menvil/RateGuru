@@ -4,7 +4,7 @@
      * and figures; its name and status; what it ranks by and its period and
      * countries; its awards; its running standings and the periods closed. One
      * draft, saved from the top bar; the browser counts the unsaved changes
-     * (filament.pages.editor.script). A board switched on shows what it keeps
+     * (resources/js/admin/editor.js). A board switched on shows what it keeps
      * as text, with Duplicate.
      */
     use App\Models\EngagementBoard;
@@ -20,8 +20,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorListChanges($wire.data, $wire.saved)"
     x-on:beforeunload.window="if (rgAdminEditorListChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-board-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-board-title" class="rg-admin-page-header__title">

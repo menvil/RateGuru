@@ -9,7 +9,7 @@
      * screen as a phone shows it, unsaved edits included. Below 1600 the
      * preview opens over the page from Preview round.
      * The whole set is one draft until Save in the top bar; the browser counts
-     * what is unsaved (filament.pages.editor.script) and asks before the page
+     * what is unsaved (resources/js/admin/editor.js) and asks before the page
      * is left with unsaved changes. Each round says, as it stands, what keeps
      * it from being published.
      */
@@ -30,7 +30,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorListChanges({{ $draft }}, {{ $saved }}); $store.adminEditor.blocked = $wire.stale"
     x-on:beforeunload.window="if (! $store.adminEditor.leaving && rgAdminEditorListChanges({{ $draft }}, {{ $saved }}) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
     @include('filament.pages.games.editor-header', ['header' => $header])
 
     {{-- The set's four parts over the whole width, the sets themselves down the left. --}}

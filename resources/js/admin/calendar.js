@@ -111,13 +111,21 @@ export function momentAway(at, now) {
     return seconds < 0 ? { text: `${span} ago · in the past`, past: true } : { text: `in ${span}`, past: false };
 }
 
+// Where the window's room starts and ends between the bars kept at its top and foot ([data-admin-ceiling],
+// [data-admin-floor]).
+export function windowBars() {
+    return {
+        ceiling: Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom)),
+        floor: Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top)),
+    };
+}
+
 // The room a calendar hanging from a field has: between the bars kept at the window's top and foot
 // ([data-admin-ceiling], [data-admin-floor]), inside the window's sides, and inside every panel around the field
 // that clips what overflows it — a drawer's scrolling body.
 export function roomAround(field) {
     const room = {
-        ceiling: Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom)),
-        floor: Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top)),
+        ...windowBars(),
         start: 16,
         end: window.innerWidth - 16,
     };

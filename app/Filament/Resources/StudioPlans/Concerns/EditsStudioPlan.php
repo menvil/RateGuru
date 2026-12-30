@@ -2155,7 +2155,7 @@ trait EditsStudioPlan
 
     /**
      * How many of the draft's values differ from what is saved, compared as
-     * the browser compares them (filament.pages.editor.script): each as text,
+     * the browser compares them (resources/js/admin/editor.js): each as text,
      * each list of ids in ascending order.
      */
     protected function unsavedValues(): int

@@ -3,7 +3,7 @@
      * One quest (EngagementQuestPage): the header band with its status and
      * figures; the quest's name and status; its kind and schedule, a personal
      * one's audience; its tasks; its reward. One draft, saved from the top bar;
-     * the browser counts the unsaved changes (filament.pages.editor.script). A
+     * the browser counts the unsaved changes (resources/js/admin/editor.js). A
      * quest members were offered shows what it keeps as text, with Duplicate.
      */
     use App\Filament\Pages\EngagementQuestPage;
@@ -20,8 +20,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorListChanges($wire.data, $wire.saved)"
     x-on:beforeunload.window="if (rgAdminEditorListChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-quest-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-quest-title" class="rg-admin-page-header__title">
