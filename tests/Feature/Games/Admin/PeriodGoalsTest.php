@@ -83,6 +83,29 @@ it('counts nothing until a goal is chosen, then every version against the refere
         ->and($card->set('goal', '')->viewData('state'))->toBe('none');
 });
 
+it('counts anew a goal changed while it was counted, and never shows the old figures as its own', function () {
+    playersOn($this->period, 7, 3, 2, 1);
+    moment(1, AnalyticsStep::PostVoted, '05 10:30');
+    readMoments();
+    $changed = false;
+    DB::listen(function (QueryExecuted $query) use (&$changed): void {
+        // Somebody else saves it as the count of the first runs.
+        if (! $changed && str_contains($query->sql, 'ROW_NUMBER()')) {
+            $changed = true;
+            $this->goal->forceFill(['definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Voted])->toArray()])->save();
+        }
+    });
+
+    $card = comparedBy($this->period, $this->goal);
+    expect($changed)->toBeTrue()
+        ->and($card->viewData('state'))->toBe('reading')
+        ->and($card->viewData('rows'))->toBe([]);
+    $card->assertSee('From the start of the game: Voted, within 7 days.');
+
+    expect(array_column($card->call('count')->viewData('rows'), 'reached'))->toBe(['1', '0'])
+        ->and($card->viewData('state'))->toBe('read');
+});
+
 it('says when it is too early, and that some may still reach it', function () {
     $running = comparisonPeriod($this->game, [7 => 60, 8 => 40], '2026-11-25 09:00:00');
     playerInPeriod($running, 7, 1, '26 10:00');
