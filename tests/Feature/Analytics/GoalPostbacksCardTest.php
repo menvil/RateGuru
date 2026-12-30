@@ -1,0 +1,186 @@
+<?php
+
+use App\Enums\FunnelStepType;
+use App\Enums\TrafficEvent;
+use App\Enums\TrafficPostbackSkip;
+use App\Enums\TrafficPostbackStatus;
+use App\Enums\TrafficSourceStatus;
+use App\Filament\Pages\TrafficSourcesPage;
+use App\Livewire\Admin\CampaignGoals;
+use App\Livewire\Admin\FunnelScreen;
+use App\Livewire\Admin\GoalPostbacks;
+use App\Models\Funnel;
+use App\Models\Game;
+use App\Models\TrafficCampaign;
+use App\Models\TrafficPostbackRule;
+use App\Models\TrafficSource;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Livewire\Livewire;
+
+/*
+ * A goal's own screen in Analytics → Funnels, Postbacks: the networks told of
+ * it and their campaigns, what became of the clicks that brought it in the
+ * page's days, and the latest of them; the way from there, and from Campaigns
+ * by goal in Traffic sources, to a network's postbacks with one of the goal
+ * begun.
+ */
+beforeEach(function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-20 12:00:00'));
+    config(['analytics.funnels.enabled' => true]);
+    recordTraffic(postbacks: true);
+    $this->admin = User::factory()->admin()->create();
+    $this->actingAs($this->admin);
+    $this->source = TrafficSource::factory()->create(['name' => 'PopAds', 'attribution_days' => 7, 'click_id_ttl_hours' => 48]);
+    $this->game = Game::factory()->create();
+    $this->campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'name' => 'US popunder']);
+    readMoments();
+    $this->voters = votersGoal();
+});
+
+/** The card's data over the last thirty days. */
+function postbacksOf(Funnel $goal, array $given = [])
+{
+    return Livewire::test(GoalPostbacks::class, ['goalId' => $goal->id, 'period' => '30d', 'from' => '', 'to' => '', ...$given]);
+}
+
+it('counts the clicks of each postback by what became of them', function () {
+    $own = tellsOf($this->voters, ['campaign_id' => $this->campaign->id, 'goal_code' => 'VOTE']);
+    $rest = tellsOf($this->voters, ['campaign_id' => TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'name' => 'DE popunder'])->id, 'enabled' => false]);
+    $us = ['campaign_id' => $this->campaign->id];
+    broughtGoal($this->voters, 'ann', '18 10:00', TrafficPostbackStatus::Delivered, $us);
+    broughtGoal($this->voters, 'bob', '18 11:00', TrafficPostbackStatus::Delivered, $us);
+    broughtGoal($this->voters, 'cid', '19 10:00', TrafficPostbackStatus::Pending, $us);
+    broughtGoal($this->voters, 'dan', '19 11:00', TrafficPostbackSkip::ClickIdExpired, $us);
+    broughtGoal($this->voters, 'eve', '19 12:00', TrafficPostbackStatus::Expired, $us);
+    broughtGoal($this->voters, 'fay', '19 13:00', TrafficPostbackSkip::KnownVisitor, $us);
+    broughtGoal($this->voters, 'gus', '19 14:00', TrafficPostbackStatus::Failed, $us);
+    // Of no campaign: told of by a postback since removed. And one from before these days.
+    broughtGoal($this->voters, 'hal', '19 15:00', null);
+    broughtGoal($this->voters, 'ida', '01 10:00', TrafficPostbackStatus::Delivered, $us);
+
+    $card = postbacksOf($this->voters, ['period' => 'custom', 'from' => '2026-11-10', 'to' => '2026-11-20']);
+    $rows = array_map(fn (array $row): array => array_intersect_key($row, array_flip(['campaign', 'on', 'code', 'takes', 'reached', 'sent', 'waiting', 'late', 'notSent'])), $card->viewData('rows'));
+
+    expect($rows)->toBe([
+        ['reached' => 7, 'sent' => 2, 'waiting' => 1, 'late' => 2, 'notSent' => 2, 'campaign' => 'US popunder', 'on' => true, 'code' => 'VOTE', 'takes' => '48 h'],
+        ['reached' => 0, 'sent' => 0, 'waiting' => 0, 'late' => 0, 'notSent' => 0, 'campaign' => 'DE popunder', 'on' => false, 'code' => null, 'takes' => '48 h'],
+        ['reached' => 1, 'sent' => 0, 'waiting' => 0, 'late' => 0, 'notSent' => 1, 'campaign' => 'No longer told', 'on' => null, 'code' => null, 'takes' => null],
+    ])
+        ->and($card->viewData('why'))->toEqualCanonicalizing([
+            'The network no longer keeps the click ID' => 1, 'The network didn’t take it in time' => 1, 'A known visitor: not a new user' => 1, 'The network didn’t take it' => 1, 'Postbacks were switched off then' => 1,
+        ]);
+
+    $card->assertSee('US popunder')->assertSee('1 on the way')->assertSee('PopAds · off')->assertSeeHtml(e(TrafficSourcesPage::getUrl(['tab' => 'sources', 'edit' => $this->source->id, 'tell' => $this->voters->id.'-'.$this->campaign->id])));
+    expect($own->id)->not->toBe($rest->id);
+});
+
+it('lists the latest clicks that got there, how long after the click and what the network was told', function () {
+    tellsOf($this->voters);
+    foreach (range(1, 9) as $hour) {
+        broughtGoal($this->voters, 'early'.$hour, '02 0'.$hour.':00', TrafficPostbackStatus::Delivered);
+    }
+    broughtGoal($this->voters, 'ann', '19 10:00', TrafficPostbackStatus::Delivered, ['campaign_id' => $this->campaign->id]);
+    broughtGoal($this->voters, 'bob', '19 11:00', TrafficPostbackSkip::NoClickId);
+
+    // Whatever the days on screen.
+    $latest = postbacksOf($this->voters, ['period' => 'today'])->assertSee('19 Nov, 11:05')->viewData('latest');
+
+    expect($latest)->toHaveCount(10)
+        ->and(array_slice(array_map(fn (array $click): array => [$click['at'], $click['took'], $click['from'], $click['outcome']->label(), $click['why']], $latest), 0, 2))->toBe([
+            ['19 Nov, 11:05', '5 min', 'PopAds', 'Not sent', 'No click ID to report'],
+            ['19 Nov, 10:05', '5 min', 'PopAds · US popunder', 'Sent', null],
+        ]);
+});
+
+it('says at which step a network is told, that postbacks are off, and that nobody is told', function () {
+    postbacksOf($this->voters)->assertSee('None: this goal is only watched here')->assertDontSeeHtml('data-testid="goal-postback"');
+
+    $long = keptFunnel('Opened, then voted', [FunnelStepType::Landed, FunnelStepType::PostOpened, FunnelStepType::Voted], ['is_goal' => true]);
+    tellsOf($long, ['goal_step' => 2]);
+    postbacksOf($long)->assertSee('At step 2 · Opened a post')->assertDontSeeHtml('data-testid="goal-postbacks-off"');
+
+    recordTraffic(postbacks: false);
+    postbacksOf($long)->assertSeeHtml('data-testid="goal-postbacks-off"');
+});
+
+it('is on the screen of a goal alone, and drawn anew as the figures are refreshed', function () {
+    $given = fn (Funnel $funnel): array => ['funnelId' => $funnel->id, 'period' => '30d', 'from' => '', 'to' => ''];
+    Livewire::test(FunnelScreen::class, $given($this->voters))->assertSeeLivewire(GoalPostbacks::class);
+    Livewire::test(FunnelScreen::class, $given(keptFunnel('A plain funnel', [FunnelStepType::Landed, FunnelStepType::Voted])))->assertDontSeeLivewire(GoalPostbacks::class);
+
+    $screen = Livewire::test(FunnelScreen::class, $given($this->voters));
+    $key = $screen->viewData('postbacks')['key'];
+    $this->travel(1)->minutes();
+    expect($screen->call('refreshFigures')->viewData('postbacks')['key'])->not->toBe($key);
+});
+
+it('offers the networks to those who may change them, not for a goal archived', function () {
+    TrafficSource::factory()->create(['name' => 'Ended network', 'status' => TrafficSourceStatus::Ended]);
+    $another = TrafficSource::factory()->create(['name' => 'ExoClick']);
+    tellsOf($this->voters, ['campaign_id' => $this->campaign->id]);
+
+    expect(postbacksOf($this->voters)->viewData('networks'))->toBe([
+        ['name' => 'ExoClick', 'hint' => null, 'href' => TrafficSourcesPage::getUrl(['tab' => 'sources', 'edit' => $another->id, 'tell' => $this->voters->id])],
+        ['name' => 'PopAds', 'hint' => 'It has one for 1 campaign', 'href' => TrafficSourcesPage::getUrl(['tab' => 'sources', 'edit' => $this->source->id, 'tell' => $this->voters->id])],
+    ]);
+
+    $this->voters->forceFill(['archived_at' => now()])->save();
+    expect(postbacksOf($this->voters)->viewData('networks'))->toBeNull();
+});
+
+it('opens a network’s postbacks with one of the goal begun, off, unless the clicks have theirs', function () {
+    TrafficPostbackRule::factory()->create(['source_id' => $this->source->id, 'event' => TrafficEvent::Account, 'url_template' => 'https://pb.example.com/c?id={click_id}&g={goal_code}']);
+    $open = fn (string $tell) => Livewire::withQueryParams(['tab' => 'sources', 'edit' => $this->source->id, 'tell' => $tell])->test(TrafficSourcesPage::class);
+
+    $page = $open($this->voters->id.'-'.$this->campaign->id)->assertSeeHtml("pane: 'postbacks'");
+    expect($page->get('draft')['rules'])->toHaveCount(2)
+        ->and($page->get('draft')['rules'][1])->toBe(['id' => null, 'event' => 'funnel_goal', 'goal_code' => '', 'needs_event' => '', 'url_template' => 'https://pb.example.com/c?id={click_id}&g={goal_code}', 'enabled' => false, 'goal_id' => (string) $this->voters->id, 'goal_step' => '', 'campaign_id' => (string) $this->campaign->id])
+        ->and(TrafficPostbackRule::query()->count())->toBe(1);
+
+    // Saved, it is there: neither the address nor a reload begins another.
+    $page->set('draft.rules.1.enabled', true)->call('saveSource')->assertHasNoErrors()->assertDispatched('postbacks-changed')->assertSet('tell', '');
+    expect($open($this->voters->id.'-'.$this->campaign->id)->get('draft')['rules'])->toHaveCount(2)
+        // For every campaign it is another postback.
+        ->and($open((string) $this->voters->id)->get('draft')['rules'])->toHaveCount(3);
+
+    // A goal archived, one that isn't, and nothing a goal's ID can be: the source alone.
+    $this->voters->forceFill(['archived_at' => now()])->save();
+    foreach ([(string) $this->voters->id, '999999', 'x', '1.2', '1-2-3'] as $tell) {
+        expect($open($tell)->assertSet('tell', '')->get('draft')['rules'])->toHaveCount(2);
+    }
+
+    $page->call('closeEditor')->assertSet('edit', '')->assertSet('tell', '');
+});
+
+it('says beside each campaign whether its network is told of its goal, and leads to where it is', function () {
+    $us = $this->campaign;
+    $de = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'name' => 'DE popunder', 'goal_id' => $this->voters->id]);
+    TrafficSource::factory()->placement()->create(['name' => 'A banner']);
+    $told = function (): array {
+        app()->forgetScopedInstances();
+
+        return collect(Livewire::test(CampaignGoals::class, ['period' => '30d', 'from' => '', 'to' => '', 'where' => [], 'stage' => 'all', 'goal' => CampaignGoals::OWN, 'with' => ''])->call('readNext')->viewData('rows'))->pluck('told', 'name')->all();
+    };
+    foreach ([$us, $de] as $campaign) {
+        paidVisit('of '.$campaign->name, '19 10:00', visit: ['campaign_id' => $campaign->id]);
+    }
+
+    expect($told())->toBe(['DE popunder' => 'nothing', 'US popunder' => 'nothing']);
+
+    // Of whatever each game's goal is; then of the account, which is what a campaign without a goal of its own is judged by.
+    TrafficPostbackRule::factory()->create(['source_id' => $this->source->id, 'event' => TrafficEvent::Goal]);
+    expect($told())->toBe(['DE popunder' => 'game', 'US popunder' => 'game']);
+    TrafficPostbackRule::factory()->create(['source_id' => $this->source->id, 'event' => TrafficEvent::Account]);
+    expect($told())->toBe(['DE popunder' => 'game', 'US popunder' => 'goal']);
+
+    $rule = tellsOf($this->voters, ['campaign_id' => $us->id]);
+    expect($told()['DE popunder'])->toBe('game');
+    $rule->update(['campaign_id' => $de->id]);
+    expect($told()['DE popunder'])->toBe('goal');
+
+    $rule->delete();
+    Livewire::test(TrafficSourcesPage::class)->dispatch('tell-network', source: $this->source->id, goal: $this->voters->id, campaign: $de->id)
+        ->assertSet('edit', (string) $this->source->id)->assertSet('tell', $this->voters->id.'-'.$de->id)
+        ->assertSet('draft.rules.2.goal_id', (string) $this->voters->id);
+});

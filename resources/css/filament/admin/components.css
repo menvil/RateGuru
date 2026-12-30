@@ -24660,8 +24660,8 @@
     }
 
     .rg-admin-campaign-goals__table {
-        --rg-admin-table-columns: minmax(176px, 1.4fr) minmax(124px, 1fr) 68px 78px repeat(var(--rg-admin-goal-columns), minmax(116px, 0.8fr) 76px 92px);
-        --rg-admin-table-min-width: calc(446px + var(--rg-admin-goal-columns) * 284px);
+        --rg-admin-table-columns: minmax(176px, 1.4fr) minmax(124px, 1fr) 136px 68px 78px repeat(var(--rg-admin-goal-columns), minmax(116px, 0.8fr) 76px 92px);
+        --rg-admin-table-min-width: calc(582px + var(--rg-admin-goal-columns) * 284px);
         border-block: 1px solid var(--rg-admin-border-default);
     }
 
@@ -24691,6 +24691,31 @@
         font-weight: var(--rg-admin-weight-medium);
     }
 
+    .rg-admin-campaign-goals__told {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-campaign-goals__tell {
+        padding: 0;
+        border: 0;
+        background: none;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 16px;
+        text-align: left;
+        color: var(--rg-admin-text-strong);
+        text-decoration: underline;
+        text-decoration-color: var(--rg-admin-border-strong);
+        text-underline-offset: 3px;
+        cursor: pointer;
+    }
+
+    .rg-admin-campaign-goals__tell:hover {
+        color: var(--rg-admin-text-secondary);
+    }
+
     .rg-admin-campaign-goals__title--link {
         padding: 0;
         border: 0;
@@ -24704,6 +24729,7 @@
     }
 
     .rg-admin-campaign-goals__title--link:focus-visible,
+    .rg-admin-campaign-goals__tell:focus-visible,
     .rg-admin-campaign-goals__goal:focus-visible {
         outline: 2px solid var(--rg-admin-focus-ring);
         outline-offset: 2px;
@@ -25516,6 +25542,30 @@
         overflow-wrap: anywhere;
     }
 
+    .rg-admin-funnel__wrap {
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    .rg-admin-funnel__line {
+        white-space: nowrap;
+    }
+
+    .rg-admin-funnel__mono {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-caption);
+    }
+
+    .rg-admin-funnel__card-notice {
+        padding: 12px var(--rg-admin-space-5);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-funnel__card-part {
+        padding: 12px var(--rg-admin-space-5) 8px;
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
     .rg-admin-funnel__of {
         max-width: 100%;
         padding: 2px 6px;
@@ -25823,6 +25873,8 @@
         .rg-admin-funnel__controls,
         .rg-admin-funnel__card-head,
         .rg-admin-funnel__sides,
+        .rg-admin-funnel__card-notice,
+        .rg-admin-funnel__card-part,
         .rg-admin-funnel__text {
             padding-inline: var(--rg-admin-space-4);
         }

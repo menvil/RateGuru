@@ -73,6 +73,9 @@ use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
+use App\Enums\TrafficEvent;
+use App\Enums\TrafficPostbackSkip;
+use App\Enums\TrafficPostbackStatus;
 use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
 use App\Exceptions\Engagement\CannotManageEngagementException;
@@ -148,7 +151,10 @@ use App\Models\StudioSampleImport;
 use App\Models\Tag;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficChanceRun;
+use App\Models\TrafficConversion;
 use App\Models\TrafficGoalChance;
+use App\Models\TrafficPostback;
+use App\Models\TrafficPostbackRule;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
@@ -18294,6 +18300,31 @@ function paidVisit(string $browser, string $at, array $did = [], array $marks = 
         ...array_fill_keys($marks, $arrived->addMinute()),
         ...$visit,
     ]);
+}
+
+/** A postback of the goal on the source, on since ten in the morning. */
+function tellsOf(Funnel $goal, array $attributes = []): TrafficPostbackRule
+{
+    return TrafficPostbackRule::factory()->create([
+        'source_id' => test()->source->id, 'event' => TrafficEvent::FunnelGoal, 'goal_id' => $goal->id, 'enabled' => true, 'told_since' => CarbonImmutable::parse('2026-11-20 10:00:00'),
+        'url_template' => 'https://pb.example.com/c?id={click_id}&e={event}&v={value}', ...$attributes,
+    ]);
+}
+
+/** A click of the source that brought the goal at “day hour:minute” of November, and what became of its postback. */
+function broughtGoal(Funnel $goal, string $browser, string $at, TrafficPostbackStatus|TrafficPostbackSkip|null $became, array $visit = []): TrafficConversion
+{
+    $click = paidVisit($browser, $at, visit: ['campaign_id' => null, ...$visit]);
+    $conversion = TrafficConversion::factory()->create([
+        'visit_id' => $click->id, 'source_id' => $click->source_id, 'event' => TrafficEvent::FunnelGoal, 'goal_id' => $goal->id, 'goal_key' => $goal->id,
+        'occurred_at' => $click->arrived_at->addMinutes(5), 'postback_skip' => $became instanceof TrafficPostbackSkip ? $became : null,
+    ]);
+
+    if ($became instanceof TrafficPostbackStatus) {
+        TrafficPostback::factory()->create(['conversion_id' => $conversion->id, 'source_id' => $click->source_id, 'event' => TrafficEvent::FunnelGoal, 'status' => $became]);
+    }
+
+    return $conversion;
 }
 
 /** Voting on a post, within a week of landing. */

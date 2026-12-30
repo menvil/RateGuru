@@ -25,6 +25,7 @@ use App\Filament\Concerns\ChoosesReportPeriod;
 use App\Filament\Pages\TrafficSources\TrafficSourcesView;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Livewire\Admin\CampaignGoals;
+use App\Models\Funnel;
 use App\Models\Game;
 use App\Models\TrafficApiConnection;
 use App\Models\TrafficBlock;
@@ -184,6 +185,10 @@ final class TrafficSourcesPage extends Page
     #[Url(except: '')]
     public mixed $edit = '';
 
+    /** Beside a source opened to be edited: the goal its network is to be told of, “12”, or of one campaign's clicks alone, “12-34”. Its postbacks are shown first, with one begun for these clicks unless they have theirs. */
+    #[Url(except: '')]
+    public mixed $tell = '';
+
     /** The campaign panel: a campaign's id. */
     #[Url(except: '')]
     public mixed $camp = '';
@@ -307,6 +312,7 @@ final class TrafficSourcesPage extends Page
 
         if ($this->edit !== '') {
             $this->openEditor((string) $this->edit);
+            $this->beginPostback();
         }
 
         if ($this->camp !== '') {
@@ -725,9 +731,42 @@ final class TrafficSourcesPage extends Page
         $this->edit = (string) $source->id;
     }
 
+    /** From Campaigns by goal: the postbacks of a campaign's network, with one of its goal begun for it unless it has one. */
+    #[On('tell-network')]
+    public function tellNetwork(mixed $source, mixed $goal, mixed $campaign): void
+    {
+        $this->openEditor(is_numeric($source) ? (string) (int) $source : '');
+        $this->tell = is_numeric($goal) && is_numeric($campaign) ? (int) $goal.'-'.(int) $campaign : '';
+        $this->beginPostback();
+    }
+
+    /** One begun is off, and nothing is saved, until the administrator does both. */
+    private function beginPostback(): void
+    {
+        $source = is_numeric($this->edit) && $this->tell !== '' ? TrafficSource::query()->where('type', TrafficSourceType::Network)->find((int) $this->edit) : null;
+        [$goalId, $campaignId] = [...array_map(intval(...), explode('-', (string) $this->tell)), 0];
+        $goal = $source === null || ! config('analytics.funnels.enabled') ? null : Funnel::query()->offered()->where('is_goal', true)->find($goalId);
+
+        if ($source === null || $goal === null) {
+            $this->tell = '';
+
+            return;
+        }
+
+        $campaignId = $campaignId === 0 ? 0 : (int) TrafficCampaign::query()->where('source_id', $source->id)->whereKey($campaignId)->value('id');
+        $has = array_any($this->draft['rules'], fn (array $rule): bool => $rule['event'] === TrafficEvent::FunnelGoal->value && (int) $rule['goal_id'] === $goal->id && in_array((int) $rule['campaign_id'], [0, $campaignId], true));
+
+        if (! $has) {
+            $this->addRule();
+            $begun = array_key_last($this->draft['rules']);
+            // The network is told at one address, whatever of.
+            $this->draft['rules'][$begun] = [...$this->draft['rules'][$begun], 'event' => TrafficEvent::FunnelGoal->value, 'goal_id' => (string) $goal->id, 'campaign_id' => $campaignId === 0 ? '' : (string) $campaignId, 'url_template' => $this->draft['rules'][0]['url_template'] ?? ''];
+        }
+    }
+
     public function closeEditor(): void
     {
-        $this->edit = '';
+        $this->edit = $this->tell = '';
         $this->draft = ['source' => [], 'rules' => []];
         $this->secrets = [];
         $this->resetErrorBag();
@@ -792,7 +831,9 @@ final class TrafficSourcesPage extends Page
         }
 
         $this->resetErrorBag();
+        $this->tell = '';
         $this->openEditor((string) $source->id);
+        $this->dispatch('postbacks-changed');
         $this->toast('Source saved');
     }
 
@@ -1461,6 +1502,7 @@ final class TrafficSourcesPage extends Page
         $this->logFilter = $this->logFilter === 'failed' ? 'failed' : 'all';
         $this->pageNumber = is_numeric($this->pageNumber) ? max(1, (int) $this->pageNumber) : 1;
         $this->edit = is_string($this->edit) || is_int($this->edit) ? (string) $this->edit : '';
+        $this->tell = (is_string($this->tell) || is_int($this->tell)) && preg_match('/^\d{1,18}(-\d{1,18})?$/D', (string) $this->tell) === 1 ? (string) $this->tell : '';
         $this->hand = self::stepByHand($this->hand);
         $this->camp = is_numeric($this->camp) ? (string) (int) $this->camp : '';
     }

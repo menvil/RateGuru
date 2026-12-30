@@ -107,6 +107,8 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    two after, and only of what is reached from the moment the rule is on. If
    the goal can take longer than the network keeps a click, the editor says so:
    whoever gets there later is counted in Logs → Milestones and not sent.
+   The goal's own screen in Analytics → Funnels shows what came of it, and its
+   **Tell a network…** leads here with the rule begun.
    Archiving the goal switches its postbacks off, and restoring it leaves them
    off; to delete it, or to make it no goal, remove its postbacks first.
 9. Block by hand first, then through the API on a test campaign, then let the
@@ -660,6 +662,11 @@ brought reached a goal, the share they are, and what one of them cost.
   the first.
 - A campaign's own goal is chosen in its panel, under **Goal**. Without one it
   is a confirmed account. Each change is a line of its History.
+- **Postback** says whether the campaign's network is told of that goal: **Told
+  of it**; **The game's goal**, when all it is told of is whatever goal each
+  game has; or **Not told**. **Tell the network…** opens the network's
+  postbacks with one for this goal and campaign begun, off until you switch it
+  on and save.
 - **Reached** counts so far, with how many still have time under it. **Share**
   is of those whose time for the goal is over: "Too early" while everyone still
   has time, "—" of fewer than 30 people. **Cost of one** is all that was spent

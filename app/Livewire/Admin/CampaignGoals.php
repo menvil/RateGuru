@@ -2,7 +2,9 @@
 
 namespace App\Livewire\Admin;
 
+use App\Enums\BuiltInGoal;
 use App\Enums\TrafficDevice;
+use App\Enums\TrafficEvent;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Analytics\InvalidFunnelException;
 use App\Filament\Pages\GrowthAnalyticsPage;
@@ -10,12 +12,14 @@ use App\Filament\Pages\TrafficSources\CampaignGoalReadings;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Models\Funnel;
 use App\Models\TrafficCampaign;
+use App\Models\TrafficPostbackRule;
 use App\Models\TrafficSource;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
 use App\Queries\Analytics\FunnelQuery;
 use App\Queries\Traffic\CampaignGoalsQuery;
 use App\Queries\Traffic\CampaignsInStageQuery;
+use App\Queries\Traffic\GoalPostbacksQuery;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Analytics\Funnels\FunnelAudience;
@@ -26,6 +30,7 @@ use App\Support\Traffic\Money\TrafficMoney;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -34,7 +39,8 @@ use Throwable;
 /**
  * Traffic sources → Campaigns, Campaigns by goal: how many of the people each
  * campaign, banner or link brought in the period reached a goal, the share
- * they are of those who entered it, and what one of them cost; of one goal or
+ * they are of those who entered it, and what one of them cost, and whether
+ * its network is told of its own; of one goal or
  * of two side by side, each a goal chosen for all or every campaign's own.
  *
  * People, counted by the click they entered on, each once (FunnelQuery),
@@ -50,7 +56,7 @@ use Throwable;
  * @phpstan-import-type Clicks from CampaignGoalReadings
  * @phpstan-import-type Reached from CampaignGoalReadings
  *
- * @phpstan-type Row array{key: string, campaign: int|null, name: string, sub: string, goal: Funnel, own: bool}
+ * @phpstan-type Row array{key: string, source: int, campaign: int|null, name: string, sub: string, goal: Funnel, own: bool}
  */
 final class CampaignGoals extends Component
 {
@@ -109,6 +115,9 @@ final class CampaignGoals extends Component
 
     private ?CampaignGoalsQuery $goals = null;
 
+    /** @var Collection<int, TrafficPostbackRule>|null the postbacks that are on */
+    private ?Collection $on = null;
+
     public function boot(): void
     {
         abort_unless(TrafficSourcesPage::canAccess() && config('analytics.funnels.enabled'), 403);
@@ -147,6 +156,10 @@ final class CampaignGoals extends Component
     {
         [$this->read, $this->rows, $this->columns, $this->goals, $this->counts] = [[], null, null, null, []];
     }
+
+    /** A network's postbacks were saved in its editor: its campaigns are told, or not told, of other goals now. */
+    #[On('postbacks-changed')]
+    public function postbacksChanged(): void {}
 
     public function render(): View
     {
@@ -227,6 +240,7 @@ final class CampaignGoals extends Component
             ->load(['source:id,name', 'goal'])
             ->map(fn (TrafficCampaign $campaign): array => [
                 'key' => CampaignGoalReadings::row($campaign->source_id, $campaign->id),
+                'source' => $campaign->source_id,
                 'campaign' => $campaign->id,
                 'name' => $campaign->listedAs(),
                 'sub' => implode(' · ', array_unique([$campaign->source->name, $campaign->external_id])),
@@ -236,7 +250,7 @@ final class CampaignGoals extends Component
 
         if ($channel !== 'network' && $this->stage === 'all' && $campaignId === null) {
             foreach (TrafficSource::query()->where('type', TrafficSourceType::Placement)->when($sourceId !== null, fn ($sources) => $sources->whereKey($sourceId))->orderBy('name')->get(['id', 'name', 'place_site']) as $source) {
-                $rows[] = ['key' => CampaignGoalReadings::row($source->id, null), 'campaign' => null, 'name' => $source->name, 'sub' => implode(' · ', array_filter(['Banner or link', $source->place_site])), 'goal' => $everyones, 'own' => false];
+                $rows[] = ['key' => CampaignGoalReadings::row($source->id, null), 'source' => $source->id, 'campaign' => null, 'name' => $source->name, 'sub' => implode(' · ', array_filter(['Banner or link', $source->place_site])), 'goal' => $everyones, 'own' => false];
             }
         }
 
@@ -390,11 +404,30 @@ final class CampaignGoals extends Component
 
         return [
             ...$row,
-            'goal' => ['name' => $row['goal']->name, 'archived' => $row['goal']->isArchived(), 'href' => $this->href($row['goal'])],
+            'goal' => ['id' => $row['goal']->id, 'name' => $row['goal']->name, 'archived' => $row['goal']->isArchived(), 'href' => $this->href($row['goal'])],
+            'told' => $row['campaign'] === null ? null : $this->told($row['source'], $row['campaign'], $row['goal']),
             'visits' => $clicks === null ? FunnelReport::NONE : number_format($clicks['visits']),
             'spend' => $spend === null ? FunnelReport::NONE : TrafficMoney::format($spend),
             'cells' => array_map(fn (Funnel|false|null $goal): array => $goal === false ? ['state' => 'none'] : $this->cell($goal ?? $row['goal'], $row['key'], $spend, $period), $this->columns()),
         ];
+    }
+
+    /**
+     * Whether a campaign's network is told of the goal it is judged by: of
+     * the goal itself, of the site's own milestone where that is the same, or
+     * only of whatever goal each game has.
+     *
+     * @return 'goal'|'game'|'nothing'
+     */
+    private function told(int $sourceId, int $campaignId, Funnel $goal): string
+    {
+        $on = ($this->on ??= app(GoalPostbacksQuery::class)->on())->where('source_id', $sourceId);
+
+        return match (true) {
+            $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::FunnelGoal ? $rule->goal_id === $goal->id && $rule->isFor($campaignId) : $rule->event === TrafficEvent::Account && $goal->built_in === BuiltInGoal::Account) => 'goal',
+            $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::Goal) => 'game',
+            default => 'nothing',
+        };
     }
 
     /**
