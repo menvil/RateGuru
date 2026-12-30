@@ -7,6 +7,7 @@ use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Pages\SiteTextsPage;
+use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\Categories\CategoryResource;
@@ -174,7 +175,8 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         ->and($scripts(GameResource::getUrl('preview', ['record' => publishableGameDraft(1)['game']])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[PreviewGame::class]])
         ->and($scripts(ProjectSettingsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ProjectSettingsPage::class]])
         ->and($scripts(GrowthAnalyticsPage::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[GrowthAnalyticsPage::class]])
-        ->and($scripts(ReportResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ListReports::class]]);
+        ->and($scripts(ReportResource::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[ListReports::class]])
+        ->and($scripts(StudioSampleLibrary::getUrl()))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[StudioSampleLibrary::class]]);
 });
 
 it('registers every Alpine component an admin view names', function () {

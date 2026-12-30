@@ -102,6 +102,7 @@ class AdminPanelProvider extends PanelProvider
         ProjectSettingsPage::class => 'resources/js/admin/pages/project-settings.js',
         GrowthAnalyticsPage::class => 'resources/js/admin/pages/analytics.js',
         ListReports::class => 'resources/js/admin/pages/reports.js',
+        StudioSampleLibrary::class => 'resources/js/admin/pages/studio-sample-library.js',
     ];
 
     public function panel(Panel $panel): Panel

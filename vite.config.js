@@ -30,6 +30,7 @@ export default defineConfig({
                 'resources/js/admin/pages/project-settings.js',
                 'resources/js/admin/pages/analytics.js',
                 'resources/js/admin/pages/reports.js',
+                'resources/js/admin/pages/studio-sample-library.js',
             ],
             refresh: true,
         }),
