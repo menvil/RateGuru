@@ -1,0 +1,305 @@
+// The endless feed's window (docs/architecture/performance.md, "The endless feed"). However far the visitor scrolls,
+// only the cards near the screen are on the page as they were drawn: a few dozen on each side of it. A card farther
+// away gives its place to an empty box of its own height, which keeps a copy of the card in a <template>, where the
+// browser neither styles, lays out nor paints it and no script listens on it. Nothing on the screen moves, and the
+// page has as much to draw, and as many components to tell of a click, at its thousandth post as at its hundredth.
+// As the visitor comes back near, the card is put back from its copy and started as a card the feed brings is.
+//
+// The copy is what the card showed when it left: its votes and answers as drawn after the visitor's own, and its Save
+// button as it stood. Livewire writes a component's state onto its element only before wire:navigate keeps a page for
+// Back, so it is asked to do that for the card's components first. Kept in the page, the copies go with it into that
+// keeping too: Back finds every card, and the feed puts back those near where the visitor was.
+//
+// A card the visitor is busy with stays: one that holds the focus, has a vote or a request from it on its way, has its
+// menu or a dialog open, or whose post is open in the panel.
+
+// The cards drawn on each side of the screen: dozens of phone screens, so that even a fling does not reach an empty
+// box before its card is back.
+export const NEAR = 40;
+
+// How far past those a card goes before it is kept out, as a share of them, so that scrolling back and forth by a few
+// cards moves none.
+const SLACK = 0.25;
+
+// Of a frame on a slow phone: what is left waits for a task of its own, so neither scrolling nor a tap waits long.
+const BUDGET_MS = 8;
+
+// Cards far from the screen are kept out once the visitor has stopped scrolling for this long: while they move, the
+// time goes to the cards they come to. Only a feed grown well past its window meanwhile keeps some out at once.
+const SETTLE_MS = 250;
+const OVER = 24;
+
+const KEPT = 'data-feed-kept';
+
+const pause = () => (globalThis.scheduler?.yield ? globalThis.scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0)));
+
+const isKept = (element) => element.hasAttribute(KEPT);
+
+/** The post of a card, or of the box keeping it. */
+const postOf =(element) => Number(element.dataset.postId ?? element.getAttribute(KEPT));
+
+/** A card's own markup: the card itself, or the copy a box keeps of it. */
+export const markupOf = (element) => (isKept(element) ? element.querySelector(':scope > template')?.content ?? null : element);
+
+function busy(card) {
+    if (card.contains(document.activeElement) || card.querySelector('[data-loading]') !== null) {
+        return true;
+    }
+
+    const state = window.Alpine.$data(card);
+
+    return Boolean(state.votePending || state.postMenuOpen || state.deleteOpen || state.selected
+        || Object.values(state.answerPending ?? {}).some(Boolean));
+}
+
+/**
+ * Keeps the cards of `list` (the feed's posts, one under another) near the screen, and boxes for the rest.
+ *
+ * @param {HTMLElement} list
+ * @param {{ near: () => number, selection: () => (number|null|undefined) }} options how many cards to draw on each
+ *     side of the screen, and the post open in the panel (undefined while the page has not said)
+ */
+export function feedWindow(list, { near, selection }) {
+    const items = list.children;
+    let running = false;
+    let stopped = false;
+    let changed = true;
+    let lastFirst = -1;
+    let scrolledAt = 0;
+    // Cards to keep out once the visitor stops scrolling.
+    let waiting = false;
+
+    // The first item not wholly above the screen, by halves: the items are one under another.
+    const firstOnScreen = () => {
+        let low = 0;
+        let high = items.length;
+
+        while (low < high) {
+            const middle = (low + high) >> 1;
+
+            if (items[middle].getBoundingClientRect().bottom > 0) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+
+        return Math.min(low, items.length - 1);
+    };
+
+    // What to put back, nearest the screen first, and what to keep out, farthest first, with the heights of those —
+    // read before anything changes, so the page is laid out once for them all.
+    const plan = () => {
+        if (items.length === 0) {
+            return null;
+        }
+
+        const first = firstOnScreen();
+
+        if (first === lastFirst && ! changed) {
+            return null;
+        }
+
+        lastFirst = first;
+        changed = false;
+
+        let last = first;
+
+        while (last + 1 < items.length && items[last + 1].getBoundingClientRect().top < window.innerHeight) {
+            last++;
+        }
+
+        const from = first - near();
+        const to = last + near();
+        const slack = Math.max(1, Math.round(near() * SLACK));
+        const back = [];
+        let out = [];
+        let drawn = 0;
+
+        for (let index = 0; index < items.length; index++) {
+            const item = items[index];
+            const distance = index < first ? first - index : index - last;
+
+            if (isKept(item)) {
+                if (index >= from && index <= to) {
+                    back.push({ item, distance });
+                }
+
+                continue;
+            }
+
+            drawn++;
+
+            if (index < from - slack || index > to + slack) {
+                out.push({ item, distance });
+            }
+        }
+
+        const settled = performance.now() - scrolledAt >= SETTLE_MS;
+
+        waiting = out.length > 0 && ! settled && drawn <= 2 * (near() + slack) + OVER;
+        out = waiting ? [] : out.filter(({ item }) => ! busy(item));
+        out.forEach((step) => {
+            step.height = step.item.getBoundingClientRect().height;
+        });
+
+        if (back.length === 0 && out.length === 0) {
+            return null;
+        }
+
+        back.sort((a, b) => a.distance - b.distance);
+        out.sort((a, b) => b.distance - a.distance);
+
+        // What the visitor looks at: the first card on the screen that stays as it is.
+        let anchor = null;
+
+        for (let index = first; index <= last && anchor === null; index++) {
+            anchor = isKept(items[index]) ? null : items[index];
+        }
+
+        return { back, out, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? 0 };
+    };
+
+    const keep = ({ item: card, height }) => {
+        // As wire:navigate has Livewire do before it keeps a page for Back (inscribeSnapshotAndEffectsOnElement):
+        // without it a Save button would come back as the page first drew it.
+        card.querySelectorAll('[wire\\:id]').forEach((element) => element.__livewire?.inscribeSnapshotAndEffectsOnElement?.());
+
+        const box = document.createElement('div');
+        const copy = document.createElement('template');
+
+        box.setAttribute(KEPT, card.dataset.postId);
+        // A key of its own, so the feed drawn again (a post just uploaded) takes the box out, and draws no card into it.
+        box.setAttribute('wire:key', `kept-${card.dataset.postId}`);
+        box.style.height = `${height}px`;
+        copy.content.append(card.cloneNode(true));
+        box.append(copy);
+        card.replaceWith(box);
+    };
+
+    const bringBack = async ({ item: box }) => {
+        const card = markupOf(box)?.firstElementChild;
+
+        if (! card) {
+            box.remove();
+
+            return;
+        }
+
+        box.replaceWith(card);
+        // Alpine and Livewire start the card here, from their watch on the page, as they start one the feed brings.
+        await null;
+
+        // The panel may have opened another post, or closed, since the card left: it shows that, as the cards that
+        // stayed do (their post-selected and clear-selected-post).
+        const selected = selection();
+        const state = card.isConnected ? window.Alpine.$data(card) : null;
+
+        if (selected !== undefined && state !== null && 'selected' in state) {
+            state.selected = selected === postOf(card);
+        }
+    };
+
+    // The page is laid out anew for what changed above the screen: where the browser does not hold what the visitor
+    // looks at in place (scroll anchoring), it is held here — a card that comes back taller than its box was, on a
+    // screen turned since, would otherwise push it down.
+    const steady = (anchor, top) => {
+        if (! anchor?.isConnected) {
+            return;
+        }
+
+        const moved = anchor.getBoundingClientRect().top - top;
+
+        if (Math.abs(moved) >= 1) {
+            window.scrollBy(0, moved);
+        }
+    };
+
+    const run = async () => {
+        if (running || stopped) {
+            return;
+        }
+
+        running = true;
+
+        try {
+            let work;
+
+            while (! stopped && (work = plan()) !== null) {
+                const started = performance.now();
+
+                for (const step of [...work.back, ...work.out]) {
+                    if (stopped || ! step.item.isConnected) {
+                        break;
+                    }
+
+                    if (isKept(step.item)) {
+                        await bringBack(step);
+                    } else {
+                        keep(step);
+                    }
+
+                    if (performance.now() - started > BUDGET_MS) {
+                        break;
+                    }
+                }
+
+                steady(work.anchor, work.anchorTop);
+                // The next plan reads the page as it is now.
+                changed = true;
+                await pause();
+            }
+        } finally {
+            running = false;
+        }
+
+        if (waiting) {
+            later();
+        }
+    };
+
+    let timer = null;
+    let settle = null;
+
+    const schedule = () => {
+        if (timer === null && ! stopped) {
+            timer = setTimeout(() => {
+                timer = null;
+                run();
+            }, 0);
+        }
+    };
+
+    const listChanged = () => {
+        changed = true;
+        schedule();
+    };
+
+    // Asked again once the visitor has stopped scrolling.
+    const later = () => {
+        clearTimeout(settle);
+        settle = setTimeout(listChanged, SETTLE_MS);
+    };
+
+    const scrolled = () => {
+        scrolledAt = performance.now();
+        schedule();
+    };
+
+    window.addEventListener('scroll', scrolled, { passive: true });
+    window.addEventListener('resize', listChanged, { passive: true });
+    listChanged();
+
+    return {
+        // Cards came, went, or were drawn anew.
+        changed: listChanged,
+
+        stop() {
+            stopped = true;
+            clearTimeout(timer);
+            clearTimeout(settle);
+            window.removeEventListener('scroll', scrolled);
+            window.removeEventListener('resize', listChanged);
+        },
+    };
+}
