@@ -29,6 +29,7 @@ use App\Support\Import\ImportTransportResponse;
 use App\Support\Settings\ProjectSettingsManager;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -425,7 +426,7 @@ it('imports nothing from a link that is no web address', function () {
         ->set('imageUrl', 'ftp://example.com/a.jpg')
         ->call('importImage', 'link')
         ->assertHasErrors('imageUrl')
-        ->assertSee('Paste the full link of an image, a video or a post, starting with https://.');
+        ->assertSee('Paste the full link of an image, a video or a post, starting with https:// or http://.');
 
     expect($plan->fresh()->image_asset_id)->toBeNull();
 });
@@ -491,12 +492,14 @@ it('tries an address that failed again when it is given again, after the source 
 it('says by the link when nothing can be downloaded from it, and tries the same address again on Try again', function () {
     bindFakeHostResolver();
     app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        new ImportTransportResponse(404, [], ''),
+        new ImportTransportResponse(404, [], ''),
         new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(120, 90)),
     ]));
     $plan = StudioPlan::factory()->create();
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->set('imageUrl', 'https://nowhere.invalid/photo.jpg')
+        ->set('imageUrl', 'https://example.com/photo.jpg')
         ->call('importImage', 'link')
         ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a link to a JPEG, PNG or WebP file, or to a public post.'])
         ->assertSet('imageSource', 'link')
@@ -508,9 +511,50 @@ it('says by the link when nothing can be downloaded from it, and tries the same 
     // rather than clearing the error for nothing; Try again fetches it too.
     $page->call('importImage', 'link')
         ->assertHasErrors(['imageUrl' => 'No image could be downloaded from this link. Use a link to a JPEG, PNG or WebP file, or to a public post.']);
-    $page->set('imageUrl', 'https://example.com/photo.jpg')->call('retryImport')->assertHasNoErrors();
+    $page->call('retryImport')->assertHasNoErrors();
 
     expect($plan->fresh()->imageAsset)->width->toBe(120);
+});
+
+it('imports a photo from a link over plain http, given by its server\'s bare address', function () {
+    app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([
+        new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(120, 90)),
+    ]));
+    $plan = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->set('imageUrl', 'http://93.184.216.40/p/photo.jpg')
+        ->call('importImage', 'link')
+        ->assertHasNoErrors();
+
+    expect($plan->fresh()->imageAsset)->width->toBe(120)
+        ->and($plan->fresh()->imageAsset->takenFrom())->toBe('http://93.184.216.40/p/photo.jpg');
+});
+
+it('says by the link why an address was not even asked, reporting no error of ours', function (string $url, string $said) {
+    Exceptions::fake();
+    bindFakeHostResolver(['inside.example' => ['10.0.0.5']]);
+    $transport = new ScriptedImportHttpTransport([]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    Livewire::test(EditStudioPlan::class, ['record' => StudioPlan::factory()->create()->id])
+        ->set('imageUrl', $url)
+        ->call('importImage', 'link')
+        ->assertHasErrors(['imageUrl' => $said]);
+
+    Exceptions::assertNothingReported();
+    expect($transport->calls)->toBe([]);
+})->with(function () {
+    $unknown = 'The site of this link can’t be found. Check the address, or upload the file.';
+    $refused = 'Nothing can be taken from this address. It isn’t a public web address on the usual port. Use another link, or upload the file.';
+
+    return [
+        'a picture on a site not found' => ['https://nowhere.invalid/photo.jpg', $unknown],
+        'a page on a site not found' => ['https://nowhere.invalid/post/1', $unknown],
+        'a picture inside the network' => ['http://inside.example/photo.jpg', $refused],
+        'a page inside the network' => ['http://inside.example/post/1', $refused],
+        'a picture on another port' => ['http://example.com:8080/photo.jpg', $refused],
+    ];
 });
 
 it('imports the image of a public post without Save, from the one link field, and analyses it', function () {

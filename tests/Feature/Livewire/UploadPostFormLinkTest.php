@@ -89,6 +89,19 @@ it('refuses a previewed post\'s video once the site its video is on is blocked, 
     Queue::assertNotPushed(ImportVideoAssetJob::class);
 });
 
+it('reads a post\'s link over plain http as the post it is', function () {
+    Http::fake(['cdn.syndication.twimg.com/*' => Http::response(xPostCarrying('video'), 200)]);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('title', 'From X')
+        ->set('importedImageUrl', 'http://x.com/someone/status/7')
+        ->call('submit')
+        ->assertSet('submitError', null);
+
+    expect(Post::query()->sole()->source_url)->toBe('https://x.com/someone/status/7');
+});
+
 it('takes the photo of a post that leads with one, as a picture fetched now', function () {
     Http::fake(['cdn.syndication.twimg.com/*' => Http::response(xPostCarrying('photo'), 200)]);
     $this->mock(StoreImportedImageAction::class, function ($mock): void {
@@ -205,6 +218,53 @@ it('shows a video link with no still as a video all the same, saying it will be 
         ->assertSeeHtml('data-testid="upload-link-video-placeholder"')
         ->assertSee(__('ui.upload.link_preview_video_taken'))
         ->assertSeeText(__('ui.upload.link_preview_video').' · 0:09');
+});
+
+it('says a video\'s or a GIF\'s file over plain http will be taken, naming no address a page over https may not show', function (string $file) {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', "http://videos.example/{$file}")
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview', ['video' => true, 'image' => null, 'play' => null, 'duration' => null])
+        ->assertSeeText(__('ui.upload.link_preview_video_taken'));
+})->with(['clip.mp4', 'loop.gif']);
+
+it('posts a picture\'s link over plain http, given by its server\'s bare address', function () {
+    Storage::fake('tmp-for-tests');
+    $transport = new ScriptedImportHttpTransport([new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480))]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'http://93.184.216.40/p/photo.jpg')
+        ->assertHasNoErrors()
+        ->set('title', 'Over plain http')
+        ->set('importedImageUrl', 'http://93.184.216.40/p/photo.jpg')
+        ->call('submit')
+        ->assertSet('submitError', null);
+
+    expect(Post::query()->sole()->imageAsset->takenFrom())->toBe('http://93.184.216.40/p/photo.jpg')
+        ->and($transport->calls)->toHaveCount(1);
+});
+
+it('reads a picture\'s link again when the copy its preview fetched is gone', function () {
+    Storage::fake('tmp-for-tests');
+    $picture = fn (): ImportTransportResponse => new ImportTransportResponse(200, ['content-type' => 'image/jpeg'], jpegMarkerBytes(640, 480));
+    $transport = new ScriptedImportHttpTransport([$picture(), $picture()]);
+    app()->instance(ImportHttpTransport::class, $transport);
+
+    $form = Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->call('previewLink', 'http://93.184.216.40/p/photo.jpg')
+        ->call('previewLink', 'http://93.184.216.40/p/photo.jpg');
+    expect($transport->calls)->toHaveCount(1);
+
+    Storage::disk('tmp-for-tests')->delete(Storage::disk('tmp-for-tests')->allFiles());
+    $form->call('previewLink', 'http://93.184.216.40/p/photo.jpg')
+        ->assertHasNoErrors()
+        ->assertSet('linkPreview.image', fn (?string $image): bool => str_contains((string) $image, 'preview-file'));
+
+    expect($transport->calls)->toHaveCount(2);
 });
 
 it('fetches a picture\'s link once, as it is read, says at once what will not come, and posts the copy it fetched', function () {

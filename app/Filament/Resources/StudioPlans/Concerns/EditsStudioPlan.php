@@ -659,6 +659,10 @@ trait EditsStudioPlan
                 $this->addError($field, self::BLOCKED_SITE);
 
                 return;
+            } catch (UnsafeImportUrlException $exception) {
+                $this->addError($field, self::addressRefused($exception));
+
+                return;
             } catch (Throwable $exception) {
                 report($exception);
                 $this->addError($field, match (true) {
@@ -1745,8 +1749,8 @@ trait EditsStudioPlan
             $this->addError('imageUrl', 'Importing from links is switched off in Project settings.');
         } catch (ImportDomainBlockedException) {
             $this->addError('imageUrl', self::BLOCKED_SITE);
-        } catch (UnsafeImportUrlException) {
-            $this->addError('imageUrl', 'This address can’t be imported. Use the link of a public post.');
+        } catch (UnsafeImportUrlException $exception) {
+            $this->addError('imageUrl', self::addressRefused($exception));
         } catch (MediaLinkRefusedException|RateLimitExceededException $exception) {
             // What the upload form tells a member, said the same way here.
             $this->addError('imageUrl', $exception->getMessage());
@@ -1756,6 +1760,14 @@ trait EditsStudioPlan
         }
 
         return null;
+    }
+
+    /** Why an address was not even asked: its site is not found, or it is none the site may fetch from. */
+    private static function addressRefused(UnsafeImportUrlException $exception): string
+    {
+        return $exception->isUnresolved()
+            ? 'The site of this link can’t be found. Check the address, or upload the file.'
+            : 'Nothing can be taken from this address. It isn’t a public web address on the usual port. Use another link, or upload the file.';
     }
 
     /**
@@ -2322,7 +2334,7 @@ trait EditsStudioPlan
                 ? 'Choose a video of '.Number::fileSize(self::maxVideoKilobytes() * 1024).' or less.'
                 : 'Choose an image of '.Number::fileSize(self::maxImageKilobytes() * 1024).' or less.',
             'photo.file' => $kind,
-            'imageUrl.*' => 'Paste the full link of an image, a video or a post, starting with https://.',
+            'imageUrl.*' => 'Paste the full link of an image, a video or a post, starting with https:// or http://.',
         ];
     }
 

@@ -32,10 +32,10 @@ class OpenGraphParser
 
         // The images the page names, not only the first: a page often gives
         // an http og:image and its https twin as og:image:secure_url, or a
-        // second og:image in Open Graph's array form, and the import takes only
-        // https — the first alone would leave it no image. In order of
-        // preference: the og:image values, then the secure ones, then Twitter's,
-        // each kind in the order the page gives them.
+        // second og:image in Open Graph's array form, and the first may be one
+        // the import may not fetch, or should take over https instead. In
+        // order of preference: the og:image values, then the secure ones, then
+        // Twitter's, each kind in the order the page gives them.
         // Up to the first ten (MOST_IMAGE_CANDIDATES): each is checked by
         // resolving its host, and a page naming thousands would hold the import
         // on as many lookups.
