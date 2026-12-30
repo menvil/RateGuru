@@ -170,7 +170,7 @@ final class GameAnalyticsView
                 $earlier === null ? null : ($audience === GameAudience::Anonymous ? self::anonymousFunnel($earlier, 0, $emailVersions !== [], [], $ways, $asksForRatings, $askedToRate === null ? null : 0) : self::playerFunnel($earlier, $ways, $asksForRatings, $askedToRate === null ? null : 0)),
             ),
             'compared' => $earlier !== null,
-            'focus' => $focus !== null ? self::focus($focus, $metrics, $scope, $byVersion[(int) $focus->id] ?? new GameFunnel, $versionId === null, $steps['seen'][(int) $focus->id] ?? 0) : null,
+            'focus' => $focus !== null ? self::focus($focus, $metrics, $scope, $byVersion[(int) $focus->id] ?? new GameFunnel, $versionId === null, $steps['seen'][(int) $focus->id] ?? 0, $steps['kept']) : null,
             'steps' => $steps['compared'],
             'after' => $steps['after'],
             'breakdownRows' => self::breakdownRows($breakdown, $breakdown === 'version' ? $byVersion : $metrics->funnels($scope, $breakdown, $countryGroups), $versions, $audience, $groups),
@@ -739,9 +739,10 @@ final class GameAnalyticsView
      * The rounds and results of the version the figures look into: the one
      * chosen, or the busiest of the window.
      *
+     * @param  string  $kept  how long results are kept, where the window begins before: that nobody is seen at one may be that
      * @return array<string, mixed>
      */
-    private static function focus(GameVersion $version, GameMetricsQuery $metrics, GameMetricsScope $scope, GameFunnel $funnel, bool $chosenForYou, int $seen): array
+    private static function focus(GameVersion $version, GameMetricsQuery $metrics, GameMetricsScope $scope, GameFunnel $funnel, bool $chosenForYou, int $seen, string $kept): array
     {
         $snapshot = $version->read();
         $reach = $metrics->reach($scope, (int) $version->id);
@@ -769,7 +770,7 @@ final class GameAnalyticsView
             'ladder' => $snapshot->duel !== null ? self::ladder($snapshot, $metrics->ladder($scope, (int) $version->id), $version->label(), $scope->audience) : null,
             'label' => $version->label(),
             'note' => ($chosenForYou ? "{$version->label()} has the most attempts here; choose a version above to see another. " : '')
-                .'Of the '.number_format($funnel->started).' '.str('attempt')->plural($funnel->started).' started, how many answered each round.',
+                .'Of the '.number_format($funnel->started).' '.str('attempt')->plural($funnel->started).' started, how many answered each round.'.$kept,
             'rounds' => $rounds,
             'seen' => ['bar' => $funnel->started > 0 ? min(100, round($seen * 100 / $funnel->started, 1)) : 0, 'reached' => self::percent($seen, $funnel->started), 'count' => number_format($seen)],
             'resultsNote' => number_format($completed).' completed '.str('attempt')->plural($completed).', by the result each earned.',

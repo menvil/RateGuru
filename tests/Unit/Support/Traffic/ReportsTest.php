@@ -48,4 +48,7 @@ it('tells shares apart by how many they are of, not by how many got there', func
     'a little' => [[2000, 40, 2000, 30], false],
     'the same share of many more' => [[100, 50, 1000, 500], false],
     'as many of many more' => [[100, 50, 1000, 50], true],
+    'just enough to tell, of those who got there' => [[30, 0, 30, 10], true],
+    'just enough to tell, of those who didn’t' => [[30, 30, 30, 20], true],
+    'one too few to tell' => [[30, 30, 30, 21], false],
 ]);
