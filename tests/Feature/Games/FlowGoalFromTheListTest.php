@@ -313,6 +313,26 @@ it('takes nothing for a version from a later play of another with another goal',
         ->and(reachedOf($of, $later))->toBe([false, false]);
 });
 
+it('leaves a play what an earlier one of another version, with another goal, did nothing with', function () {
+    $three = keptFunnel('Three in a week', [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])], ['is_goal' => true]);
+    versionForGoal($three);
+    flowForGoal('completed');
+    $other = liveGame([...$this->draft, 'game' => $this->draft['game']->fresh()]);
+    flowForGoal(ListedGoal::keyOf($three->id));
+    $version = liveGame([...$this->draft, 'game' => $this->draft['game']->fresh()]);
+    $earlier = playBegun($other, 1, '20 10:00');
+    moment(1, AnalyticsStep::PostVoted, '20 10:01', ['subject' => 1]);
+    $play = playBegun($version, 1, '20 10:10');
+
+    foreach ([2, 3, 4] as $post) {
+        moment(1, AnalyticsStep::PostVoted, '20 10:1'.$post, ['subject' => $post]);
+    }
+
+    expect(markFlowGoals())->toBe(1)
+        ->and(reachedOf($earlier, $play))->toBe([false, true])
+        ->and($play->fresh()->goal_done_at->toDateTimeString())->toBe('2026-11-20 10:14:00');
+});
+
 it('asks a version as it was published, whatever became of the goal since', function () {
     $version = versionForGoal($this->voters);
     $this->voters->forceFill(['definition' => funnelOf([FunnelStepType::Landed, FunnelStepType::Commented])->toArray()])->save();

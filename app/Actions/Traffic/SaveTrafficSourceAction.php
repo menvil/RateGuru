@@ -188,6 +188,7 @@ final class SaveTrafficSourceAction
             'source.creatives' => ['nullable', 'array', 'max:20'],
             'source.creatives.*' => ['string', 'regex:/^[a-z0-9_-]{1,40}$/', 'distinct'],
             'rules' => ['array', 'max:'.(int) config('traffic.rules_per_source', 20)],
+            'rules.*' => ['array'],
             'rules.*.id' => ['nullable', 'integer'],
             'rules.*.event' => ['required', Rule::in(array_map(fn (TrafficEvent $event): string => $event->value, [...TrafficEvent::postbackEvents(), TrafficEvent::FunnelGoal]))],
             'rules.*.goal_id' => ['nullable', 'integer'],
@@ -220,7 +221,8 @@ final class SaveTrafficSourceAction
             $seen = [];
             $text = fn (mixed $value): string => is_scalar($value) ? trim((string) $value) : '';
 
-            foreach ($rules as $index => $rule) {
+            // What is no rule at all is refused above.
+            foreach (array_filter($rules, is_array(...)) as $index => $rule) {
                 $template = $text($rule['url_template'] ?? '');
 
                 if ((bool) ($rule['enabled'] ?? false)) {

@@ -235,10 +235,14 @@ it('says why a goal can’t be a game’s, and shows one archived only where it 
         ->assertDontSeeHtml('data-testid="game-flow-goal-steps"')
         ->assertDontSeeHtml('data-testid="game-flow-goal-fix"');
 
-    $ofGame->forceFill(['archived_at' => now()])->save();
+    // One that can be, archived before it was saved.
+    $voters = votersGoal();
+    $page->set('goal', 'funnel:'.$voters->id)->assertDontSee('This goal can’t be the goal of a game');
+    $voters->forceFill(['archived_at' => now()])->save();
     $page->call('$refresh')->assertSee('Archived: offered to no other flow')
         ->call('save')->assertHasErrors('goal')
-        ->set('goal', '')->assertDontSee('Archived: offered to no other flow');
+        ->set('goal', '')->assertDontSee('Archived: offered to no other flow')
+        ->call('save')->assertHasNoErrors();
 });
 
 it('says a goal chosen is gone', function () {

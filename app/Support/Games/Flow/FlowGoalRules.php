@@ -90,8 +90,13 @@ final class FlowGoalRules
         foreach ($goal instanceof ListedGoal ? $goal->inTheGame() : [] as $asked) {
             $like = self::goalLike($asked);
 
-            if ($like !== null && ! self::reaches($steps, $like)) {
-                return self::missing($steps, $like);
+            if ($like !== null) {
+                if (! self::reaches($steps, $like)) {
+                    return self::missing($steps, $like);
+                }
+
+                // Played again is within reach of a flow with no step of its own for it.
+                continue;
             }
 
             $step = self::stepAsked($steps, $asked);

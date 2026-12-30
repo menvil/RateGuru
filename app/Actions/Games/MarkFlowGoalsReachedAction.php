@@ -189,10 +189,16 @@ final class MarkFlowGoalsReachedAction
                     continue;
                 }
 
-                $taken[] = [$start['at'], $done];
                 $play = $plays[$start['visit']][$start['at']] ?? null;
 
-                if ($play !== null && $play->goal_reached_at === null && in_array($play->version_id, $versions, true) && $done >= $since->getTimestamp()) {
+                // A play of a version with another goal takes nothing from the next.
+                if ($play === null || ! in_array($play->version_id, $versions, true)) {
+                    continue;
+                }
+
+                $taken[] = [$start['at'], $done];
+
+                if ($play->goal_reached_at === null && $done >= $since->getTimestamp()) {
                     $marked += $this->markPlay((int) $play->id, $goal, CarbonImmutable::createFromTimestamp($done, 'UTC'));
                 }
             }

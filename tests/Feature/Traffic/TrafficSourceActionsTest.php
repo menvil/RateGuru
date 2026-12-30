@@ -186,6 +186,18 @@ it('refuses two rules that send one address for one goal, its code typed with bl
     expect(TrafficPostbackRule::query()->where('source_id', $source->id)->orderBy('position')->pluck('goal_code')->all())->toBe(['12', '13']);
 });
 
+it('refuses what is no rule at all, beside those that are', function () {
+    $source = TrafficSource::factory()->create();
+    $rule = ['id' => null, 'event' => 'goal', 'goal_code' => '12', 'url_template' => 'https://pb.example.com/c?id={click_id}', 'enabled' => true];
+
+    try {
+        app(SaveTrafficSourceAction::class)->handle($this->admin, $source->id, draftValues(sourceDraft($source)), [$rule, 'goal', 5], $source->lock_version);
+        $this->fail('Saved a rule that is none.');
+    } catch (ValidationException $exception) {
+        expect(array_keys($exception->errors()))->toContain('rules.1', 'rules.2')->not->toContain('rules.0');
+    }
+});
+
 it('judges an edit by the connector the source has, not one the editor sends', function () {
     $source = TrafficSource::factory()->create(['connector' => null]);
     $draft = draftValues(sourceDraft($source));
