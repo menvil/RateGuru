@@ -51,23 +51,14 @@
             </div>
         </section>
 
-        {{-- The step preview's theme lives on the pane, so it stays as chosen from one step to the next. --}}
+        {{--
+            The step preview's theme lives on the pane, so it stays as chosen from one step to the next
+            (rgAdminGameFrameTheme, resources/js/admin/game-frame-theme.js).
+        --}}
         <aside
             class="rg-admin-games__pane rg-admin-games__pane--step"
             aria-label="Step settings"
-            x-data="{
-                theme: null,
-                apply() {
-                    const root = this.$refs.frame?.contentDocument?.documentElement
-
-                    if (! root) {
-                        return
-                    }
-
-                    this.theme ??= root.dataset.theme === 'dark' ? 'dark' : 'light'
-                    root.dataset.theme = this.theme
-                },
-            }"
+            x-data="rgAdminGameFrameTheme"
             x-init="$watch('theme', () => apply())"
         >
             <div class="rg-admin-games__pane-inner">

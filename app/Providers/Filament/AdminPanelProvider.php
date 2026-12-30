@@ -96,6 +96,7 @@ class AdminPanelProvider extends PanelProvider
         ManageTags::class => 'resources/js/admin/pages/row-search.js',
         LanguagesPage::class => 'resources/js/admin/pages/row-search.js',
         EngagementSignalsPage::class => 'resources/js/admin/pages/engagement-signals.js',
+        EditGameContent::class => 'resources/js/admin/pages/game-content.js',
     ];
 
     public function panel(Panel $panel): Panel
