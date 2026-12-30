@@ -229,8 +229,10 @@ describe('share', () => {
                 const bitmap = { width: 4, height: 3, close: vi.fn() };
                 vi.stubGlobal('createImageBitmap', vi.fn(async () => bitmap));
                 const drawImage = vi.fn();
+                let canvas = null;
                 vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage });
                 vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function (done, type) {
+                    canvas = this;
                     done(new Blob(['png'], { type }));
                 });
                 pictureFetch('image/jpeg');
@@ -239,6 +241,8 @@ describe('share', () => {
                 await buttonsData.prepare();
 
                 expect(buttonsData.clipboardPicture.type).toBe('image/png');
+                // As large as the picture: a canvas of its own size would cut or pad it.
+                expect([canvas.width, canvas.height]).toEqual([4, 3]);
                 expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
                 expect(bitmap.close).toHaveBeenCalled();
             });

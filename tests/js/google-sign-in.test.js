@@ -35,7 +35,9 @@ const watchers = () => {
             this.observed.push(element);
         }
 
-        unobserve() {}
+        unobserve(element) {
+            this.observed = this.observed.filter((observed) => observed !== element);
+        }
     });
     vi.stubGlobal('ResizeObserver', class {
         constructor(callback) {
@@ -50,7 +52,10 @@ const watchers = () => {
     return {
         seen,
         resized,
-        onScreen: (element) => seen.forEach((observer) => observer.callback([{ isIntersecting: true, target: element }])),
+        // Told only by the observers watching it, as the browser tells them.
+        onScreen: (element) => seen
+            .filter((observer) => observer.observed.includes(element))
+            .forEach((observer) => observer.callback([{ isIntersecting: true, target: element }])),
     };
 };
 

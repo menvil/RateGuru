@@ -38,6 +38,7 @@ const siteGlobals = [
 ];
 
 const siteGlobalPattern = `/^(${siteGlobals.join('|')})$/`;
+const newSiteGlobal = 'A new window.rg* global: add it to siteGlobals in eslint.config.js, or keep it inside its module.';
 
 export default [
     {
@@ -72,11 +73,17 @@ export default [
             // not read: a callback's first argument when only the second counts,
             // or an error caught to be let go. A plain `catch {` says the same.
             'no-unused-vars': ['error', { argsIgnorePattern: '^_', caughtErrors: 'all', caughtErrorsIgnorePattern: '^_' }],
+            // Set as window.rgName or as window['rgName']: the name is the property's in the one, the string's in the
+            // other. window[name], with a variable, names nothing here.
             'no-restricted-syntax': [
                 'error',
                 {
-                    selector: `AssignmentExpression > MemberExpression.left[object.name='window'][property.name=/^rg/]:not([property.name=${siteGlobalPattern}])`,
-                    message: 'A new window.rg* global: add it to siteGlobals in eslint.config.js, or keep it inside its module.',
+                    selector: `AssignmentExpression > MemberExpression.left[object.name='window'][computed=false][property.name=/^rg/]:not([property.name=${siteGlobalPattern}])`,
+                    message: newSiteGlobal,
+                },
+                {
+                    selector: `AssignmentExpression > MemberExpression.left[object.name='window'][computed=true][property.type='Literal'][property.value=/^rg/]:not([property.value=${siteGlobalPattern}])`,
+                    message: newSiteGlobal,
                 },
             ],
         },

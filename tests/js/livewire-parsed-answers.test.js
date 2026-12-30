@@ -54,13 +54,14 @@ describe('livewire-parsed-answers', () => {
         expect(el.textContent).toBe('Kept');
     });
 
-    it('empties it once: the next morph of the same element is another answer', () => {
+    it('empties it once: a morph of the same element after it is another answer’s', () => {
         const el = html('<article></article>');
         const first = parsedAnswer();
         hooks.morph({ el, toEl: first });
         hooks.morphed({ el });
-        const second = parsedAnswer();
-        const holder = second.parentNode;
+        // The answer emptied before, put in a holder again: no morph that began since names it.
+        const holder = document.createElement('div');
+        holder.append(first);
 
         hooks.morphed({ el });
 

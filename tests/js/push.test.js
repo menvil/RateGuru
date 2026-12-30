@@ -363,15 +363,26 @@ describe('push', () => {
             expect(Number(localStorage.getItem('rg.push.quiet-until'))).toBe(Date.now() + DAY);
         });
 
-        it('takes a result the page came with for no moment, nor one locked behind sign-up', async () => {
+        it('takes a result the page came with for no moment', async () => {
             pushBrowser({ permission: 'default' });
             stubFetch({});
             html('<div data-testid="game-step-full_result"></div>');
             await loadPush();
             const ask = asking();
 
-            html('<div data-testid="game-step-full_result" data-result-locked></div>');
             document.body.append(document.createElement('p'));
+            await settle();
+
+            expect(ask.open).toBe(false);
+        });
+
+        it('takes a result locked behind sign-up for no moment: the sign-up is what is asked there', async () => {
+            pushBrowser({ permission: 'default' });
+            stubFetch({});
+            await loadPush();
+            const ask = asking();
+
+            html('<div data-testid="game-step-full_result" data-result-locked></div>');
             await settle();
 
             expect(ask.open).toBe(false);

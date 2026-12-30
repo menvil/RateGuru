@@ -245,12 +245,15 @@ describe('post-video', () => {
 
     it('says nothing to the others when its sound goes off', () => {
         const made = player();
+        video.muted = false;
+        made.muted = false;
         const sound = vi.fn();
         window.addEventListener('rg-video-sound', sound);
 
         made.quiet();
         video.dispatchEvent(new Event('volumechange'));
 
+        expect(video.muted).toBe(true);
         expect(made.muted).toBe(true);
         expect(sound).not.toHaveBeenCalled();
     });

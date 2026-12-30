@@ -44,8 +44,9 @@ describe('failed-requests', () => {
         expect(toasts).toEqual([text]);
     });
 
-    it('asks once to reload a page left open past its session, however many requests fail', async () => {
+    it('asks once to reload a page left open past its session, however many requests fail, and stays when told no', async () => {
         meta('rg-failed-request', JSON.stringify(texts));
+        const navigations = recordNavigations();
         const confirm = vi.fn(() => false);
         vi.stubGlobal('confirm', confirm);
 
@@ -56,6 +57,7 @@ describe('failed-requests', () => {
         expect(confirm).toHaveBeenCalledTimes(1);
         expect(confirm).toHaveBeenCalledWith(texts.expired);
         expect(toasts).toEqual([]);
+        expect(navigations).toEqual([]);
     });
 
     it('reloads the page when the visitor agrees, and only then', async () => {

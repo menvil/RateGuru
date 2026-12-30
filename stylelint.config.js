@@ -37,7 +37,8 @@ export default {
         // Colours come from the tokens.
         'color-no-hex': [true, { message: fromTokens }],
         'color-named': ['never', { message: fromTokens }],
-        'function-disallowed-list': [['rgb', 'rgba', 'hsl', 'hsla', 'hwb', 'lab', 'lch', 'oklab', 'oklch', 'color'], { message: fromTokens }],
+        // CSS names its functions in any case: RGB() is rgb(). color-mix() of tokens is not among them.
+        'function-disallowed-list': [['/^rgba?$/i', '/^hsla?$/i', '/^hwb$/i', '/^(ok)?lab$/i', '/^(ok)?lch$/i', '/^color$/i'], { message: fromTokens }],
 
         // How a thing is written, not whether it works: off.
         'alpha-value-notation': null,

@@ -296,16 +296,30 @@ describe('live-updates', () => {
             expect(connections).toHaveLength(2);
         });
 
-        it('takes no notice of a connection it has let go', () => {
+        it('takes no notice of a connection it has let go', async () => {
             settingsFor();
+            const fetch = stubFetch({ channel: SETTINGS.channel, unread: 0, at: 1 });
             module.pageIn();
             const first = connections[0];
             first.status('disconnected');
 
-            first.status('unavailable');
+            // Its channel answering late starts no checks of its own.
             first.subscribed();
+            await settle();
+            await vi.advanceTimersByTimeAsync(9_999);
 
+            expect(unreadAsked(fetch)).toHaveLength(0);
             expect(connections).toHaveLength(1);
+
+            // The page's own checks, from when the door closed.
+            await vi.advanceTimersByTimeAsync(1);
+            expect(unreadAsked(fetch)).toHaveLength(1);
+
+            // Nor does it put off the next try by closing again.
+            await vi.advanceTimersByTimeAsync(10_000);
+            first.status('disconnected');
+            await vi.advanceTimersByTimeAsync(10_000);
+            expect(connections).toHaveLength(2);
         });
     });
 
