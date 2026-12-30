@@ -476,7 +476,8 @@ it('chooses every day in a drop-down calendar, never the browser’s own: the pe
     expect(substr_count($html, 'rg-admin-date-range--inline'))->toBe(1)
         ->and($html)->toMatch('/<div class="rg-admin-period__range" x-on:rg-admin-range-chosen="takeRange\(\$event\.detail\)">/')
         ->and($html)->toMatch('/rg-admin-date-range--inline"\s+data-now="2026-11-17T12:00:00"\s+role="group" aria-label="Custom range"\s+x-data="rgAdminDateRangeField\(\{\s+from: \'2026-11-01\',\s+to: \'2026-11-05\',\s+fromModel: null,\s+toModel: null,\s+min: \'2025-10-14\',\s+max: \'2026-11-17\',\s+most: null,/')
-        ->and($html)->toContain('this.$wire.applyRange(range.from, range.to)')
+        ->and($html)->toContain('x-data="rgAdminPeriodPicker"')
+        ->and((string) file_get_contents(resource_path('js/admin/period-picker.js')))->toContain('this.$wire.applyRange(range.from, range.to);')
         ->and($html)->not->toContain('id="rg-admin-traffic-period-from"')
         ->and($html)->not->toContain('rg-admin-date-time--date')
         ->and($html)->not->toContain('type="date"');
