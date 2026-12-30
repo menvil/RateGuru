@@ -745,13 +745,12 @@ final class TrafficSourcesPage extends Page
     private function beginPostback(): void
     {
         $source = is_numeric($this->edit) && $this->tell !== '' ? TrafficSource::query()->where('type', TrafficSourceType::Network)->find((int) $this->edit) : null;
-        [$goalId, $campaignId] = [...array_map(intval(...), explode('-', (string) $this->tell)), 0];
-        $goal = $source === null || ! config('analytics.funnels.enabled') ? null : Funnel::query()->where('is_goal', true)->find($goalId);
-        $isTheirs = $source !== null && ($campaignId === 0 || TrafficCampaign::query()->where('source_id', $source->id)->whereKey($campaignId)->exists());
-        // Every account is told of by the site's own milestone too, and not by both.
-        $has = $goal !== null && array_any($this->draft['rules'], fn (array $rule): bool => $rule['event'] === TrafficEvent::FunnelGoal->value
-            ? (int) $rule['goal_id'] === $goal->id && ($goal->isArchived() || in_array((int) $rule['campaign_id'], [0, $campaignId], true))
-            : ($event = TrafficEvent::tryFrom((string) $rule['event'])) !== null && GoalPostback::isToldBy($event, $goal));
+        // The goal, and the campaign where it is of one.
+        $asked = preg_match('/\A([1-9]\d{0,17})(?:-([1-9]\d{0,17}))?\z/', (string) $this->tell, $ids) === 1;
+        $campaignId = isset($ids[2]) ? (int) $ids[2] : null;
+        $goal = ! $asked || $source === null || ! config('analytics.funnels.enabled') ? null : Funnel::query()->where('is_goal', true)->find((int) $ids[1]);
+        $isTheirs = $source !== null && ($campaignId === null || TrafficCampaign::query()->where('source_id', $source->id)->whereKey($campaignId)->exists());
+        $has = $goal !== null && GoalPostback::isAmong($this->draft['rules'], $goal, $campaignId);
 
         // Of a goal archived there is only what is there already, to be removed.
         if ($goal === null || ! $isTheirs || ($goal->isArchived() && ! $has)) {
@@ -764,7 +763,7 @@ final class TrafficSourcesPage extends Page
             $this->addRule();
             $begun = array_key_last($this->draft['rules']);
             // The network is told at one address, whatever of.
-            $this->draft['rules'][$begun] = [...$this->draft['rules'][$begun], 'event' => TrafficEvent::FunnelGoal->value, 'goal_id' => (string) $goal->id, 'campaign_id' => $campaignId === 0 ? '' : (string) $campaignId, 'url_template' => $this->draft['rules'][0]['url_template'] ?? ''];
+            $this->draft['rules'][$begun] = [...$this->draft['rules'][$begun], 'event' => TrafficEvent::FunnelGoal->value, 'goal_id' => (string) $goal->id, 'campaign_id' => (string) $campaignId, 'url_template' => $this->draft['rules'][0]['url_template'] ?? ''];
         }
     }
 

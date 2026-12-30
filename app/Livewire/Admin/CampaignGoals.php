@@ -3,7 +3,6 @@
 namespace App\Livewire\Admin;
 
 use App\Enums\TrafficDevice;
-use App\Enums\TrafficEvent;
 use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Analytics\InvalidFunnelException;
@@ -418,21 +417,16 @@ final class CampaignGoals extends Component
     }
 
     /**
-     * Whether a campaign's network is told of the goal it is judged by: of
-     * the goal itself, of the site's own milestone where that is the same, or
-     * only of whatever goal each game has; and why nothing is sent for now,
-     * where nothing is.
+     * Whether a campaign's network is told of the goal it is judged by
+     * (GoalPostback::toldOf()), and why nothing is sent for now, where nothing
+     * is.
      *
      * @return array{of: 'goal'|'game'|'nothing', but: string|null}
      */
     private function told(int $sourceId, int $campaignId, Funnel $goal): array
     {
         $on = ($this->on ??= app(GoalPostbacksQuery::class)->on())->where('source_id', $sourceId);
-        $of = match (true) {
-            $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::FunnelGoal ? $rule->goal_id === $goal->id && $rule->isFor($campaignId) : GoalPostback::isToldBy($rule->event, $goal)) => 'goal',
-            $on->contains(fn (TrafficPostbackRule $rule): bool => $rule->event === TrafficEvent::Goal) => 'game',
-            default => 'nothing',
-        };
+        $of = GoalPostback::toldOf($goal, $campaignId, $on);
         $status = $on->first()?->source?->status;
 
         return ['of' => $of, 'but' => match (true) {

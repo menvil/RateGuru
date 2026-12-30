@@ -231,7 +231,8 @@ it('opens a network’s postbacks with one of the goal begun, off, unless the cl
     // Another archived, one that isn't, a campaign of another source, and nothing a goal's ID can be: the source alone.
     $archived = keptFunnel('Archived', attributes: ['is_goal' => true, 'archived_at' => now()]);
     $theirs = TrafficCampaign::factory()->create();
-    foreach ([(string) $archived->id, '999999', 'x', '1.2', '1-2-3', builtIn(BuiltInGoal::Voted)->id.'-'.$theirs->id] as $tell) {
+    $kept = builtIn(BuiltInGoal::Voted)->id;
+    foreach ([(string) $archived->id, '999999', 'x', '1.2', '1-2-3', '-1', $kept.'-', $kept.'--34', $kept.'-0', $kept.'-x', $kept.'-'.$theirs->id] as $tell) {
         expect($open($tell)->assertSet('tell', '')->get('draft')['rules'])->toHaveCount(2);
     }
 
@@ -275,4 +276,10 @@ it('says beside each campaign whether its network is told of its goal, and leads
     Livewire::test(TrafficSourcesPage::class)->dispatch('tell-network', source: $this->source->id, goal: $this->voters->id, campaign: $de->id)
         ->assertSet('edit', (string) $this->source->id)->assertSet('tell', $this->voters->id.'-'.$de->id)
         ->assertSet('draft.rules.2.goal_id', (string) $this->voters->id);
+
+    // Asked for no campaign there can be, it begins none for all of them.
+    foreach ([-34, 0, '', 'x', $de->id + 1000] as $campaign) {
+        Livewire::test(TrafficSourcesPage::class)->dispatch('tell-network', source: $this->source->id, goal: $this->voters->id, campaign: $campaign)
+            ->assertSet('tell', '')->assertCount('draft.rules', 2);
+    }
 });
