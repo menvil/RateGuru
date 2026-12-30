@@ -27,6 +27,10 @@
      * the page number. The same footer, drawn by the browser.
      *
      *     <x-admin.ui.pagination client="paging" action="goToPage" noun="texts" />
+     *
+     * Drawn by the browser, what it does is the admin script's
+     * (rgAdminPagination, resources/js/admin/pagination.js): the footer
+     * passes it the screen's expression, the noun and the note.
      */
     if ($client !== null) {
         if (! is_string($action) || $action === '') {
@@ -41,31 +45,7 @@
     <nav
         {{ $attributes->class(['rg-admin-pagination']) }}
         aria-label="{{ $label }}"
-        x-data="{
-            get pagination() {
-                return {{ $client }}
-            },
-            // The first and last pages and the ones either side of the current one, a gap where pages are left out.
-            get links() {
-                const { page, last } = this.pagination
-                const pages = [...new Set([1, page - 1, page, page + 1, last])].filter((number) => number >= 1 && number <= last).sort((a, b) => a - b)
-
-                return pages.flatMap((number, index) => index > 0 && number - pages[index - 1] > 1
-                    ? [{ key: 'gap-' + number, gap: true }, { key: number, page: number }]
-                    : [{ key: number, page: number }])
-            },
-            // From the page and its size, as the server's footer says it; a page past the last one holds nothing.
-            get range() {
-                const { page, last, total, perPage } = this.pagination
-                const figure = (number) => Number(number).toLocaleString('en-US')
-
-                if (total === 0 || page > last) {
-                    return @js('No '.$noun)
-                }
-
-                return figure((page - 1) * perPage + 1) + '–' + figure(Math.min(total, page * perPage)) + ' of ' + figure(total) + ' ' + @js($noun) + @js($note !== null ? ' · '.$note : '')
-            },
-        }"
+        x-data="rgAdminPagination({ client: () => {{ $client }}, noun: @js($noun), note: @js($note) })"
     >
         <span class="rg-admin-pagination__range" x-text="range"></span>
         <ul class="rg-admin-pagination__pages">

@@ -896,16 +896,18 @@ it('pages a list the browser holds through the screen\'s own method, drawing the
     // The screen's figures and method, read in the browser; nothing of a paginator, nothing for Livewire.
     expect($html)
         ->toMatch('/<nav\s+class="rg-admin-pagination"\s+aria-label="Site texts pages"/')
-        ->toContain('return paging')
+        ->toContain("x-data=\"rgAdminPagination({ client: () => paging, noun: 'texts', note: 'in order' })\"")
         ->toContain('<span class="rg-admin-pagination__range" x-text="range"></span>')
         ->toContain('x-on:click="goToPage(link.page)"')
         ->toContain('x-bind:aria-current="link.page === pagination.page ? \'page\' : null"')
         ->toMatch('/aria-label="Previous page"[^>]*x-bind:disabled="pagination.page <= 1"[^>]*x-on:click="goToPage\(pagination.page - 1\)"/s')
         ->toMatch('/aria-label="Next page"[^>]*x-bind:disabled="pagination.page >= pagination.last"[^>]*x-on:click="goToPage\(pagination.page \+ 1\)"/s')
-        ->toContain("'No texts'")
-        ->toContain("' · in order'")
         ->not->toContain('wire:click')
-        ->not->toContain('href=');
+        ->not->toContain('href=')
+        // The range is the server's footer's, said in the browser.
+        ->and((string) file_get_contents(resource_path('js/admin/pagination.js')))
+        ->toContain("return 'No ' + noun;")
+        ->toContain("(note !== null ? ' · ' + note : '')");
 
     expect(fn () => (string) $this->blade('<x-admin.ui.pagination client="paging" />'))
         ->toThrow(ViewException::class, 'Admin pagination drawn in the browser needs the method each page calls.');
