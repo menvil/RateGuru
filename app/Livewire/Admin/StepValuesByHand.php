@@ -232,8 +232,8 @@ final class StepValuesByHand extends Component
 
     public function render(): View
     {
-        $sets = TrafficStepValue::query()->with(['game' => fn ($game) => $game->withMax('versions', 'round_count')])->get();
-        $rounds = $sets->pluck('game')->filter()->unique('id')->mapWithKeys(fn (Game $game): array => [$game->id => $this->roundsOf($game)])->all();
+        $sets = TrafficStepValue::query()->with('game')->get();
+        $rounds = $this->rounds += app(GameWorthQuery::class)->roundsOf(array_values(array_diff(array_unique($sets->pluck('game_id')->all()), array_keys($this->rounds))));
         $sets = $sets->sortBy(fn (TrafficStepValue $set): array => [
             mb_strtolower((string) $set->game?->title),
             $set->game_id,
@@ -274,8 +274,7 @@ final class StepValuesByHand extends Component
 
     private function roundsOf(Game $game): int
     {
-        // Read with the list where it was: the longest version, as GameWorthQuery::rounds() takes it.
-        return $this->rounds[$game->id] ??= (int) $game->getAttribute('versions_max_round_count') ?: app(GameWorthQuery::class)->rounds($game);
+        return $this->rounds[$game->id] ??= app(GameWorthQuery::class)->rounds($game);
     }
 
     /** The step chosen as it is worth now, for whoever sets it to start from. */

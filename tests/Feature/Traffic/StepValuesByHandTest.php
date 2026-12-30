@@ -3,9 +3,12 @@
 use App\Enums\TrafficStepValueMode;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Livewire\Admin\StepValuesByHand;
+use App\Models\Game;
+use App\Models\GameContentSet;
 use App\Models\ProjectSettings;
 use App\Models\TrafficStepValue;
 use App\Models\User;
+use App\Queries\Traffic\GameWorthQuery;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -224,6 +227,34 @@ it('reads how many rounds a game has once, however many of its steps are offered
     $list->set('game', (string) $this->game->id);
 
     expect(collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'round_count'))->count())->toBe(1);
+});
+
+it('lays the steps of games never published out by their first content set in use, all of them read at once', function () {
+    $draft = function (int $rounds): Game {
+        $game = publishableGameDraft($rounds)['game'];
+        GameContentSet::query()->where('game_id', $game->id)->update(['position' => 1]);
+        // One put away, before it, and one after it.
+        GameContentSet::factory()->create(['game_id' => $game->id, 'position' => 0, 'archived_at' => now()]);
+        GameContentSet::factory()->create(['game_id' => $game->id, 'position' => 2]);
+        TrafficStepValue::factory()->create(['game_id' => $game->id, 'step' => 'round_'.($rounds - 1)]);
+
+        return $game;
+    };
+    $reads = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        Livewire::test(StepValuesByHand::class);
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $two = $draft(2);
+    $ofOne = $reads();
+    [$three, $four] = [$draft(3), $draft(4)];
+    $empty = Game::factory()->create();
+
+    expect($reads())->toBe($ofOne)
+        ->and(app(GameWorthQuery::class)->roundsOf([$two->id, $three->id, $four->id, $empty->id, $this->game->id]))->toEqualCanonicalizing([$two->id => 2, $three->id => 3, $four->id => 4, $empty->id => 1, $this->game->id => app(GameWorthQuery::class)->rounds($this->game)]);
 });
 
 it('says so of a value taken off in another tab, and never makes it anew', function () {
