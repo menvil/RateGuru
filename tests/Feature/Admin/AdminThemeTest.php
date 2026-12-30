@@ -2,11 +2,16 @@
 
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
+use App\Filament\Resources\RatingGroups\RatingGroupResource;
 use App\Filament\Resources\StudioPlans\Pages\CreateStudioPlan;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
+use App\Models\RatingGroup;
 use App\Models\User;
 use App\Providers\Filament\AdminPanelProvider;
+use Symfony\Component\Finder\Finder;
+use Symfony\Component\Finder\SplFileInfo;
 
 /**
  * The admin panel's custom Filament theme: one compiled Vite entry that layers
@@ -127,16 +132,29 @@ it('loads a screen\'s own script on that screen alone, beside the admin\'s', fun
         ->and($scripts(StudioPlanResource::getUrl('create')))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[CreateStudioPlan::class]])
         ->and(AdminPanelProvider::PAGE_SCRIPTS[EditStudioPlan::class])->toBe(AdminPanelProvider::PAGE_SCRIPTS[CreateStudioPlan::class]);
 
-    // Each is built, and registers the component its screen's x-data names.
+    // Each is built.
     $config = (string) file_get_contents(base_path('vite.config.js'));
 
-    foreach ([TranslationCenterPage::class => ['translation-center', 'rgAdminTranslationCenter'], SiteTextsPage::class => ['site-texts', 'rgAdminSiteTexts']] as $page => [$view, $component]) {
-        $entry = AdminPanelProvider::PAGE_SCRIPTS[$page];
-
+    foreach (array_unique(AdminPanelProvider::PAGE_SCRIPTS) as $entry) {
         expect($config)->toContain("'{$entry}'")
-            ->and((string) file_get_contents(base_path($entry)))->toContain("Alpine.data('{$component}', ")
-            ->and((string) file_get_contents(resource_path("views/filament/pages/{$view}.blade.php")))->toContain("x-data=\"{$component}(");
+            ->and(base_path($entry))->toBeFile();
     }
+
+    $group = RatingGroup::factory()->create();
+
+    expect($scripts(RatingGroupResource::getUrl('edit', ['record' => $group])))->toBe([AdminPanelProvider::SCRIPTS, AdminPanelProvider::PAGE_SCRIPTS[EditRatingGroup::class]]);
+});
+
+it('registers every Alpine component an admin view names', function () {
+    $sources = fn (string $directory, string $pattern): string => collect(Finder::create()->files()->in($directory)->name($pattern))
+        ->map(fn (SplFileInfo $file): string => $file->getContents())->implode("\n");
+    $views = $sources(resource_path('views'), '*.blade.php');
+
+    preg_match_all('/x-data="(rgAdmin[A-Za-z]+)\b/', $views, $named);
+    preg_match_all("/Alpine\\.data\\('(rgAdmin[A-Za-z]+)'/", $sources(resource_path('js/admin'), '*.js')."\n".$views, $registered);
+
+    expect($named[1])->not->toBeEmpty()
+        ->and(array_values(array_diff(array_unique($named[1]), $registered[1])))->toBe([]);
 });
 
 it('registers in the admin\'s scripts the components the kit\'s fields name', function () {

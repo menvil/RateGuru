@@ -84,6 +84,7 @@ class AdminPanelProvider extends PanelProvider
         SiteTextsPage::class => 'resources/js/admin/pages/site-texts.js',
         CreateStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
         EditStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
+        EditRatingGroup::class => 'resources/js/admin/pages/rating-group.js',
     ];
 
     public function panel(Panel $panel): Panel
