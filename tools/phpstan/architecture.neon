@@ -246,7 +246,7 @@ parameters:
             -
                 class: App\Queries\Analytics\FunnelGamesQuery
                 methods: [selectRaw]
-                reason: 'How far the people of a funnel''s step got in the version of a game each started there is told of all of them in one read: the moments they got to the step (FunnelQuery) sorted once together with the moments of the games, the end of each start''s time carried to the rounds and the result after it (MAX(…) OVER (PARTITION BY … ORDER BY …)), then the furthest of each person and version (MAX(CASE WHEN … THEN … END)) and the one version each counts in (ROW_NUMBER() OVER (…)) — portable, every value bound and every column named by the query; joined instead, a planner that can''t tell how many people got there looks each of them up on its own.'
+                reason: 'How far the people of a funnel''s step got in the version of a game each started there is told of all of them in one read: the moments they got to the step (FunnelQuery) sorted once together with the moments of the games, the end of each start''s time carried to the rounds and the result after it (MAX(…) OVER (PARTITION BY … ORDER BY …)), then the rounds each person answered in a version, a bit each in two numbers (SUM(DISTINCT CASE WHEN … THEN 1 << … END)), and the one version each counts in (ROW_NUMBER() OVER (…)) — portable, every value bound and every column named by the query; joined instead, a planner that can''t tell how many people got there looks each of them up on its own.'
                 bindings: required
                 behaviorTests: [tests/Feature/Queries/FunnelGamesQueryTest.php]
                 status: approved

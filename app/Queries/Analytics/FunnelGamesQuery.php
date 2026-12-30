@@ -21,16 +21,22 @@ use InvalidArgumentException;
  *
  * Whoever started several versions there counts in the one they got furthest
  * in, the first of as far: everyone is in one, and all of them together are
- * the people of the step. So of a step narrowed to a version, in order, a
- * round has as many people as a funnel with it for its next step; of any
- * version it can have fewer, a person counting in one of them alone, and of a
- * funnel in any order too, which takes a round from before the start as well.
- * Reads only; every value bound.
+ * the people of the step. A round is one they answered from there on, never
+ * told by a later one: a play begun before, in another tab, can be gone on
+ * with. So of a step narrowed to a version, in order, a round has as many
+ * people as a funnel with it for its next step; of any version it can have
+ * fewer, a person counting in one of them alone, and of a funnel in any order
+ * too, which takes a round from before the start as well. Of two games begun
+ * in one second, as the moments are kept, either can be the one that got
+ * there. Reads only; every value bound.
  */
 final class FunnelGamesQuery implements RawSqlPersistenceBoundary
 {
     /** How far the result is: past every round there can be. */
     private const int RESULT = 1_000_000;
+
+    /** How many rounds one number tells apart, a bit each, on every engine: two of them are more than a game can have (ContentSetDraftRules::MOST_ROUNDS). */
+    private const int A_NUMBER = 30;
 
     /** Later than anything: all the time a visit's session has. */
     private const int ALWAYS = 2_147_483_647;
@@ -55,20 +61,23 @@ final class FunnelGamesQuery implements RawSqlPersistenceBoundary
         }
 
         $rows = AnalyticsMoment::query()->fromSub(self::byPerson($this->plays($arrivals, $funnel, $period, $step)), 'c')->where('c.best', 1)
-            ->groupBy('c.subject', 'c.version_id', 'c.furthest')
-            ->select('c.subject', 'c.version_id', 'c.furthest')
+            ->groupBy('c.subject', 'c.version_id', 'c.early', 'c.late')
+            ->select('c.subject', 'c.version_id', 'c.early', 'c.late')
             ->selectRaw('COUNT(*) AS people', [])
             ->toBase()->get();
         $versions = [];
 
         foreach ($rows as $row) {
             $version = (int) $row->version_id;
-            $versions[$version] ??= ['game' => (int) $row->subject, 'version' => $version, 'marks' => [], 'result' => 0];
+            $versions[$version] ??= ['game' => (int) $row->subject, 'version' => $version, 'people' => 0, 'marks' => [], 'result' => 0];
 
-            if ((int) $row->furthest === self::RESULT) {
-                $versions[$version]['result'] = (int) $row->people;
-            } else {
-                $versions[$version]['marks'][(int) $row->furthest] = (int) $row->people;
+            $versions[$version]['people'] += (int) $row->people;
+            // The result's bit is the lowest; the late rounds go on after the early ones.
+            $got = (int) $row->early | (int) $row->late << self::A_NUMBER;
+            $versions[$version]['result'] += ($got & 1) * (int) $row->people;
+
+            for ($mark = 1; $got >> $mark > 0; $mark++) {
+                $versions[$version]['marks'][$mark] = ($versions[$version]['marks'][$mark] ?? 0) + ($got >> $mark & 1) * (int) $row->people;
             }
         }
 
@@ -113,20 +122,22 @@ final class FunnelGamesQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * Each person with each version they started at the step: how far they
-     * got in it in time, and whether it is the one they count in (best).
+     * Each person with each version they started at the step: which of its
+     * rounds they answered in time and whether they got to the result, a bit
+     * each in two numbers — the result and the early rounds, and the late
+     * ones —, and whether it is the version they count in (best).
      *
      * @param  Builder<AnalyticsMoment>  $plays
-     * @return Builder<AnalyticsMoment> subject, version_id, furthest, best
+     * @return Builder<AnalyticsMoment> subject, version_id, early, late, best
      */
     private static function byPerson(Builder $plays): Builder
     {
-        $versions = AnalyticsMoment::query()->fromSub($plays, 'p')->where('p.until_at', '>', 0)
+        $versions = AnalyticsMoment::query()->fromSub($plays, 'p')->where('p.until_at', '>', 0)->whereColumn('p.t', '<=', 'p.until_at')
             ->groupBy('p.person_key', 'p.subject', 'p.version_id')
             ->select('p.person_key', 'p.subject', 'p.version_id')
-            ->selectRaw('MAX(CASE WHEN p.t <= p.until_at THEN p.mark ELSE 0 END) AS furthest, MIN(p.t) AS began', []);
+            ->selectRaw('MAX(p.mark) AS furthest, MIN(p.t) AS began, SUM(DISTINCT CASE WHEN p.mark = ? THEN 1 WHEN p.mark BETWEEN 1 AND ? THEN 1 << p.mark ELSE 0 END) AS early, SUM(DISTINCT CASE WHEN p.mark BETWEEN ? AND ? THEN 1 << (p.mark - ?) ELSE 0 END) AS late', [self::RESULT, self::A_NUMBER, self::A_NUMBER + 1, 2 * self::A_NUMBER, self::A_NUMBER]);
 
-        return AnalyticsMoment::query()->fromSub($versions, 'r')->select('r.subject', 'r.version_id', 'r.furthest')
+        return AnalyticsMoment::query()->fromSub($versions, 'r')->select('r.subject', 'r.version_id', 'r.early', 'r.late')
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY r.person_key ORDER BY r.furthest DESC, r.began, r.version_id) AS best', []);
     }
 

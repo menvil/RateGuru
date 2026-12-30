@@ -854,19 +854,22 @@ list; a page of it, the first or the last, a few hundredths of a second, and one
 person as long as a page.
 
 **The game a step starts, unfolded** (`FunnelGamesQuery`) is about the same
-people again: those who got to the step (`FunnelQuery::arrivals()`), each in the
-one version of a game they started there — of several, the one they got furthest
-in, the first of as far —, so the versions add up to the step. Of each version,
-how many got to each of its marks (`GameVersion::scale()`) and to the result
-(`PlaysInside`). A start counts while the funnel would count it: from the moment
-they got to the step until their attempt was over, within the one visit where
-that is the time they have; a round and a result only after a start of the same
-version. So of a step narrowed to a version, in order, a mark has as many people
-as a funnel with that round as its next step would; of any version it can have
-fewer, each person counting in one of them alone, and of a funnel in any order
-too, which takes a round from before the start as well. The moments of the step's people and of the games are sorted once,
-together: about as long as the funnel's own figures, for 30 days one to two
-seconds on the site measured above.
+people again: those who got to the step (`FunnelQuery::arrivals()`), each in
+the one version of a game they started there — of several, the one they got
+furthest in, the first of as far —, so the versions add up to the step. Of each
+version, how many got to each of its marks (`GameVersion::scale()`) and to the
+result (`PlaysInside`). A start counts while the funnel would count it: from
+the moment they got to the step until their attempt was over, within the one
+visit where that is the time they have; a round and a result only after a start
+of the same version, and each by its own moment, never told by a later one: a
+play begun before, in another tab, can be gone on with. Of two games begun in
+one second either can be the one that got there. So of a step narrowed to a
+version, in order, a mark has as many people as a funnel with that round as its
+next step would; of any version it can have fewer, each person counting in one
+of them alone, and of a funnel in any order too, which takes a round from
+before the start as well. The moments of the step's people and of the games are
+sorted once, together: about as long as the funnel's own figures, for 30 days
+one to two seconds on the site measured above.
 
 The people of a step are shown in a drawer over the funnel's screen (`FunnelPeople`), a
 component of its own: drawn at once, then who they are, then the list, each
