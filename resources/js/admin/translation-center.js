@@ -788,10 +788,10 @@ export const translationCenter = (config) => ({
         this.schedulePoll()
     },
     // What the server holds of the batch now — the counts alone when the version the page has is still current — or
-    // null when it could not be read.
-    async readGeneration() {
+    // null when it could not be read. Asked for whole, it names no version and always gets the suggestions too.
+    async readGeneration(whole = false) {
         try {
-            const result = await this.server().generationStatus(this.locale, this.generation?.version ?? null)
+            const result = await this.server().generationStatus(this.locale, whole ? null : this.generation?.version ?? null)
 
             return result?.read ? result : null
         } catch {
@@ -948,7 +948,10 @@ export const translationCenter = (config) => ({
         if (! result?.discarded && unit !== null && ['not_ready', 'unavailable'].includes(result?.reason)) {
             this.units[unit] && this.reset(unit)
 
-            const status = await this.readGeneration()
+            // Read whole: another batch may have taken this one's place, and every batch counts its
+            // version from nothing — one that has reached the version the page holds would come
+            // back as the counts alone, and its suggestions would never show.
+            const status = await this.readGeneration(true)
 
             // A read that fails leaves the strip as it was, until the next poll or a reload.
             if (status !== null && ! this.destroyed) {

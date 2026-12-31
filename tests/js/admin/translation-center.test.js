@@ -1239,7 +1239,7 @@ describe('translation center', () => {
 
                 await screen.discard('a');
 
-                expect(wire.generationStatus).toHaveBeenCalledWith('de', 3);
+                expect(wire.generationStatus).toHaveBeenCalledWith('de', null);
                 expect([screen.units.a.value, screen.readyCount, screen.offersGenerate, screen.generation.version]).toEqual(['', 0, true, 4]);
                 expect(toastsOf(dispatch)).toEqual([]);
             });
@@ -1265,6 +1265,28 @@ describe('translation center', () => {
                 await vi.advanceTimersByTimeAsync(1000);
 
                 expect(wire.generationStatus).toHaveBeenCalledTimes(2);
+            });
+
+            it('reads the batch that replaced it whole, though it has counted to the same version, so its suggestions show', async () => {
+                const screen = editedSuggestion();
+                // Every batch counts from nothing: the one the language has now has reached the version the page holds.
+                const replacement = generationOf({
+                    batch: 'b2',
+                    version: 3,
+                    counts: { total: 1, pending: 0, ready: 1, failed: 0, skipped: 0, saved: 0, discarded: 0 },
+                    items: [ready('d', 'Delta :name')],
+                });
+                wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready' });
+                // As the server answers: the counts alone when the version asked about is the batch's own.
+                wire.generationStatus.mockImplementation(async (locale, version) => {
+                    const { items, ...summary } = replacement;
+
+                    return { read: true, generation: version === replacement.version ? { ...summary, unchanged: true } : replacement };
+                });
+
+                await screen.discard('a');
+
+                expect([screen.generation.batch, screen.units.d.value, screen.units.d.bulk, screen.saveAllUnits]).toEqual(['b2', 'Delta :name', 'b2', ['d']]);
             });
 
             it('still lets the row go when the batch cannot be read, the figures as they were', async () => {
