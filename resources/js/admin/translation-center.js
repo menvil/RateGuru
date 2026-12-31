@@ -408,29 +408,32 @@ export const translationCenter = (config) => ({
         unit.attempt++
     },
     // A draft that came from a background suggestion is let go on the server first, or a
-    // reload would bring it back; if the server cannot be told, the draft stays.
+    // reload would bring it back; if the server cannot be told, the draft stays. Letting it go
+    // there resets the row too, before any wait for the batch: resetting it again here would
+    // wipe what was typed into it meanwhile.
     async discard(id) {
         const unit = this.units[id]
 
-        if (unit.bulk !== null && ! await this.discardGenerated(unit.bulk, id)) {
+        if (unit.bulk === null) {
+            this.reset(id)
+        } else if (! await this.discardGenerated(unit.bulk, id)) {
             return
         }
 
-        this.reset(id)
         this.$nextTick(() => this.focusField(id))
     },
     // Every draft the strip counts: the ones only this page holds. A background suggestion edited
     // since is let go on the server too, or a reload would bring it back; untouched ones are
-    // Discard generated's.
+    // Discard generated's. As with one row, letting a suggestion go on the server resets its row.
     async discardAll(focus = true) {
         for (const id of this.order.filter((id) => this.isVolatile(id))) {
             const unit = this.units[id]
 
-            if (unit.bulk !== null && ! await this.discardGenerated(unit.bulk, id)) {
+            if (unit.bulk === null) {
+                this.reset(id)
+            } else if (! await this.discardGenerated(unit.bulk, id)) {
                 return
             }
-
-            this.reset(id)
         }
 
         if (focus) {
@@ -931,7 +934,8 @@ export const translationCenter = (config) => ({
             }
         }
     },
-    // Lets one background suggestion go on the server — or, with no unit, every ready one.
+    // Lets one background suggestion go on the server, and its row with it — or, with no unit,
+    // every ready one.
     async discardGenerated(batch, unit) {
         let result = null
 

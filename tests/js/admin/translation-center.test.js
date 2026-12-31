@@ -1306,6 +1306,34 @@ describe('translation center', () => {
                 expect(toastsOf(dispatch)).toEqual([]);
             });
 
+            it('lets the row go once, before the batch is read, and keeps what is typed into it meanwhile', async () => {
+                for (const discarding of [(screen) => screen.discard('a'), (screen) => screen.discardAll(false)]) {
+                    const screen = editedSuggestion();
+                    const reply = later();
+                    wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready' });
+                    wire.generationStatus.mockReturnValueOnce(reply.promise);
+
+                    const discarded = discarding(screen);
+                    await settle();
+
+                    expect(screen.units.a.value).toBe('');
+
+                    screen.units.a.value = 'Alpha typed';
+                    screen.edited('a');
+                    reply.resolve({
+                        read: true,
+                        generation: generationOf({
+                            version: 4,
+                            counts: { total: 1, pending: 0, ready: 0, failed: 0, skipped: 0, saved: 0, discarded: 1 },
+                            items: [{ unit: 'a', status: 'discarded', fingerprint: 'f-a' }],
+                        }),
+                    });
+                    await discarded;
+
+                    expect([screen.units.a.value, screen.readyCount]).toEqual(['Alpha typed', 0]);
+                }
+            });
+
             it('applies nothing to a screen that is gone by the time the batch is read', async () => {
                 const screen = editedSuggestion();
                 const reply = later();
