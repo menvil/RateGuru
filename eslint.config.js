@@ -1,12 +1,13 @@
-// The site's own scripts, resources/js. What was already there when these rules
-// came in is recorded, file by file and rule by rule, in eslint-suppressions.json:
-// a file may keep that many of those problems and no more, so new code is held to
-// every rule while the old code is cleaned up as it is touched. A problem fixed
-// leaves its suppression unused, which fails the run until the record is pruned:
+// The site's own scripts, resources/js, held to every rule below with nothing on
+// record: there is no eslint-suppressions.json, and CI fails if one comes back,
+// since ESLint would take whatever it records as allowed. Never make one with
+// --suppress-all or --suppress-rule: fix the problem. A line that truly must
+// break a rule says so where it does, naming the rule and saying why after --:
 //
-//   npm run lint:js -- --prune-suppressions
+//   // eslint-disable-next-line compat/compat -- <why it is safe here>
 //
-// Never record new problems with --suppress-all: fix them.
+// A directive that gives no reason, or that disables nothing, fails the run.
+import comments from '@eslint-community/eslint-plugin-eslint-comments';
 import js from '@eslint/js';
 import compat from 'eslint-plugin-compat';
 import globals from 'globals';
@@ -74,7 +75,13 @@ export default [
         linterOptions: {
             reportUnusedDisableDirectives: 'error',
         },
+        plugins: {
+            '@eslint-community/eslint-comments': comments,
+        },
         rules: {
+            // Every directive says why, after --. An eslint-enable only ends a
+            // disable, which carries the reason.
+            '@eslint-community/eslint-comments/require-description': ['error', { ignore: ['eslint-enable'] }],
             // A name that starts with _ is one the code has on purpose and does
             // not read: a callback's first argument when only the second counts,
             // or an error caught to be let go. A plain `catch {` says the same.
