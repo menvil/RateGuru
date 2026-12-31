@@ -43,7 +43,7 @@
         height: 4px;
         margin: 8px auto 0;
         border-radius: 9999px;
-        background: var(--rg-border-2, #d4d4e0);
+        background: var(--rg-border-2);
     }
 }
 
