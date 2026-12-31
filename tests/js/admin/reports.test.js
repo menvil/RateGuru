@@ -2,14 +2,23 @@ import { describe, expect, it, vi } from 'vitest';
 import { keyStepsReports, reports } from '../../../resources/js/admin/reports.js';
 import { component, html } from '../support.js';
 
-// The window, wide enough for the chain to dock or not, and what it tells the screen when that changes.
+// The window, wide enough for the chain to dock or not, what listens for it to change, and what it tells them when
+// it does.
 function windowOf(wide) {
     const listeners = [];
-    const query = { matches: wide, addEventListener: (type, listener) => listeners.push([type, listener]) };
+    const query = {
+        matches: wide,
+        addEventListener: (type, listener) => listeners.push([type, listener]),
+        removeEventListener: (type, listener) => {
+            const index = listeners.findIndex(([one, added]) => one === type && added === listener);
+
+            index !== -1 && listeners.splice(index, 1);
+        },
+    };
     const matchMedia = vi.fn(() => query);
     vi.stubGlobal('matchMedia', matchMedia);
 
-    return { matchMedia, change: (matches) => listeners.forEach(([type, listener]) => type === 'change' && listener({ matches })) };
+    return { matchMedia, listeners, change: (matches) => listeners.forEach(([type, listener]) => type === 'change' && listener({ matches })) };
 }
 
 function screen() {
@@ -43,6 +52,21 @@ describe('Reports', () => {
 
         media.change(false);
         expect(data.wide).toBe(false);
+    });
+
+    it('listens to the window no more once the screen is gone', () => {
+        const media = windowOf(false);
+        const { data } = screen();
+        expect(media.listeners).toHaveLength(1);
+
+        media.change(true);
+        expect(data.wide).toBe(true);
+
+        data.destroy();
+        media.change(false);
+
+        expect(media.listeners).toEqual([]);
+        expect(data.wide).toBe(true);
     });
 
     it('steps to the next or the previous report from anywhere on the page', () => {
