@@ -17,6 +17,12 @@ use Throwable;
  */
 final class GeoHttp
 {
+    /**
+     * The decoded JSON body, unchecked: it comes from a vendor host, so each
+     * caller validates every field it reads.
+     *
+     * @return array<mixed>
+     */
     public function json(string $url, string $source): array
     {
         $response = $this->send(fn (): Response => $this->request((int) config('geo.timeouts.metadata'))->acceptJson()->get($url), $source, GeoUpdateFailure::DiscoveryFailed);

@@ -473,7 +473,10 @@ final class OverviewTab implements AnalyticsTab
         return implode(' · ', $parts);
     }
 
-    /** @return array{label: string, value: string, unit: string, change: string|null, flag: array{label: string, hint: string}|null} */
+    /**
+     * @param  array{label: string, hint: string}|null  $flag
+     * @return array{label: string, value: string, unit: string, change: string|null, flag: array{label: string, hint: string}|null}
+     */
     private static function tile(string $label, string $value, string $unit, ?string $change = null, ?array $flag = null): array
     {
         return ['label' => $label, 'value' => $value, 'unit' => $unit, 'change' => $change, 'flag' => $flag];

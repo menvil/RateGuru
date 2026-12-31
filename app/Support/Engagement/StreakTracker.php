@@ -152,7 +152,11 @@ final readonly class StreakTracker
         $streak->save();
     }
 
-    /** How many streak days run on in a row from a day's neighbour, one way: -1 back, 1 forward. */
+    /**
+     * How many streak days run on in a row from a day's neighbour, one way: -1 back, 1 forward.
+     *
+     * @param  array<string, int>  $days  the streak days ("Y-m-d"), as keys
+     */
     private static function runFrom(array $days, string $day, int $way): int
     {
         $run = 0;

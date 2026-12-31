@@ -14,6 +14,8 @@ final class UserPublicPostsQuery implements StablePaginationBoundary
      * Every post on the page is the profile's own, so its author is the profile's member as given — not read again for
      * the cards — and what the cards draw of them (avatar, level) is loaded onto that member once, where the profile's
      * header finds it too.
+     *
+     * @return LengthAwarePaginator<int, Post>
      */
     public function forProfile(User $user, int $perPage = 12): LengthAwarePaginator
     {

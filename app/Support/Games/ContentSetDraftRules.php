@@ -126,7 +126,10 @@ final class ContentSetDraftRules
         return array_values(array_filter($kept, fn (array $persona): bool => $persona['picks'] !== []));
     }
 
-    /** @param  array<string, mixed>  $round */
+    /**
+     * @param  array<string, mixed>  $round
+     * @return array<string, mixed>
+     */
     private static function cleanRound(array $round): array
     {
         $round['internal_name'] = trim((string) $round['internal_name']);

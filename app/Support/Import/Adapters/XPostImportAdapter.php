@@ -136,6 +136,18 @@ class XPostImportAdapter
     }
 
     /**
+     * The post's media items as X sent them, unchecked — each is read only where it is an array — or none where X
+     * sent no array of them.
+     *
+     * @param  array<string, mixed>  $post
+     * @return array<mixed>
+     */
+    private static function mediaDetails(array $post): array
+    {
+        return is_array($post['mediaDetails'] ?? null) ? $post['mediaDetails'] : [];
+    }
+
+    /**
      * The post's text without the links X appends to it for its own media,
      * which point back at the post rather than saying anything.
      *
@@ -145,7 +157,7 @@ class XPostImportAdapter
     {
         $text = (string) ($post['text'] ?? '');
 
-        $ranges = collect($post['mediaDetails'] ?? [])
+        $ranges = collect(self::mediaDetails($post))
             ->map(fn ($media): mixed => is_array($media) ? ($media['indices'] ?? null) : null)
             ->filter(fn ($indices): bool => is_array($indices) && count($indices) === 2)
             ->sortByDesc(fn (array $indices): int => (int) $indices[0]);
@@ -168,7 +180,7 @@ class XPostImportAdapter
      */
     private function imageUrl(array $post): ?string
     {
-        $media = collect($post['mediaDetails'] ?? [])->filter(fn ($item): bool => is_array($item));
+        $media = collect(self::mediaDetails($post))->filter(fn ($item): bool => is_array($item));
         $chosen = $media->firstWhere('type', 'photo') ?? $media->first();
         $url = is_array($chosen) ? ($chosen['media_url_https'] ?? null) : null;
 
@@ -198,7 +210,7 @@ class XPostImportAdapter
      */
     private function videoSeconds(array $post): ?int
     {
-        $first = collect($post['mediaDetails'] ?? [])->first(fn ($item): bool => is_array($item));
+        $first = collect(self::mediaDetails($post))->first(fn ($item): bool => is_array($item));
         $millis = is_array($first) ? ($first['video_info']['duration_millis'] ?? null) : null;
 
         return is_int($millis) && $millis > 0 ? intdiv($millis + 999, 1000) : null;
@@ -214,7 +226,7 @@ class XPostImportAdapter
      */
     private function videoUrl(array $post): ?string
     {
-        $first = collect($post['mediaDetails'] ?? [])->first(fn ($item): bool => is_array($item));
+        $first = collect(self::mediaDetails($post))->first(fn ($item): bool => is_array($item));
 
         if (! is_array($first) || ! in_array($first['type'] ?? null, ['video', 'animated_gif'], true)) {
             return null;

@@ -113,7 +113,7 @@ final class SaveEngagementMedalAction
 
             // A collection a row comes to count is one there is, held while the medal is saved: one deleted meanwhile is
             // refused, and none is deleted under it. One it counted before is not asked about again.
-            $before = collect($current->condition['rows'] ?? [])->map(fn (mixed $row): ?string => is_array($row) ? ($row['filters'][EngagementFilter::Collection->value] ?? null) : null)->filter();
+            $before = collect(is_array($current->condition['rows'] ?? null) ? $current->condition['rows'] : [])->map(fn (mixed $row): ?string => is_array($row) ? ($row['filters'][EngagementFilter::Collection->value] ?? null) : null)->filter();
             $collections = collect($condition === null ? [] : $condition->rows)
                 ->map(fn (ConditionRow $row): ?string => $row->filters[EngagementFilter::Collection->value] ?? null)->filter()->unique()->diff($before)->values();
 

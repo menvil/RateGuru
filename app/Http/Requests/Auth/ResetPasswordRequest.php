@@ -16,6 +16,7 @@ final class ResetPasswordRequest extends FormRequest
      */
     public const string FIRST_FIELD = 'first';
 
+    /** @return array<string, list<string|Rules\Password>> */
     public function rules(): array
     {
         return [

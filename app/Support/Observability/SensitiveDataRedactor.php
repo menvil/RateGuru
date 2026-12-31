@@ -6,7 +6,10 @@ final class SensitiveDataRedactor
 {
     private const REDACTED = '[redacted]';
 
-    /** @param array<string, mixed> $data */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     public function redact(array $data): array
     {
         $keys = array_map('strtolower', config('observability.redaction.keys', []));

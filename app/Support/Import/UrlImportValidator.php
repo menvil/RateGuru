@@ -71,7 +71,7 @@ class UrlImportValidator
      * attempted: scheme, host presence, userinfo, the bracketed-IPv6/
      * ambiguous-numeric-host forms, and the port allowlist.
      *
-     * @return array{parsed: array<string, mixed>, scheme: string, host: string, port: int}
+     * @return array{parsed: array{scheme?: string, host?: string, port?: int<0, 65535>, user?: string, pass?: string, path?: string, query?: string, fragment?: string}, scheme: string, host: string, port: int}
      */
     private function assertSafeSyntax(string $url, OutboundUrlPolicy $policy, int $redirectHop): array
     {
@@ -272,6 +272,7 @@ class UrlImportValidator
         return $publicIps[0];
     }
 
+    /** @param  array{scheme?: string, host?: string, port?: int<0, 65535>, user?: string, pass?: string, path?: string, query?: string, fragment?: string}  $parsed  as parse_url() read it */
     private function canonicalUrl(string $scheme, string $host, int $port, array $parsed): string
     {
         $displayHost = str_contains($host, ':') ? "[{$host}]" : $host;

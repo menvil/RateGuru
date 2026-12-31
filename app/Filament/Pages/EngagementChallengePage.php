@@ -264,8 +264,8 @@ final class EngagementChallengePage extends Page
     {
         $challenge = EngagementChallenge::query()->find($this->challengeId) ?? abort(404);
         $now = CarbonImmutable::now();
-        $translated = collect(['name', 'description', 'rules', 'prize'])
-            ->filter(fn (string $field): bool => collect($challenge->getAttribute("{$field}_translations") ?? [])->contains(fn (mixed $text): bool => TranslatableField::isPresent($text)))->count();
+        $translated = collect([$challenge->name_translations, $challenge->description_translations, $challenge->rules_translations, $challenge->prize_translations])
+            ->filter(fn ($texts): bool => collect($texts ?? [])->contains(fn (mixed $text): bool => TranslatableField::isPresent($text)))->count();
         $prizes = (int) $this->data['prizes'];
         $seats = EngagementChallenge::seatsFor($prizes, (int) $this->data['overbooking']);
 
@@ -319,7 +319,10 @@ final class EngagementChallengePage extends Page
         return $this->members ??= ['entered' => $entries()->exists(), 'joined' => $entries()->whereNotNull('joined_at')->exists()];
     }
 
-    /** @return list<string> a condition's rows in words */
+    /**
+     * @param  array<string, mixed>  $condition  as stored
+     * @return list<string> a condition's rows in words
+     */
     private static function rowsIn(array $condition): array
     {
         try {

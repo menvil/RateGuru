@@ -118,6 +118,15 @@ it('still allows living accounts to update identity and profile', function () {
         ->and($fresh->bio)->toBe('Fresh bio');
 });
 
+it('keeps the activity visibility an update leaves out', function () {
+    $user = User::factory()->create(['rating_activity_visibility' => 'public']);
+
+    app(UpdateUserProfileAction::class)->execute($user, ['display_name' => 'Only The Name'], null);
+
+    expect($user->fresh()->rating_activity_visibility->value)->toBe('public')
+        ->and($user->fresh()->display_name)->toBe('Only The Name');
+});
+
 /*
  * The same guard ends the session of an account that may no longer sign in
  * for any reason: an account made a Persona outside every editor keeps no

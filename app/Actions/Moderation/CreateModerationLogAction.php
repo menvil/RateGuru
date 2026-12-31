@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 
 final class CreateModerationLogAction
 {
+    /** @param  array<string, int|string|list<int>|null>  $metadata  the transition the log records: statuses, levels or ids */
     public function handle(
         User $moderator,
         ModerationActionType $action,

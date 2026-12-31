@@ -59,7 +59,11 @@ class EngagementConditionEditor extends Component
     #[Reactive]
     public bool $tasks = false;
 
-    /** The period every row counts, where the screen sets it — a daily quest's day, a weekly one's week — or null. */
+    /**
+     * The period every row counts, where the screen sets it — a daily quest's day, a weekly one's week — or null.
+     *
+     * @var array<string, string>|null
+     */
     #[Reactive]
     public ?array $period = null;
 
