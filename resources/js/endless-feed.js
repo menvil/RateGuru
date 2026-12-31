@@ -115,14 +115,17 @@ document.addEventListener('alpine:init', () => {
             this.watchAnew();
         },
 
-        // The cards after the last one — those the component has among the posts shown: a feed drawn again from its
-        // beginning while they were on their way has them still to come.
+        // The cards after the last one — those the component has among the posts shown, and not on the page already. A
+        // feed drawn again from its beginning in the answer that brought them (PostFeed::refreshAfterUpload()) shows
+        // its first page alone, all of it on the page: a card read before the feed went back may be of a post that
+        // has moved up into that page since, and the rest are still to come.
         put(html) {
             const shown = new Set(this.$wire.shown);
             const answer = document.createElement('template');
             answer.innerHTML = html;
+            const cards = [...answer.content.children].filter((card) => shown.has(Number(card.dataset.postId)) && ! this.card(card.dataset.postId));
 
-            this.$refs.posts.append(...[...answer.content.children].filter((card) => shown.has(Number(card.dataset.postId))));
+            this.$refs.posts.append(...cards);
             this.keeper?.changed();
         },
 
