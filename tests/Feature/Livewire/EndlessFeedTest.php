@@ -249,6 +249,104 @@ it('goes back to its beginning for a post just uploaded', function () {
         ->and(moreOf($feed))->toBe([$posts[2], $posts[3], $posts[4]]);
 });
 
+/**
+ * Sends the feed these in one request, as the page does with what it asked for while an answer was on its way: a post
+ * deleted as one is uploaded, or the next posts asked for meanwhile.
+ *
+ * @param  list<string>  $names  the calls in the order they are sent: `more`, or one of `$events`
+ * @param  array<string, array{0: string, 1: array<string, mixed>}>  $events  by name, an event the feed hears and what it carries
+ * @return list<mixed> what each call answered, in that order
+ */
+function inOneRequest(Testable $feed, array $names, array $events): array
+{
+    $feed->update(calls: array_map(fn (string $name): array => $name === 'more'
+        ? ['method' => 'more', 'params' => [], 'path' => '']
+        : ['method' => '__dispatch', 'params' => $events[$name], 'path' => ''], $names));
+
+    return $feed->effects['returns'];
+}
+
+it('goes back to its beginning for a post just uploaded, whatever comes in the same request', function (array $names) {
+    $author = User::factory()->trusted()->create();
+    $posts = feedOf(9);
+    $feed = Livewire::actingAs($author)->test(PostFeed::class);
+    moreOf($feed);
+    $this->travel(1)->minutes();
+    $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
+    Post::query()->whereKey($posts[1])->delete();
+
+    inOneRequest($feed, $names, [
+        'uploaded' => ['post-uploaded', ['postId' => $new->id]],
+        'deleted' => ['post-deleted', ['postId' => $posts[1]]],
+        'commented' => ['comment-created', ['postId' => $posts[0]]],
+    ]);
+
+    // Drawn again from the new post, without the one deleted, and going on from there.
+    $feed->assertDispatched('feed-started-over');
+    expect($feed->effects)->toHaveKey('html')
+        ->and(cardsIn($feed->html()))->toBe([$new->id, $posts[0], $posts[2]])
+        ->and($feed->get('shown'))->toBe([$new->id, $posts[0], $posts[2]])
+        ->and(moreOf($feed))->toBe([$posts[3], $posts[4], $posts[5]]);
+})->with([
+    'and a post deleted' => [['uploaded', 'deleted']],
+    'after a post deleted' => [['deleted', 'uploaded']],
+    'after a count of comments' => [['commented', 'uploaded']],
+    'and the next posts asked for' => [['uploaded', 'more']],
+    'after the next posts asked for' => [['more', 'uploaded']],
+    'and a post deleted and the next posts asked for' => [['uploaded', 'deleted', 'more']],
+    'after a post deleted and the next posts asked for' => [['deleted', 'more', 'uploaded']],
+]);
+
+it('answers no next posts once a post just uploaded is heard in the same request', function () {
+    $author = User::factory()->trusted()->create();
+    feedOf(9);
+    $feed = Livewire::actingAs($author)->test(PostFeed::class);
+    $this->travel(1)->minutes();
+    $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
+
+    expect(inOneRequest($feed, ['uploaded', 'more'], ['uploaded' => ['post-uploaded', ['postId' => $new->id]]])[1])->toBe('')
+        ->and(cardsIn($feed->html())[0])->toBe($new->id);
+});
+
+it('draws every post it shows once it goes back to its beginning, for the page to know the next posts asked for before', function () {
+    $author = User::factory()->trusted()->create();
+    $posts = feedOf(9);
+    $feed = Livewire::actingAs($author)->test(PostFeed::class);
+    $this->travel(1)->minutes();
+    $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
+    Post::query()->whereKey([$posts[0], $posts[1]])->delete();
+
+    $brought = cardsIn((string) inOneRequest($feed, ['deleted', 'more', 'uploaded'], [
+        'deleted' => ['post-deleted', ['postId' => $posts[0]]],
+        'uploaded' => ['post-uploaded', ['postId' => $new->id]],
+    ])[1]);
+
+    // The next posts were read before the upload was heard, and one of them has moved up into the first page, drawn
+    // again: the page puts after its last card only those among the posts shown and not on it already (rgEndlessFeed's
+    // put()). Every post shown is on it, so none of these is put, and the rest are still to come.
+    expect($brought)->toBe([$posts[3], $posts[4], $posts[5]])
+        ->and(cardsIn($feed->html()))->toBe([$new->id, $posts[2], $posts[3]])
+        ->and($feed->get('shown'))->toBe(cardsIn($feed->html()))
+        ->and(moreOf($feed))->toBe([$posts[4], $posts[5], $posts[6]]);
+});
+
+it('is not drawn again for a post deleted as the next posts are asked for', function (array $names) {
+    $posts = feedOf(9);
+    $feed = Livewire::test(PostFeed::class);
+    Post::query()->whereKey($posts[1])->delete();
+
+    $returns = inOneRequest($feed, $names, ['deleted' => ['post-deleted', ['postId' => $posts[1]]]]);
+
+    $feed->assertNotDispatched('feed-started-over');
+    expect($feed->effects)->not->toHaveKey('html')
+        ->and(cardsIn((string) $returns[array_search('more', $names, true)]))->toBe([$posts[3], $posts[4], $posts[5]])
+        ->and($feed->get('shown'))->toBe([$posts[0], $posts[2], $posts[3], $posts[4], $posts[5]])
+        ->and(moreOf($feed))->toBe([$posts[6], $posts[7], $posts[8]]);
+})->with([
+    'deleted first' => [['deleted', 'more']],
+    'asked for first' => [['more', 'deleted']],
+]);
+
 it('is not drawn again for a post deleted or hidden, whose card the page takes out itself', function (string $event) {
     $author = User::factory()->create();
     feedOf(7);
@@ -307,6 +405,16 @@ it('tells the page a post\'s count of comments, for its card alone', function ()
 
     // One the feed has not come to yet is counted when it does.
     $feed->dispatch('comment-created', postId: $posts[4])->assertNotDispatched('post-comments-counted');
+});
+
+it('hears which post the panel opens and closes, for the cards it brings back near the screen', function () {
+    feedOf(4);
+
+    // A card far from the screen waits in a box and hears nothing meanwhile (resources/js/feed-window.js): the feed
+    // keeps the open post for it, as each card hears it.
+    expect(Livewire::test(PostFeed::class)->html())
+        ->toContain('x-on:post-selected.window="selection = $event.detail.postId"')
+        ->toContain('x-on:clear-selected-post.window="selection = null"');
 });
 
 it('carries a member\'s own controls on the cards it goes on with', function () {

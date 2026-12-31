@@ -21,6 +21,8 @@ final class SocialRedirectRequest extends FormRequest
      * and AuthReturnUrl::resolve all take `mixed` and answer "page flow" for
      * anything that is not the value they expect, so the lenient reading is the
      * one that is actually implemented downstream.
+     *
+     * @return array<string, list<string>>
      */
     public function rules(): array
     {

@@ -86,6 +86,10 @@ final class VideoAssetProcessor
                 return true;
             }
 
+            // Its wait is over: Media diagnostics counts it as being made from here.
+            MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): array => [...$metadata, 'processing_started_at' => now()->toIso8601ZuluString()]);
+            $asset->refresh();
+
             self::clearStaleWorkDirectories();
 
             if (! @mkdir($work, 0o700)) {
@@ -98,6 +102,10 @@ final class VideoAssetProcessor
                 'media_asset_id' => $asset->id,
                 'exception_class' => $exception::class,
             ]);
+
+            if ($exception->refusesTheFile()) {
+                MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): array => [...$metadata, 'refused_at' => now()->toIso8601ZuluString()]);
+            }
 
             $asset->forceFill(['status' => MediaStatus::Failed, 'processing_error' => $exception->getMessage()])->save();
         } finally {

@@ -1,0 +1,65 @@
+@layer components {
+    /* Growth → Games · Analytics: the filters, the figures, the bars. */
+    .rg-admin-games__analytics-filters {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-3);
+    }
+
+    .rg-admin-games__analytics-scope {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2) var(--rg-admin-space-3);
+    }
+
+    .rg-admin-games__analytics-spacer {
+        flex: 1;
+    }
+
+    /*
+     * The games to choose from (Growth → Analytics → Games), and the audiences
+     * with their visitors: each one segmented track that wraps onto another
+     * line inside itself once it is wider than the bar, as on a phone, rather
+     * than running past the page's edge.
+     */
+    .rg-admin-games__game-choices,
+    .rg-admin-games__audiences {
+        flex-wrap: wrap;
+        flex-shrink: 1;
+        max-width: 100%;
+    }
+
+    .rg-admin-games__audience-count {
+        color: var(--rg-admin-text-tertiary);
+        font-weight: var(--rg-admin-weight-regular);
+        font-variant-numeric: tabular-nums;
+    }
+
+    /*
+     * Long menus — every country with visits, twenty paid sources — scroll inside themselves. Both open leftwards from
+     * their trigger, which sits towards the bar's right end.
+     */
+    .rg-admin-games__country .rg-admin-filter-dropdown__menu,
+    .rg-admin-games__paid-source .rg-admin-filter-dropdown__menu {
+        right: 0;
+        left: auto;
+        max-height: 360px;
+        overflow-y: auto;
+    }
+
+    .rg-admin-games__visit-note {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .rg-admin-games__period-visitors {
+        flex: none;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-body);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+    }
+}

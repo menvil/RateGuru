@@ -3,7 +3,7 @@
      * One medal (EngagementMedalPage): the header band with its status and
      * figures, the tabs, and the open tab. Everything is one draft, saved
      * together from the top bar; the browser counts the unsaved changes from
-     * the draft against `saved` (filament.pages.editor.script).
+     * the draft against `saved` (resources/js/admin/editor.js).
      */
     use App\Actions\Engagement\SaveEngagementMedalAction;
     use App\Filament\Pages\EngagementMedalPage;
@@ -26,8 +26,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorListChanges($wire.data, $wire.saved)"
     x-on:beforeunload.window="if (rgAdminEditorListChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-medal-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-medal-title" class="rg-admin-page-header__title">

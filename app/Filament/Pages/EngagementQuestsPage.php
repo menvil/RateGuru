@@ -95,7 +95,7 @@ final class EngagementQuestsPage extends Page
         // Counted in the database: a week of a daily quest is a row a member a day.
         $quests = EngagementQuest::query()->withCount(['offers as done' => fn ($query) => $query->where('completed_at', '>=', $since)])->orderBy('position')->orderBy('id')->get();
         // A quest of games: one a task of which is played in a game or a duel.
-        $games = $quests->filter(fn (EngagementQuest $quest): bool => collect($quest->tasks['rows'] ?? [])
+        $games = $quests->filter(fn (EngagementQuest $quest): bool => collect(is_array($quest->tasks['rows'] ?? null) ? $quest->tasks['rows'] : [])
             ->contains(fn (mixed $row): bool => is_array($row) && in_array(EngagementSignal::tryFrom((string) ($row['signal'] ?? ''))?->group(), [EngagementSignalGroup::Games, EngagementSignalGroup::Duels], true)))
             ->modelKeys();
 

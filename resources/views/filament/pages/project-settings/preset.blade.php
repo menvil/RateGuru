@@ -3,27 +3,13 @@
     server. The button names it and says whether the settings it controls
     still match it; its panel lists each that differs, with Revert to put
     the preset's value back in the draft. Nothing here applies a preset.
+
+    Its panel is placed by the screen's script
+    (rgAdminProjectSettingsPreset, resources/js/admin/project-settings.js).
 --}}
 <div
     class="rg-admin-settings__preset"
-    x-data="{
-        open: false,
-        upward: false,
-        {{-- Under the trigger, or over it when the room under it is too short and the room over it longer; never taller than the room it opens into, scrolling inside instead, whatever it comes to hold while open. --}}
-        place(trigger, panel) {
-            const box = trigger.getBoundingClientRect()
-            const ceiling = Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom))
-            const floor = Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top))
-            const below = floor - box.bottom - 16
-            const above = box.top - ceiling - 16
-
-            panel.style.maxHeight = ''
-            {{-- Its own most height, where its stylesheet sets one. --}}
-            const most = parseFloat(getComputedStyle(panel).maxHeight) || Infinity
-            this.upward = panel.offsetHeight > below && above > below
-            panel.style.maxHeight = `${Math.max(0, Math.min(most, this.upward ? above : below))}px`
-        },
-    }"
+    x-data="rgAdminProjectSettingsPreset"
     x-on:click.outside="open = false"
     x-on:keydown.escape.stop="open = false; $refs.trigger.focus()"
 >

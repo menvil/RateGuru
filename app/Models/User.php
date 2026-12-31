@@ -27,6 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Carbon;
 use SensitiveParameter;
 
@@ -340,6 +341,8 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
      * at anonymization and every channel address is scrambled/invalid.
      * Overriding the Notifiable entry point keeps this rule in one place
      * instead of at every ->notify() call site.
+     *
+     * @param  Notification  $instance
      */
     public function notify($instance): void
     {
@@ -514,7 +517,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->hasOne(PersonaProfile::class);
     }
 
-    /** The title the member chose to show by their nickname (docs/architecture/engagement.md, "Titles"). */
+    /**
+     * The title the member chose to show by their nickname (docs/architecture/engagement.md, "Titles").
+     *
+     * @return BelongsTo<EngagementTitle, $this>
+     */
     public function shownTitle(): BelongsTo
     {
         return $this->belongsTo(EngagementTitle::class, 'shown_title_id');

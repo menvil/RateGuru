@@ -75,24 +75,12 @@
                 The readout says the count of the bar pointed at, tapped or arrowed to — the busiest one's while none is — so the exact
                 figure never waits on a hover a phone can't do. The whole column is the target, not the painted bar. Each bar keeps its
                 own name for a screen reader; the readout only repeats it. Keyed by the bars, a new period draws a new chart.
+                What it does is the screen's script's (rgAdminAnalyticsChart, resources/js/admin/analytics-chart.js).
             --}}
             <div
                 class="rg-admin-analytics__chart"
                 wire:key="analytics-chart-{{ md5(json_encode($data['chart']['bars'])) }}"
-                x-data="{
-                    at: null,
-                    count: {{ count($data['chart']['bars']) }},
-                    pick(event) {
-                        const box = this.$refs.bars.getBoundingClientRect()
-                        this.at = Math.min(this.count - 1, Math.max(0, Math.floor((event.clientX - box.left) / box.width * this.count)))
-                    },
-                    step(by) {
-                        this.at = this.at === null ? (by > 0 ? 0 : this.count - 1) : Math.min(this.count - 1, Math.max(0, this.at + by))
-                    },
-                    get readout() {
-                        return this.at === null ? this.$refs.readout.dataset.peak : this.$refs.bars.children[this.at].dataset.title
-                    },
-                }"
+                x-data="rgAdminAnalyticsChart({ count: {{ count($data['chart']['bars']) }} })"
                 x-on:click.outside="at = null"
             >
                 <p class="rg-admin-analytics__readout" x-ref="readout" data-peak="{{ $data['chart']['peak'] }}" x-text="readout" aria-live="polite" data-testid="analytics-chart-readout">{{ $data['chart']['peak'] }}</p>

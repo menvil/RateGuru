@@ -81,7 +81,11 @@ final class PlayGame extends Component
     #[Locked]
     public ?string $unavailable = null;
 
-    /** The pick just made and what it earned, while its reveal is on screen. */
+    /**
+     * The pick just made and what it earned, while its reveal is on screen: in a Duel, of which fight too.
+     *
+     * @var array{duel?: int, round: int, position: int, answer: int|null, outcome: string, last: bool}|null
+     */
     #[Locked]
     public ?array $reveal = null;
 

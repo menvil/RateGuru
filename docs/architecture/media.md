@@ -856,7 +856,8 @@ extractor, which would take a file from any address — an internal one
 included — is never among them. Every extractor but that one is used only
 where the firewall below holds yt-dlp's account; elsewhere only the named
 sites are asked. The link must be
-https and a public address first (`UrlImportValidator`). Every run ignores
+https — one pasted over plain http is asked at its https address — and a
+public address first (`UrlImportValidator`). Every run ignores
 user and system configuration, plugins and the cache, takes one video (no
 playlist), and gets the link after `--`.
 
@@ -1726,8 +1727,8 @@ settles them:
 | What | When | What happens |
 |---|---|---|
 | A processed video's original | `media.lifecycle.video_original_retention_days` (7) after `metadata.processed_at` | the file is deleted; `metadata.original` gives way to `original_deleted_at` |
-| A failed upload's files — original, any master and variants written before it failed | the same period after it failed | the files and variant rows go; the row stays, `metadata.files_removed_at` set, since the draft post that holds it still points at it — and the audit counts no missing master for it |
-| An upload still Processing a day after it arrived (`media.lifecycle.video_stuck_after_hours`) | each run | its job was lost: it fails, unless the processor's own lock (`VideoAssetProcessor::lockFor`) shows a run working on it now, and its author is told (`FinalizePostMediaAction::failed`, once per asset). A worker down or a queue backed up for a few hours delays uploads; it does not fail them |
+| A failed upload's files — original, any master and variants written before it failed | the same period after it last failed | under the processor's lock, which an administrator's retry takes too, and only while it is still Failed: the files and variant rows go; the row stays, `metadata.files_removed_at` set, since the draft post that holds it still points at it — and the audit counts no missing master for it |
+| An upload still Processing a day after it arrived, or was last tried again (`media.lifecycle.video_stuck_after_hours`, `MediaAsset::scopeVideosProcessingSince`) | each run | its job was lost: it fails, unless the processor's own lock (`VideoAssetProcessor::lockFor`) shows a run working on it now, and its author is told (`FinalizePostMediaAction::failed`, once per asset). A worker down or a queue backed up for a few hours delays uploads; it does not fail them |
 | An outcome its author was not told of — ready or failed, its notice unclaimed because it could not be written on the job's last attempt | within `VideoMediaSweeper::UNTOLD_WITHIN_HOURS` (48) of it, each run | the author is told, once per asset; a ready video's draft still waiting is published on the way. A notice that cannot be written again stays unclaimed for the next run |
 
 A file that will not delete fails the run, as it fails `media:purge`.
@@ -1750,10 +1751,9 @@ The rest of the lifecycle knows about video files too:
   master and variants (`VideoOriginal`).
 - `MediaOrphanScanner` also scans the private disk's originals, and counts a
   processed video's kept original as known.
-- Media Diagnostics shows the videos still processing past the per-author
-  window (`uploads.videos.processing_window_minutes`). Its failed-jobs list
-  stays the image jobs': its retry regenerates image variants, which is no
-  retry for a video.
+- Media Diagnostics counts the videos on their way, the stuck ones among
+  them, and lists the failed ones, each with a retry while one is of use
+  ("Processing and failed uploads" below).
 
 ### Erasing everywhere
 
@@ -1910,15 +1910,70 @@ deletes nothing if the asset no longer qualifies. There is deliberately
 not a raw `DB::table()` call — this codebase's PHPStan rules restrict
 direct query-builder/DB-facade access to a short, reviewed allowlist of
 infrastructure classes), filtered in PHP to the two actual job classes
-this app dispatches (`GenerateMediaVariantsJob`, `RunMediaAuditJob`) —
+it counts (`GenerateMediaVariantsJob`, `RunMediaAuditJob`) —
 never a generic queue browser. It never calls `unserialize()` on
 `payload.data.command` (the job's literal serialized-object bytes):
 `GenerateMediaVariantsJob::$mediaAssetId` is a public readonly `int`, so
 PHP's `serialize()` format holds it as literal, regex-matchable text
 (`s:12:"mediaAssetId";i:42;`) that a bounded, safe regex extracts without
-ever reconstructing the object. Retrying a failed job dispatches a
-**fresh** `GenerateMediaVariantsJob` by asset id, rather than Laravel's
-generic `queue:retry` replaying the original (possibly stale) payload.
+ever reconstructing the object.
+
+### Processing and failed uploads
+
+Two blocks of Media Diagnostics say how uploads get from their author to the
+pages that show them. Neither asks the queue anything: they read the uploads
+themselves, so they say the same whatever carries the jobs. Queues, alerts
+and who is told of them are not theirs.
+
+**Processing** (`App\Livewire\Admin\MediaProcessing`, read again every half
+minute while on screen) shows what `MediaProcessingQuery` counts, videos and
+GIFs apart from pictures. `videos()` and `photos()` each return a
+`MediaProcessingFigures`. The query asks no permission of its own and reads no
+titles or reasons, so other screens and checks may read it too, every minute.
+
+| Figure | Videos and GIFs | Pictures (posts', avatars, medals') |
+|---|---|---|
+| Waiting | Processing, not begun: no `metadata.processing_started_at`, which `VideoAssetProcessor` writes as a run begins. One given by a link waits while it is downloaded too | no copy yet, of those copies are always made of |
+| Being made | Processing, begun | not told apart: it takes seconds |
+| Stuck | Processing past `uploads.videos.processing_window_minutes`, the window past every retry; `media:sweep-videos` fails it a day on | no copy `PICTURE_STUCK_AFTER_MINUTES` after it came, and no failed job either; only those that came, or were tried again, in the last week |
+| Ready in 24 h, and the last one | `metadata.processed_at` | its first copy, of those that came, or were tried again, in the last week; the last one whenever it was |
+| Failed in 24 h, and the last one | status Failed, by `MediaFailureCause`; not one its author has deleted since | a failed `GenerateMediaVariantsJob` and no copy since (`FailedCopiesQuery`): the copies may have been made some other way, and the failed job stays |
+| Usual time | the median of the last 50 made ready, from upload to ready | the same, to the last of the copies made in one go: those of a kind added later say nothing of it |
+
+A video failed for one of three causes, told apart by what to do about them:
+
+- **Refused** — the file breaks the upload rules (`metadata.refused_at`, set
+  where a `VideoIngestException` says it `refusesTheFile()`): another file is
+  needed. One ffprobe or ffmpeg could not read is not this: the tool may be
+  what is broken.
+- **Download** — given by a link and never brought from it.
+- **Processing** — everything else: this host's to look at.
+
+**Failed videos and photos** (`App\Livewire\Admin\FailedUploads`) lists them
+from `FailedUploadsQuery`: the last 30 days, the newest first, each with its
+reason, the post or plan it is for, the page it was taken from, and Retry — or
+why trying again is no use. A picture that failed is still shown on the site,
+as it came. An audit that failed to run is listed among them.
+
+`RetryFailedUploadAction` is the one way to try again:
+
+- A video goes back to Processing and through `VideoProcessingQueue`, from its
+  link if it never came, from its original otherwise. Once ready its post is
+  published or sent to moderation as any is. Its author, told once that it
+  failed, hears next that it is ready, and nothing if it fails again.
+- It is refused for a file the rules refuse; for one whose files were cleared
+  (`metadata.files_removed_at`); when no draft post or unfinished plan waits
+  for it; when its author may not post now, since it would stay a draft; and
+  when its author has the same file or link in another post made since, as the
+  notice of the failure asked them to, or tried again since — a second one
+  would be published in their name.
+- An upload's wait counts from `metadata.retried_at` once it was tried again,
+  not from when it first came (`MediaAsset::waitingSince()`), so neither the
+  figures nor `media:sweep-videos` take it for a lost one.
+- A picture gets a **fresh** `GenerateMediaVariantsJob` by asset id, rather
+  than Laravel's generic `queue:retry` replaying the original (possibly stale)
+  payload, and its failed jobs are deleted: if the fresh one fails, that is
+  what is listed.
 
 **`MediaHealthWidget`** (`app/Filament/Widgets/MediaHealthWidget.php`,
 added to the main `Dashboard`'s existing header-widgets row alongside the

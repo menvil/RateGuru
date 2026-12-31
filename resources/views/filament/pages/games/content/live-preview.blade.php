@@ -10,25 +10,15 @@
     upright, to see how such pictures sit. Reset plays the round again from
     before the pick; Full game opens Preview. Docked beside the round from 1360
     up; below, it opens over the page from Preview round and closes again.
-    Nothing the frame does is recorded.
+    Nothing the frame does is recorded. Its theme is the screen's script's
+    (rgAdminGameFrameTheme, resources/js/admin/game-frame-theme.js), as the
+    flow editor's step preview's.
 --}}
 <aside
     class="rg-admin-games__pane rg-admin-games__pane--live"
     x-bind:class="{ 'rg-admin-games__pane--open': preview }"
     aria-label="Live preview"
-    x-data="{
-        theme: null,
-        apply() {
-            const root = this.$refs.frame?.contentDocument?.documentElement
-
-            if (! root) {
-                return
-            }
-
-            this.theme ??= root.dataset.theme === 'dark' ? 'dark' : 'light'
-            root.dataset.theme = this.theme
-        },
-    }"
+    x-data="rgAdminGameFrameTheme"
     x-init="$watch('theme', () => apply())"
 >
     <div class="rg-admin-games__pane-inner">

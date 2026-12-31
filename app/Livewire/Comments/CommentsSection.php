@@ -102,6 +102,7 @@ final class CommentsSection extends Component
         abort_unless(app(ProjectSettingsManager::class)->featureEnabled('show_comments'), 403);
     }
 
+    /** @return Collection<int, Comment> */
     #[Computed]
     public function comments(): Collection
     {

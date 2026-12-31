@@ -5,10 +5,15 @@ namespace App\Support\View;
 /**
  * How the site's button looks, by its variant and size: the classes
  * x-ui.button draws itself with, and what a list of many buttons draws its
- * own <button> with (x-voting.rating-options) — a component for each costs a
- * page of posts more than all their words do
- * (docs/architecture/performance.md, "Buttons in a list"). Tailwind reads the
- * classes here (resources/css/app.css, @source).
+ * own <button> with — a component for each costs a page of posts more than
+ * all their words do (docs/architecture/performance.md, "Buttons in a list").
+ * Tailwind reads the classes here (resources/css/app.css, @source).
+ *
+ * The answers to a rating question (x-voting.rating-options), a hundred and
+ * more on a page of the feed, carry the secondary look at the answer sizes as
+ * one class each instead (rg-answer, rg-answer-compact:
+ * resources/css/site/rating-answers.css), which applies these same classes;
+ * RatingAnswerLookTest keeps the two alike.
  */
 final class ButtonLook
 {

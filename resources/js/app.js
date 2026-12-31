@@ -17,6 +17,7 @@ import './livewire-parsed-answers.js';
 import './failed-requests.js';
 import './share.js';
 import './card-voting.js';
+import './post-card.js';
 import './save-post-connection.js';
 import './endless-feed.js';
 import './comment-threads.js';
@@ -79,10 +80,16 @@ whenPageIs(() => {
 // Web push and the installed app (push.js). The pages that offer either, and
 // the Notifications page, have it in their head; any other page needs it only
 // in a browser with notifications on or running as the installed app, which
-// say on every page that they were seen and opened.
-const pushTold = () => ('Notification' in window && Notification.permission === 'granted')
-    || window.matchMedia('(display-mode: standalone)').matches
-    || window.navigator.standalone === true;
+// say on every page that they were seen and opened. Safari on an iPhone has
+// notifications only in the Home Screen app, and none before 16.4.
+const pushTold = () => {
+    if ('Notification' in window && Notification.permission === 'granted') {
+        return true;
+    }
+
+    return window.matchMedia('(display-mode: standalone)').matches
+        || window.navigator.standalone === true;
+};
 
 document.addEventListener('livewire:navigated', () => {
     if (pushTold()) {
@@ -100,11 +107,18 @@ whenPageIs(() => {
         return;
     }
 
-    (window.requestIdleCallback ?? ((then) => setTimeout(then, 1000)))(() => {
+    const load = () => {
         liveUpdates ??= import('./live-updates.js');
         // A chunk that could not be fetched: the bell is as it was before there were live updates, until the next page.
         liveUpdates.then(({ pageIn }) => pageIn(), () => { liveUpdates = null; });
-    }, { timeout: 3000 });
+    };
+
+    // Safari 15 has no idle callback: a second's wait stands in for it.
+    if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(load, { timeout: 3000 });
+    } else {
+        setTimeout(load, 1000);
+    }
 });
 
 // Installed from the browser's own menu as much as from the offer: kept on any page.
@@ -122,7 +136,7 @@ function rgApplyTheme(pref) {
 // A theme the visitor chose: shown, and kept in this browser.
 window.rgSetTheme = function (pref) {
     rgApplyTheme(pref);
-    try { localStorage.setItem('rateguru.theme.preference', pref); } catch (e) {}
+    try { localStorage.setItem('rateguru.theme.preference', pref); } catch { /* No storage, as in private browsing: shown, and not kept. */ }
     // Every theme button on the page names the theme in use: they all follow.
     window.dispatchEvent(new CustomEvent('rg-theme-applied'));
 };
@@ -134,7 +148,7 @@ window.rgSetTheme = function (pref) {
 document.addEventListener('livewire:navigated', function () {
     var STORAGE_KEY = 'rateguru.theme.preference';
     var stored = null;
-    try { stored = localStorage.getItem(STORAGE_KEY); } catch (e) {}
+    try { stored = localStorage.getItem(STORAGE_KEY); } catch { /* No storage: the page's own preference stands. */ }
     var root = document.documentElement;
     var pref = root.dataset.themeSource === 'user'
         ? (root.dataset.themePreference || 'system')

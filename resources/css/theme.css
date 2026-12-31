@@ -51,6 +51,44 @@
     --rg-palette-green-2: #1d6e54;
     --rg-palette-green-3: #5fd1a6;
 
+    /*
+     * Drawn over a picture or a video — a post video's buttons, a Versus round's label and its crowd's share — and so
+     * the same in both themes: what is under them does not change with the theme.
+     */
+    --rg-on-media: #ffffff;
+    --rg-on-media-soft: rgba(255, 255, 255, 0.75);
+    --rg-media-edge: rgba(255, 255, 255, 0.12);
+    --rg-media-scrim: rgba(5, 5, 10, 0.55);
+    --rg-media-scrim-strong: rgba(5, 5, 10, 0.7);
+    --rg-media-shade: rgba(5, 5, 10, 0.45);
+
+    /*
+     * A game's own colours, the same in both themes: the time left swept over a button, a share way's sign on the
+     * network's colour, the badge over the picture picked, and the two cards that stay dark whatever the theme — the
+     * result kept back (Result Preview) and the result as it is shared.
+     */
+    --rg-game-timer: rgba(255, 255, 255, 0.22);
+    --rg-game-share-sign: #ffffff;
+    --rg-game-badge-bg: #ffffff;
+    --rg-game-badge-text: #0a0a0f;
+
+    --rg-game-locked-border: #25252f;
+    --rg-game-locked-top: #16161f;
+    --rg-game-locked-bottom: #0d0d14;
+    --rg-game-locked-text: #7d7d8c;
+    --rg-game-locked-line: #2b2b38;
+    --rg-game-locked-name: #f4f4f7;
+
+    --rg-game-card-border: #25252f;
+    --rg-game-card-top: #1c1c27;
+    --rg-game-card-bottom: #0d0d14;
+    --rg-game-card-text: #ffffff;
+    --rg-game-card-sign: rgba(255, 255, 255, 0.28);
+    --rg-game-card-shade-top: rgba(5, 5, 10, 0);
+    --rg-game-card-shade-bottom: rgba(5, 5, 10, 0.86);
+    --rg-game-card-kicker: rgba(255, 255, 255, 0.72);
+    --rg-game-card-line: rgba(255, 255, 255, 0.86);
+
     --rg-radius-sm: 8px;
     --rg-radius-control: 10px;
     --rg-radius-card: 14px;

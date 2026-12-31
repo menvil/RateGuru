@@ -113,7 +113,7 @@ it('restores the same suggestions on a fresh page, for the same administrator an
         ->and(translationGenerationItem($restored, ($this->unit)('D')))->toMatchArray(['status' => 'failed', 'message' => 'The translation provider is unavailable. Try again.']);
 
     // The client also knows which English each row shows, to compare.
-    $row = collect($fresh->viewData('client')['units'])->firstWhere('id', ($this->unit)('A'));
+    $row = collect($fresh->viewData('units'))->firstWhere('id', ($this->unit)('A'));
 
     expect($row['fingerprint'])->toBe(translationGenerationItem($restored, ($this->unit)('A'))['fingerprint']);
 });

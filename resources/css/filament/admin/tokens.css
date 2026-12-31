@@ -7,9 +7,10 @@
  * --rg-admin- prefix: the admin is its own design system and never reads the
  * public --rg-* tokens, nor they these.
  *
- * Declaring tokens changes nothing on its own. Only the .rg-admin-* classes in
- * components.css read them, so the existing Filament screens keep their look
- * until each one is migrated.
+ * Declaring tokens changes nothing on its own. Only the .rg-admin-* classes of
+ * the component stylesheets (components.css and the kit/ and screens/ files it
+ * imports) read them, so the existing Filament screens keep their look until
+ * each one is migrated.
  */
 :root {
     /* Palette. Ink and greys carry the interface; colour only means a status. */
@@ -61,6 +62,12 @@
     --rg-admin-surface-pressed: var(--rg-admin-gray-200);
     --rg-admin-surface-pill: var(--rg-admin-gray-100);
     --rg-admin-surface-inverse: var(--rg-admin-gray-950);
+    /* A control on the inverse surface — a toast's buttons, a picked chip's initials — lifted by a light veil. */
+    --rg-admin-inverse-tint: rgb(255 255 255 / 0.1);
+    --rg-admin-inverse-tint-strong: rgb(255 255 255 / 0.18);
+    /* A mark over a picture, such as a video poster's play sign: a light glyph on a dark scrim. */
+    --rg-admin-media-scrim: rgb(0 0 0 / 0.6);
+    --rg-admin-on-media: #ffffff;
 
     /* Borders */
     --rg-admin-border-default: var(--rg-admin-gray-200);
@@ -94,6 +101,8 @@
     --rg-admin-status-info-field: var(--rg-admin-blue-50);
     --rg-admin-status-info-cell: var(--rg-admin-blue-25);
     --rg-admin-status-due-fg: var(--rg-admin-orange-900);
+    /* A notice's ghost button under the pointer: the info tint's ink, faint. */
+    --rg-admin-notice-action-hover: rgb(45 67 115 / 0.08);
 
     /* Data: progress bars and range slots */
     --rg-admin-data-track: var(--rg-admin-gray-200);
@@ -102,6 +111,23 @@
     --rg-admin-data-missing: var(--rg-admin-orange-500);
     --rg-admin-data-invalid: var(--rg-admin-red-500);
     --rg-admin-data-running: var(--rg-admin-blue-900);
+
+    /*
+     * Medals: each tier's metal and the shine on it, the medal's own colours,
+     * and those of a medal without tiers.
+     */
+    --rg-admin-medal-untiered-metal: #9aa3ad;
+    --rg-admin-medal-untiered-shine: #d7dce2;
+    --rg-admin-medal-bronze-metal: #a8673a;
+    --rg-admin-medal-bronze-shine: #e0a877;
+    --rg-admin-medal-silver-metal: #8e98a3;
+    --rg-admin-medal-silver-shine: #dfe4ea;
+    --rg-admin-medal-gold-metal: #c69214;
+    --rg-admin-medal-gold-shine: #f6d77a;
+    --rg-admin-medal-platinum-metal: #6f8fa6;
+    --rg-admin-medal-platinum-shine: #cfe1ee;
+    --rg-admin-medal-diamond-metal: #3f8fc4;
+    --rg-admin-medal-diamond-shine: #b9e3fb;
 
     /* Typography: one family, eight sizes */
     --rg-admin-font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -178,6 +204,7 @@
     /* Elevation: cards are flat; only popovers, menus, drawers and toasts lift */
     --rg-admin-shadow-xs: 0 1px 2px rgb(14 18 27 / 0.04);
     --rg-admin-shadow-button-dark: 0 1px 2px rgb(14 18 27 / 0.24), inset 0 1px 0 rgb(255 255 255 / 0.08);
+    --rg-admin-shadow-knob: 0 1px 2px rgb(14 18 27 / 0.24);
     --rg-admin-shadow-popover: 0 16px 40px -8px rgb(14 18 27 / 0.14), 0 2px 6px rgb(14 18 27 / 0.04);
     --rg-admin-scrim-drawer: rgb(14 18 27 / 0.2);
     --rg-admin-scrim-dialog: rgb(14 18 27 / 0.28);

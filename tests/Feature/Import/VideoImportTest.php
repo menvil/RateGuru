@@ -115,7 +115,7 @@ it('fetches the video, stores it as an upload\'s original and hands it to proces
     Queue::assertPushed(ProcessVideoAssetJob::class, fn (ProcessVideoAssetJob $job): bool => $job->mediaAssetId === $asset->id);
 });
 
-it('fails the post\'s media and tells the author when the link cannot be fetched or the file is refused', function (Closure $script, Closure $probe) {
+it('fails the post\'s media and tells the author when the link cannot be fetched or the file is refused', function (Closure $script, Closure $probe, bool $refused) {
     $author = User::factory()->create();
     $post = app(CreatePostAction::class)->handle($author, new CreatePostData(title: 'From a link', videoUrl: 'https://videos.example/clip.mp4'));
     app()->instance(ImportHttpTransport::class, new ScriptedImportHttpTransport([$script()]));
@@ -126,13 +126,16 @@ it('fails the post\'s media and tells the author when the link cannot be fetched
     $job->job->attempts = 2;
     $job->handle(app(SafeImportHttpClient::class), app(VideoUploadStorer::class), app(FinalizePostMediaAction::class));
 
-    expect(MediaAsset::query()->findOrFail($post->image_asset_id)->status)->toBe(MediaStatus::Failed)
+    $asset = MediaAsset::query()->findOrFail($post->image_asset_id);
+    expect($asset->status)->toBe(MediaStatus::Failed)
+        // Only a file the rules refuse is marked: a link may answer another time.
+        ->and(isset($asset->metadata['refused_at']))->toBe($refused)
         ->and($post->refresh()->status)->toBe(PostStatus::Draft);
     Notification::assertSentTo($author, VideoPostProcessedNotification::class);
     Queue::assertNotPushed(ProcessVideoAssetJob::class);
 })->with([
-    'gone' => [fn () => new ImportTransportResponse(404, [], ''), fn () => acceptableFfprobeResult()],
-    'too long' => [fn () => new ImportTransportResponse(200, [], 'bytes'), fn () => acceptableFfprobeResult(['duration' => '300.000000'])],
+    'gone' => [fn () => new ImportTransportResponse(404, [], ''), fn () => acceptableFfprobeResult(), false],
+    'too long' => [fn () => new ImportTransportResponse(200, [], 'bytes'), fn () => acceptableFfprobeResult(['duration' => '300.000000']), true],
 ]);
 
 it('counts a linked video against the author\'s processing limit', function () {
@@ -245,6 +248,18 @@ it('tells the author from the last attempt of a download an earlier attempt fail
     (new ImportVideoAssetJob((int) $post->image_asset_id))->failed(new RuntimeException('disk full'));
 
     Notification::assertSentToTimes($author, VideoPostProcessedNotification::class, 1);
+});
+
+it('downloads a video linked over plain http by its server\'s bare address, and hands it on', function () {
+    $post = app(CreatePostAction::class)->handle(User::factory()->create(), new CreatePostData(title: 'From a link', videoUrl: 'http://93.184.216.40/clip.mp4'));
+    $transport = new ScriptedImportHttpTransport([new ImportTransportResponse(200, [], 'the video bytes')]);
+    app()->instance(ImportHttpTransport::class, $transport);
+    bindRecordingMediaToolRunner([acceptableFfprobeResult()]);
+
+    (new ImportVideoAssetJob((int) $post->image_asset_id))->handle(app(SafeImportHttpClient::class), app(VideoUploadStorer::class), app(FinalizePostMediaAction::class));
+
+    expect([$transport->calls[0]->ip, $transport->calls[0]->port])->toBe(['93.184.216.40', 80]);
+    Queue::assertPushed(ProcessVideoAssetJob::class, 1);
 });
 
 it('downloads into a file only its user may read, and leaves nothing behind', function () {

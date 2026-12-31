@@ -250,10 +250,14 @@ it('renders feed card vote error placeholder below footer actions', function () 
 
     $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
 
+    // The card's own data hears the page's refused votes (post-card.js), for its own post.
     expect($html)
-        ->toContain('x-on:post-vote-error.window')
+        ->toContain('x-data="rgPostCard('.$post->id.', false)"')
         ->toContain('data-testid="post-card-vote-error"')
-        ->toContain('postVoteError');
+        ->toContain('postVoteError')
+        ->and(file_get_contents(resource_path('js/post-card.js')))
+        ->toContain("listen('post-vote-error'")
+        ->toContain('this.postVoteError = event.detail.message');
 });
 
 it('says which card is the post open in the drawer, not only shows it', function (bool $selected) {
@@ -275,7 +279,9 @@ it('clears its vote error once a vote on its post goes through', function () {
 
     $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
 
-    expect($html)->toContain('x-on:post-voted.window="if ($event.detail.postId === '.$post->id.') postVoteError = \'\'"');
+    expect($html)->toContain('x-data="rgPostCard('.$post->id.', false)"')
+        ->and(file_get_contents(resource_path('js/post-card.js')))
+        ->toMatch("/listen\\('post-voted', \\(event\\) => \\{\\s*if \\(event\\.detail\\.postId === postId\\) \\{\\s*this\\.postVoteError = '';/");
 });
 
 it('does not render report button for unsaved post preview', function () {
@@ -375,6 +381,32 @@ it('renders every supplied rating group in post card for persisted posts', funct
         ->toContain('post-card-rating-confidence')
         ->toContain('rating-voting-confidence-'.$post->id)
         ->toContain('Confidence');
+});
+
+it('answers a card\'s question through its row: one binding waits and one listener hears all its answers', function () {
+    $post = Post::factory()->published()->create();
+    $group = RatingGroup::factory()->create(['key' => 'confidence', 'label' => 'Confidence']);
+    $options = $group->options()->createMany([
+        ['key' => 'low', 'label' => 'Low', 'sort_order' => 10],
+        ['key' => 'mid', 'label' => 'Mid', 'sort_order' => 20],
+        ['key' => 'high', 'label' => 'High', 'sort_order' => 30],
+    ]);
+    $ratingGroups = new Collection([$group->load('options')]);
+    $this->actingAs(User::factory()->create());
+
+    $page = livewireDom(Blade::render('<x-feed.post-card :post="$post" :rating-groups="$ratingGroups" />', compact('post', 'ratingGroups')));
+    $row = "//*[@data-testid='rating-option-{$post->id}-list']/fieldset";
+    $buttons = collect($page->query($row.'/button'));
+
+    // No group of its own to assistive technology, as the row it replaced.
+    expect($page->query($row)->item(0)?->getAttribute('role'))->toBe('none')
+        ->and($page->query($row)->item(0)?->getAttribute('x-bind:disabled'))->toBe("answerPending['confidence'] === true")
+        ->and($page->query($row)->item(0)?->getAttribute('x-on:click'))->toBe("answerPressed(\$event, 'confidence')")
+        // Each answer names itself by its value, and carries no Alpine of its own.
+        ->and($buttons->map(fn (DOMElement $button): string => $button->getAttribute('value'))->all())->toBe($options->map(fn ($option): string => (string) $option->id)->all())
+        ->and($buttons->filter(fn (DOMElement $button): bool => collect($button->attributes)->contains(fn (DOMAttr $attribute): bool => str_starts_with($attribute->name, 'x-')))->all())->toBe([])
+        ->and(file_get_contents(resource_path('js/post-card.js')))->toContain("closest('button[value]')")
+        ->toContain('this.answerQuestion?.(key, Number(button.value))');
 });
 
 it('renders feed card rating histogram via preloaded state after the current user votes', function () {

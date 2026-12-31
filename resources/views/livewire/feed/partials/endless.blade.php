@@ -1,6 +1,7 @@
 {{--
     The endless feed (docs/architecture/performance.md, "The endless feed"): the page's posts, and those the feed goes
-    on with put after them as the visitor nears the last (rgEndlessFeed, resources/js/endless-feed.js).
+    on with put after them as the visitor nears the last (rgEndlessFeed, resources/js/endless-feed.js). Cards far from
+    the screen wait in boxes of their height, and come back as the visitor nears them (resources/js/feed-window.js).
 
     The page's numbered links stay in it, out of sight once the script runs: crawlers follow them to every post, and
     without the script they are the way on.
@@ -11,6 +12,9 @@
     x-on:post-moderated.window="$event.detail.action === 'hidden' && take($event.detail.postId)"
     x-on:post-comments-counted.window="count($event.detail)"
     x-on:feed-started-over.window="startOver()"
+    {{-- The post open in the panel, as the cards hear it: a card put back after it was far from the screen shows it too. --}}
+    x-on:post-selected.window="selection = $event.detail.postId"
+    x-on:clear-selected-post.window="selection = null"
     class="grid min-w-0 gap-4 sm:gap-5"
     data-testid="endless-feed"
 >

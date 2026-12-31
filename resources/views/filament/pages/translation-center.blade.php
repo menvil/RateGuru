@@ -1,13 +1,14 @@
 @php
     /*
      * Translation Center: one target language, every unit that needs a
-     * translation, English beside the target field. The rows come from the
-     * server once per target language; the browser filters them, keeps the
-     * drafts — AI suggestions among them — and saves one row at a time
-     * (filament.pages.translation-center.script). The whole screen is keyed by
-     * the target language, so choosing another one draws it afresh.
+     * translation, English beside the target field. Every unit comes from the
+     * server once per target language, as data; the browser filters them,
+     * draws the rows the filters show — the first ones at once, the rest as
+     * the list is scrolled to them — keeps the drafts, AI suggestions among
+     * them, and saves one row at a time (resources/js/admin/translation-center.js,
+     * which the panel loads on this screen). The whole screen is keyed by the
+     * target language, so choosing another one draws it afresh.
      */
-    $filtered = $target !== null && ($filters['query'] !== '' || $filters['section'] !== '' || $filters['game'] !== '' || $filters['mode'] !== 'all' || $filters['unit'] !== null);
     // A background generation the page opens with: running, or with suggestions waiting, it replaces Generate missing.
     $generation = $target !== null ? $client['generation'] : null;
     $generationBusy = $generation !== null && ($generation['status'] !== 'completed' || $generation['counts']['ready'] > 0);
@@ -23,8 +24,6 @@
 @endphp
 
 <div class="rg-admin rg-admin-screen">
-    @include('filament.pages.translation-center.script')
-
     @if ($target === null)
         <section class="rg-admin-page-header" aria-labelledby="rg-admin-translation-center-title">
             <div class="rg-admin-page-header__text">
@@ -48,6 +47,9 @@
             x-on:beforeunload.window="warnBeforeLeaving($event)"
             x-bind:aria-busy="switching ? 'true' : 'false'"
         >
+            {{-- Every unit, read once as the screen starts: plain data, its markup escaped by JSON_HEX_TAG. --}}
+            <script type="application/json" data-translation-units>{!! json_encode($units, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script>
+
             <section class="rg-admin-page-header rg-admin-translation-center__header" aria-labelledby="rg-admin-translation-center-title">
                 <h1 id="rg-admin-translation-center-title" class="rg-admin-sr-only">Translation Center</h1>
 
@@ -206,17 +208,35 @@
                             None of the project’s content has English text to translate yet.
                         </x-admin.ui.empty-state>
                     @else
-                        {{-- Opened with filters or a link to one item: the rows wait for the browser to apply them rather than flash unfiltered. --}}
-                        <div class="rg-admin-translation-center__grid" role="table" aria-label="{{ $target['label'] }} translations" @if ($filtered) x-cloak @endif>
-                            <div class="rg-admin-translation-row rg-admin-translation-row--head" role="row">
+                        {{--
+                            The rows the filters show, drawn by the browser from the data above: the first ones at once,
+                            the next ones as the list is scrolled or tabbed near its end. The table counts every row it
+                            shows, drawn or not, so a screen reader says how long the list is.
+                        --}}
+                        <div
+                            class="rg-admin-translation-center__grid"
+                            role="table"
+                            aria-label="{{ $target['label'] }} translations"
+                            aria-rowcount="{{ count($rows) + 1 }}"
+                            x-bind:aria-rowcount="shown + 1"
+                            x-on:focusin="drawAhead($event)"
+                        >
+                            <div class="rg-admin-translation-row rg-admin-translation-row--head" role="row" aria-rowindex="1">
                                 <div class="rg-admin-translation-row__cell" role="columnheader">Item</div>
                                 <div class="rg-admin-translation-row__cell" role="columnheader">English · reference</div>
                                 <div class="rg-admin-translation-row__cell" role="columnheader"><span><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span></div>
                             </div>
 
-                            @foreach ($rows as $row)
-                                @include('filament.pages.translation-center.row', ['row' => $row, 'target' => $target])
-                            @endforeach
+                            <template x-for="(unit, index) in drawn" x-bind:key="unit">
+                                @include('filament.pages.translation-center.row', ['target' => $target, 'editsSources' => $editsSources])
+                            </template>
+                        </div>
+
+                        {{-- Where the rows drawn so far end while more follow: they are drawn as this nears the screen, or at once with Show more. --}}
+                        <div class="rg-admin-translation-center__more" x-ref="more" x-cloak x-show="drawn.length < shown">
+                            <x-admin.ui.button size="sm" x-on:click="drawMore(true)">
+                                <span x-text="'Show ' + figure(Math.min(drawnAtOnce, shown - drawn.length)) + ' more · ' + figure(drawn.length) + ' of ' + figure(shown) + ' shown'"></span>
+                            </x-admin.ui.button>
                         </div>
 
                         <div x-cloak x-show="shown === 0">

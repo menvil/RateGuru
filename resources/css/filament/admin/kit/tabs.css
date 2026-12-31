@@ -1,0 +1,65 @@
+@layer components {
+    /* NAV-03 · Status tabs */
+    .rg-admin-tabs {
+        display: flex;
+        align-items: stretch;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        overflow-x: auto;
+        border-bottom: 1px solid var(--rg-admin-border-default);
+        list-style: none;
+    }
+
+    .rg-admin-tab {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        height: 40px;
+        padding: 0 var(--rg-admin-space-3);
+        border: 0;
+        background: transparent;
+        color: var(--rg-admin-text-secondary);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-ui);
+        font-weight: var(--rg-admin-weight-regular);
+        letter-spacing: var(--rg-admin-tracking-ui);
+        white-space: nowrap;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .rg-admin-tab::after {
+        content: '';
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        height: 2px;
+        border-radius: 2px;
+        background: transparent;
+    }
+
+    .rg-admin-tab:hover {
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-tab[aria-current='page'],
+    .rg-admin-tab[aria-pressed='true'] {
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-tab[aria-current='page']::after,
+    .rg-admin-tab[aria-pressed='true']::after {
+        background: var(--rg-admin-surface-inverse);
+    }
+
+    .rg-admin-tab__count {
+        font-size: var(--rg-admin-text-micro);
+        font-weight: var(--rg-admin-weight-medium);
+        font-variant-numeric: tabular-nums;
+        color: var(--rg-admin-text-secondary);
+    }
+}

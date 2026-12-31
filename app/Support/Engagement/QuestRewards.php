@@ -32,6 +32,7 @@ final class QuestRewards
      * or month, not one in tiers — and 1 to MOST_FREEZES freezes.
      *
      * @param  array<mixed>  $given
+     * @param  list<string>  $keptMedals  the keys of the medals the reward gives already: kept as they are, whatever they became since
      * @return list<array{type: string, xp?: int, medal?: string, count?: int}>
      *
      * @throws InvalidArgumentException
@@ -108,7 +109,11 @@ final class QuestRewards
             ->mapWithKeys(fn (EngagementMedal $medal): array => [$medal->key => TranslatableField::resolve($medal->name_translations, $medal->name)])->all();
     }
 
-    /** The XP a reward gives: none without XP in it. */
+    /**
+     * The XP a reward gives: none without XP in it.
+     *
+     * @param  list<array<string, mixed>>  $rewards  as stored (checked())
+     */
     public static function xp(array $rewards): int
     {
         foreach ($rewards as $reward) {
@@ -120,7 +125,11 @@ final class QuestRewards
         return 0;
     }
 
-    /** A reward in the admin's words: "+50 XP · Voter medal · 1 streak freeze". */
+    /**
+     * A reward in the admin's words: "+50 XP · Voter medal · 1 streak freeze".
+     *
+     * @param  list<array<string, mixed>>  $rewards  as stored (checked())
+     */
     public static function describe(array $rewards): string
     {
         $medals = EngagementMedal::query()->whereIn('key', array_column($rewards, 'medal'))->pluck('name', 'key');

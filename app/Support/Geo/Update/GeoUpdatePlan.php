@@ -53,7 +53,11 @@ final readonly class GeoUpdatePlan
         return new self($due, $withdraw, $dropPrevious);
     }
 
-    /** When to try again after the given number of failures in a row. */
+    /**
+     * When to try again after the given number of failures in a row.
+     *
+     * @param  array<int>  $retryAfterMinutes  the waits after one failure, two, three…, as config/geo.php lists them
+     */
     public static function retryAt(CarbonImmutable $now, int $failures, array $retryAfterMinutes): CarbonImmutable
     {
         $steps = array_values(array_map('intval', $retryAfterMinutes)) ?: [60];

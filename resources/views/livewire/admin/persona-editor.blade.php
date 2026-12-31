@@ -7,7 +7,7 @@
      * Escape and the scrim close it.
      *
      * The footer counts what is unsaved from the draft against `saved`
-     * (filament.pages.editor.script, on the list) — the languages as their
+     * (resources/js/admin/editor.js, on the list) — the languages as their
      * codes in order, so adding, removing or reordering one counts — a chosen
      * photo counting as one change, and the browser asks before the page is
      * left with any. An editor drawn before somebody else's save, or of a

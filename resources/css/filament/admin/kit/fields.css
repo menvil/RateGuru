@@ -1,0 +1,558 @@
+@layer components {
+    /* FRM-02 / FRM-03 · Field: label, control, hint or error */
+    .rg-admin-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        min-width: 0;
+    }
+
+    .rg-admin-field__head {
+        display: flex;
+        align-items: baseline;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-label {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-field__tag {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-field__tag--required {
+        color: var(--rg-admin-status-due-fg);
+    }
+
+    .rg-admin-field__counter {
+        margin-left: auto;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        font-variant-numeric: tabular-nums;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-field__counter--over {
+        color: var(--rg-admin-status-danger-fg);
+    }
+
+    .rg-admin-hint {
+        margin: 0;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-error {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-status-danger-fg);
+    }
+
+    /* FRM-02 · Text field control */
+    .rg-admin-input {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        height: var(--rg-admin-input-md);
+        padding: 0 14px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        cursor: text;
+        transition:
+            border-color var(--rg-admin-transition-fast),
+            box-shadow var(--rg-admin-transition-fast);
+    }
+
+    /* A search typed straight into the field keeps the browser's own clear button: a button, so it points. */
+    .rg-admin-input[type='search']::-webkit-search-cancel-button {
+        cursor: pointer;
+    }
+
+    .rg-admin-input__icon {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-input__control,
+    .rg-admin-search__control {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        height: 22px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        outline: none;
+        background: transparent;
+        appearance: none;
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        letter-spacing: var(--rg-admin-tracking-ui);
+    }
+
+    /* The whole frame focuses the field, not just the text line. */
+    .rg-admin-input__control {
+        height: 100%;
+    }
+
+    .rg-admin-input__control::placeholder,
+    .rg-admin-search__control::placeholder,
+    .rg-admin-textarea::placeholder {
+        color: var(--rg-admin-text-tertiary);
+        opacity: 1;
+    }
+
+    /* FRM-01 · Search field */
+    .rg-admin-search {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+        height: var(--rg-admin-input-md);
+        padding: 0 var(--rg-admin-space-2) 0 var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        cursor: text;
+        transition:
+            border-color var(--rg-admin-transition-fast),
+            box-shadow var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-search__icon {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-search__control {
+        font-size: var(--rg-admin-text-ui);
+    }
+
+    .rg-admin-search__control::-webkit-search-cancel-button {
+        display: none;
+    }
+
+    /* A clearable field's own clear button, there only while the field holds text. */
+    .rg-admin-search__clear {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 24px;
+        height: 24px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--rg-admin-radius-sm);
+        background: transparent;
+        color: var(--rg-admin-text-tertiary);
+        cursor: pointer;
+    }
+
+    .rg-admin-search__clear:hover:not(:disabled) {
+        background: var(--rg-admin-surface-pressed);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-search__control:placeholder-shown ~ .rg-admin-search__clear {
+        display: none;
+    }
+
+    .rg-admin-kbd {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 22px;
+        min-width: 22px;
+        padding: 0 6px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-sm);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-tertiary);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-micro);
+        font-weight: var(--rg-admin-weight-medium);
+        line-height: 1;
+    }
+
+    /* FRM-03 · Textarea */
+    .rg-admin-textarea {
+        display: block;
+        width: 100%;
+        min-height: 84px;
+        margin: 0;
+        padding: 10px var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        outline: none;
+        resize: vertical;
+        transition:
+            border-color var(--rg-admin-transition-fast),
+            box-shadow var(--rg-admin-transition-fast);
+    }
+
+    /* Preset chips over a textarea: 28 high, radius 8, the chosen one with an ink border. */
+    .rg-admin-field__presets {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .rg-admin-preset {
+        height: 28px;
+        padding: 0 10px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-item);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-strong);
+        font: inherit;
+        font-size: var(--rg-admin-text-caption);
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+    }
+
+    .rg-admin-preset:hover {
+        border-color: var(--rg-admin-border-strong);
+    }
+
+    .rg-admin-preset[aria-pressed='true'] {
+        border-color: var(--rg-admin-surface-inverse);
+        background: var(--rg-admin-surface-sunken);
+    }
+
+    .rg-admin-textarea--compact {
+        min-height: 42px;
+        padding-block: 9px;
+    }
+
+    /* A draft the system generated and nobody has saved yet. */
+    .rg-admin-textarea--info {
+        border-color: var(--rg-admin-status-info-border);
+        background: var(--rg-admin-status-info-field);
+    }
+
+    .rg-admin-input--info {
+        border-color: var(--rg-admin-status-info-border);
+        background: var(--rg-admin-status-info-field);
+    }
+
+    /* A manual change that is not saved yet. */
+    .rg-admin-textarea--changed {
+        border-color: var(--rg-admin-border-changed);
+    }
+
+    .rg-admin-input--changed {
+        border-color: var(--rg-admin-border-changed);
+    }
+
+    /*
+     * Focus: the reference only darkens the border, which is too faint to find
+     * with a keyboard, so the admin adds a halo.
+     */
+    .rg-admin-input:focus-within,
+    .rg-admin-search:focus-within,
+    .rg-admin-textarea:focus {
+        border-color: var(--rg-admin-focus-ring);
+        box-shadow: var(--rg-admin-focus-halo);
+    }
+
+    /* Errors win over every other state and keep their colour while focused. */
+    .rg-admin-input--invalid,
+    .rg-admin-input--invalid:focus-within,
+    .rg-admin-textarea--invalid,
+    .rg-admin-textarea--invalid:focus {
+        border-color: var(--rg-admin-status-danger-fg);
+    }
+
+    .rg-admin-input--disabled,
+    .rg-admin-search--disabled,
+    .rg-admin-textarea:disabled {
+        background: var(--rg-admin-surface-sunken);
+        box-shadow: none;
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
+    .rg-admin-textarea:disabled {
+        resize: none;
+    }
+
+    .rg-admin-input__control:disabled,
+    .rg-admin-search__control:disabled {
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
+    /* FRM-04 · Locked identifier: a slug or key, generated on create and locked once saved */
+    .rg-admin-identifier__head {
+        align-items: center;
+    }
+
+    .rg-admin-identifier__chip {
+        height: 20px;
+        padding: 0 6px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-sm);
+        background: var(--rg-admin-surface-pill);
+        font-size: 11px;
+        line-height: 18px;
+        color: var(--rg-admin-text-secondary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-identifier__locked {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-identifier__unlock {
+        margin-left: auto;
+        padding: 0;
+        border: 0;
+        border-radius: var(--rg-admin-radius-xs);
+        background: transparent;
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        text-decoration: underline;
+        text-decoration-color: var(--rg-admin-border-strong);
+        text-underline-offset: 3px;
+        cursor: pointer;
+    }
+
+    .rg-admin-identifier__unlock:hover {
+        text-decoration-color: currentColor;
+    }
+
+    .rg-admin-identifier__unlock:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-identifier__frame {
+        gap: 0;
+        padding: 0 12px;
+        box-shadow: var(--rg-admin-shadow-xs);
+    }
+
+    .rg-admin-identifier__prefix {
+        flex-shrink: 0;
+        color: var(--rg-admin-text-tertiary);
+        font-size: var(--rg-admin-text-body);
+        white-space: nowrap;
+    }
+
+    .rg-admin-identifier__control {
+        font-family: var(--rg-admin-font-mono);
+    }
+
+    .rg-admin-identifier__frame--locked {
+        background: var(--rg-admin-surface-sunken);
+        box-shadow: none;
+        cursor: default;
+    }
+
+    .rg-admin-identifier__frame--locked .rg-admin-identifier__control {
+        color: var(--rg-admin-text-secondary);
+        cursor: default;
+    }
+
+    /* FRM-05 · Number stepper: 40 high, 132 wide, 36-wide minus and plus */
+    .rg-admin-stepper {
+        display: flex;
+        align-items: stretch;
+        width: 132px;
+        height: var(--rg-admin-input-md);
+        overflow: hidden;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-xs);
+        transition:
+            border-color var(--rg-admin-transition-fast),
+            box-shadow var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-stepper:focus-within {
+        border-color: var(--rg-admin-focus-ring);
+        box-shadow: var(--rg-admin-focus-halo);
+    }
+
+    .rg-admin-stepper--invalid,
+    .rg-admin-stepper--invalid:focus-within {
+        border-color: var(--rg-admin-status-danger-fg);
+    }
+
+    /* The buttons on a grey ground, the number on white: a field to type in */
+    .rg-admin-stepper__button {
+        display: grid;
+        place-items: center;
+        flex-shrink: 0;
+        width: 36px;
+        padding: 0;
+        border: 0;
+        background: var(--rg-admin-surface-sunken);
+        color: var(--rg-admin-text-secondary);
+        cursor: pointer;
+    }
+
+    .rg-admin-stepper__button:hover:not(:disabled) {
+        background: var(--rg-admin-surface-pill);
+    }
+
+    .rg-admin-stepper__button:disabled {
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
+    .rg-admin-stepper__button:focus-visible {
+        outline: none;
+        background: var(--rg-admin-surface-hover);
+        box-shadow: inset 0 0 0 2px var(--rg-admin-focus-ring);
+    }
+
+    .rg-admin-stepper__control {
+        flex: 1;
+        width: 0;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        border-right: 1px solid var(--rg-admin-border-default);
+        border-left: 1px solid var(--rg-admin-border-default);
+        outline: none;
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-strong);
+        font-family: var(--rg-admin-font-sans);
+        font-size: var(--rg-admin-text-body);
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+        cursor: text;
+    }
+
+    .rg-admin-stepper__control:disabled {
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
+    /* FRM-06 · Switch: 36×20 track, 16 knob; ink on, gray-300 off */
+    .rg-admin-switch-field__control {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-height: var(--rg-admin-input-md);
+    }
+
+    .rg-admin-switch {
+        display: flex;
+        flex-shrink: 0;
+        justify-content: flex-start;
+        width: 36px;
+        height: 20px;
+        padding: 2px;
+        border: 0;
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-gray-300);
+        cursor: pointer;
+        transition: background-color var(--rg-admin-transition-fast);
+    }
+
+    .rg-admin-switch[aria-checked='true'] {
+        justify-content: flex-end;
+        background: var(--rg-admin-surface-inverse);
+    }
+
+    .rg-admin-switch:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
+    }
+
+    .rg-admin-switch:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+    }
+
+    .rg-admin-switch__knob {
+        width: 16px;
+        height: 16px;
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-card);
+        box-shadow: var(--rg-admin-shadow-knob);
+    }
+
+    /* A settings row: the label and hint on the left, the state and the switch on the right. */
+    .rg-admin-switch-row {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-5);
+        padding: var(--rg-admin-space-4) var(--rg-admin-space-5);
+    }
+
+    .rg-admin-switch-row + .rg-admin-switch-row {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-switch-row__text {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rg-admin-switch-row__head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px 10px;
+    }
+
+    .rg-admin-switch-row__label {
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-switch-row__hint {
+        margin: 2px 0 0;
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-tertiary);
+        text-wrap: pretty;
+    }
+
+    .rg-admin-switch-row__state {
+        flex-shrink: 0;
+        min-width: 28px;
+        font-size: var(--rg-admin-text-caption);
+        color: var(--rg-admin-text-secondary);
+        text-align: right;
+    }
+
+    .rg-admin-switch-field__state {
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+        color: var(--rg-admin-text-strong);
+    }
+}

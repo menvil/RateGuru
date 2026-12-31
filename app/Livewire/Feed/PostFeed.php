@@ -36,6 +36,7 @@ class PostFeed extends Component
 
     public mixed $category = [];
 
+    /** @var array<mixed> question keys to option keys, as the feed page passed them; a public property the browser can change, so FeedQuery checks it again */
     public array $ratings = [];
 
     public string $sort = 'newest';
@@ -97,6 +98,9 @@ class PostFeed extends Component
     #[Locked]
     public ?string $openedAt = null;
 
+    /** Whether a post uploaded in this request takes the endless feed back to its beginning; for this request alone. */
+    private bool $startsOver = false;
+
     public function mount(FeedQuery $feedQuery, ProjectSettingsManager $settings): void
     {
         $this->endless = $settings->featureEnabled('endless_feed') && (int) $this->getPage() === 1;
@@ -132,11 +136,18 @@ class PostFeed extends Component
         }
     }
 
-    /** A new post is at the feed's beginning: an endless feed is drawn from there again, and the page goes back to it. */
+    /**
+     * A new post is at the feed's beginning: an endless feed is drawn from there again, and the page goes back to it.
+     *
+     * Livewire skips the render only when every call of a request is renderless, and this one is not: the feed is
+     * drawn again whatever else the request carries. The page sends several calls at once when it asked for them while
+     * an answer was on its way: a post deleted as the upload finished, or the next posts as the feed's end came near.
+     */
     #[On('post-uploaded')]
     public function refreshAfterUpload(): void
     {
         if ($this->endless) {
+            $this->startsOver = true;
             $this->dispatch('feed-started-over');
         }
     }
@@ -144,13 +155,20 @@ class PostFeed extends Component
     /**
      * The page takes the card of a post deleted or hidden out by the same event (rgEndlessFeed): drawing an endless
      * feed again would take the visitor back to its beginning. It is drawn again only when no post of it is left, for
-     * what to say instead. A hidden post is shown no longer, so one put back comes with the feed's next posts.
+     * what to say instead. A hidden post is shown no longer, so one put back comes with the feed's next posts. A feed
+     * of pages is drawn again, with the posts that move up into the page.
+     *
+     * Renderless rather than skipping the render itself, so that it does not keep a post uploaded in the same request
+     * from drawing the feed again (refreshAfterUpload()).
      */
     #[On('post-moderated')]
     #[On('post-deleted')]
+    #[Renderless]
     public function refreshAfterPostRemoved(?int $postId = null, ?string $action = null): void
     {
         if (! $this->endless) {
+            $this->forceRender();
+
             return;
         }
 
@@ -160,21 +178,25 @@ class PostFeed extends Component
             $this->shown = array_values(array_diff($this->shown, [$postId]));
         }
 
-        if ($this->shown !== []) {
-            $this->skipRender();
+        if ($this->shown === []) {
+            $this->forceRender();
         }
     }
 
-    /** An endless feed is not drawn again for a count: the page puts it on the post's card (rgEndlessFeed). */
+    /**
+     * An endless feed is not drawn again for a count: the page puts it on the post's card (rgEndlessFeed). A feed of
+     * pages is. Renderless for the same reason as refreshAfterPostRemoved().
+     */
     #[On('comment-created')]
     #[On('comment-deleted')]
+    #[Renderless]
     public function refreshAfterCommentChange(?int $postId = null): void
     {
         if (! $this->endless) {
+            $this->forceRender();
+
             return;
         }
-
-        $this->skipRender();
 
         if ($postId !== null && in_array($postId, $this->shown, true)) {
             $count = (int) Post::query()->whereKey($postId)->value('comments_count');
@@ -184,11 +206,15 @@ class PostFeed extends Component
         }
     }
 
-    /** The endless feed's next posts, as their cards, for the page to put after the last (rgEndlessFeed). */
+    /**
+     * The endless feed's next posts, as their cards, for the page to put after the last (rgEndlessFeed). None after a
+     * post uploaded in the same request: the feed is drawn again from its beginning. Asked for before it, they are not
+     * among the posts the feed shows once drawn again, and the page puts only those after its last card.
+     */
     #[Renderless]
     public function more(FeedQuery $feedQuery): string
     {
-        if (! $this->endless || ! $this->hasMore || $this->openedAt === null) {
+        if (! $this->endless || ! $this->hasMore || $this->openedAt === null || $this->startsOver) {
             return '';
         }
 

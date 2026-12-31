@@ -1,0 +1,96 @@
+@layer components {
+    /* FBK-01 · Toast */
+    .rg-admin-toast {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        max-width: 560px;
+        padding: 0 6px 0 14px;
+        border-radius: var(--rg-admin-radius-lg);
+        background: var(--rg-admin-surface-inverse);
+        box-shadow: var(--rg-admin-shadow-popover);
+        color: var(--rg-admin-text-inverse);
+        font-size: var(--rg-admin-text-body);
+        line-height: 20px;
+    }
+
+    .rg-admin-toast__text {
+        padding: 10px 0;
+    }
+
+    .rg-admin-toast__icon--success {
+        color: var(--rg-admin-toast-icon-success);
+    }
+
+    .rg-admin-toast__icon--error {
+        color: var(--rg-admin-toast-icon-error);
+    }
+
+    .rg-admin-toast__icon--info {
+        color: var(--rg-admin-toast-icon-info);
+    }
+
+    .rg-admin-toast__action {
+        height: 30px;
+        padding: 0 10px;
+        border: 0;
+        border-radius: var(--rg-admin-radius-item);
+        background: var(--rg-admin-inverse-tint);
+        color: var(--rg-admin-text-inverse);
+        font-size: var(--rg-admin-text-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        cursor: pointer;
+    }
+
+    .rg-admin-toast__action:hover {
+        background: var(--rg-admin-inverse-tint-strong);
+    }
+
+    .rg-admin-toast__close {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border: 0;
+        border-radius: var(--rg-admin-radius-item);
+        background: transparent;
+        color: var(--rg-admin-gray-400);
+        cursor: pointer;
+    }
+
+    .rg-admin-toast__close:hover {
+        background: var(--rg-admin-inverse-tint);
+    }
+
+    /*
+     * FBK-01 · The toast stack: bottom centre of the main column, 24 from the
+     * bottom, above every other layer. Inside the shell it centres on the
+     * column beside the sidebar; elsewhere on the viewport.
+     */
+    .rg-admin-toast-stack {
+        position: fixed;
+        bottom: var(--rg-admin-space-6);
+        left: calc(50% + var(--rg-admin-shell-offset, 0px) / 2);
+        z-index: 400;
+        transform: translateX(-50%);
+        pointer-events: none;
+    }
+
+    .rg-admin-toast-stack__list {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-toast-stack .rg-admin-toast {
+        width: max-content;
+        max-width: min(560px, calc(100vw - 2 * var(--rg-admin-space-4)));
+        pointer-events: auto;
+    }
+}

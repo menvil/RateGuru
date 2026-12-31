@@ -1,0 +1,19 @@
+@layer components {
+    /*
+     * The answers to a rating question not answered yet (x-voting.rating-options): the site's secondary button at a
+     * size of its own, sharing the question's row equally with the other answers. A page of the feed draws a hundred
+     * and more of them, so their look is written here once rather than in every button's class list. It is
+     * ButtonLook's secondary look at its answer sizes, class for class, and RatingAnswerLookTest keeps it so.
+     */
+    .rg-answer {
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-rgControl border font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg disabled:cursor-not-allowed disabled:opacity-45 border-rg-border2 bg-rg-card text-rg-text2 hover:bg-rg-card2 hover:text-rg-text min-h-[40px] min-w-0 flex-1 px-3 text-sm;
+    }
+
+    /*
+     * Many answers in one row: closer together and in a smaller type on a phone, so a score's numbers still fit. The
+     * button also carries rg-tap and rg-tap-row (tap-targets.css), which are rules of their own, not utilities.
+     */
+    .rg-answer-compact {
+        @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-rgControl border font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg disabled:cursor-not-allowed disabled:opacity-45 border-rg-border2 bg-rg-card text-rg-text2 hover:bg-rg-card2 hover:text-rg-text h-8 min-w-0 flex-1 px-0 text-xs sm:px-1 sm:text-sm;
+    }
+}

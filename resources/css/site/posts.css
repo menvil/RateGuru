@@ -8,11 +8,11 @@
 
     /* A post video's sound and open buttons: over the picture itself, so a light glyph on a dark scrim in either theme. */
     .rg-post-video__control {
-        background: rgba(5, 5, 10, 0.55);
-        color: #fff;
+        background: var(--rg-media-scrim);
+        color: var(--rg-on-media);
     }
 
     .rg-post-video__control:hover {
-        background: rgba(5, 5, 10, 0.7);
+        background: var(--rg-media-scrim-strong);
     }
 }

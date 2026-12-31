@@ -51,36 +51,31 @@
             a smaller type, so a score's numbers still fit. A label longer than its
             share is cut short, whole in its title.
         --}}
-        {{-- Every button of the question looks alike, so its look is worked out once, and each is a plain <button> in
-             the site's look (ButtonLook) rather than an x-ui.button of its own: a page of the feed draws more than a
-             hundred of them. --}}
-        @php($buttonClass = \App\Support\View\ButtonLook::classes('secondary', $variant === 'compact' ? 'answer-compact' : 'answer'))
-        <div class="{{ $variant === 'compact' ? 'flex gap-1 sm:gap-1.5' : 'flex gap-2' }}">
+        {{-- Every button of the question looks alike, and each is a plain <button> rather than an x-ui.button of its
+             own: a page of the feed draws more than a hundred of them. Their look is the site's secondary button at an
+             answer's size (ButtonLook), written once in the site's styles (rg-answer, rating-answers.css) rather than
+             in each button's class list. While one waits, it is disabled, and looks it, by that look alone. --}}
+        @php($buttonClass = $variant === 'compact' ? 'rg-answer-compact rg-tap rg-tap-row' : 'rg-answer')
+        {{-- The row is a fieldset. On a card, one binding on it disables every answer while one is on its way, which
+             then shows as any disabled button does, and one listener on it hears them all (rgPostCard's
+             answerPressed, post-card.js), each button carrying its answer as its value — rather than three Alpine
+             bindings on each of a feed's hundred and more answers. No group of its own to assistive technology
+             (role none), as the row was before. --}}
+        <fieldset
+            role="none"
+            class="{{ $variant === 'compact' ? 'flex gap-1 sm:gap-1.5' : 'flex gap-2' }} min-w-0"
+            @if($answersOnCard)
+                x-bind:disabled="answerPending[{{ $cardQuestion }}] === true"
+                x-on:click="answerPressed($event, {{ $cardQuestion }})"
+            @endif
+        >
+            {{-- Each answer on as few lines as it reads well on: a page carries this markup for every one. --}}
             @foreach($options as $option)
                 @php($label = $option->translatedLabel())
-                <button
-                    type="button"
-                    class="{{ $buttonClass }}"
-                    aria-pressed="false"
-                    data-state="idle"
-                    data-testid="{{ $testIdPrefix }}-{{ $option->id }}"
-                    title="{{ $label }}"
-                    @if($answersOnWire)
-                        wire:click="vote({{ $option->id }})"
-                        wire:target="vote"
-                        wire:loading.attr="disabled"
-                        wire:loading.class="opacity-60 cursor-not-allowed"
-                    @elseif($answersOnCard)
-                        x-on:click="answerQuestion({{ $cardQuestion }}, {{ $option->id }})"
-                        x-bind:disabled="answerPending[{{ $cardQuestion }}] === true"
-                        x-bind:class="answerPending[{{ $cardQuestion }}] === true ? 'opacity-60 cursor-not-allowed' : ''"
-                    @endif
-                    @disabled($disabled)
-                >
-                    <span {{ \App\Support\Locale\WrittenText::dir($label) }} class="truncate">{{ $label }}</span>
-                </button>
+                <button type="button" value="{{ $option->id }}" class="{{ $buttonClass }}" aria-pressed="false" data-state="idle" data-testid="{{ $testIdPrefix }}-{{ $option->id }}" title="{{ $label }}"
+                    @if($answersOnWire) wire:click="vote({{ $option->id }})" wire:target="vote" wire:loading.attr="disabled" @endif @disabled($disabled)><span {{ \App\Support\Locale\WrittenText::dir($label) }} class="truncate">{{ $label }}</span></button>
             @endforeach
-        </div>
+        </fieldset>
     @elseif($isBinary)
         {{-- Binary group: side-by-side percentages with a single split bar --}}
         @php($optionsList = collect($options)->values())

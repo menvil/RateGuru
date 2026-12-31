@@ -1,7 +1,11 @@
 <?php
 
 return [
-    'allowed_schemes' => ['https'],
+    // Plain http too: what comes is fetched by this server, never by the
+    // visitor, and held to the same checks. Whoever sits between it and the
+    // site could swap the file, so what arrives is only ever as trusted as
+    // any other upload. The address is held to the same rules either way.
+    'allowed_schemes' => ['http', 'https'],
 
     // Bare allowlist, not a "default port per scheme" convenience — a
     // request whose port isn't in this list is rejected outright, whether

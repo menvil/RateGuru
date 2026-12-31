@@ -40,7 +40,7 @@ Production builds the same design with Laravel, Filament, Livewire, Blade, Alpin
 |---|---|
 | Filament theme entry | `resources/css/filament/admin/theme.css` (registered with `->viteTheme()`) |
 | Tokens | `resources/css/filament/admin/tokens.css` (`--rg-admin-*`) |
-| Component CSS | `resources/css/filament/admin/components.css` (`.rg-admin-*`) |
+| Component CSS | `resources/css/filament/admin/components.css` (`.rg-admin-*`), which imports the building blocks from `kit/` and each screen's own rules from `screens/`, one subject to a file |
 | Blade components | `resources/views/components/admin/ui/*` (`x-admin.ui.*`) |
 | Live developer kit | `/admin/dev/ui-kit` (`App\Filament\Pages\AdminUiKit`), local and testing only |
 
@@ -332,7 +332,8 @@ These are the current migration state, not changes to the target design:
   The scroll container is positioned, so screen-reader-only text in the cells scrolls with it instead of widening
   the page.
 - **Where a search runs:** a bounded list that is already on the page (installed languages, the units of one
-  target language in Translation Center) is searched in the browser; so is a bounded list too long to draw whole
+  target language in Translation Center, sent once as data and drawn fifty rows at a time as the list is gone
+  down) is searched in the browser; so is a bounded list too long to draw whole
   (a language's site texts), sent once as data and drawn a page at a time; a large or paginated list (posts, users, comments) is searched by a server query; the sidebar's global
   search keeps its own backend.
 - **Toolbar (TBL-02):** padding 14 16, gap 10, wraps. Order: search (320) · filters (button + chevron-down, “Field:
@@ -686,6 +687,13 @@ settings (`manage-project-settings`), the boundary Languages uses.
   so a long note (“Generated 09:41 · AI suggestions are drafts until saved.”) never pushes the actions aside. When
   the list's own width leaves the fields too narrow, each row stacks Item, English and the target in that order;
   the page never scrolls sideways.
+- **Drawn as the list is gone down.** Every unit comes with the page once, as data — its text, limits and stored
+  translation, never its markup — and the browser draws the rows the filters show from it: the first fifty as the
+  page opens and after any change of a filter, fifty more each time the end of the list nears the screen or focus
+  reaches its last rows, and with Show more under them (“Show 50 more · 50 of 343 shown”), which moves focus to the
+  first of them. A row focus has to go to — a link to it, Save & next — is drawn first. The table's
+  `aria-rowcount` counts every row shown, drawn or not. A row keeps nothing of its own, so one drawn again shows
+  its draft as it was left; the browser's own find on the page reaches only the rows drawn, the search all of them.
 - **Drafts live in the browser.** Typing changes nothing stored and sends nothing: Saved or Missing becomes
   Edited · not saved (“Saved version is kept until you save”), an info strip counts the drafts (“2 AI suggestions
   and 1 edit not saved yet. Nothing changes for visitors until you save.”, with sparkles once one of them is an AI
@@ -2341,15 +2349,19 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
   media disks.
 - **Overview:** ten figures in one card — health with its critical and warning counts, assets, variants, tracked
   storage, missing masters (Critical), missing variants (Warning), active unreferenced, purgeable, physical orphan
-  candidates and failed media jobs (Failed). A figure that counts issues is a button that narrows the issues to it.
+  candidates and the yt-dlp sites. A figure that counts issues is a button that narrows the issues to it.
+- **Processing:** the uploads on their way, five figures each for videos and GIFs and for photos — in progress, stuck
+  (Warning), ready and failed in 24 h (Failed, unless every one broke the upload rules) and the usual time. Read again
+  every half minute on its own, the page staying as it is. The failed figure leads to the list of them.
 - **Audit issues (TBL-01, TBL-02):** the issues of the last completed audit, the most severe first, 25 a page
   (`MediaAuditIssuesQuery`, a registered stable pagination boundary), each kept in its address — searched by asset
   id or path, narrowed by Severity and Issue type as filter dropdowns with counts. A critical row has the faint
   danger ground. Each row offers only what can be done about it: Regenerate on a missing variant, Release on an
   active unreferenced asset, Purge on a purgeable one, and Inspect wherever there is an asset.
-- **Last audit, Audit history, Failed media jobs:** the last run whatever its status — started, completed,
-  duration, status, assets, variants and issues; the five runs before, each with its tally; the failed media jobs,
-  each with its exception, Retry, and Retry all, which dispatches a fresh regeneration rather than the old payload.
+- **Last audit, Audit history, Failed videos and photos:** the last run whatever its status — started, completed,
+  duration, status, assets, variants and issues; the five runs before, each with its tally; the uploads that failed,
+  ten at a time, each with what it is for, where it was taken from, its reason, and Retry — or, in its place, why
+  trying again is no use. Retry all from two that can be tried on.
 - **Asset inspector (OVL-02):** what the issue means for the asset, its details — kind, what uses it, disk, path,
   size, dimensions, type, uploaded, lifecycle — and its files, the master and each variant, there or missing.
   Under the files, Force regenerate all variants for an asset still active; in the footer Copy path, then Release

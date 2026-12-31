@@ -397,23 +397,8 @@
 
                     <div
                         class="rg-admin-field"
-                        x-data="{
-                            open: false,
-                            upward: false,
-                            {{-- Under the trigger, or over it when the room under it is too short and the room over it longer; never taller than the room it opens into, scrolling inside instead, whatever it comes to hold while open. --}}
-                            place(trigger, panel) {
-                                const box = trigger.getBoundingClientRect()
-                                {{-- The window's own edges: the dialog covers the page's bars. --}}
-                                const below = window.innerHeight - box.bottom - 16
-                                const above = box.top - 16
-
-                                panel.style.maxHeight = ''
-                                {{-- Its own most height, where its stylesheet sets one. --}}
-                                const most = parseFloat(getComputedStyle(panel).maxHeight) || Infinity
-                                this.upward = panel.offsetHeight > below && above > below
-                                panel.style.maxHeight = `${Math.max(0, Math.min(most, this.upward ? above : below))}px`
-                            },
-                        }"
+                        {{-- The list of comments it may answer (rgAdminStudioParentPicker, resources/js/admin/studio-discussion.js). --}}
+                        x-data="rgAdminStudioParentPicker"
                         x-on:click.outside="open = false"
                     >
                         <span class="rg-admin-label" id="rg-admin-discussion-dialog-parent">Replies to</span>
@@ -459,49 +444,13 @@
                     <div
                         class="rg-admin-field"
                         wire:key="discussion-dialog-time-{{ $dialogData['parentRef'] ?? 'post' }}"
-                        x-data="{
+                        {{-- When it appears (rgAdminStudioCommentMoment, resources/js/admin/studio-discussion.js). --}}
+                        x-data="rgAdminStudioCommentMoment({
                             units: @js($units),
                             parent: @js($dialogData['parentOffset']),
                             ref: @js($dialogData['parentRef']),
                             after: @js($dialogData['after']),
-                            get unit() { return this.units[$wire.dialogUnit] ? $wire.dialogUnit : 'min' },
-                            get seconds() { return Number($wire.dialogSeconds) || 0 },
-                            shown() { return String(Math.round((this.seconds / this.units[this.unit]) * 100) / 100) },
-                            pick(unit) {
-                                $wire.$set('dialogUnit', unit, false)
-                                this.offsetInvalid = false
-                                this.offsetTooLate = false
-                                this.$nextTick(() => { this.$refs.offset.value = this.shown() })
-                            },
-                            set(input) {
-                                const text = String(input.value).trim().replace(',', '.')
-                                const n = text === '' ? Number.NaN : Number(text)
-                                const seconds = Math.round(n * this.units[this.unit])
-
-                                // A number too large to count in seconds would reach the server as no number at
-                                // all: held too, and said as the range it is past rather than as no number.
-                                this.offsetTooLate = Number.isFinite(n) && n >= 0 && ! Number.isSafeInteger(seconds)
-                                this.offsetInvalid = ! Number.isFinite(n) || n < 0 || this.offsetTooLate
-
-                                if (this.offsetInvalid) return
-
-                                $wire.$set('dialogSeconds', seconds, false)
-                            },
-                            rel(seconds) {
-                                const m = Math.round(seconds / 60)
-
-                                if (m < 60) return m + ' min'
-                                if (m < 1440) return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')
-
-                                return Math.floor(m / 1440) + ' d' + (Math.floor((m % 1440) / 60) ? ' ' + Math.floor((m % 1440) / 60) + ' h' : '')
-                            },
-                            get early() { return this.parent !== null && this.seconds < this.parent },
-                            get hint() {
-                                if (this.early) return 'Earlier than its parent (' + this.ref + ' at +' + this.rel(this.parent) + '). A reply can’t come before the comment it answers.'
-
-                                return '+' + this.rel(this.seconds) + ' after ' + this.after + (this.parent !== null ? ' · ' + this.rel(this.seconds - this.parent) + ' after ' + this.ref : '')
-                            },
-                        }"
+                        })"
                     >
                         <label for="rg-admin-discussion-dialog-offset" class="rg-admin-label">Appears after {{ $dialogData['after'] }}</label>
                         <div class="rg-admin-studio__offset rg-admin-studio__offset--large">

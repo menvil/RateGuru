@@ -16,6 +16,8 @@
 @source '../**/*.blade.php';
 @source '../**/*.js';
 @source '../../app/Support/View/ButtonLook.php';
+/* Tests name classes too, in the markup they render and the lines they look for: no page draws those. */
+@source not '../../tests';
 
 @theme {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
@@ -35,6 +37,7 @@
 @import './site/comment-input.css';
 @import './site/google-sign-in.css';
 @import './site/posts.css';
+@import './site/rating-answers.css';
 @import './site/sheet.css';
 @import './site/keyboard-focus.css';
 @import './site/submit-once.css';

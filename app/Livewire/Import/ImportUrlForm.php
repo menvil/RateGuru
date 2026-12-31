@@ -8,6 +8,7 @@ use App\Exceptions\Import\ImportFetchException;
 use App\Exceptions\Import\UnsafeImportUrlException;
 use App\Exceptions\Import\UrlImportDisabledException;
 use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 class ImportUrlForm extends Component
@@ -78,7 +79,7 @@ class ImportUrlForm extends Component
         ]);
     }
 
-    public function render()
+    public function render(): View
     {
         $enabled = app(ProjectSettingsManager::class)->featureEnabled('allow_url_imports');
 

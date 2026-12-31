@@ -975,6 +975,33 @@ function stylesheets(): array
 }
 
 /**
+ * The administration's component stylesheets — the kit's building blocks and
+ * the screens' own rules — by their path under resources/, in the order
+ * components.css imports them, which is the order their rules apply in.
+ *
+ * @return list<string>
+ */
+function adminComponentStylesheets(): array
+{
+    preg_match_all(
+        "/^@import\s+'\.\/([^']+)';$/m",
+        (string) file_get_contents(resource_path('css/filament/admin/components.css')),
+        $imports,
+    );
+
+    return array_map(fn (string $path): string => 'css/filament/admin/'.$path, $imports[1]);
+}
+
+/** Every rule of the administration's component stylesheets, one file after another in the order they apply. */
+function adminComponentRules(): string
+{
+    return implode("\n", array_map(
+        fn (string $path): string => (string) file_get_contents(resource_path($path)),
+        adminComponentStylesheets(),
+    ));
+}
+
+/**
  * The lowest PHP release the hosts may run — PHP_MIN_VERSION, as
  * install-bootstrap-runtime declares it. Read from the script so the runtime
  * installer's fixtures and Composer's PHP requirement follow one number when
@@ -9804,16 +9831,21 @@ function assertAdminPageScrolls(mixed $page): void
  * under the given selector, the calendar moved a month at a time until the
  * day is shown — as a phone's single month, or a day months away, needs.
  *
- * The calendar fits its months to its room a frame after it opens or changes
- * size, so a day within the months shown may not be drawn yet, and a step
- * button may be hidden or disabled for that frame: both are waited for, and
- * after each step the months are, before the calendar is read again. One
- * script reads the calendar and takes the step, so nothing changes between
- * the two. It clicks the step itself: the browser plugin's click waits with
- * no end on a disabled one — the month past the last a range may reach —
- * which is how this once hung the CI Browser suite. The whole lookup has
- * ten seconds, its steps included; a day it can't reach in them fails,
- * saying which days the calendar shows.
+ * The period picker fits its calendar's months to its room as it opens, but
+ * a calendar drawn in place fits them again a frame after its size changes:
+ * one month can become two, the first of them a month earlier. So each look
+ * first waits for the days shown to hold still for three frames — the size
+ * noticed in one, the months fitted in the next — and a day is never looked
+ * for, nor a month paged, in months about to move: a button found in them
+ * could be gone, or another day's, by the time the click lands. Then a day within the months shown may still not
+ * be drawn, and a step button may be hidden or disabled for a frame: both
+ * are waited for, and after each step the months are, before the calendar is
+ * read again. One script reads the calendar and takes the step, so nothing
+ * changes between the two. It clicks the step itself: the browser plugin's
+ * click waits with no end on a disabled one — the month past the last a
+ * range may reach — which is how this once hung the CI Browser suite. The
+ * whole lookup has ten seconds, its steps included; a day it can't reach in
+ * them fails, saying which days the calendar shows.
  */
 function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day): string
 {
@@ -9823,7 +9855,22 @@ function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day)
     // "drawn"; "paged <the first day shown before the step>"; or why the day is not there yet, which is waited out.
     // $mayStep is a script's true or false: whether a month may still be paged.
     $look = fn (string $mayStep): string => <<<JS
-        (() => {
+        (async () => {
+            const months = () => {
+                const days = {$days}
+
+                return days.length + ' ' + Math.min(...days) + ' ' + Math.max(...days)
+            }
+            const before = months()
+
+            for (let frame = 0; frame < 3; frame++) {
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+
+                if (months() !== before) {
+                    return 'the months moved'
+                }
+            }
+
             const days = {$days}
 
             if (days.length === 0) {
@@ -17314,6 +17361,42 @@ function frozenDuelVersion(array $draft, int $number = 1): GameVersion
 function liveDuelGame(array $draft): GameVersion
 {
     return playableVersion($draft, frozenDuelVersion($draft));
+}
+
+/** A Duel step with these texts, by key: English, and the translations by language. */
+function duelStepHolding(array $texts, array $translations): GameFlowStep
+{
+    return GameFlowStep::factory()->create([
+        'flow_id' => GameFlow::factory(),
+        'position' => 0,
+        'type' => GameFlowStepType::Duel,
+        'settings' => GameFlowStepType::Duel->defaultSettings(),
+        'texts' => $texts,
+        'texts_translations' => $translations,
+    ]);
+}
+
+/** A version of a draft whose flow ends in a Duel step with these texts, frozen as Publish freezes it. */
+function versionFrozenWithDuelTexts(array $texts, array $translations): GameVersion
+{
+    $draft = publishableGameDraft(2);
+    addDuelStep($draft, '')->forceFill(['texts' => $texts, 'texts_translations' => $translations])->save();
+
+    return frozenDuelVersion($draft);
+}
+
+/** The texts of the Duel step a version froze, by key, each by language. */
+function frozenDuelTexts(GameVersion $version): array
+{
+    return collect($version->fresh()->snapshot['flow']['steps'])->firstWhere('type', GameFlowStepType::Duel->value)['texts'];
+}
+
+/** Every row a migration that rewords the site's texts in the database may write, as stored. */
+function rowsTheRewordingReads(): array
+{
+    return collect(['push_messages', 'game_flows', 'game_flow_steps', 'game_versions', 'project_translation_sources'])
+        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()])
+        ->all();
 }
 
 /** The version's Duel step, its settings changed as given. */

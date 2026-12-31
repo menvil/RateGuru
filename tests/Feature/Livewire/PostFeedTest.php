@@ -48,6 +48,18 @@ it('drops a post its author deleted from a feed split into pages', function () {
         ->assertDontSee('Soon Deleted Dish');
 });
 
+it('draws a feed split into pages again for a count of comments', function () {
+    // The endless feed's page puts the count on the card itself (EndlessFeedTest).
+    splitFeedIntoPages();
+    $post = Post::factory()->published()->create();
+    $component = Livewire::test(PostFeed::class);
+
+    $post->forceFill(['comments_count' => 1234])->save();
+
+    $component->dispatch('comment-created', postId: $post->id)->assertSee('1,234');
+    expect($component->effects)->toHaveKey('html');
+});
+
 it('renders empty feed state when there are no published posts', function () {
     Post::factory()->pending()->create(['title' => 'Pending Dish']);
 

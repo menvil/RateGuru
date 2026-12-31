@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\User;
 use App\Rules\ContainsNoNullCharacter;
 use Closure;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Str;
 
@@ -17,6 +18,7 @@ final class DeleteUserRequest extends FormRequest
 {
     protected $errorBag = 'userDeletion';
 
+    /** @return array<string, list<string|ValidationRule|Closure(string, mixed, Closure): void>> */
     public function rules(): array
     {
         $user = $this->user();

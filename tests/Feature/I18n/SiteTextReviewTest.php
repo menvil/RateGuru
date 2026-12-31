@@ -90,6 +90,16 @@ it('refuses a check of a text a release has changed since the page showed it', f
     'not a string' => [['x']],
 ]);
 
+it('fingerprints a line in sixteen characters, which change with its key, its English or its text', function () {
+    $fingerprint = (new SiteText('ui.nav.hot', 'ui', 'Hot', 'Популярни'))->fingerprint();
+
+    expect($fingerprint)->toMatch('/^[0-9a-f]{16}$/')
+        ->and((new SiteText('ui.nav.new', 'ui', 'Hot', 'Популярни'))->fingerprint())->not->toBe($fingerprint)
+        ->and((new SiteText('ui.nav.hot', 'ui', 'Trending', 'Популярни'))->fingerprint())->not->toBe($fingerprint)
+        ->and((new SiteText('ui.nav.hot', 'ui', 'Hot', 'Горещо'))->fingerprint())->not->toBe($fingerprint)
+        ->and((new SiteText('ui.nav.hot', 'ui', 'Hot', null))->fingerprint())->not->toBe($fingerprint);
+});
+
 it('tells a line checked and unchanged, changed since in its English, its text or both, never checked, and missing', function () {
     $review = new SiteTextReview(['english' => 'Hot', 'translation' => 'Популярни']);
     $status = fn (string $english, ?string $translation, ?SiteTextReview $check) => SiteTextReviewStatus::of(new SiteText('ui.nav.hot', 'ui', $english, $translation), $check);

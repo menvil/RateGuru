@@ -31,7 +31,11 @@ final class TranslationNotices extends Component
     #[Locked]
     public bool $open = false;
 
-    /** The notices this opening read, shown as new in the list it opens. @var list<string> */
+    /**
+     * The notices this opening read, shown as new in the list it opens.
+     *
+     * @var list<string>
+     */
     #[Locked]
     public array $justRead = [];
 

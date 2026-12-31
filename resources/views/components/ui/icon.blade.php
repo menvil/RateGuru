@@ -57,16 +57,6 @@
     $directional = ['arrow-right', 'reply', 'restore', 'trending'];
 @endphp
 
-<svg
-    {{ $attributes->class(['size-4', 'rg-mirror-rtl' => in_array($name, $directional, true)]) }}
-    xmlns="http://www.w3.org/2000/svg"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="1.8"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
->
-    {!! $icons[$name] ?? $icons['more'] !!}
-</svg>
+{{-- Written on one line, without the indentation a page would carry for each, and without an xmlns: an svg inside
+     an HTML page is in SVG's namespace by itself. A page of the feed draws some seventy. --}}
+<svg {{ $attributes->class(['size-4', 'rg-mirror-rtl' => in_array($name, $directional, true)]) }} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{!! $icons[$name] ?? $icons['more'] !!}</svg>

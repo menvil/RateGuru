@@ -1,0 +1,316 @@
+@layer components {
+    /*
+     * Translation Center's site texts (SiteTextsPage): the rows and drawer of its
+     * second list, read only. A line with a number shows its forms one under another,
+     * each named by the numbers that choose it; a :placeholder is set apart, and
+     * isolated so a right-to-left line keeps it whole.
+     *
+     * A page of rows holds more than a screen: the ones below the fold are laid out
+     * and painted only as they come near it, at the height they last had (or about a
+     * row's, before they have had one), so drawing a page, or clearing a search, lays
+     * out what is seen. Whatever asks where a row is gets it laid out at once.
+     */
+    .rg-admin-site-text {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 200px;
+    }
+
+    .rg-admin-site-text__key {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+        word-break: break-all;
+    }
+
+    .rg-admin-site-text__forms {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+    }
+
+    .rg-admin-site-text__form {
+        display: grid;
+        grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+        align-items: baseline;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-site-text__form dt {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        font-variant-numeric: tabular-nums;
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-site-text__form dd {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .rg-admin-site-text__placeholder {
+        font-family: var(--rg-admin-font-mono);
+        font-size: 0.92em;
+        color: var(--rg-admin-blue-900);
+    }
+
+    .rg-admin-site-text__usages {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-2) 0 0;
+        padding: 0;
+        list-style: none;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+        word-break: break-all;
+    }
+
+    .rg-admin-site-text__others-search {
+        margin-bottom: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-site-text__others {
+        max-height: 420px;
+        overflow-y: auto;
+    }
+
+    /* A suggested change: what the line reads, struck, then what is proposed. */
+    .rg-admin-site-text__change {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-site-text__change del {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-site-text__change ins {
+        text-decoration: none;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-site-text__decision {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        width: 100%;
+    }
+
+    .rg-admin-site-text__decision-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+    }
+
+    /* The translator's own suggestion in a row, and the form a new one is written in. */
+    .rg-admin-site-text__mine,
+    .rg-admin-site-text__editor {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        padding: 10px var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-site-text__mine-label {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Translation notices: the top bar's bell, its count, and the list in its drawer. */
+    .rg-admin-translation-notices__bell {
+        position: relative;
+    }
+
+    .rg-admin-translation-notices__count {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        border: 1px solid var(--rg-admin-surface-card);
+        background: var(--rg-admin-status-warning-bg);
+        color: var(--rg-admin-status-warning-fg);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        text-align: center;
+    }
+
+    .rg-admin-translation-notices__list {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-translation-notices__item {
+        display: grid;
+        gap: 4px;
+        padding-left: 10px;
+        border-left: 2px solid transparent;
+    }
+
+    .rg-admin-translation-notices__item--unread {
+        border-left-color: var(--rg-admin-orange-500);
+    }
+
+    /* A line's note for translators, under its key, and a question asked about a line. */
+    .rg-admin-site-text__note {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        max-width: 100%;
+        margin: 0;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-site-text__note > svg {
+        flex-shrink: 0;
+        margin-top: 3px;
+    }
+
+    /* What changed in a line's English, drawn into its row as Project content draws it: no box of its own. A class of its own: the Suggestions page's change wrapper keeps its grid. */
+    .rg-admin-site-text__english-change {
+        display: contents;
+    }
+
+    /* Batches: how a batch reaches the site, step by step. */
+    .rg-admin-site-text__steps-title {
+        margin: 0;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-site-text__steps {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-2) 0 0;
+        padding-left: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-site-text__steps code {
+        overflow-wrap: anywhere;
+    }
+
+    /* A line the AI is drafting: its language's cell blurred under a veil that moves, with what is going on. */
+    .rg-admin-site-text__target {
+        position: relative;
+    }
+
+    .rg-admin-site-text__target--drafting > :not(.rg-admin-site-text__drafting) {
+        filter: blur(2px);
+        opacity: 0.55;
+        transition: filter var(--rg-admin-transition-fast), opacity var(--rg-admin-transition-fast);
+        pointer-events: none;
+    }
+
+    .rg-admin-site-text__drafting {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--rg-admin-space-2);
+        color: var(--rg-admin-status-info-fg);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--rg-admin-status-info-cell) 85%, transparent) 50%, transparent 80%);
+        background-size: 200% 100%;
+        animation: rg-admin-site-text-drafting 1.6s ease-in-out infinite;
+    }
+
+    @keyframes rg-admin-site-text-drafting {
+        from {
+            background-position: 120% 0;
+        }
+
+        to {
+            background-position: -120% 0;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rg-admin-site-text__drafting {
+            animation: none;
+            background: color-mix(in srgb, var(--rg-admin-status-info-cell) 60%, transparent);
+        }
+
+        /* Still too: the veil says it in words. */
+        .rg-admin-site-text__drafting .rg-admin-translation-row__spinner {
+            animation: none;
+        }
+    }
+
+    /* A long key or address with no space in it wraps inside the column, never across the next one. */
+    .rg-admin-site-text__note > span {
+        min-width: 0;
+    }
+
+    /* Questions, answers and notes keep the line breaks they were written with. */
+    .rg-admin-site-text__question,
+    .rg-admin-site-text__note,
+    .rg-admin-site-text__mine-text,
+    .rg-admin-site-text__answer {
+        margin: 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    /* An AI draft in a line's form: said as one, in the same tone as its fields. */
+    .rg-admin-site-text__ai-note {
+        margin: 0;
+        color: var(--rg-admin-status-info-fg);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-site-text__mail {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-site-text__mail-subject {
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+    }
+
+    .rg-admin-site-text__mail-mark {
+        background: var(--rg-admin-amber-50);
+        outline: 1px solid var(--rg-admin-orange-500);
+        color: inherit;
+        border-radius: 2px;
+    }
+
+    .rg-admin-site-text__mail-label {
+        font-size: var(--rg-admin-text-overline);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-site-text__mail-frame {
+        width: 100%;
+        height: 520px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
+    }
+}
