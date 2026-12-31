@@ -501,7 +501,7 @@
         height: 16px;
         border-radius: var(--rg-admin-radius-full);
         background: var(--rg-admin-surface-card);
-        box-shadow: 0 1px 2px rgb(14 18 27 / 0.24);
+        box-shadow: var(--rg-admin-shadow-knob);
     }
 
     /* A settings row: the label and hint on the left, the state and the switch on the right. */

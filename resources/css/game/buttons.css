@@ -60,6 +60,6 @@
         inset-block: 0;
         inset-inline: 0 auto;
         width: 0;
-        background: rgba(255, 255, 255, 0.22);
+        background: var(--rg-game-timer);
     }
 }

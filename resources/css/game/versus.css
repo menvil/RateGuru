@@ -172,11 +172,11 @@
         height: 34px;
         padding: 0 12px;
         overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.12);
+        border: 1px solid var(--rg-media-edge);
         border-radius: 10px;
-        background: rgba(5, 5, 10, 0.55);
+        background: var(--rg-media-scrim);
         backdrop-filter: blur(6px);
-        color: #fff;
+        color: var(--rg-on-media);
         font-size: 14px;
         font-weight: 700;
         line-height: 32px;
@@ -193,8 +193,8 @@
         align-items: center;
         justify-content: center;
         gap: 6px;
-        background: rgba(5, 5, 10, 0.45);
-        color: #fff;
+        background: var(--rg-media-shade);
+        color: var(--rg-on-media);
         text-align: center;
     }
 
@@ -214,7 +214,7 @@
         font-weight: 700;
         letter-spacing: 0.14em;
         text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.75);
+        color: var(--rg-on-media-soft);
     }
 
     .rg-game__badge {
@@ -223,8 +223,8 @@
         inset-inline-end: 12px;
         padding: 6px 11px;
         border-radius: var(--rg-radius-pill);
-        background: #fff;
-        color: #0a0a0f;
+        background: var(--rg-game-badge-bg);
+        color: var(--rg-game-badge-text);
         font-size: 11px;
         font-weight: 800;
         letter-spacing: 0.12em;
