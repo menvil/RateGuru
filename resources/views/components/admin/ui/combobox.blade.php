@@ -41,6 +41,10 @@
      *     x-on:choose="$event.preventDefault(); switchTo($event.detail.value)"
      *
      * The value is exposed to x-model (x-modelable).
+     *
+     * What it does is the admin script's (rgAdminCombobox,
+     * resources/js/admin/combobox.js): the combobox passes it the chosen
+     * value, what the trigger shows of each option and each option's search.
      */
     $options = array_values(array_map(fn (array $option): array => [
         ...$option,
@@ -64,98 +68,11 @@
 
 <div
     {{ $attributes->class(['rg-admin-combobox']) }}
-    x-data="{
+    x-data="rgAdminCombobox({
         selected: @js($value),
         display: @js($display),
         searches: @js(array_column($options, 'search', 'value')),
-        expanded: false,
-        upward: false,
-        room: 340,
-        term: '',
-        active: null,
-        init() {
-            this.$watch('term', () => this.$nextTick(() => {
-                const shown = this.shown()
-
-                if (! shown.some((option) => option.dataset.value === this.active)) {
-                    this.active = shown[0]?.dataset.value ?? null
-                }
-            }))
-        },
-        matches(search) {
-            const needle = this.term.trim().toLowerCase()
-
-            return needle === '' || search.includes(needle)
-        },
-        shown() {
-            return [...this.$refs.list.querySelectorAll('[role=option]')].filter((option) => option.style.display !== 'none')
-        },
-        get anyShown() {
-            return Object.values(this.searches).some((search) => this.matches(search))
-        },
-        place() {
-            const box = this.$refs.trigger.getBoundingClientRect()
-            const ceiling = Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom))
-            const floor = Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top))
-            // The search over the list, the gap to the trigger and a margin from the edge.
-            const chrome = 88
-            const below = floor - box.bottom - chrome
-            const above = box.top - ceiling - chrome
-            const wanted = Math.min(340, this.$refs.list.querySelectorAll('[role=option]').length * 44 + 12)
-
-            this.upward = below < wanted && above > below
-            this.room = Math.max(132, Math.min(340, this.upward ? above : below))
-        },
-        show() {
-            this.place()
-            this.expanded = true
-            this.term = ''
-            this.active = this.selected
-            this.$nextTick(() => {
-                this.$refs.search.focus()
-                this.reveal()
-            })
-        },
-        close(returnFocus) {
-            if (! this.expanded) {
-                return
-            }
-
-            this.expanded = false
-
-            if (returnFocus) {
-                this.$refs.trigger.focus()
-            }
-        },
-        move(by) {
-            const shown = this.shown()
-            const at = shown.findIndex((option) => option.dataset.value === this.active)
-            const next = shown[at === -1 ? 0 : Math.min(shown.length - 1, Math.max(0, at + by))]
-
-            this.active = next?.dataset.value ?? null
-            this.$nextTick(() => this.reveal())
-        },
-        reveal() {
-            this.$refs.list.querySelector('[data-active=true]')?.scrollIntoView({ block: 'nearest' })
-        },
-        pick(value) {
-            if (value === null || value === undefined) {
-                return
-            }
-
-            this.close(true)
-
-            if (value === this.selected) {
-                return
-            }
-
-            const event = new CustomEvent('choose', { detail: { value }, bubbles: true, cancelable: true })
-
-            if (this.$root.dispatchEvent(event)) {
-                this.selected = value
-            }
-        },
-    }"
+    })"
     x-modelable="selected"
     x-on:click.outside="close(false)"
     x-on:focusout="if (expanded && ! $root.contains($event.relatedTarget)) close(false)"

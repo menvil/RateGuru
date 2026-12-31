@@ -3,7 +3,7 @@
      * One challenge (EngagementChallengePage): the header band with its stage and figures; its texts and status; when
      * it runs and who it is for; its tasks; the reward; the prize with its seats and the control group; its rules;
      * and, once members were shown it, its report. One draft, saved from the top bar; the browser counts the unsaved
-     * changes (filament.pages.editor.script). What members were entered on shows as text, with Duplicate.
+     * changes (resources/js/admin/editor.js). What members were entered on shows as text, with Duplicate.
      */
     use App\Actions\Engagement\SaveEngagementChallengeAction;
     use App\Models\EngagementChallenge;
@@ -23,8 +23,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorListChanges($wire.data, $wire.saved)"
     x-on:beforeunload.window="if (rgAdminEditorListChanges($wire.data, $wire.saved) > 0 || ($wire.codes ?? '').trim() !== '') { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-engagement-challenge-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-engagement-challenge-title" class="rg-admin-page-header__title">

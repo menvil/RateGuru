@@ -51,49 +51,14 @@
         query in the address (?q=) with replaceState, so a link or a reload
         opens the same view, without a Livewire request per keystroke. The
         tabs carry the query along, and Back restores it with the tab. While
-        the field holds text, its clear button empties it in one click.
+        the field holds text, its clear button empties it in one click. It is
+        the admin's search over a screen's rows (rgAdminRowSearch,
+        resources/js/admin/row-search.js, which the panel loads on this
+        screen), as Categories' and Tags'.
     --}}
     <div
         class="rg-admin-screen__body"
-        x-data="{
-            query: new URLSearchParams(location.search).get('q') ?? '',
-            rows: [],
-            init() {
-                this.$watch('query', () => this.remember())
-            },
-            get needle() {
-                return this.query.trim().toLowerCase()
-            },
-            matches(search) {
-                return this.needle === '' || search.includes(this.needle)
-            },
-            get shown() {
-                return this.rows.filter((search) => this.matches(search)).length
-            },
-            remember() {
-                const url = new URL(location.href)
-                const query = this.query.trim()
-
-                query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
-
-                // Livewire keeps the state Back needs in history.state; it stays as it is.
-                if (url.href !== location.href) {
-                    history.replaceState(history.state, '', url)
-                }
-            },
-            withQuery(href) {
-                const url = new URL(href, location.href)
-                const query = this.query.trim()
-
-                query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
-
-                return url.href
-            },
-            clear() {
-                this.query = ''
-                this.$nextTick(() => document.getElementById('rg-admin-languages-search')?.focus())
-            },
-        }"
+        x-data="rgAdminRowSearch('rg-admin-languages-search')"
         x-on:popstate.window="query = new URLSearchParams(location.search).get('q') ?? ''"
     >
         <x-admin.ui.inline-notice tone="info">

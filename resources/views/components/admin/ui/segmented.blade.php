@@ -23,6 +23,10 @@
      *
      * The checked option is told apart by more than colour: a raised white
      * surface, weight 500 and aria-checked.
+     *
+     * What it does is the admin script's (rgAdminRadioGroup,
+     * resources/js/admin/radio-group.js), as the radio cards': the control
+     * passes it the value chosen and every value.
      */
     $values = array_map(strval(...), array_keys($options));
 
@@ -37,19 +41,7 @@
     {{ $attributes->class(['rg-admin-segmented', 'rg-admin-segmented--compact' => $compact]) }}
     role="radiogroup"
     aria-label="{{ $label }}"
-    x-data="{
-        selected: @js($value),
-        values: @js($values),
-        move(by) {
-            const at = Math.max(0, this.values.indexOf(this.selected))
-
-            this.choose(this.values[(at + by + this.values.length) % this.values.length])
-        },
-        choose(value) {
-            this.selected = value
-            this.$nextTick(() => this.$root.querySelector('[aria-checked=true]')?.focus())
-        },
-    }"
+    x-data="rgAdminRadioGroup({ selected: @js($value), values: @js($values) })"
     x-modelable="selected"
     x-on:keydown.arrow-right.prevent="move(1)"
     x-on:keydown.arrow-down.prevent="move(1)"

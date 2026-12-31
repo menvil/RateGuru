@@ -5,6 +5,7 @@
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 @source '../../../../resources/views/components/admin/**/*';
+@source '../../../../resources/js/admin/**/*';
 
 /*
  * Fixes to Filament's own components on the existing screens. Kept outside any

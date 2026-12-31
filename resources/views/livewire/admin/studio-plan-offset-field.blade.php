@@ -6,6 +6,10 @@
     for before the field shows the moment it has. $disabled keeps it from
     changing; $disabledWhile, when given, is a JavaScript condition that does
     too.
+
+    What it does is the screen's script's (rgAdminStudioOffsetField,
+    resources/js/admin/studio-offset-field.js, which the panel loads on a
+    publication's editor): $call is the body of the function it saves with.
 --}}
 @php
     $units = \App\Livewire\Admin\StudioPlanDiscussionEditor::UNITS;
@@ -13,34 +17,12 @@
 @endphp
 <div
     class="rg-admin-studio__offset"
-    x-data="{
+    x-data="rgAdminStudioOffsetField({
         seconds: {{ $seconds }},
         unit: @js(\App\Livewire\Admin\StudioPlanDiscussionEditor::unitFor($seconds)),
         units: @js($units),
-        get value() { return String(Math.round((this.seconds / this.units[this.unit]) * 100) / 100) },
-        commit(input) {
-            // The whole field as a number — `2h` is not 2 — or it goes back to the moment it has.
-            const text = String(input.value).trim().replace(',', '.')
-            const n = text === '' ? Number.NaN : Number(text)
-            const seconds = Math.round(n * this.units[this.unit])
-
-            if (! Number.isFinite(n) || n < 0 || seconds === this.seconds) { input.value = this.value; return }
-
-            // Saved or not, the field shows the moment the plan has.
-            Promise.resolve({!! $call !!}).then(() => { input.value = this.value }, () => { input.value = this.value })
-        },
-        // The units are one radio group: one tab stop, the arrows, Home and End move the choice.
-        move(by) {
-            const order = Object.keys(this.units)
-            const at = Math.max(0, order.indexOf(this.unit))
-
-            this.choose(order[(at + by + order.length) % order.length])
-        },
-        choose(unit) {
-            this.unit = unit
-            this.$nextTick(() => this.$root.querySelector('[role=radio][aria-checked=true]')?.focus())
-        },
-    }"
+        save: (seconds) => {!! $call !!},
+    })"
 >
     <input
         type="text"

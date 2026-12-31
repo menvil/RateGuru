@@ -399,36 +399,40 @@ it('raises a toast from a browser event, keeps three at most, and lets each be d
 
     expect($view)
         ->toContain('x-on:rg-admin-toast.window="push($event.detail)"')
-        ->toContain("['success', 'error', 'info'].includes(detail?.tone) ? detail.tone : 'success'")
-        ->toContain('this.toasts = [...this.toasts.slice(-2), toast]')
-        ->toContain(': 5200')
+        ->toContain('x-data="rgAdminToastStack({ duration: 5200 })"')
         ->toContain('aria-label="Dismiss"')
         ->toContain('aria-label="Success"')
         ->toContain('aria-label="Error"')
         ->toContain('aria-label="Info"')
         // A Livewire re-render around it does not wipe the toasts on screen.
-        ->toContain('wire:ignore');
+        ->toContain('wire:ignore')
+        ->and((string) file_get_contents(resource_path('js/admin/toast-stack.js')))
+        ->toContain("['success', 'error', 'info'].includes(detail?.tone) ? detail.tone : 'success'")
+        ->toContain('this.toasts = [...this.toasts.slice(-2), toast];');
 
-    expect((string) $this->blade('<x-admin.ui.toast-stack :duration="300" />'))->toContain(': 300');
+    expect((string) $this->blade('<x-admin.ui.toast-stack :duration="300" />'))->toContain('x-data="rgAdminToastStack({ duration: 300 })"');
 });
 
 it('offers Undo on a toast as a browser event the screen listens for, which takes the toast away', function () {
     $view = (string) $this->blade('<x-admin.ui.toast-stack />');
 
     expect($view)
-        // Only a label and an event make an action; anything else raises a plain toast.
-        ->toContain("typeof detail?.action?.label === 'string' && typeof detail?.action?.event === 'string' && detail.action.event !== ''")
         ->toContain('<template x-if="toast.action">')
         ->toMatch('/<button type="button" class="rg-admin-toast__action" x-text="toast.action.label" x-on:click="act\(toast\)"><\/button>/')
-        ->toContain('this.$dispatch(toast.action.event, toast.action.params)')
+        ->and((string) file_get_contents(resource_path('js/admin/toast-stack.js')))
+        // Only a label and an event make an action; anything else raises a plain toast.
+        ->toContain("typeof detail?.action?.label === 'string' && typeof detail?.action?.event === 'string' && detail.action.event !== ''")
+        ->toContain('this.$dispatch(toast.action.event, toast.action.params);')
         ->toMatch('/act\(toast\) \{[^}]*this\.remove\(toast\.id\)/');
 });
 
 it('leaves closing to the screen that has something to ask first', function () {
-    $dismiss = fn (string $drawer): string => preg_replace('/\s+/', ' ', str((string) $this->blade($drawer))->between('dismiss() {', 'destroy() {')->toString());
+    expect((string) $this->blade('<x-admin.ui.drawer title="Edit category">Body</x-admin.ui.drawer>'))->toContain('x-data="rgAdminOverlay({ asks: false })"')
+        ->and((string) $this->blade('<x-admin.ui.drawer title="Edit funnel" asks>Body</x-admin.ui.drawer>'))->toContain('x-data="rgAdminOverlay({ asks: true })"');
 
-    expect($dismiss('<x-admin.ui.drawer title="Edit category">Body</x-admin.ui.drawer>'))->toContain('this.hide()', "this.\$dispatch('dismiss')")
-        ->and($dismiss('<x-admin.ui.drawer title="Edit funnel" asks>Body</x-admin.ui.drawer>'))->toContain("this.\$dispatch('dismiss')")->not->toContain('this.hide()');
+    // Asked, the layer only dispatches; otherwise it hides first.
+    expect(preg_replace('/\s+/', ' ', str((string) file_get_contents(resource_path('js/admin/overlay.js')))->between('dismiss() {', 'destroy() {')->toString()))
+        ->toContain("if (! config.asks) { this.hide(); } this.\$dispatch('dismiss');");
 });
 
 it('lays both overlays on one layer that dismisses, hides and finds focus a home', function () {
@@ -439,7 +443,9 @@ it('lays both overlays on one layer that dismisses, hides and finds focus a home
         ->toContain('x-on:dismiss="open = false"')
         ->toContain('x-show="! closing"')
         ->toContain('x-on:keydown.escape.prevent.stop="dismiss()"')
-        ->toContain("this.\$dispatch('dismiss')")
+        ->toContain('x-data="rgAdminOverlay({ asks: false })"')
+        ->and((string) file_get_contents(resource_path('js/admin/overlay.js')))
+        ->toContain("this.\$dispatch('dismiss');")
         // The opener gone with the change it confirmed: focus goes to the heading, not nowhere.
         ->toContain("document.querySelector('main h1')");
 });
@@ -452,6 +458,7 @@ it('draws a segmented control as a radio group with one checked option, reachabl
     expect($html)
         ->toContain('role="radiogroup"')
         ->toContain('aria-label="Show"')
+        ->toContain("x-data=\"rgAdminRadioGroup({ selected: 'all', values: JSON.parse('[\\u0022missing\\u0022,\\u0022all\\u0022]') })\"")
         ->toContain('x-modelable="selected"')
         ->toContain('x-model="mode"')
         ->toContain('x-on:keydown.arrow-right.prevent="move(1)"')
@@ -537,9 +544,11 @@ it('lets a screen decide on a combobox choice before it is taken', function () {
     $html = (string) $this->blade('<x-admin.ui.combobox label="Target language" :options="[[\'value\' => \'ru\', \'label\' => \'Russian\']]" x-on:choose="$event.preventDefault()" />');
 
     expect($html)
-        ->toContain("new CustomEvent('choose', { detail: { value }, bubbles: true, cancelable: true })")
-        ->toContain('if (this.$root.dispatchEvent(event))')
-        ->toContain('x-on:choose="$event.preventDefault()"');
+        ->toContain('x-data="rgAdminCombobox({')
+        ->toContain('x-on:choose="$event.preventDefault()"')
+        ->and((string) file_get_contents(resource_path('js/admin/combobox.js')))
+        ->toContain("new CustomEvent('choose', { detail: { value }, bubbles: true, cancelable: true });")
+        ->toContain('if (this.$root.dispatchEvent(event))');
 });
 
 it('leads a combobox of things with an icon instead of a flag, and shows identifiers in mono', function () {
@@ -702,9 +711,11 @@ it('counts a date-only field\'s days by the calendar, across a day whose midnigh
 it('bounds an empty date field by its min and its max apart, so one with only a min opens at that min and not on today', function () {
     $html = (string) $this->blade('<x-admin.ui.date-time-field date-only label="Day" id="day" value="" min="2027-03-01" />');
 
-    expect($html)
+    expect($html)->toContain("min: '2027-03-01'")
+        ->toContain('max: null')
+        ->and((string) file_get_contents(resource_path('js/admin/date-time-field.js')))
         ->toContain('const start = this.chosen ?? this.clamp(')
-        ->toContain('return Math.min(this.maximum ?? Infinity, Math.max(this.minimum ?? -Infinity, at))');
+        ->toContain('return Math.min(this.maximum ?? Infinity, Math.max(this.minimum ?? -Infinity, at));');
 });
 
 it('draws an empty date-only field as its placeholder, and reads only a day as its value', function (string $value) {
@@ -800,10 +811,18 @@ it('gives a date range field whose end may stay open No end, and says a range ha
 it('binds a date range field\'s two days to Livewire, each as wire:model binds one', function () {
     $html = (string) $this->blade('<x-admin.ui.date-range-field label="Dates" id="dates" from="2026-11-12" to="" from-model="draft.source.fixed_from" to-model="draft.source.fixed_to" />');
 
+    // The field names the properties, and its script entangles with them; the days it was drawn with are the properties'.
     expect($html)
-        ->toContain("from: \$wire.\$entangle('draft.source.fixed_from'),")
-        ->toContain("to: \$wire.\$entangle('draft.source.fixed_to'),")
+        ->toContain("fromModel: 'draft.source.fixed_from',")
+        ->toContain("toModel: 'draft.source.fixed_to',")
+        ->toContain('from: null,')
+        ->toContain('to: null,')
         ->not->toContain('wire:model')
+        ->and((string) file_get_contents(resource_path('js/admin/date-range-field.js')))
+        ->toContain('from: config.fromModel ? this.$wire.$entangle(config.fromModel) : config.from,')
+        ->toContain('to: config.toModel ? this.$wire.$entangle(config.toModel) : config.to,');
+
+    expect($html)
         // The trigger still reads as the server drew it before the script runs.
         ->toMatch('/x-text="shown"\s*>From 12 Nov 2026<\/span>/');
 });
@@ -813,7 +832,7 @@ it('draws a date range field in place: the calendar alone, with the longest rang
 
     expect($html)
         ->toContain('class="rg-admin-date-range rg-admin-date-range--inline"')
-        ->toMatch('/role="group" aria-label="Custom range"\s+x-data="\{/')
+        ->toMatch('/role="group" aria-label="Custom range"\s+x-data="rgAdminDateRangeField\(\{/')
         ->toContain('most: 93')
         ->toContain('inline: true')
         ->toMatch('/<div\s+class="rg-admin-date-range__body"\s+wire:ignore\s*>/')
@@ -882,19 +901,28 @@ it('pages a list the browser holds through the screen\'s own method, drawing the
     // The screen's figures and method, read in the browser; nothing of a paginator, nothing for Livewire.
     expect($html)
         ->toMatch('/<nav\s+class="rg-admin-pagination"\s+aria-label="Site texts pages"/')
-        ->toContain('return paging')
+        ->toContain("x-data=\"rgAdminPagination({ client: () => (paging), noun: 'texts', note: 'in order' })\"")
         ->toContain('<span class="rg-admin-pagination__range" x-text="range"></span>')
         ->toContain('x-on:click="goToPage(link.page)"')
         ->toContain('x-bind:aria-current="link.page === pagination.page ? \'page\' : null"')
         ->toMatch('/aria-label="Previous page"[^>]*x-bind:disabled="pagination.page <= 1"[^>]*x-on:click="goToPage\(pagination.page - 1\)"/s')
         ->toMatch('/aria-label="Next page"[^>]*x-bind:disabled="pagination.page >= pagination.last"[^>]*x-on:click="goToPage\(pagination.page \+ 1\)"/s')
-        ->toContain("'No texts'")
-        ->toContain("' · in order'")
         ->not->toContain('wire:click')
-        ->not->toContain('href=');
+        ->not->toContain('href=')
+        // The range is the server's footer's, said in the browser.
+        ->and((string) file_get_contents(resource_path('js/admin/pagination.js')))
+        ->toContain("return 'No ' + noun;")
+        ->toContain("(note !== null ? ' · ' + note : '')");
 
     expect(fn () => (string) $this->blade('<x-admin.ui.pagination client="paging" />'))
         ->toThrow(ViewException::class, 'Admin pagination drawn in the browser needs the method each page calls.');
+});
+
+it('reads a browser-drawn footer\'s figures from any expression, an object written out included', function () {
+    $html = (string) $this->blade('<x-admin.ui.pagination client="{ page: 1, last: 2, total: 20, perPage: 10 }" action="goToPage" />');
+
+    // In parentheses, the braces are the figures themselves, not the body of the function that reads them.
+    expect($html)->toContain('client: () => ({ page: 1, last: 2, total: 20, perPage: 10 }),');
 });
 
 it('says on a toolbar’s menu button what the menu is of', function () {
@@ -931,15 +959,18 @@ it('draws a row menu as a menu button over a menu fixed to the window', function
         ->toMatch('/role="menu"[^>]*hidden/')
         // Drawn anew under it, the page leaves an open menu open.
         ->toMatch('/role="menu"[^>]*wire:ignore\.self/')
-        ->toContain('this.$refs.menu.hidden = false')
-        // A scroll that moves its button, or a resize, closes it, so it never floats away from its row.
-        ->toContain('this.onScroll = () => this.position() !== this.anchor && this.close(false)')
-        ->toContain("window.addEventListener('scroll', this.onScroll, true)")
-        ->toContain("window.addEventListener('resize', this.onResize)")
+        ->toContain('x-data="rgAdminRowMenu"')
         ->toMatch('/<button type="button" role="menuitem" tabindex="-1" class="rg-admin-menu__item" wire:click="deactivate\(4\)">/')
         ->toMatch('/<a href="\/admin\/translation-center" role="menuitem" tabindex="-1" class="rg-admin-menu__item">/')
         ->toContain('<span class="rg-admin-menu__hint">Hide from navigation and uploads</span>')
         ->toContain('class="rg-admin-menu__item rg-admin-menu__item--danger"');
+
+    expect((string) file_get_contents(resource_path('js/admin/row-menu.js')))
+        ->toContain('this.$refs.menu.hidden = false;')
+        // A scroll that moves its button, or a resize, closes it, so it never floats away from its row.
+        ->toContain('this.onScroll = () => this.position() !== this.anchor && this.close(false);')
+        ->toContain("window.addEventListener('scroll', this.onScroll, true);")
+        ->toContain("window.addEventListener('resize', this.onResize);");
 });
 
 it('keeps an unavailable menu item in the menu with its reason, doing nothing', function () {
@@ -1004,10 +1035,7 @@ it('steps a number with buttons named after the field, within its bounds', funct
         ->toContain('inputmode="numeric"')
         ->toContain('wire:model="draftSortOrder"')
         ->toContain('aria-describedby="sort-hint"')
-        ->toContain('min: 0')
-        ->toContain('max: 999')
-        // A step is seen as typing is.
-        ->toContain("input.dispatchEvent(new Event('input', { bubbles: true }))")
+        ->toContain('x-data="rgAdminNumberStepper({ min: 0, max: 999 })"')
         // The number is typed straight in: focusing selects it, and the arrows step it.
         ->toContain('title="Type a number, or step it with − and + or the arrow keys"')
         ->toContain('x-on:focus="$el.select(); justFocused = true; committed = $el.value; if (whole($el.value)) kept = $el.value"')
@@ -1016,7 +1044,9 @@ it('steps a number with buttons named after the field, within its bounds', funct
         // Anything but a whole number — the field emptied to type another — never reaches wire:model, and left so, the field gets its last number back.
         ->toContain('x-on:input.capture="if (whole($el.value)) { kept = $el.value } else { $event.stopImmediatePropagation() }"')
         ->toContain('x-on:change.capture="if (! whole($el.value)) { $event.stopImmediatePropagation(); restore($el); if ($el.value !== committed) $el.dispatchEvent(new Event(\'change\', { bubbles: true })) } else { committed = $el.value }"')
-        ->toContain('x-on:blur="justFocused = false; if (! whole($el.value)) restore($el)"');
+        ->toContain('x-on:blur="justFocused = false; if (! whole($el.value)) restore($el)"')
+        // A step is seen as typing is.
+        ->and((string) file_get_contents(resource_path('js/admin/number-stepper.js')))->toContain("input.dispatchEvent(new Event('input', { bubbles: true }));");
 });
 
 it('keeps a stepper\'s label for assistive technology alone where a table or a row says it, and lets its unit follow the number', function () {
@@ -1089,6 +1119,7 @@ it('draws radio cards as a radio group with one chosen card, reachable by Tab', 
 
     expect($html)
         ->toMatch('/role="radiogroup"\s+aria-label="Trust"/')
+        ->toContain("x-data=\"rgAdminRadioGroup({ selected: 'trusted', values: JSON.parse('[\\u0022reviewed\\u0022,\\u0022trusted\\u0022]') })\"")
         ->toContain('x-modelable="selected"')
         ->toContain('wire:model="trust"')
         ->toMatch('/role="radio"\s+class="rg-admin-radio-card"\s+aria-checked="false"\s+tabindex="-1"/')
@@ -1141,6 +1172,7 @@ it('offers a textarea\'s presets as chips that fill it, the chosen one pressed',
         ->toMatch('/class="rg-admin-preset"\s+aria-pressed="true"[^>]*>Spam</s')
         ->toMatch('/class="rg-admin-preset"\s+aria-pressed="false"[^>]*>Fake</s')
         ->toContain("x-on:click=\"choose('Spam')\"")
+        ->toContain("x-data=\"rgAdminTextarea({ length: 4, limit: 0, current: 'Spam' })\"")
         ->toContain('current = $event.target.value');
 });
 

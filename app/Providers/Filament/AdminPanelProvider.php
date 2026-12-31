@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\Pages\AdminUiKit;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementBoardPage;
 use App\Filament\Pages\EngagementBoardsPage;
@@ -12,20 +13,26 @@ use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementQuestPage;
 use App\Filament\Pages\EngagementQuestsPage;
+use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
 use App\Filament\Pages\EngagementTitlePage;
 use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
+use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
+use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
+use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\Games\Pages\EditGameContent;
 use App\Filament\Resources\Games\Pages\EditGameFlow;
 use App\Filament\Resources\Games\Pages\EditGameGeneral;
+use App\Filament\Resources\Games\Pages\PreviewGame;
 use App\Filament\Resources\Personas\Pages\ListPersonas;
 use App\Filament\Resources\Personas\PersonaResource;
 use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -56,9 +63,11 @@ use Filament\Support\Colors\Color;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Filament\Widgets\FilamentInfoWidget;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Foundation\Vite;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Gate;
@@ -66,6 +75,38 @@ use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 class AdminPanelProvider extends PanelProvider
 {
+    /** The admin's own scripts, Vite's entry: every admin page loads them. */
+    public const SCRIPTS = 'resources/js/admin/admin.js';
+
+    /**
+     * A screen's own script, Vite's entry, by the page that loads it beside
+     * the admin's: a component no other screen draws.
+     *
+     * @var array<class-string, string>
+     */
+    public const PAGE_SCRIPTS = [
+        TranslationCenterPage::class => 'resources/js/admin/pages/translation-center.js',
+        SiteTextsPage::class => 'resources/js/admin/pages/site-texts.js',
+        CreateStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
+        EditStudioPlan::class => 'resources/js/admin/pages/studio-plan.js',
+        EditRatingGroup::class => 'resources/js/admin/pages/rating-group.js',
+        PushNotificationsPage::class => 'resources/js/admin/pages/push-notifications.js',
+        TrafficSourcesPage::class => 'resources/js/admin/pages/traffic-sources.js',
+        EditGameFlow::class => 'resources/js/admin/pages/game-flow.js',
+        EngagementMedalsPage::class => 'resources/js/admin/pages/engagement-medals.js',
+        ManageCategories::class => 'resources/js/admin/pages/row-search.js',
+        ManageTags::class => 'resources/js/admin/pages/row-search.js',
+        LanguagesPage::class => 'resources/js/admin/pages/row-search.js',
+        EngagementSignalsPage::class => 'resources/js/admin/pages/engagement-signals.js',
+        EditGameContent::class => 'resources/js/admin/pages/game-content.js',
+        PreviewGame::class => 'resources/js/admin/pages/game-preview.js',
+        ProjectSettingsPage::class => 'resources/js/admin/pages/project-settings.js',
+        GrowthAnalyticsPage::class => 'resources/js/admin/pages/analytics.js',
+        ListReports::class => 'resources/js/admin/pages/reports.js',
+        StudioSampleLibrary::class => 'resources/js/admin/pages/studio-sample-library.js',
+        AdminUiKit::class => 'resources/js/admin/pages/admin-ui-kit.js',
+    ];
+
     public function panel(Panel $panel): Panel
     {
         return $panel
@@ -263,10 +304,15 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::SCRIPTS_AFTER,
                 fn (): string => view('filament.livewire.removed-components')->render(),
             )
-            // Every page: the page behind a dialog or drawer is still, and scrolls again once the last has gone.
+            // Every page: the admin's own scripts, built by Vite as the theme is — the Alpine components the
+            // pages draw with, registered before Alpine starts, and the lock that keeps the page still under its
+            // dialogs and drawers (resources/js/admin/admin.js) — and the page's own where it has one.
             ->renderHook(
                 PanelsRenderHook::SCRIPTS_AFTER,
-                fn (): string => view('filament.alpine.scroll-lock')->render(),
+                fn (array $scopes): Htmlable => app(Vite::class)([
+                    self::SCRIPTS,
+                    ...array_values(array_intersect_key(self::PAGE_SCRIPTS, array_flip($scopes))),
+                ]),
             )
             ->navigationGroups(AdminNavigationGroup::all())
             // Admin v2 is light only; a dark page inside a light shell, with

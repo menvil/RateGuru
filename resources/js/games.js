@@ -102,48 +102,88 @@ const register = () => {
     // text is measured on one line at 100px and scaled to the width it has;
     // two lines get twice the width, and come down a step at a time while
     // they still break onto a third. Below 18px it wraps as it will. The size
-    // CSS guesses from its length stands until then.
-    window.Alpine.data('rgGameLine', () => ({
-        init() {
-            this.fit();
-            document.fonts?.ready.then(() => this.fit());
-        },
+    // CSS guesses from its length stands until then. A headline with no width
+    // to measure, hidden or not laid out yet, is left as it was and fitted as
+    // soon as it has one.
+    window.Alpine.data('rgGameLine', () => {
+        // What watches a headline drawn with no width, until it has one.
+        let waiting = null;
+        // Taken off the page: a fitting still due — the fonts arriving — finds nothing to do.
+        let destroyed = false;
 
-        fit() {
-            const el = this.$el;
-            const lines = Number(el.dataset.lines ?? 1) > 1 ? 2 : 1;
-            const cap = parseFloat(getComputedStyle(el).getPropertyValue('--rg-game-line-cap')) || 64;
+        const stopWaiting = () => {
+            waiting?.disconnect();
+            waiting = null;
+        };
 
-            el.style.whiteSpace = 'nowrap';
-            el.style.fontSize = '100px';
+        return {
+            init() {
+                this.fit();
+                document.fonts?.ready.then(() => this.fit());
+            },
 
-            const width = el.clientWidth;
-            const natural = el.scrollWidth;
+            destroy() {
+                destroyed = true;
+                stopWaiting();
+            },
 
-            if (width <= 0 || natural <= 0) {
-                return;
-            }
-
-            // Two lines never break evenly: leave room for the longer one.
-            let size = Math.min(cap, Math.floor((100 * width * lines * (lines > 1 ? 0.9 : 0.98)) / natural));
-
-            el.style.whiteSpace = lines > 1 ? 'normal' : 'nowrap';
-            el.style.fontSize = `${Math.max(18, size)}px`;
-
-            if (lines > 1) {
-                const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight) || size * 1.1;
-
-                while (size > 18 && el.clientHeight > lineHeight() * 2.5) {
-                    size -= 1;
-                    el.style.fontSize = `${size}px`;
+            fit() {
+                if (destroyed) {
+                    return;
                 }
-            }
 
-            if (size < 18) {
-                el.style.whiteSpace = 'normal';
-            }
-        },
-    }));
+                const el = this.$el;
+                const lines = Number(el.dataset.lines ?? 1) > 1 ? 2 : 1;
+                const cap = parseFloat(getComputedStyle(el).getPropertyValue('--rg-game-line-cap')) || 64;
+                const was = { whiteSpace: el.style.whiteSpace, fontSize: el.style.fontSize };
+
+                el.style.whiteSpace = 'nowrap';
+                el.style.fontSize = '100px';
+
+                const width = el.clientWidth;
+                const natural = el.scrollWidth;
+
+                if (width <= 0 || natural <= 0) {
+                    // Nothing to measure: drawn as it was, not at the size it is measured at.
+                    el.style.whiteSpace = was.whiteSpace;
+                    el.style.fontSize = was.fontSize;
+
+                    // Fitted once it has a width. The watching stops first, so the size it is then given is not one
+                    // more change to report (a ResizeObserver loop).
+                    if (width <= 0 && waiting === null) {
+                        waiting = new ResizeObserver(() => {
+                            if (el.clientWidth > 0) {
+                                stopWaiting();
+                                this.fit();
+                            }
+                        });
+                        waiting.observe(el);
+                    }
+
+                    return;
+                }
+
+                // Two lines never break evenly: leave room for the longer one.
+                let size = Math.min(cap, Math.floor((100 * width * lines * (lines > 1 ? 0.9 : 0.98)) / natural));
+
+                el.style.whiteSpace = lines > 1 ? 'normal' : 'nowrap';
+                el.style.fontSize = `${Math.max(18, size)}px`;
+
+                if (lines > 1) {
+                    const lineHeight = () => parseFloat(getComputedStyle(el).lineHeight) || size * 1.1;
+
+                    while (size > 18 && el.clientHeight > lineHeight() * 2.5) {
+                        size -= 1;
+                        el.style.fontSize = `${size}px`;
+                    }
+                }
+
+                if (size < 18) {
+                    el.style.whiteSpace = 'normal';
+                }
+            },
+        };
+    });
 };
 
 window.Alpine ? register() : document.addEventListener('alpine:init', register, { once: true });

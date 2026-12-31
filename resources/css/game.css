@@ -10,6 +10,9 @@
  */
 @layer properties, theme, base, components, utilities;
 @reference 'tailwindcss';
+/* Tests are no source of classes, as in app.css. Only referenced here, Tailwind builds no utility for this file
+   today; the line keeps tests out if it ever does. */
+@source not '../../tests';
 
 @import './game/page.css';
 @import './game/headline.css';

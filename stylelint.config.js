@@ -3,10 +3,10 @@
 // duplicate that overrides another); the ones that only choose between two ways of
 // writing the same thing are off, since nothing here formats the CSS.
 //
-// Every stylesheet is held to every rule, and nothing records a problem to let it
-// stay: a problem is fixed, never suppressed. Stylelint reads a
-// stylelint-suppressions.json wherever one is, which `--suppress` writes: never
-// run it, and keep no such file.
+// Every stylesheet is held to every rule with nothing on record: there is no
+// stylelint-suppressions.json, and CI fails if one comes back, since Stylelint
+// would take whatever it records as allowed. Never make one with --suppress:
+// fix the problem.
 
 // The files that define the colour tokens. Everywhere else a colour is one of
 // them, read with var(): a literal there is a colour the themes cannot change.

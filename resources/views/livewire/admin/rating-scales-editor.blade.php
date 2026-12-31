@@ -4,14 +4,15 @@
      * question's own options as the row everyone else sees, the map of how
      * one vote reads in every scale, the question's results over every post
      * in the scale picked, and the drawer a scale is added or changed in.
+     * The map and the drawer's ruler are drawn by the browser
+     * (resources/js/admin/rating-scales.js, which the panel loads on the
+     * group's editor).
      */
     $columns = '--rg-admin-table-columns: minmax(170px, 1.1fr) minmax(190px, 1.4fr) 76px 80px minmax(200px, 1.4fr) 90px 80px; --rg-admin-table-min-width: 980px';
     $resultColumns = '--rg-admin-table-columns: minmax(110px, 1fr) minmax(140px, 2fr) 90px 100px 70px; --rg-admin-table-min-width: 560px';
 @endphp
 
 <div class="rg-admin-scales" data-testid="rating-scales">
-    @include('livewire.admin.rating-scales-editor.script')
-
     <x-admin.ui.card flush>
         <div class="rg-admin-rating-group__options-header">
             <div class="rg-admin-rating-group__options-title">
