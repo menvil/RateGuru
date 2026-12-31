@@ -1,0 +1,23 @@
+app/Actions/Rating/UnarchiveRatingOptionAction.php
+  ai_agent 35
+app/Actions/Rating/DeleteRatingScaleAction.php
+  ai_agent 28
+app/Actions/Rating/ArchiveRatingOptionAction.php
+  ai_agent 25
+app/Actions/Rating/SaveRatingScaleAction.php
+  ai_agent 53-54,139
+app/Actions/Rating/UpdateRatingOptionAction.php
+  ai_agent 31
+app/Actions/Rating/ReconcilePostRatingTotalsAction.php
+  ai_agent 40,46
+app/Actions/Rating/DeleteRatingOptionAction.php
+  ai_agent 26
+app/Actions/Rating/SwitchRatingScaleAction.php
+  ai_agent 31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b55604f6427374e9ad16efa80a9e70979ecf8cbd",
+  "prompts": {}
+}
