@@ -9831,13 +9831,13 @@ function assertAdminPageScrolls(mixed $page): void
  * under the given selector, the calendar moved a month at a time until the
  * day is shown — as a phone's single month, or a day months away, needs.
  *
- * The calendar fits its months to its room a frame after it opens or changes
- * size: drawn as one month as it opens, it can show two a frame later, the
- * first of them a month earlier. So each look first waits for the days shown
- * to hold still for three frames — the size noticed in one, the months fitted
- * in the next — and a day is never looked for, nor a month paged, in months
- * about to move: a button found in them could be gone, or another day's, by
- * the time the click lands. Then a day within the months shown may still not
+ * The period picker fits its calendar's months to its room as it opens, but
+ * a calendar drawn in place fits them again a frame after its size changes:
+ * one month can become two, the first of them a month earlier. So each look
+ * first waits for the days shown to hold still for three frames — the size
+ * noticed in one, the months fitted in the next — and a day is never looked
+ * for, nor a month paged, in months about to move: a button found in them
+ * could be gone, or another day's, by the time the click lands. Then a day within the months shown may still not
  * be drawn, and a step button may be hidden or disabled for a frame: both
  * are waited for, and after each step the months are, before the calendar is
  * read again. One script reads the calendar and takes the step, so nothing
