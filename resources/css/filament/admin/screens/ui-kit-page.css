@@ -366,7 +366,7 @@
         font-family: var(--rg-admin-font-mono);
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-caption);
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .rg-admin-kit__code {
@@ -381,7 +381,7 @@
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-caption);
         white-space: pre-wrap;
-        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .rg-admin-kit__rules {
