@@ -9832,15 +9832,20 @@ function assertAdminPageScrolls(mixed $page): void
  * day is shown — as a phone's single month, or a day months away, needs.
  *
  * The calendar fits its months to its room a frame after it opens or changes
- * size, so a day within the months shown may not be drawn yet, and a step
- * button may be hidden or disabled for that frame: both are waited for, and
- * after each step the months are, before the calendar is read again. One
- * script reads the calendar and takes the step, so nothing changes between
- * the two. It clicks the step itself: the browser plugin's click waits with
- * no end on a disabled one — the month past the last a range may reach —
- * which is how this once hung the CI Browser suite. The whole lookup has
- * ten seconds, its steps included; a day it can't reach in them fails,
- * saying which days the calendar shows.
+ * size: drawn as one month as it opens, it can show two a frame later, the
+ * first of them a month earlier. So each look first waits for the days shown
+ * to hold still for three frames — the size noticed in one, the months fitted
+ * in the next — and a day is never looked for, nor a month paged, in months
+ * about to move: a button found in them could be gone, or another day's, by
+ * the time the click lands. Then a day within the months shown may still not
+ * be drawn, and a step button may be hidden or disabled for a frame: both
+ * are waited for, and after each step the months are, before the calendar is
+ * read again. One script reads the calendar and takes the step, so nothing
+ * changes between the two. It clicks the step itself: the browser plugin's
+ * click waits with no end on a disabled one — the month past the last a
+ * range may reach — which is how this once hung the CI Browser suite. The
+ * whole lookup has ten seconds, its steps included; a day it can't reach in
+ * them fails, saying which days the calendar shows.
  */
 function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day): string
 {
@@ -9850,7 +9855,22 @@ function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day)
     // "drawn"; "paged <the first day shown before the step>"; or why the day is not there yet, which is waited out.
     // $mayStep is a script's true or false: whether a month may still be paged.
     $look = fn (string $mayStep): string => <<<JS
-        (() => {
+        (async () => {
+            const months = () => {
+                const days = {$days}
+
+                return days.length + ' ' + Math.min(...days) + ' ' + Math.max(...days)
+            }
+            const before = months()
+
+            for (let frame = 0; frame < 3; frame++) {
+                await new Promise((resolve) => requestAnimationFrame(resolve))
+
+                if (months() !== before) {
+                    return 'the months moved'
+                }
+            }
+
             const days = {$days}
 
             if (days.length === 0) {
