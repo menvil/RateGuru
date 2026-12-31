@@ -533,7 +533,7 @@ class AnalyticsDemoSeeder extends Seeder
     {
         $days = [];
 
-        foreach ($this->returnChances() as $day => $chance) {
+        foreach ([1 => 32, 2 => 18, 3 => 14, 5 => 12, 7 => 10, 10 => 9, 14 => 8, 21 => 7, 30 => 6] as $day => $chance) {
             if (self::roll($chance)) {
                 $days[] = $signedUp->startOfDay()->addDays($day + mt_rand(0, 1))->addSeconds(self::daytime());
             }
@@ -638,12 +638,6 @@ class AnalyticsDemoSeeder extends Seeder
     protected function days(): int
     {
         return self::DAYS;
-    }
-
-    /** @return array<int, int> of a hundred confirmed accounts, how many come back about so many days after */
-    protected function returnChances(): array
-    {
-        return [1 => 32, 2 => 18, 3 => 14, 5 => 12, 7 => 10, 10 => 9, 14 => 8, 21 => 7, 30 => 6];
     }
 
     /** Where a member or a returning account comes in from. */

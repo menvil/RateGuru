@@ -21,23 +21,12 @@ use Database\Seeders\AnalyticsDemoSeeder;
 use Database\Seeders\GamesDemoSeeder;
 use Illuminate\Support\Facades\Storage;
 
-/**
- * The site's visitors over eight days instead of two months, so they play in
- * seconds. Every confirmed account comes back: what the seeder draws depends
- * on the ids of its records too, which differ from run to run, and by the
- * usual chances so few accounts can all stay away.
- */
+/** The site's visitors over eight days instead of two months, so they play in seconds. */
 class ShortAnalyticsDemoSeeder extends AnalyticsDemoSeeder
 {
     protected function days(): int
     {
         return 8;
-    }
-
-    /** @return array<int, int> */
-    protected function returnChances(): array
-    {
-        return [1 => 100, 2 => 100, 3 => 100];
     }
 }
 
@@ -49,7 +38,7 @@ class ShortAnalyticsDemoSeeder extends AnalyticsDemoSeeder
  * only once.
  */
 beforeEach(function () {
-    // What the seeder draws depends on the day it runs: a day of the test's own.
+    // The seeder draws the same people for the same day: on a day of its own, whether any of so few is activated is no matter of luck.
     $this->travelTo(CarbonImmutable::parse('2026-12-28 12:00:00'));
     Storage::fake('public');
     demoGameWithMembers(40);
