@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\MediaAuditIssueSeverity;
 use App\Enums\MediaAuditIssueType;
+use Database\Factories\MediaAuditIssueFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class MediaAuditIssue extends Model
 {
+    /** @use HasFactory<MediaAuditIssueFactory> */
     use HasFactory;
 
     protected $guarded = [];

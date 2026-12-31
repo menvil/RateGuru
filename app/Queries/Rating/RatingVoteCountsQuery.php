@@ -26,7 +26,7 @@ final class RatingVoteCountsQuery implements RawSqlPersistenceBoundary
      *
      * @param  list<int>  $postIds
      * @param  list<int>  $groupIds
-     * @return Collection<int|string, mixed>
+     * @return Collection<array-key, Collection<array-key, Collection<int, PostRatingTotal>>> by post id, then by question id
      */
     public function forPostsAndGroups(array $postIds, array $groupIds): Collection
     {
@@ -39,7 +39,11 @@ final class RatingVoteCountsQuery implements RawSqlPersistenceBoundary
             ->whereIn('rating_group_id', $groupIds)
             ->get(['post_id', 'rating_group_id', 'rating_option_id', 'votes as aggregate']);
 
-        return collect($rows->all())->groupBy(['post_id', 'rating_group_id']);
+        // By post, then each post's rows by question: what groupBy(['post_id', 'rating_group_id']) does, one level at
+        // a time so each level keeps its type.
+        return collect($rows->all())
+            ->groupBy('post_id')
+            ->map(fn (Collection $ofPost) => $ofPost->groupBy('rating_group_id'));
     }
 
     /**

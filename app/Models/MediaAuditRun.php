@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MediaAuditRunStatus;
+use Database\Factories\MediaAuditRunFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -20,6 +21,7 @@ use Illuminate\Support\Carbon;
  */
 class MediaAuditRun extends Model
 {
+    /** @use HasFactory<MediaAuditRunFactory> */
     use HasFactory;
 
     protected $guarded = [];

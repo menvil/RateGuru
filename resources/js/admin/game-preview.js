@@ -26,6 +26,9 @@ export const gamePreview = (config) => ({
     view: config.view,
     display: config.display,
     scale: 1,
+    // Declared here, so Alpine keeps it on Preview rather than on the page's component around it: what watches the
+    // step on screen in the page the frame loaded last.
+    observer: null,
     // Run once, by the page's x-init: never by init(), which runs again each time the view or the display draws the
     // page anew with new ones.
     start() {

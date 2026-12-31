@@ -6,7 +6,7 @@ use App\Contracts\Persistence\StablePaginationBoundary;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\User;
-use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * The owner's own author-deleted posts for the Recently Deleted surface
@@ -16,6 +16,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
  */
 final class RecentlyDeletedPostsQuery implements StablePaginationBoundary
 {
+    /** @return LengthAwarePaginator<int, Post> */
     public function forOwner(User $owner, int $perPage = 20): LengthAwarePaginator
     {
         return Post::onlyTrashed()

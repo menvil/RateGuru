@@ -327,7 +327,11 @@ final class DuelPushFactsQuery
         return $owners !== [] && GameAttempt::query()->where('game_id', $gameId)->where('id', '>', $attemptId)->where(fn ($attempt) => $this->owned($attempt, $owners))->exists();
     }
 
-    /** A game's title in a language, falling back to its own. */
+    /**
+     * A game's title in a language, falling back to its own.
+     *
+     * @param  array{title: string, translations?: array<string, string>|null}  $game
+     */
     public static function title(array $game, string $locale): string
     {
         return TranslatableField::resolve($game['translations'] ?? null, (string) $game['title'], $locale);

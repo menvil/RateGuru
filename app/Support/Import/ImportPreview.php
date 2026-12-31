@@ -6,6 +6,7 @@ use App\Enums\ImportProvider;
 
 class ImportPreview
 {
+    /** @param  list<string>  $warnings */
     public function __construct(
         public readonly ImportProvider $provider,
         public readonly string $sourceUrl,

@@ -34,6 +34,8 @@ final class CommentRetentionPurgeService
     /**
      * Rows that look purge-eligible. Never authoritative: purge() re-reads
      * everything under lock (Post -> Comment) and repeats every check.
+     *
+     * @return Builder<Comment>
      */
     public function candidates(?int $olderThanDays = null): Builder
     {

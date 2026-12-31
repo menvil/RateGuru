@@ -36,6 +36,8 @@ final class PostRetentionPurgeService
     /**
      * Rows that look purge-eligible. Never authoritative: purge() re-reads
      * each row under lock and repeats every check before touching anything.
+     *
+     * @return Builder<Post>
      */
     public function candidates(?int $olderThanDays = null): Builder
     {

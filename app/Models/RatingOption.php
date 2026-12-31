@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Translations\TranslatableField;
+use Database\Factories\RatingOptionFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -19,6 +20,7 @@ use Illuminate\Support\Carbon;
  */
 class RatingOption extends Model
 {
+    /** @use HasFactory<RatingOptionFactory> */
     use HasFactory;
 
     protected $guarded = [];
@@ -113,11 +115,19 @@ class RatingOption extends Model
         return $this->votes()->exists() || $this->authorAnswers()->exists();
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeOrdered(Builder $query): Builder
     {
         return $query->orderBy('sort_order')->orderBy('id');

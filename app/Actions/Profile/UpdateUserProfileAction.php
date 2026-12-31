@@ -28,14 +28,19 @@ final class UpdateUserProfileAction
         private readonly SiteFacts $facts,
     ) {}
 
+    /** @param  array{display_name?: string|null, bio?: string|null, profile_website_url?: string|null, rating_activity_visibility?: string}  $validatedData */
     public function execute(User $user, array $validatedData, ?UploadedFile $avatar): void
     {
         $update = [
             'display_name' => $validatedData['display_name'] ?? null,
             'bio' => $validatedData['bio'] ?? null,
             'profile_website_url' => $validatedData['profile_website_url'] ?? null,
-            'rating_activity_visibility' => $validatedData['rating_activity_visibility'] ?? null,
         ];
+
+        // Not given, the row keeps the visibility it has: the column takes no null.
+        if (array_key_exists('rating_activity_visibility', $validatedData)) {
+            $update['rating_activity_visibility'] = $validatedData['rating_activity_visibility'];
+        }
 
         // Storing the file is slow, external I/O that doesn't belong inside a
         // DB transaction — do it first, then only touch the database below.
