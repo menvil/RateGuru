@@ -73,6 +73,7 @@ const kept = (list) => ids(list, (item) => item.hasAttribute('data-feed-kept'));
 const resting = (list) => ids(list, (item) => item.hasAttribute('data-feed-resting'));
 const box = (list, id) => list.querySelector(`:scope > [data-feed-kept="${id}"]`);
 const cardOf = (list, id) => list.querySelector(`:scope > [data-post-id="${id}"]`);
+const copyOf = (list, id) => box(list, id).querySelector(':scope > template').content.firstElementChild;
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
 // The window's next looks run: each waits for the next frame, which a fake clock draws every 16 ms.
@@ -535,13 +536,38 @@ describe('feed-window', () => {
             expect(resting(list)).not.toContain(20);
         });
 
-        it('keeps a resting card\'s copy awake, so it comes back drawn in full', async () => {
+        it('keeps a card\'s copy resting at the height of its content, so it comes back undrawn far from the screen', async () => {
+            const { list, page } = feed(30);
+            cardOf(list, 3).style.padding = '16px 0';
+            cardOf(list, 3).style.border = '1px solid';
+            page.y = 15 * 500;
+            await open(list, { near: 6 });
+
+            expect(copyOf(list, 3).hasAttribute('data-feed-resting')).toBe(true);
+            expect(copyOf(list, 3).style.contentVisibility).toBe('auto');
+            expect(copyOf(list, 3).style.containIntrinsicSize).toBe('auto 466px');
+
+            // Far up the window again, Post 3 comes back as it rested; Post 6, next to the screen, drawn in full.
+            await scrollTo(page, 8 * 500);
+
+            expect(drawn(list)).toEqual(expect.arrayContaining([3, 6]));
+            expect(resting(list)).toContain(3);
+            expect(cardOf(list, 3).style.containIntrinsicSize).toBe('auto 466px');
+            expect(cardOf(list, 6).hasAttribute('style')).toBe(false);
+        });
+
+        it('wakes the copies too at a new width, so that they come back drawn in full', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            await open(list);
+            await open(list, { near: 6 });
+            resizing.resize(list);
 
-            expect(markupOf(box(list, 1)).firstElementChild.hasAttribute('data-feed-resting')).toBe(false);
-            expect(markupOf(box(list, 1)).firstElementChild.style.contentVisibility).toBe('');
+            page.width = 400;
+            resizing.resize(list);
+            await vi.advanceTimersToNextFrame();
+
+            expect(copyOf(list, 1).hasAttribute('data-feed-resting')).toBe(false);
+            expect(copyOf(list, 1).hasAttribute('style')).toBe(false);
         });
 
         it('draws every resting card once at a new width of the feed, and lets it rest again at its height there', async () => {
@@ -620,8 +646,12 @@ describe('feed-window', () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
             await open(list);
+            resizing.resize(list);
             const top = cardOf(list, 15).getBoundingClientRect().top;
-            // A screen turned since the card left: its box is 100 px short of it.
+            // A screen turned since the card left: its copy comes back drawn in full, 100 px taller than its box.
+            page.width = 400;
+            resizing.resize(list);
+            await tick();
             box(list, 11).style.height = '400px';
 
             await scrollTo(page, page.y - 100 - 2 * 500);
@@ -629,6 +659,35 @@ describe('feed-window', () => {
 
             expect(window.scrollBy).toHaveBeenCalledWith(0, 100);
             expect(cardOf(list, 15).getBoundingClientRect().top).toBe(top);
+        });
+
+        it('reads nothing of the page after its changes when the cards above it come back at the heights of their boxes', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            const measure = window.Element.prototype.getBoundingClientRect;
+            let changing = false;
+            let readsAfter = 0;
+            override(window.Element.prototype, 'getBoundingClientRect', function () {
+                readsAfter += changing ? 1 : 0;
+
+                return measure.call(this);
+            });
+            const replaceWith = window.Element.prototype.replaceWith;
+            override(window.Element.prototype, 'replaceWith', function (...nodes) {
+                changing = true;
+
+                return replaceWith.apply(this, nodes);
+            });
+
+            // Up by two cards: Post 11 comes back above Post 13, the first on the screen.
+            page.y -= 2 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersToNextTimerAsync();
+
+            expect(drawn(list)).toContain(11);
+            expect(readsAfter).toBe(0);
+            expect(window.scrollBy).not.toHaveBeenCalled();
         });
 
         it('reads nothing of the page after its changes where no card came back above it', async () => {

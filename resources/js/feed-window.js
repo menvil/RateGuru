@@ -3,13 +3,15 @@
 // away gives its place to an empty box of its own height, which keeps a copy of the card in a <template>, where the
 // browser neither styles, lays out nor paints it and no script listens on it. Nothing on the screen moves, and the
 // page has as much to draw, and as many components to tell of a click, at its thousandth post as at its hundredth.
-// As the visitor comes back near, the card is put back from its copy and started as a card the feed brings is. The
-// cards drawn but off the screen rest too: the browser skips drawing them until they near it.
+// The cards drawn but off the screen rest too: the browser skips drawing them until they near it.
 //
 // The copy is what the card showed when it left: its votes and answers as drawn after the visitor's own, and its Save
 // button as it stood. Livewire writes a component's state onto its element only before wire:navigate keeps a page for
 // Back, so it is asked to do that for the card's components first. Kept in the page, the copies go with it into that
 // keeping too: Back finds every card, and the feed puts back those near where the visitor was.
+//
+// As the visitor comes back near, the card is put back from its copy as it left: resting, at the height it had, so
+// the browser lays it out only as it nears the screen. It is started as a card the feed brings is.
 //
 // A card the visitor is busy with stays: one the keyboard has the focus in, has a vote or a request from it on its
 // way, has its menu or a dialog open, or whose post is open in the panel.
@@ -214,6 +216,7 @@ export function feedWindow(list, { near, selection }) {
         held = out.length < due.length;
         out.forEach((step) => {
             step.height = step.item.getBoundingClientRect().height;
+            step.content = contentHeight(step.item, step.height);
         });
         const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
 
@@ -286,7 +289,7 @@ export function feedWindow(list, { near, selection }) {
         });
     };
 
-    const keep = ({ item: card, height }) => {
+    const keep = ({ item: card, height, content }) => {
         // As wire:navigate has Livewire do before it keeps a page for Back (inscribeSnapshotAndEffectsOnElement):
         // without it a Save button would come back as the page first drew it.
         card.querySelectorAll('[wire\\:id]').forEach((element) => element.__livewire?.inscribeSnapshotAndEffectsOnElement?.());
@@ -300,22 +303,29 @@ export function feedWindow(list, { near, selection }) {
         box.style.height = `${height}px`;
         const clone = card.cloneNode(true);
 
-        // Put back by the screen, it is drawn in full.
-        wake(clone);
+        // Put back far from the screen, it rests there at the height it had here, and is drawn as it nears the screen.
+        sleep(clone, content);
         copy.content.append(clone);
         box.append(copy);
         card.replaceWith(box);
     };
 
-    // Put back where its box was. Whether it may come back at another height than its box's: drawn in full, it is as
-    // tall as it is now.
-    const bringBack = async ({ item: box }) => {
+    // Put back where its box was. Whether it may come back at another height than its box's: drawn in full, rather
+    // than resting at the height it left at.
+    const bringBack = async ({ item: box, distance }) => {
         const card = markupOf(box)?.firstElementChild;
 
         if (! card) {
             box.remove();
 
             return false;
+        }
+
+        const measured = card.hasAttribute(RESTING);
+
+        // By the screen it is drawn in full at once.
+        if (distance <= AWAKE) {
+            wake(card);
         }
 
         box.replaceWith(card);
@@ -331,7 +341,7 @@ export function feedWindow(list, { near, selection }) {
             state.selected = selected === postOf(card);
         }
 
-        return true;
+        return ! measured;
     };
 
     // The page is laid out anew for what changed above the screen: where the browser does not hold what the visitor
@@ -430,7 +440,8 @@ export function feedWindow(list, { near, selection }) {
     // The list laid out at another width — a phone turned, the feed beside a post opened in the split view — leaves
     // every resting card as tall as it was at the old one until the browser draws it again, which it does only as the
     // card nears the screen: a page scrolled to its end would then shrink or grow under the visitor. So each is drawn
-    // once at the new width, and rests again (the next plan) at the height it has there.
+    // once at the new width, and rests again (the next plan) at the height it has there. A box's copy is woken too, to
+    // come back drawn in full: the height it would rest at is the old width's.
     //
     // Only a change of width, read from what the observer is told: the list grows taller with every card the feed
     // brings. And never within the observer's call: cards woken there would change the list's size again before the
@@ -439,7 +450,9 @@ export function feedWindow(list, { near, selection }) {
     let frame = null;
     const widen = () => {
         frame = null;
-        [...items].filter((item) => item.hasAttribute(RESTING)).forEach(wake);
+        [...items].map((item) => (isKept(item) ? markupOf(item)?.firstElementChild : item))
+            .filter((card) => card?.hasAttribute(RESTING))
+            .forEach(wake);
         listChanged();
     };
     const resized = new ResizeObserver((entries) => {
