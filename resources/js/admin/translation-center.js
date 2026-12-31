@@ -462,27 +462,31 @@ export const translationCenter = (config) => ({
         this.focusWhenShown(id)
         setTimeout(() => this.linked === id && (this.linked = null), 4000)
     },
-    // The page is still starting: the row appears once Alpine has applied the filters and lifted
-    // x-cloak, which is not before this runs, so focus waits for the field to be drawn.
-    focusWhenShown(id, frames = 30) {
+    // The row appears once Alpine has drawn it — the page still starting, or the rows down to it just asked
+    // for — which is not before this runs, so focus waits for the field to be drawn, frame by frame.
+    focusWhenShown(id, frames = 30, block = 'center') {
         const field = document.getElementById(`${this.units[id].dom}-field`)
 
         if (field && field.getClientRects().length > 0) {
-            this.focusField(id, 'center')
+            this.focusField(id, block)
         } else if (frames > 0) {
-            requestAnimationFrame(() => this.focusWhenShown(id, frames - 1))
+            requestAnimationFrame(() => this.focusWhenShown(id, frames - 1, block))
         }
     },
-    // A row not drawn yet is drawn first, and focused once it is, on Alpine's next tick.
+    // A row not drawn yet is drawn first, and focused once Alpine has drawn it, a frame or more from now. Not on its
+    // next tick: asked from inside one — Save & next moves on in one — that tick runs before the rows are drawn.
     focusField(id, block = 'nearest') {
-        const field = () => document.getElementById(`${this.units[id].dom}-field`)
-        const go = () => {
-            field()?.scrollIntoView({ block })
-            field()?.focus({ preventScroll: true })
+        const field = document.getElementById(`${this.units[id].dom}-field`)
+
+        if (! field) {
+            this.reveal(id)
+            this.focusWhenShown(id, 30, block)
+
+            return
         }
 
-        this.reveal(id)
-        field() ? go() : this.$nextTick(go)
+        field.scrollIntoView({ block })
+        field.focus({ preventScroll: true })
     },
 
     // Drafts --------------------------------------------------------------

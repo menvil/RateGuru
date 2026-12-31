@@ -537,22 +537,44 @@ describe('translation center', () => {
             expect(start({ units: many() }).ahead).toBeNull();
         });
 
-        it('draws a row before focus goes to it, and focuses it once it is drawn', () => {
-            const ticks = [];
-            const screen = start({ units: many(), magics: { $nextTick: (callback) => ticks.push(callback) } });
-            ticks.splice(0).forEach((tick) => tick());
+        // Alpine draws the rows after the tick that asked for them: a callback put off to the next tick from inside one
+        // runs in that same tick, before them — here $nextTick runs at once, and the frames when the test says.
+        it('draws a row before focus goes to it, and focuses it once Alpine has drawn it, a frame or more later', () => {
+            const frames = [];
+            vi.stubGlobal('requestAnimationFrame', (callback) => frames.push(callback));
+            const screen = start({ units: many() });
 
             screen.focusField('f');
             expect(screen.drawn).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+            expect(document.activeElement).toBe(document.body);
 
-            const input = html('<input id="tr-f-field">');
-            ticks.splice(0).forEach((tick) => tick());
+            const input = onScreen(html('<input id="tr-f-field">'));
+            frames.splice(0).forEach((frame) => frame());
+
             expect(document.activeElement).toBe(input);
+            expect(input.scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
 
             // One the filters hide stays undrawn.
             screen.section = 'games';
             screen.reveal('h');
             expect(screen.limit).toBe(2);
+        });
+
+        it('goes on with Save & next to a row not drawn yet, focused once it is drawn', async () => {
+            const frames = [];
+            vi.stubGlobal('requestAnimationFrame', (callback) => frames.push(callback));
+            const screen = start({ units: many() });
+            wire.save.mockImplementation(async (id, locale, value) => ({ saved: true, value }));
+
+            screen.units.b.value = 'Bravo DE';
+            await screen.save('b', true);
+
+            expect(screen.drawn).toContain('c');
+
+            const input = onScreen(html('<input id="tr-c-field">'));
+            frames.splice(0).forEach((frame) => frame());
+
+            expect(document.activeElement).toBe(input);
         });
 
         it('draws the row a link is to', () => {
