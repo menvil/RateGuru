@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\CommentStatus;
 use App\Support\Engagement\EngagementOnSite;
+use Database\Factories\CommentFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +23,7 @@ use Illuminate\Support\Carbon;
  */
 class Comment extends Model
 {
+    /** @use HasFactory<CommentFactory> */
     use HasFactory, SoftDeletes;
 
     protected $guarded = [];
@@ -130,6 +132,7 @@ class Comment extends Model
         return ! $this->trashed() && $this->status === CommentStatus::Visible;
     }
 
+    /** @return Attribute<int, never> */
     protected function score(): Attribute
     {
         return Attribute::make(

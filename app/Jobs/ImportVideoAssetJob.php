@@ -45,6 +45,7 @@ final class ImportVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
 
     public int $tries = 2;
 
+    /** @var list<int> */
     public array $backoff = [60];
 
     /** The download's own limit (import.video_timeout_seconds) and ffprobe's, with room. */

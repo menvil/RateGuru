@@ -10,6 +10,7 @@ use App\Support\Votes\GuestVoteSettings;
 
 class ResolvedProjectSettings
 {
+    /** @param  array<string, mixed>  $data  the settings row over the defaults (ProjectSettingsManager::current()) */
     public function __construct(private readonly array $data) {}
 
     public function siteName(): string

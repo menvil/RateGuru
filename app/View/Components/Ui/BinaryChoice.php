@@ -10,6 +10,7 @@ class BinaryChoice extends Component
 {
     public string $inactiveClass = 'border-rg-border2 bg-transparent text-rg-text2';
 
+    /** @param  list<array{label: string, value: string, activeClass: string, activeStateClass: string}>  $options  the two choices; the defaults when none */
     public function __construct(
         public string $selected = 'option_a',
         public array $options = [],
@@ -18,6 +19,7 @@ class BinaryChoice extends Component
         $this->options = $this->options === [] ? $this->getDefaultOptions() : $this->options;
     }
 
+    /** @return list<array{label: string, value: string, activeClass: string, activeStateClass: string}> */
     public function getDefaultOptions(): array
     {
         return [

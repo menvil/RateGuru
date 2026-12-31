@@ -13,6 +13,7 @@ final class SendPasswordResetLinkRequest extends FormRequest
     use CarriesAuthSurface;
     use NormalizesEmail;
 
+    /** @return array<string, list<string>> */
     public function rules(): array
     {
         return [

@@ -108,6 +108,7 @@ final class SaveEngagementBoardAction
 
     /**
      * @param  array<string, mixed>  $values
+     * @param  list<string>  $kept  the keys of the medals the board awards already
      * @return array<string, mixed>
      *
      * @throws InvalidArgumentException

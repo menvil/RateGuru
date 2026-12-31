@@ -32,8 +32,8 @@ final readonly class GamePublishReadiness
 
     /**
      * @param  list<int>  $existingGameIds  the games a Next Game step may name
+     * @param  array<int, ContentSetReport>  $duelSets  the sets a Duel in the flow plays, by id
      */
-    /** @param  array<int, ContentSetReport>  $duelSets  the sets a Duel in the flow plays, by id */
     public static function of(Game $game, ContentSetReport $content, GameFlow $flow, array $existingGameIds, ?FlowFacts $facts = null, array $duelSets = []): self
     {
         $lines = [];

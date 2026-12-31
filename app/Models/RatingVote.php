@@ -2,12 +2,14 @@
 
 namespace App\Models;
 
+use Database\Factories\RatingVoteFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class RatingVote extends Model
 {
+    /** @use HasFactory<RatingVoteFactory> */
     use HasFactory;
 
     protected $fillable = [

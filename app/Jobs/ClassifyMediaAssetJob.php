@@ -50,6 +50,7 @@ final class ClassifyMediaAssetJob implements RunsOnMediaQueue, ShouldBeUniqueUnt
 
     public int $tries = 2;
 
+    /** @var list<int> */
     public array $backoff = [60];
 
     /** Inside the media connection's retry window (960 s) with a margin. */

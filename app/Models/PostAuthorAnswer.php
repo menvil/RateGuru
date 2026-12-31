@@ -2,14 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class PostAuthorAnswer extends Model
 {
-    use HasFactory;
-
     protected $fillable = [
         'rating_group_id',
         'rating_option_id',

@@ -1221,7 +1221,11 @@ final class EditGameFlow extends Page
         ]));
     }
 
-    /** What a hidden result's lock shows before sign-up, for the step's summary: the score, the title, both, or nothing. */
+    /**
+     * What a hidden result's lock shows before sign-up, for the step's summary: the score, the title, both, or nothing.
+     *
+     * @param  array<string, mixed>  $settings
+     */
     private static function lockTeaser(array $settings): string
     {
         $shown = array_keys(array_filter([

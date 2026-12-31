@@ -118,7 +118,11 @@ final readonly class ContentSetDraft
         ];
     }
 
-    /** A new, empty round, as Add round makes it. */
+    /**
+     * A new, empty round, as Add round makes it.
+     *
+     * @return array{id: null, key: string, internal_name: string, question: string, description: string, reveal_message: string, mode: string, unscored: false, show_crowd: true, options: list<array<string, mixed>>}
+     */
     public static function newRound(string $key, int $number): array
     {
         return [

@@ -105,6 +105,8 @@ use Illuminate\Support\Str;
  * figures are grouped by, the tree's level with its ten biggest groups,
  * sites and zones with the block rule's verdict, campaigns, spend by day,
  * the logs. Reads only; every change is the page's, through an Action.
+ *
+ * @phpstan-type SiteRow array{key: string, ref: string, level: string, site: string|null, source: string, source_id: int, campaign: string|null, state: string, early: string|null, blocked: bool, marked: bool, flag: array<string, string>|null, figures: ReportFigures, reach: ReachFigures|null}
  */
 final class TrafficSourcesView
 {
@@ -253,7 +255,10 @@ final class TrafficSourcesView
         }];
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @return array<string, mixed>
+     */
     private function report(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
     {
         $cutoff = UnconfirmedAccountsQuery::cutoff();
@@ -303,7 +308,7 @@ final class TrafficSourcesView
             'reach' => $this->reachCard($filter, $summary, $sources),
             'tree' => $list === null ? $this->tree($page, $filter, $sources, $labels) : [],
             'list' => $list,
-            'worthBlocking' => $list['counts']['block'] ?? $this->worthBlocking($filter, $sources),
+            'worthBlocking' => $list['counts']['block'] ?? $this->worthBlocking($filter),
             // The networks Worth blocking's general thresholds don't wholly apply to: each set some of its own.
             'ownRules' => $sources->filter(fn (TrafficSource $source): bool => $source->isNetwork() && BlockRule::own($source->only(BlockRule::KEYS)) !== [])->pluck('name')->values()->all(),
             // The hint Worth blocking counts beside the rule: a product rule, the same for every source.
@@ -319,6 +324,7 @@ final class TrafficSourcesView
      * over every type of traffic on the filters; with the paid traffic How
      * accounts come counts beside it whenever unpaid sign-ups are among them.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @param  array<string, array<string, string>>  $labels
      * @return array<string, mixed>
      */
@@ -383,6 +389,7 @@ final class TrafficSourcesView
      * columns of Sites & zones mean on these filters, where that needs saying.
      *
      * @param  list<array{device: string, channel: string, figures: ReportFigures}>  $summary
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @return array<string, mixed>|null
      */
     private function reachCard(TrafficReportFilter $filter, array $summary, $sources): ?array
@@ -473,6 +480,7 @@ final class TrafficSourcesView
      * can still change. Each named in its source's own time zone.
      *
      * @param  array<int, list<string>>  $open  each source's days not closed yet
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      */
     private function openDaysNote(array $open, $sources): ?string
     {
@@ -644,6 +652,8 @@ final class TrafficSourcesView
      * its ten biggest and the rest in one row, and under each row opened the
      * next dimension's level, to the depth the view goes.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @param  array<string, array<string, string>>  $labels
      * @return list<array<string, mixed>>
      */
     private function tree(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources, array $labels): array
@@ -659,6 +669,8 @@ final class TrafficSourcesView
      * One level of the tree, and the levels opened under it.
      *
      * @param  list<string>  $chain
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @param  array<string, array<string, string>>  $labels
      * @param  list<array<string, mixed>>  $rows
      */
     private function branch(TrafficSourcesPage $page, array $chain, int $depth, TrafficReportFilter $filter, string $parent, $sources, array $labels, array &$rows): void
@@ -736,7 +748,10 @@ final class TrafficSourcesView
         }
     }
 
-    /** @param  array<string, int|string|null>  $keys */
+    /**
+     * @param  array<string, int|string|null>  $keys
+     * @param  array<string, array<string, string>>  $labels
+     */
     private function nodeLabel(TrafficDimension $dimension, array $keys, array $labels): string
     {
         $column = $dimension->columns()[0];
@@ -1123,8 +1138,9 @@ final class TrafficSourcesView
      * each judged by the block rule and put in its segment, then searched,
      * thresholded, sorted and paged — the rows read already where given.
      *
-     * @param  list<array<string, mixed>>|null  $rows
-     * @return array<string, mixed>
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @param  list<SiteRow>|null  $rows
+     * @return array{rows: list<SiteRow>, counts: array<string, int>, matching: list<string>, total: ReportFigures, reach: ReachFigures|null, pages: int, page: int, hidden: int, noun: string, insight: string|null, selectable: list<string>, selected: int, selectedBlocked: int, blockGoes: string, copyIds: string, averageCost: float|null, from: int, to: int}
      */
     private function siteList(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources, ?array $rows = null): array
     {
@@ -1185,7 +1201,8 @@ final class TrafficSourcesView
      * (places()); each with the impressions its network reported for it and
      * how many reached RateGuru, where the network reports them at its level.
      *
-     * @return list<array{key: string, ref: string, level: string, source: string, source_id: int, campaign: string|null, state: string, early: string|null, blocked: bool, marked: bool, flag: array<string, string>|null, figures: ReportFigures, reach: ReachFigures|null}>
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @return list<SiteRow>
      */
     private function siteRows(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
     {
@@ -1367,7 +1384,7 @@ final class TrafficSourcesView
     }
 
     /** How many sites and zones the block rule picks out on the filters, not blocked yet. */
-    private function worthBlocking(TrafficReportFilter $filter, $sources): int
+    private function worthBlocking(TrafficReportFilter $filter): int
     {
         $count = 0;
         $judge = $this->judgeContext($filter);
@@ -1413,6 +1430,7 @@ final class TrafficSourcesView
      * figures — in their stages; and the banners and links bought at a
      * fixed price, against what they brought.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @return array<string, mixed>
      */
     private function campaigns(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
@@ -1457,7 +1475,7 @@ final class TrafficSourcesView
             'games' => $games->mapWithKeys(fn (Game $game): array => [(string) $game->id => $game->title])->all(),
             'linkGameId' => $linkGame === null ? '' : (string) $linkGame->id,
             'link' => $link,
-            'samples' => $link !== null && $linkSource instanceof TrafficSource && $linkSource->type === TrafficSourceType::Network ? $this->linkSamples($link, $linkSource) : [],
+            'samples' => $link !== null && $linkSource->type === TrafficSourceType::Network ? $this->linkSamples($link, $linkSource) : [],
             'inspection' => trim($page->checkLink) === '' ? null : LinkInspector::inspect(
                 $page->checkLink,
                 (string) parse_url((string) config('app.url'), PHP_URL_HOST),
@@ -1683,6 +1701,7 @@ final class TrafficSourcesView
      * Banners and links bought at a fixed price: what they brought in the
      * period against what they cost.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $placements
      * @param  array<int, string>  $waiting  what no visit took of the price of each
      * @return list<array<string, mixed>>
      */
@@ -1775,6 +1794,7 @@ final class TrafficSourcesView
      * prices. Wherever every source counts at once, the sources' own account
      * prices are mixed in as their accounts came.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @return array<string, mixed>
      */
     private function value(TrafficReportFilter $filter, $sources): array
@@ -1905,6 +1925,7 @@ final class TrafficSourcesView
      * own figure and what reports count, with a day corrected or a file
      * taken.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @return array<string, mixed>
      */
     private function spendTab(TrafficSourcesPage $page, TrafficReportFilter $filter, $sources): array
@@ -2031,6 +2052,7 @@ final class TrafficSourcesView
      * the last 30 days; then the unpaid channels RateGuru recognises by
      * itself, with how each is recognised.
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @return array<string, mixed>
      */
     private function sourcesTab($sources): array
@@ -2105,6 +2127,7 @@ final class TrafficSourcesView
      * ID (journey()), by the row's id — a postback's in its own row — and a
      * click's spend says on hovering where it comes from (SpendHint).
      *
+     * @param  EloquentCollection<int, TrafficSource>  $sources
      * @return array<string, mixed>
      */
     private function logsTab(TrafficSourcesPage $page, $sources): array
@@ -2217,7 +2240,10 @@ final class TrafficSourcesView
         };
     }
 
-    /** @return array<string, mixed> */
+    /**
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @return array<string, mixed>
+     */
     private function editor(TrafficSourcesPage $page, $sources): array
     {
         $source = is_numeric($page->edit) ? $sources->firstWhere('id', (int) $page->edit) : null;
@@ -2512,7 +2538,7 @@ final class TrafficSourcesView
                     ...(($preset['adult_sites'] ?? true) ? [] : [['No adult sites', 'ban', false]]),
                     ['Link', 'link', false],
                     [($preset['postback']['url_template'] ?? '') === '' ? 'Postbacks: paste the address' : 'Postbacks', 'arrow-up-right', false],
-                    $preset['connector'] !== null ? ['Spend via API', 'refresh-cw', true] : (collect($preset['link_params'])->contains('kind', 'cost') ? ['Cost in each click', 'link', false] : ['Spend: your rate', 'smartphone', false]),
+                    $preset['connector'] !== null ? ['Spend via API', 'refresh-cw', true] : (collect(is_array($preset['link_params'] ?? null) ? $preset['link_params'] : [])->contains('kind', 'cost') ? ['Cost in each click', 'link', false] : ['Spend: your rate', 'smartphone', false]),
                     $this->blockingChip($preset),
                 ],
                 'note' => match (true) {
@@ -2565,7 +2591,10 @@ final class TrafficSourcesView
         return app(GeoAttribution::class)->read($chosen);
     }
 
-    /** @return array<string, array<string, string>> names for the IDs a report groups by */
+    /**
+     * @param  EloquentCollection<int, TrafficSource>  $sources
+     * @return array<string, array<string, string>> names for the IDs a report groups by
+     */
     private function labels($sources): array
     {
         return [

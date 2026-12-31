@@ -18,7 +18,7 @@ class TranslatableField
      * The one rule for both sides: what the Languages page counts as missing
      * is exactly what resolve() replaces with the fallback for a visitor.
      *
-     * @phpstan-assert-if-true string $value
+     * @phpstan-assert-if-true non-empty-string $value
      */
     public static function isPresent(mixed $value): bool
     {

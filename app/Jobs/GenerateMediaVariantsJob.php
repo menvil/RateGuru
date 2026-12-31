@@ -22,6 +22,7 @@ final class GenerateMediaVariantsJob implements ShouldQueue
      */
     public int $tries = 4;
 
+    /** @var list<int> */
     public array $backoff = [10, 60, 300];
 
     /**
