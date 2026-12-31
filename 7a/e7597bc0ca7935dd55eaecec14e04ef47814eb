@@ -1,0 +1,13 @@
+app/Actions/Games/RecordGameAnswerAction.php
+  ai_agent 7,105
+app/Actions/Games/ApplyGameTrafficAction.php
+  ai_agent 85
+app/Actions/Games/PublishGameVersionAction.php
+  ai_agent 83-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7ae7597bc0ca7935dd55eaecec14e04ef47814eb",
+  "prompts": {}
+}
