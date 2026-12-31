@@ -314,8 +314,8 @@
         font-size: var(--rg-admin-text-caption);
     }
 
-    .rg-admin-traffic__check--danger { color: var(--rg-admin-status-danger-fg, #b42318); }
-    .rg-admin-traffic__check--warning { color: var(--rg-admin-status-due-fg, #b54708); }
+    .rg-admin-traffic__check--danger { color: var(--rg-admin-status-danger-fg); }
+    .rg-admin-traffic__check--warning { color: var(--rg-admin-status-due-fg); }
     .rg-admin-traffic__check--success { color: var(--rg-admin-status-success-fg); }
 
     .rg-admin-traffic__counted {

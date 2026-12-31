@@ -36,7 +36,7 @@
         padding: 0 10px;
         border: 0;
         border-radius: var(--rg-admin-radius-item);
-        background: rgb(255 255 255 / 0.1);
+        background: var(--rg-admin-inverse-tint);
         color: var(--rg-admin-text-inverse);
         font-size: var(--rg-admin-text-caption);
         font-weight: var(--rg-admin-weight-medium);
@@ -44,7 +44,7 @@
     }
 
     .rg-admin-toast__action:hover {
-        background: rgb(255 255 255 / 0.18);
+        background: var(--rg-admin-inverse-tint-strong);
     }
 
     .rg-admin-toast__close {
@@ -61,7 +61,7 @@
     }
 
     .rg-admin-toast__close:hover {
-        background: rgb(255 255 255 / 0.1);
+        background: var(--rg-admin-inverse-tint);
     }
 
     /*

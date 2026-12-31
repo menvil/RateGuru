@@ -92,8 +92,8 @@
      * themes; the ribbon takes the ink.
      */
     .rg-admin-medal-art {
-        --rg-admin-medal-metal: #9aa3ad;
-        --rg-admin-medal-shine: #d7dce2;
+        --rg-admin-medal-metal: var(--rg-admin-medal-untiered-metal);
+        --rg-admin-medal-shine: var(--rg-admin-medal-untiered-shine);
 
         display: inline-grid;
         flex: none;
@@ -108,11 +108,11 @@
         object-fit: cover;
     }
 
-    .rg-admin-medal-art--bronze { --rg-admin-medal-metal: #a8673a; --rg-admin-medal-shine: #e0a877; }
-    .rg-admin-medal-art--silver { --rg-admin-medal-metal: #8e98a3; --rg-admin-medal-shine: #dfe4ea; }
-    .rg-admin-medal-art--gold { --rg-admin-medal-metal: #c69214; --rg-admin-medal-shine: #f6d77a; }
-    .rg-admin-medal-art--platinum { --rg-admin-medal-metal: #6f8fa6; --rg-admin-medal-shine: #cfe1ee; }
-    .rg-admin-medal-art--diamond { --rg-admin-medal-metal: #3f8fc4; --rg-admin-medal-shine: #b9e3fb; }
+    .rg-admin-medal-art--bronze { --rg-admin-medal-metal: var(--rg-admin-medal-bronze-metal); --rg-admin-medal-shine: var(--rg-admin-medal-bronze-shine); }
+    .rg-admin-medal-art--silver { --rg-admin-medal-metal: var(--rg-admin-medal-silver-metal); --rg-admin-medal-shine: var(--rg-admin-medal-silver-shine); }
+    .rg-admin-medal-art--gold { --rg-admin-medal-metal: var(--rg-admin-medal-gold-metal); --rg-admin-medal-shine: var(--rg-admin-medal-gold-shine); }
+    .rg-admin-medal-art--platinum { --rg-admin-medal-metal: var(--rg-admin-medal-platinum-metal); --rg-admin-medal-shine: var(--rg-admin-medal-platinum-shine); }
+    .rg-admin-medal-art--diamond { --rg-admin-medal-metal: var(--rg-admin-medal-diamond-metal); --rg-admin-medal-shine: var(--rg-admin-medal-diamond-shine); }
 
     .rg-admin-medal-art__ribbon {
         fill: var(--rg-admin-text-strong);

@@ -31,7 +31,7 @@ input[type='file']:not(:disabled)::file-selector-button {
  * restates it rather than dropping every ring.
  */
 input[type='checkbox'].fi-checkbox-input:focus {
-    --tw-ring-offset-shadow: 0 0 #0000;
+    --tw-ring-offset-shadow: 0 0 transparent;
     --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 1px var(--tw-ring-color, currentcolor);
     --tw-ring-color: color-mix(in oklab, var(--gray-950) 10%, transparent);
 }
