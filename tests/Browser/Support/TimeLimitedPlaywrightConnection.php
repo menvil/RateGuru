@@ -15,6 +15,7 @@ use Amp\Websocket\WebsocketMessage;
 use Amp\Websocket\WebsocketTimestamp;
 use Closure;
 use IteratorAggregate;
+use LogicException;
 use Traversable;
 
 /**
@@ -33,9 +34,12 @@ final readonly class TimeLimitedPlaywrightConnection implements IteratorAggregat
 
     public function sendText(string $data): void
     {
-        $this->connection->sendText(str_ends_with($data, self::NO_METADATA)
-            ? substr($data, 0, -strlen(self::NO_METADATA)).',"metadata":{"timeout":'.$this->milliseconds.'}}'
-            : $data);
+        // Sent as it is, a message without a limit could wait forever again, and nothing would say why.
+        if (! str_ends_with($data, self::NO_METADATA)) {
+            throw new LogicException('The browser plugin writes its messages another way now: see whether limitBrowserActions() is still needed, or how it is to add the limit.');
+        }
+
+        $this->connection->sendText(substr($data, 0, -strlen(self::NO_METADATA)).',"metadata":{"timeout":'.$this->milliseconds.'}}');
     }
 
     public function getHandshakeResponse(): Response

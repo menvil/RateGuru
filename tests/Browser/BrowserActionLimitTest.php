@@ -17,5 +17,10 @@ it('gives up on an element that never appears', function () {
     expect((new ReflectionProperty(Client::class, 'websocketConnection'))->getValue(Client::instance()))->toBeInstanceOf(TimeLimitedPlaywrightConnection::class);
     limitBrowserActions(500);
 
-    expect(fn () => $page->click('#never-there'))->toThrow(ExpectationFailedException::class, 'Timeout 500ms exceeded');
+    try {
+        expect(fn () => $page->click('#never-there'))->toThrow(ExpectationFailedException::class, 'Timeout 500ms exceeded');
+    } finally {
+        // Closing the page has the usual time.
+        limitBrowserActions();
+    }
 });

@@ -9449,6 +9449,7 @@ function eventually(callable $assertions, float $timeoutSeconds = 5.0): mixed
  * Has the browser give up on whatever a test asks of it after so many
  * milliseconds: a click on an element that never appears fails where it is,
  * with a screenshot, instead of holding the suite until its job is stopped.
+ * The plugin tries such a click once more, so it takes twice as long.
  *
  * The browser plugin sends its limit in each message's parameters. Playwright
  * reads it from the message's metadata since 1.62 and takes no limit from the
