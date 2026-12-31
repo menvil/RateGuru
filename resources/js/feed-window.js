@@ -11,7 +11,11 @@
 // keeping too: Back finds every card, and the feed puts back those near where the visitor was.
 //
 // As the visitor comes back near, the card is put back from its copy as it left: resting, at the height it had, so
-// the browser lays it out only as it nears the screen. It is started as a card the feed brings is.
+// the browser lays it out only as it nears the screen. It is started — its Alpine state, its Livewire components, as
+// a card the feed brings is — only once the visitor comes to it: on the screen once the screen has been still for a
+// moment, or at once when the visitor presses in it, clicks it or moves the focus into it. A fling passes hundreds of
+// cards, each on the screen for a frame or two: started as each came near, they took those frames. Until it is
+// started a card shows what it showed when it left, which is what it shows started.
 //
 // A card the visitor is busy with stays: one the keyboard has the focus in, has a vote or a request from it on its
 // way, has its menu or a dialog open, or whose post is open in the panel.
@@ -44,6 +48,16 @@ const HELD_MS = 1000;
 // measures there is laid out as the page draws it.
 const AWAKE = 2;
 
+// How long the screen stays still before the cards put back on it are started: longer than a frame of a scroll on a
+// slow phone, shorter than a finger takes to come down on a card after a fling. A press comes sooner starts its card.
+// Only those on it: each started takes a slow phone's frame, and the visitor reads on for a while.
+const STILL_MS = 120;
+
+// What the visitor does in a card that starts it, if it is not yet: each comes before the click, key or focus the
+// card's own listeners answer, which are in place by then. A click with nothing before it — a screen reader's, a
+// script's — starts its card on its way down, before it reaches them.
+const REACHED = ['pointerdown', 'focusin', 'keydown', 'click'];
+
 const KEPT = 'data-feed-kept';
 const RESTING = 'data-feed-resting';
 
@@ -55,7 +69,7 @@ const nextFrame = () => new Promise((resolve) => {
 const isKept = (element) => element.hasAttribute(KEPT);
 
 /** The post of a card, or of the box keeping it. */
-const postOf = (element) =>Number(element.dataset.postId ?? element.getAttribute(KEPT));
+const postOf = (element) => Number(element.getAttribute('data-post-id') ?? element.getAttribute(KEPT));
 
 /** A card's own markup: the card itself, or the copy a box keeps of it. */
 export const markupOf = (element) => (isKept(element) ? element.querySelector(':scope > template')?.content ?? null : element);
@@ -80,17 +94,6 @@ const focusIn = (card) => card.contains(document.activeElement) && document.acti
 // anew: its calls are made for the card from outside it, the first argument the post.
 const VOTING = 'voting.card-voting';
 
-function busy(card, voting) {
-    if (focusIn(card) || card.querySelector('[data-loading]') !== null || dialogOpen(card) || voting.has(postOf(card))) {
-        return true;
-    }
-
-    const state = window.Alpine.$data(card);
-
-    return Boolean(state.votePending || state.postMenuOpen || state.deleteOpen || state.selected
-        || Object.values(state.answerPending ?? {}).some(Boolean));
-}
-
 /**
  * Keeps the cards of `list` (the feed's posts, one under another) near the screen, and boxes for the rest.
  *
@@ -100,6 +103,9 @@ function busy(card, voting) {
  */
 export function feedWindow(list, { near, selection }) {
     const items = list.children;
+
+    // The cards put back from their copies and not started yet.
+    const unstarted = new WeakSet();
 
     // The calls of the list's voting on their way, by post: a vote, an answer, and a part of the card drawn anew for a
     // vote elsewhere (rgCardVoting's redraws), for which the card holds no flag of its own. Its card stays drawn
@@ -126,9 +132,31 @@ export function feedWindow(list, { near, selection }) {
     let lastLast = -1;
     // Not scrolled yet: the first cards to keep out need not wait.
     let scrolledAt = -Infinity;
-    // Cards to keep out once the visitor stops scrolling, and cards held drawn while the visitor is busy with them.
+    // Cards to keep out once the visitor stops scrolling, cards held drawn while the visitor is busy with them, and
+    // cards on the screen to start once it is still.
     let waiting = false;
     let held = false;
+    let starting = false;
+
+    // The cheap questions first: this is asked of every card drawn, at every look.
+    const busy = (card) => {
+        const post = postOf(card);
+
+        if (voting.has(post) || focusIn(card)) {
+            return true;
+        }
+
+        // Not started, it holds nothing of its own: only the panel may show its post.
+        if (unstarted.has(card)) {
+            return selection() === post;
+        }
+
+        const state = window.Alpine.$data(card);
+
+        return Boolean(state.votePending || state.postMenuOpen || state.deleteOpen || state.selected
+            || Object.values(state.answerPending ?? {}).some(Boolean))
+            || card.querySelector('[data-loading]') !== null || dialogOpen(card);
+    };
 
     // The first item not wholly above the screen, by halves: the items are one under another.
     const firstOnScreen = () => {
@@ -148,8 +176,8 @@ export function feedWindow(list, { near, selection }) {
         return Math.min(low, items.length - 1);
     };
 
-    // What to put back, nearest the screen first, and what to keep out, farthest first, with the heights of those —
-    // all read before anything changes, so the page is not laid out anew for any of it.
+    // What to put back, nearest the screen first, what to start, and what to keep out, farthest first, with the
+    // heights of those — all read before anything changes, so the page is not laid out anew for any of it.
     const plan = () => {
         // A feed not on the page as it is drawn (a layout that hides it) has no screen to measure against.
         if (items.length === 0 || list.getClientRects().length === 0) {
@@ -176,7 +204,9 @@ export function feedWindow(list, { near, selection }) {
         const from = first - near();
         const to = last + near();
         const slack = Math.max(1, Math.round(near() * SLACK));
+        const still = performance.now() - scrolledAt;
         const back = [];
+        const start = [];
         let out = [];
         let drawn = 0;
 
@@ -191,6 +221,7 @@ export function feedWindow(list, { near, selection }) {
 
         for (let index = 0; index < items.length; index++) {
             const item = items[index];
+            // Up to the last card on the screen, those on it at 0 or under.
             const distance = index < first ? first - index : index - last;
 
             if (isKept(item)) {
@@ -205,15 +236,17 @@ export function feedWindow(list, { near, selection }) {
 
             if (index < from - slack || index > to + slack) {
                 out.push({ item, distance });
+            } else if (distance <= 0 && unstarted.has(item)) {
+                start.push({ item, distance });
             }
         }
 
-        const settled = performance.now() - scrolledAt >= SETTLE_MS;
-
-        waiting = out.length > 0 && ! settled && drawn <= 2 * (near() + slack) + OVER;
+        waiting = out.length > 0 && still < SETTLE_MS && drawn <= 2 * (near() + slack) + OVER;
         const due = waiting ? [] : out;
-        out = due.filter(({ item }) => ! busy(item, voting));
+        out = due.filter(({ item }) => ! busy(item));
         held = out.length < due.length;
+        starting = start.length > 0 && still < STILL_MS;
+        const starts = starting ? [] : start;
         out.forEach((step) => {
             step.height = step.item.getBoundingClientRect().height;
             step.content = contentHeight(step.item, step.height);
@@ -223,14 +256,21 @@ export function feedWindow(list, { near, selection }) {
         // The last of the reads, and the first change.
         rest(first, last);
 
-        if (back.length === 0 && out.length === 0) {
+        if (back.length === 0 && starts.length === 0 && out.length === 0) {
             return null;
         }
 
         back.sort((a, b) => a.distance - b.distance);
+        starts.sort((a, b) => a.distance - b.distance);
         out.sort((a, b) => b.distance - a.distance);
 
-        return { back, out, anchor, anchorTop };
+        const steps = [
+            ...back.map((step) => ({ ...step, run: bringBack })),
+            ...starts.map((step) => ({ ...step, run: begin })),
+            ...out.map((step) => ({ ...step, run: keep })),
+        ];
+
+        return { steps, anchor, anchorTop };
     };
 
     // A drawn card off the screen rests (content-visibility: auto): the browser neither styles, lays out nor paints it,
@@ -248,7 +288,7 @@ export function feedWindow(list, { near, selection }) {
                 continue;
             }
 
-            const awake = (index >= first - AWAKE && index <= last + AWAKE) || busy(item, voting);
+            const awake = (index >= first - AWAKE && index <= last + AWAKE) || busy(item);
             const resting = item.hasAttribute(RESTING);
 
             if (! awake && ! resting) {
@@ -310,9 +350,9 @@ export function feedWindow(list, { near, selection }) {
         card.replaceWith(box);
     };
 
-    // Put back where its box was. Whether it may come back at another height than its box's: drawn in full, rather
-    // than resting at the height it left at.
-    const bringBack = async ({ item: box, distance }) => {
+    // Put back where its box was, unstarted: Alpine is kept from seeing it come, which would start it. Whether it may
+    // come back at another height than its box's: drawn in full, rather than resting at the height it left at.
+    const bringBack = ({ item: box, distance }) => {
         const card = markupOf(box)?.firstElementChild;
 
         if (! card) {
@@ -328,20 +368,31 @@ export function feedWindow(list, { near, selection }) {
             wake(card);
         }
 
-        box.replaceWith(card);
-        // Alpine and Livewire start the card here, from their watch on the page, as they start one the feed brings.
-        await null;
+        unstarted.add(card);
+        window.Alpine.mutateDom(() => box.replaceWith(card));
 
-        // The panel may have opened another post, or closed, since the card left: it shows that, as the cards that
-        // stayed do (their post-selected and clear-selected-post).
+        return ! measured;
+    };
+
+    // Alpine and Livewire start the card as they start one the feed brings, from its copy. The panel may have opened
+    // another post, or closed, since the card left: it shows that, as the cards that stayed do (their post-selected
+    // and clear-selected-post).
+    const begin = ({ item: card }) => {
+        if (! unstarted.has(card)) {
+            return false;
+        }
+
+        unstarted.delete(card);
+        window.Alpine.initTree(card);
+
         const selected = selection();
-        const state = card.isConnected ? window.Alpine.$data(card) : null;
+        const state = window.Alpine.$data(card);
 
-        if (selected !== undefined && state !== null && 'selected' in state) {
+        if (selected !== undefined && 'selected' in state) {
             state.selected = selected === postOf(card);
         }
 
-        return ! measured;
+        return false;
     };
 
     // The page is laid out anew for what changed above the screen: where the browser does not hold what the visitor
@@ -373,14 +424,12 @@ export function feedWindow(list, { near, selection }) {
                 const started = performance.now();
                 let moved = false;
 
-                for (const step of [...work.back, ...work.out]) {
+                for (const step of work.steps) {
                     if (stopped || ! step.item.isConnected) {
                         break;
                     }
 
-                    if (! isKept(step.item)) {
-                        keep(step);
-                    } else if (await bringBack(step) && step.above) {
+                    if (step.run(step) && step.above) {
                         moved = true;
                     }
 
@@ -401,8 +450,16 @@ export function feedWindow(list, { near, selection }) {
             running = false;
         }
 
-        if ((waiting || held) && ! stopped) {
-            later(waiting ? SETTLE_MS : HELD_MS);
+        if (stopped) {
+            return;
+        }
+
+        // Asked again at the first moment one of them is due.
+        const still = performance.now() - scrolledAt;
+        const due = [waiting && SETTLE_MS - still, starting && STILL_MS - still, held && HELD_MS].filter((delay) => delay !== false);
+
+        if (due.length > 0) {
+            later(Math.max(0, Math.min(...due)));
         }
     };
 
@@ -437,6 +494,32 @@ export function feedWindow(list, { near, selection }) {
         schedule();
     };
 
+    // The card of the list an event is in, started before the event reaches anything in it.
+    const reached = (event) => {
+        let item = event.target;
+
+        while (item && item.parentNode !== list) {
+            item = item.parentNode;
+        }
+
+        if (item) {
+            begin({ item });
+        }
+    };
+
+    // The feed drawn again (a post just uploaded) keeps the cards it draws anew by their keys, and changes them where
+    // the server drew them otherwise: those not started are started first, so Alpine finds every card it changes as
+    // it left it. The others leave the page.
+    const unhookMorph = window.Livewire?.hook?.('morph', ({ el, toEl }) => {
+        if (! el.contains(list)) {
+            return;
+        }
+
+        const keys = new Set([...toEl.querySelectorAll('[wire\\:key]')].map((element) => element.getAttribute('wire:key')));
+
+        [...items].filter((item) => unstarted.has(item) && keys.has(item.getAttribute('wire:key'))).forEach((item) => begin({ item }));
+    });
+
     // The list laid out at another width — a phone turned, the feed beside a post opened in the split view — leaves
     // every resting card as tall as it was at the old one until the browser draws it again, which it does only as the
     // card nears the screen: a page scrolled to its end would then shrink or grow under the visitor. So each is drawn
@@ -469,6 +552,7 @@ export function feedWindow(list, { near, selection }) {
     window.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('resize', listChanged, { passive: true });
     document.addEventListener('alpine:navigating', remember);
+    REACHED.forEach((type) => list.addEventListener(type, reached, { capture: true, passive: true }));
     listChanged();
 
     return {
@@ -482,6 +566,8 @@ export function feedWindow(list, { near, selection }) {
             running,
             waiting,
             held,
+            starting,
+            unstarted: [...items].filter((item) => unstarted.has(item)).map(postOf),
             stopped,
             timers: { task: timer !== null, settle: settle !== null, frame: frame !== null },
         }),
@@ -494,9 +580,11 @@ export function feedWindow(list, { near, selection }) {
             timer = settle = frame = null;
             resized.disconnect();
             unwatchVoting?.();
+            unhookMorph?.();
             window.removeEventListener('scroll', scrolled);
             window.removeEventListener('resize', listChanged);
             document.removeEventListener('alpine:navigating', remember);
+            REACHED.forEach((type) => list.removeEventListener(type, reached, { capture: true }));
         },
     };
 }

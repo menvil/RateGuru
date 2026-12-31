@@ -85,17 +85,23 @@ describe('feed-window', () => {
     let feedWindow;
     let markupOf;
     let states;
+    // Alpine's start of a card: as the page's Alpine starts one put in (`started`), or as the window asks it to.
+    let startCard;
+    let initTree;
 
     beforeEach(async () => {
         vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance', 'requestAnimationFrame', 'cancelAnimationFrame'] });
         alpine = stubAlpine();
         resizing = stubResizeObserver();
         states = new Map();
+        startCard = () => {};
+        initTree = vi.fn((element) => startCard(element));
+        window.Alpine.initTree = initTree;
         ({ feedWindow, markupOf } = await load('feed-window'));
     });
 
     // A feed of `count` cards of 500 px, Post 0 first, each card with its Alpine state; a card the page puts in again
-    // is started afresh, as Alpine starts it (`started`).
+    // is started afresh, as Alpine starts it (`started`), unless it is put in out of Alpine's sight (mutateDom).
     function feed(count, { heights = {}, inner = {}, started: startedAs = idle } = {}) {
         const root = html(`<div data-testid="endless-feed"><div data-posts>${range(0, count - 1).map((id) => card(id, { height: heights[id] ?? 500, inner: inner[id] ?? '' })).join('')}</div></div>`);
         const list = root.firstElementChild;
@@ -103,14 +109,26 @@ describe('feed-window', () => {
         alpine.bind(root, {});
         [...list.children].forEach((item) => states.set(Number(item.dataset.postId), alpine.bind(item, idle())));
 
-        const started = new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => {
+        startCard = (node) => states.set(Number(node.dataset.postId), alpine.bind(node, startedAs()));
+        const seen = (records) => records.forEach((record) => record.addedNodes.forEach((node) => {
             if (node.dataset?.testid === 'post-card') {
-                states.set(Number(node.dataset.postId), alpine.bind(node, startedAs()));
+                startCard(node);
             }
-        })));
+        }));
+        const started = new MutationObserver(seen);
         started.observe(list, { childList: true });
+        // As Alpine's own: what came before is seen, what comes within is not.
+        window.Alpine.mutateDom = (callback) => {
+            seen(started.takeRecords());
 
-        return { list, page: layOut(list) };
+            try {
+                return callback();
+            } finally {
+                started.takeRecords();
+            }
+        };
+
+        return { list, root, page: layOut(list) };
     }
 
     async function open(list, { near = 2, selection = () => undefined } = {}) {
@@ -462,11 +480,11 @@ describe('feed-window', () => {
             page.y = 15 * 500;
             await open(list, { selection: () => selection });
 
-            selection = 2;
+            selection = 1;
             await scrollTo(page, 0);
 
-            expect(states.get(2).selected).toBe(true);
-            expect(states.get(1).selected).toBe(false);
+            expect(states.get(1).selected).toBe(true);
+            expect(states.get(0).selected).toBe(false);
         });
 
         it('comes back as it was drawn while the page has not said which post is open', async () => {
@@ -476,7 +494,7 @@ describe('feed-window', () => {
 
             await scrollTo(page, 0);
 
-            expect(states.get(2).selected).toBe('as drawn');
+            expect(states.get(1).selected).toBe('as drawn');
         });
     });
 
@@ -641,6 +659,164 @@ describe('feed-window', () => {
         });
     });
 
+    describe('a card put back', () => {
+        const startedIds = () => initTree.mock.calls.map(([item]) => Number(item.dataset.postId)).sort((a, b) => a - b);
+
+        // Far down the feed, then back up to Posts 2 and 3 on the screen: Posts 0 to 5 (to 7 with `near` 4) come back.
+        async function backUp({ near = 2, selection, inner } = {}) {
+            const { list, root, page } = feed(30, { inner });
+            page.y = 15 * 500;
+            const keeper = await open(list, { near, selection });
+
+            page.y = 2 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersByTimeAsync(50);
+
+            return { list, root, page, keeper };
+        }
+
+        it('comes back unstarted, and is started on the screen once the screen has been still a moment', async () => {
+            const { list, keeper } = await backUp();
+
+            // Drawn as their copies were, out of Alpine's sight: nothing of theirs is started yet.
+            expect(drawn(list)).toEqual(expect.arrayContaining(range(0, 5)));
+            expect(initTree).not.toHaveBeenCalled();
+            expect(keeper.describe()).toMatchObject({ starting: true, unstarted: range(0, 5) });
+
+            await vi.advanceTimersByTimeAsync(100);
+
+            expect(startedIds()).toEqual([2, 3]);
+            expect(keeper.describe()).toMatchObject({ starting: false, unstarted: [0, 1, 4, 5] });
+        });
+
+        it('is never started off the screen', async () => {
+            const { keeper } = await backUp({ near: 4 });
+
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(startedIds()).toEqual([2, 3]);
+            expect(keeper.describe().unstarted).toEqual([0, 1, 4, 5, 6, 7]);
+        });
+
+        it('is started once it comes on the screen and the screen is still', async () => {
+            const { page } = await backUp();
+            await vi.advanceTimersByTimeAsync(500);
+
+            await scrollTo(page, 3 * 500);
+
+            expect(startedIds()).toEqual([2, 3, 4]);
+        });
+
+        it('is not started while the visitor goes on scrolling', async () => {
+            const { page } = await backUp();
+
+            for (let step = 0; step < 10; step++) {
+                page.y += step % 2 === 0 ? 10 : -10;
+                window.dispatchEvent(new Event('scroll'));
+                await vi.advanceTimersByTimeAsync(60);
+            }
+
+            expect(initTree).not.toHaveBeenCalled();
+
+            await vi.advanceTimersByTimeAsync(200);
+
+            expect(startedIds()).toEqual([2, 3]);
+        });
+
+        it.each(['pointerdown', 'focusin', 'keydown', 'click'])('is started at once by a %s in it, before the event reaches what is in it', async (type) => {
+            const { list } = await backUp({ inner: { 4: '<span><button>Up</button></span>' } });
+            const heard = vi.fn();
+            initTree.mockImplementation((item) => {
+                startCard(item);
+                item.querySelector('button')?.addEventListener(type, heard);
+            });
+
+            cardOf(list, 4).querySelector('button').dispatchEvent(new Event(type, { bubbles: true }));
+
+            expect(startedIds()).toEqual([4]);
+            expect(heard).toHaveBeenCalledTimes(1);
+        });
+
+        it('is started once, however often the visitor presses in it', async () => {
+            const { list } = await backUp({ inner: { 4: '<button>Up</button>' } });
+            const button = cardOf(list, 4).querySelector('button');
+
+            ['pointerdown', 'click', 'pointerdown'].forEach((type) => button.dispatchEvent(new Event(type, { bubbles: true })));
+            list.dispatchEvent(new Event('click', { bubbles: true }));
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(initTree.mock.calls.filter(([item]) => item.dataset.postId === '4')).toHaveLength(1);
+        });
+
+        it('is shown open in the panel or not when it is started', async () => {
+            let selection;
+            const { list } = await backUp({ selection: () => selection });
+
+            selection = 3;
+            await vi.advanceTimersByTimeAsync(200);
+
+            expect(states.get(3).selected).toBe(true);
+            expect(states.get(2).selected).toBe(false);
+            expect(cardOf(list, 3)).not.toBeNull();
+        });
+
+        it('stays drawn unstarted far from the screen while its post is open in the panel, as a started card does', async () => {
+            let selection;
+            const { list, page } = await backUp({ near: 4, selection: () => selection });
+
+            selection = 7;
+            await scrollTo(page, 20 * 500);
+
+            expect(drawn(list)).toContain(7);
+            expect(kept(list)).toContain(6);
+        });
+
+        it('is started before a redraw of the feed changes it, where the redraw keeps it', async () => {
+            const hooks = {};
+            window.Livewire = { hook: (name, callback) => {
+                hooks[name] = callback;
+
+                return () => delete hooks[name];
+            } };
+            const { list, root, keeper } = await backUp();
+            const redrawn = document.createElement('div');
+            redrawn.innerHTML = '<div data-posts><div wire:key="2"></div><div wire:key="kept-7"></div><div wire:key="31"></div></div>';
+
+            // Another component's redraw changes nothing of the feed's.
+            hooks.morph({ el: document.createElement('div'), toEl: redrawn });
+            expect(initTree).not.toHaveBeenCalled();
+
+            hooks.morph({ el: root, toEl: redrawn });
+
+            expect(startedIds()).toEqual([2]);
+            expect(cardOf(list, 2)).not.toBeNull();
+
+            keeper.stop();
+            expect(hooks.morph).toBeUndefined();
+        });
+
+        it('is no longer started by a press once the window is stopped', async () => {
+            const { list, keeper } = await backUp({ inner: { 4: '<button>Up</button>' } });
+
+            keeper.stop();
+            cardOf(list, 4).querySelector('button').dispatchEvent(new Event('pointerdown', { bubbles: true }));
+            await vi.advanceTimersByTimeAsync(500);
+
+            expect(initTree).not.toHaveBeenCalled();
+        });
+
+        it('is kept out again as it came, never started', async () => {
+            const { list, page } = await backUp();
+
+            await scrollTo(page, 20 * 500);
+
+            // Those it comes to there are started; the ones left behind went as they came.
+            expect(kept(list)).toEqual(expect.arrayContaining(range(0, 5)));
+            expect(startedIds().filter((id) => id <= 5)).toEqual([]);
+            expect(copyOf(list, 2).hasAttribute('data-feed-resting')).toBe(true);
+        });
+    });
+
     describe('what the visitor looks at', () => {
         it('stays where it is when a card above it comes back taller than its box was', async () => {
             const { list, page } = feed(30);
@@ -741,6 +917,8 @@ describe('feed-window', () => {
             running: false,
             waiting: false,
             held: true,
+            starting: false,
+            unstarted: [],
             stopped: false,
             timers: { task: false, settle: true, frame: false },
         });
