@@ -157,8 +157,7 @@ final class RefreshAnalyticsMomentsAction
      */
     private function returns(array $visits, array $steps, array $stays, array $later): array
     {
-        $returns = fn (int $id, array $others = []): array => VisitSteps::returns($visits[$id], $steps[$id], $stays[$id] ?? [], self::silence(), $later[$id] ?? [], $others);
-        $came = array_filter(array_combine(array_keys($visits), array_map($returns, array_keys($visits))));
+        $came = array_filter(array_combine(array_keys($visits), array_map(fn (int $id): array => VisitSteps::returns($visits[$id], $steps[$id], $stays[$id] ?? [], self::silence(), $later[$id] ?? []), array_keys($visits))));
 
         if ($came === []) {
             return [];
@@ -169,7 +168,7 @@ final class RefreshAnalyticsMomentsAction
 
         foreach (array_keys($came) as $id) {
             $others = array_filter($busy[(string) $visits[$id]['visitor_hash']] ?? [], fn (array $span): bool => $span[2] !== $id);
-            $came[$id] = $others === [] ? $came[$id] : $returns($id, array_values($others));
+            $came[$id] = $others === [] ? $came[$id] : VisitSteps::returns($visits[$id], $steps[$id], $stays[$id] ?? [], self::silence(), $later[$id] ?? [], array_values($others));
         }
 
         return $came;
@@ -225,9 +224,9 @@ final class RefreshAnalyticsMomentsAction
                 $trail = [...$trail, ...array_map(fn (int $then): array => ['at' => $then, 'until' => $then, 'visit' => null, 'session' => null], $others)];
                 usort($trail, fn (array $one, array $other): int => $one['at'] <=> $other['at']);
 
-                foreach (array_combine(array_keys($at), self::placed(array_values($at), $trail, [])) as $n => ['session' => $session, 'visit' => $on]) {
-                    if ($session !== null) {
-                        $found[$id][$n] = [$days[$on], $session];
+                foreach (array_combine(array_keys($at), self::placed(array_values($at), $trail, [])) as $n => $place) {
+                    if ($place['session'] !== null) {
+                        $found[$id][$n] = [$days[$place['visit']], $place['session']];
                     }
                 }
             }
@@ -359,7 +358,7 @@ final class RefreshAnalyticsMomentsAction
      * @param  list<int>  $moments  the earliest first
      * @param  list<array{at: int, until: int, visit: int|null, session: int|null, ...}>  $trail  what is known of the person until then, the earliest first; of no session, that they were still in the one they were in
      * @param  list<array{visit: int, from: int, until: int}>  $clicks  the paid clicks that held their browser
-     * @return list<array{session: int|null, visit: int|null}> in the same order
+     * @return list<array{session: int, visit: int}|array{session: null, visit: int|null}> in the same order: of a session, the visit it was on
      */
     private static function placed(array $moments, array $trail, array $clicks): array
     {
@@ -377,7 +376,7 @@ final class RefreshAnalyticsMomentsAction
                     $last = array_key_last(array_filter($live, fn (array $going): bool => self::silence() >= $trail[$next]['at'] - $going['until']));
 
                     if ($last !== null) {
-                        $live[$last]['until'] = max($live[$last]['until'], $until);
+                        $live[$last] = ['until' => max($live[$last]['until'], $until), 'visit' => $live[$last]['visit']];
                     }
 
                     continue;
@@ -392,14 +391,14 @@ final class RefreshAnalyticsMomentsAction
             $session = array_key_last($live);
 
             if ($session !== null) {
-                $live[$session]['until'] = max($live[$session]['until'], $at);
-                $on = $live[$session]['visit'];
-            } else {
-                $holding = array_values(array_filter($clicks, fn (array $click): bool => $click['from'] <= $at && $click['until'] >= $at));
-                $on = $holding === [] ? null : $holding[count($holding) - 1]['visit'];
+                $live[$session] = ['until' => max($live[$session]['until'], $at), 'visit' => $live[$session]['visit']];
+                $placed[] = ['session' => $session, 'visit' => $live[$session]['visit']];
+
+                continue;
             }
 
-            $placed[] = ['session' => $session, 'visit' => $on];
+            $holding = array_values(array_filter($clicks, fn (array $click): bool => $click['from'] <= $at && $click['until'] >= $at));
+            $placed[] = ['session' => null, 'visit' => $holding === [] ? null : $holding[count($holding) - 1]['visit']];
         }
 
         return $placed;
