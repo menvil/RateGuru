@@ -28,7 +28,7 @@ final class SwitchRatingScaleAction
         }
 
         return $this->mutationLock->run($scale->rating_group_id, function (RatingGroup $group) use ($scale, $on): RatingScale {
-            $locked = RatingScale::query()->where('rating_group_id', $group->id)->lockForUpdate()->find($scale->getKey());
+            $locked = RatingScale::query()->where('rating_group_id', $group->id)->lockForUpdate()->whereKey($scale->getKey())->first();
 
             if ($locked === null) {
                 throw new InvalidRatingScaleException('This scale is gone: it was deleted since the page was opened.');
