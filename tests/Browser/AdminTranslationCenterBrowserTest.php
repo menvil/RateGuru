@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
 
@@ -110,6 +111,55 @@ it('lines the target field up with the English text, with its count, state and a
             }
         })()
     JS, $birds)))->toBe(['level' => true, 'under' => true, 'countFirst' => true, 'actionsAfter' => true, 'state' => 'Saved Stored translation']);
+});
+
+it('draws a row from what the server sent: the item, the English with its length and its editor, and the target field with its state', function () {
+    $cats = ($this->unit)($this->cats);
+    $page = visitTranslationCenter('/admin/translation-center', 1440, 900);
+
+    expect($page->script(sprintf(<<<'JS'
+        (() => {
+            const row = document.querySelector('[data-unit="%s"]')
+            const field = row.querySelector('input, textarea')
+            const visible = (el) => getComputedStyle(el).display !== 'none'
+
+            return {
+                section: row.querySelector('.rg-admin-translation-row__item .rg-admin-badge').textContent.trim(),
+                entity: row.querySelector('.rg-admin-translation-row__entity').textContent,
+                field: row.querySelector('.rg-admin-translation-row__field').textContent,
+                key: row.querySelector('.rg-admin-translation-row__key').textContent,
+                chips: [...row.querySelectorAll('.rg-admin-constraint-chip')].map((chip) => chip.textContent),
+                context: row.querySelector('.rg-admin-translation-row__context').textContent.replace(/\s+/g, ' ').trim(),
+                english: [row.querySelector('.rg-admin-translation-row__source').textContent, row.querySelector('.rg-admin-translation-row__source').lang],
+                length: row.querySelector('.rg-admin-translation-row__meta > span').textContent,
+                source: row.querySelector('.rg-admin-translation-row__source-link').getAttribute('href'),
+                label: document.querySelector(`label[for="${field.id}"]`).textContent,
+                input: [field.tagName, field.type, field.lang, field.dir, field.placeholder, field.value],
+                describedBy: field.getAttribute('aria-describedby') === `${row.id}-note ${row.id}-counter ${row.id}-bulk`,
+                state: [...row.querySelectorAll('.rg-admin-translation-row__state .rg-admin-badge')].filter(visible).map((badge) => badge.textContent.trim()),
+                note: row.querySelector('.rg-admin-translation-row__note').textContent,
+                counter: row.querySelector('.rg-admin-translation-row__counter').textContent,
+                actions: [...row.querySelectorAll('.rg-admin-translation-row__actions button')].filter(visible).map((button) => [button.innerText.trim().split('\n')[0], button.disabled]),
+            }
+        })()
+    JS, $cats)))->toBe([
+        'section' => 'Categories',
+        'entity' => 'Cats',
+        'field' => 'Name',
+        'key' => 'categories.cats.name',
+        'chips' => ['Max 80', 'Single line'],
+        'context' => 'Context: Cats · Name',
+        'english' => ['Cats', 'en'],
+        'length' => '4 characters',
+        'source' => ManageCategories::getUrl(['edit' => $this->cats->id]),
+        'label' => config("locales.supported.{$this->target}.label").' translation of Cats · Name',
+        'input' => ['INPUT', 'text', $this->target, 'ltr', 'Missing · type a translation or use AI translate', ''],
+        'describedBy' => true,
+        'state' => ['Missing'],
+        'note' => 'Visitors see the English text',
+        'counter' => '0 / 80 characters',
+        'actions' => [['AI translate', false], ['Save', true], ['Save & next', true]],
+    ]);
 });
 
 it('keeps the header figures, completion included, on one line on a phone', function () {

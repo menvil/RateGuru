@@ -53,10 +53,13 @@ use UnitEnum;
  *
  * Drawn entirely in Admin v2. The target language is the page's one piece of
  * server state, in the URL (`?locale=`): choosing another reads that
- * language's translations afresh. Everything else is the browser's, over the
- * units already on the page — the search, the section, Missing only / Needs
- * update / All (kept in the URL with replaceState), and the drafts typed or
- * suggested here, which exist only in the browser until they are saved.
+ * language's translations afresh. Every unit of it comes with the page once,
+ * as data — its text and limits, never its markup — and the browser draws the
+ * rows from it, DRAWN_AT_ONCE at a time as the list is scrolled to them.
+ * Everything else is the browser's, over every unit — the search, the
+ * section, Missing only / Needs update / All (kept in the URL with
+ * replaceState), and the drafts typed or suggested here, which exist only in
+ * the browser until they are saved.
  * Typing sends nothing; Save sends one unit id, the language and the text;
  * AI translate, Suggest alternative and Regenerate send one unit id, the
  * language and the stored text the row shows, and get a suggestion back,
@@ -89,6 +92,13 @@ final class TranslationCenterPage extends Page
 
     /** How long a search kept in the URL may be. */
     public const QUERY_LIMIT = 100;
+
+    /**
+     * How many rows the list draws at once: the first ones as the page opens,
+     * then as many again each time the list is scrolled near its end. The
+     * rest are searched, filtered and counted all the same.
+     */
+    public const DRAWN_AT_ONCE = 50;
 
     protected string $view = 'filament.pages.translation-center';
 
@@ -542,6 +552,10 @@ final class TranslationCenterPage extends Page
             'sections' => $this->sectionOptions($rows),
             'games' => $games,
             'rows' => $rows,
+            // Every row, for the browser to search and to draw: the unit's text and limits, never its markup.
+            'units' => array_map(self::unit(...), $rows),
+            // Edit source is drawn only for whoever may open an editor of the English: never for a translator.
+            'editsSources' => in_array(true, array_map(fn (array $row): bool => $row['sourceUrl'] !== null, $rows), true),
             'filters' => $filters,
             'tabs' => SiteTextsPage::tabs($locale, count($rows), app(SiteTextCatalog::class)->count()),
             'client' => [
@@ -549,34 +563,63 @@ final class TranslationCenterPage extends Page
                 'label' => $targets[$locale]['label'],
                 'targets' => array_map(fn (array $target): string => $target['label'], $targets),
                 'sections' => array_map(fn (ProjectContentSection $section): string => $section->value, self::sections()),
+                'sectionLabels' => array_combine(
+                    array_map(fn (ProjectContentSection $section): string => $section->value, ProjectContentSection::cases()),
+                    array_map(fn (ProjectContentSection $section): string => $section->label(), ProjectContentSection::cases()),
+                ),
                 'games' => array_values(array_filter(array_column($games, 'value'), fn (string $game): bool => $game !== '')),
                 'modes' => self::MODES,
                 'queryLimit' => self::QUERY_LIMIT,
+                'drawnAtOnce' => self::DRAWN_AT_ONCE,
                 // The administrator's background generation for this language, read once with the page.
                 'generation' => $this->initialGeneration($locale),
-                'units' => array_map(fn (array $row): array => [
-                    'id' => $row['id'],
-                    'dom' => $row['dom'],
-                    'name' => $row['name'],
-                    'section' => $row['sectionValue'],
-                    'game' => $row['game'],
-                    'max' => $row['max'],
-                    'multiline' => $row['multiline'],
-                    'placeholders' => $row['placeholders'],
-                    'stored' => $row['stored'],
-                    'outdated' => $row['outdated'],
-                    'fingerprint' => $row['fingerprint'],
-                    'search' => $row['search'],
-                ], $rows),
             ],
+        ];
+    }
+
+    /**
+     * One row as the browser draws it and searches it: what the unit is, its
+     * English, its limits and the language's stored text. An outdated one
+     * brings what changed in its English drawn, as Site texts' changed lines
+     * do, and the English it was made from when that is worth reading whole.
+     * What the search looks in besides — the content's name, its field, its
+     * key and its id — the browser puts together from these.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private static function unit(array $row): array
+    {
+        $change = $row['change'];
+
+        return [
+            'id' => $row['id'],
+            'dom' => $row['dom'],
+            'name' => $row['name'],
+            'section' => $row['sectionValue'],
+            'game' => $row['game'],
+            'entity' => $row['entity'],
+            'field' => $row['field'],
+            'key' => $row['key'],
+            'reference' => $row['reference'],
+            'max' => $row['max'],
+            'multiline' => $row['multiline'],
+            'placeholders' => $row['placeholders'],
+            'stored' => $row['stored'],
+            'outdated' => $row['outdated'],
+            'fingerprint' => $row['fingerprint'],
+            'sourceUrl' => $row['sourceUrl'],
+            'change' => $change === null ? null : view('filament.pages.translation-center.english-change', ['change' => $change])->render(),
+            // The old English in full, behind its own disclosure: for a long text, or one whose words did not change.
+            'previous' => $change !== null && ($change->long || $change->changed === 0) ? $row['translatedFrom'] : null,
         ];
     }
 
     /**
      * One row per unit that needs a translation, in the catalog's order, with
      * the target language's stored text and whether it is outdated, with the
-     * English it was made from — what the page draws and what the browser
-     * filters and edits.
+     * English it was made from — what the figures count and what the browser
+     * draws, filters and edits (unit()).
      *
      * @param  list<ProjectTranslationUnit>  $units
      * @param  array<string, ProjectTranslationSource>  $sources  what each stored translation of the language was made from, by unit id
@@ -602,7 +645,6 @@ final class TranslationCenterPage extends Page
                 'name' => self::name($unit),
                 'key' => $unit->qualifiedKey(),
                 'reference' => $unit->reference,
-                'referenceLength' => mb_strlen($unit->reference),
                 'max' => $unit->maxLength,
                 'multiline' => $unit->multiline,
                 'placeholders' => $unit->placeholders(),
@@ -615,9 +657,6 @@ final class TranslationCenterPage extends Page
                 // Which English the row shows, to tell a background suggestion made from other English.
                 'fingerprint' => ProjectTranslationSourceFingerprint::of($unit),
                 'sourceUrl' => self::sourceUrl($unit),
-                // What the browser's search looks in besides the translation: the
-                // English text, the content's name, its field, its keys and its id.
-                'search' => mb_strtolower(implode(' ', [$unit->reference, $unit->label, $unit->fieldName(), $unit->qualifiedKey(), $unit->key, $unit->id])),
             ];
         }
 
@@ -756,7 +795,7 @@ final class TranslationCenterPage extends Page
      * before the browser takes over: a Livewire round trip has no query string
      * of its own, and the browser keeps the URL current from then on.
      *
-     * @return array{query: string, section: string, game: string, mode: string, unit: ?string}
+     * @return array{query: string, section: string, game: string, mode: string}
      */
     private static function requestedFilters(): array
     {
@@ -764,7 +803,6 @@ final class TranslationCenterPage extends Page
         $section = request()->query('section');
         $game = request()->query('game');
         $mode = request()->query('mode');
-        $unit = request()->query('unit');
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
@@ -772,7 +810,6 @@ final class TranslationCenterPage extends Page
             'section' => is_string($section) && in_array(ProjectContentSection::tryFrom($section), self::sections(), true) ? $section : '',
             'game' => is_string($game) && ctype_digit($game) ? $game : '',
             'mode' => in_array($mode, self::MODES, true) ? $mode : 'all',
-            'unit' => is_string($unit) ? $unit : null,
         ];
     }
 
