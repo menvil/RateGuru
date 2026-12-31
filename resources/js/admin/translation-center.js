@@ -191,15 +191,21 @@ export const translationCenter = (config) => ({
         return this.units[id].outdated ? 'outdated' : 'saved'
     },
     note(id) {
+        const state = this.state(id)
+
+        // When an AI suggestion was made is written out for one alone: every row's note asks, and the clock's words are slow to make.
+        if (state === 'ai') {
+            return this.units[id].stored === ''
+                ? `Generated ${this.generatedTime(id)} · AI suggestions are drafts until saved.`
+                : `Generated ${this.generatedTime(id)} · Saved version is kept until you save.`
+        }
+
         return {
             saved: 'Stored translation',
             outdated: 'Made from older English. Visitors see it until you save.',
             missing: 'Visitors see the English text',
-            ai: this.units[id].stored === ''
-                ? `Generated ${this.generatedTime(id)} · AI suggestions are drafts until saved.`
-                : `Generated ${this.generatedTime(id)} · Saved version is kept until you save.`,
             edited: this.units[id].stored === '' ? 'Visitors see the English text until you save' : 'Saved version is kept until you save',
-        }[this.state(id)]
+        }[state]
     },
     generatedTime(id) {
         const at = new Date(this.units[id].generatedAt)

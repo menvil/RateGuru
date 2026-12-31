@@ -275,6 +275,18 @@ describe('translation center', () => {
             expect(screen.note('b')).toBe('Generated just now · Saved version is kept until you save.');
         });
 
+        it('writes out when a suggestion was made only for a row that shows one', () => {
+            const screen = start();
+            const clock = vi.spyOn(Date.prototype, 'toLocaleTimeString');
+
+            ['a', 'b', 'c', 'd'].forEach((id) => screen.note(id));
+            expect(clock).not.toHaveBeenCalled();
+
+            Object.assign(screen.units.a, { value: 'Alpha KI', ai: true, generatedAt: new Date(2026, 11, 30, 9, 41).toISOString() });
+            expect(screen.note('a')).toBe('Generated 09:41 · AI suggestions are drafts until saved.');
+            expect(clock).toHaveBeenCalledTimes(1);
+        });
+
         it('offers the AI action that fits the row, and none over a draft someone typed', () => {
             const screen = start();
             screen.units.d.value = 'Delta :name';
