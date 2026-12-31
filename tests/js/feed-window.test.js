@@ -542,6 +542,53 @@ describe('feed-window', () => {
             expect(resting(list)).not.toContain(3);
         });
 
+        // The cards of the screen as it is laid out now.
+        const onScreen = (list) => ids(list, (item) => {
+            const { top, bottom } = item.getBoundingClientRect();
+
+            return bottom > 0 && top < SCREEN;
+        });
+
+        it('wakes the cards the feed brought, which rested below the screen, at its first look once the screen is on them', async () => {
+            // The feed's end on the screen, Posts 8 and 9, and its next posts come.
+            const { list, page } = feed(10);
+            page.y = 8 * 500;
+            const keeper = await open(list, { near: 6 });
+            list.insertAdjacentHTML('beforeend', range(10, 21).map((id) => card(id)).join(''));
+            keeper.changed();
+            await tick();
+            expect(resting(list)).toEqual(expect.arrayContaining([12, 13]));
+
+            // On to them, as the visitor scrolls on, and to the new end.
+            for (const y of [12 * 500, 20 * 500]) {
+                page.y = y;
+                window.dispatchEvent(new Event('scroll'));
+                await tick();
+
+                expect(onScreen(list).filter((id) => resting(list).includes(id))).toEqual([]);
+            }
+        });
+
+        it('wakes them though the screen came to them while it waited to look again', async () => {
+            const { list, page } = feed(10);
+            page.y = 8 * 500;
+            const keeper = await open(list, { near: 6 });
+            list.insertAdjacentHTML('beforeend', range(10, 21).map((id) => card(id)).join(''));
+            keeper.changed();
+            // The look that lets them rest, the window waiting for the next frame after it.
+            await vi.advanceTimersToNextTimerAsync();
+            expect(keeper.describe().running).toBe(true);
+            expect(resting(list)).toEqual(expect.arrayContaining([12, 13]));
+
+            page.y = 12 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await tick();
+
+            expect(onScreen(list)).toEqual([12, 13]);
+            expect(resting(list)).not.toContain(12);
+            expect(resting(list)).not.toContain(13);
+        });
+
         it('wakes a card off the screen the visitor is busy with', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
