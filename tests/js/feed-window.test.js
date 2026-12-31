@@ -884,10 +884,33 @@ describe('feed-window', () => {
             expect(cardOf(list, 15).getBoundingClientRect().top).toBe(top);
         });
 
-        it('reads nothing of the page after its changes when the cards above it come back at the heights of their boxes', async () => {
+        it('stays where it is when a card above it, put back resting, is drawn in full by the screen at another height', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
             await open(list);
+            resizing.resize(list);
+            // The page laid out anew at the same width — a taller or shorter screen: the window wakes no copy for it,
+            // and Post 11's copy, drawn now, would be 100 px taller than it rests and its box is.
+            resizing.resize(list);
+            await tick();
+            expect(copyOf(list, 11).hasAttribute('data-feed-resting')).toBe(true);
+            copyOf(list, 11).dataset.height = '600';
+
+            // Up so that Post 11 comes back next to the screen, two cards above Post 13, the first on it: woken at
+            // once, it pushes Post 13 down by 100 px, which the window takes back.
+            page.y = 13 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await tick();
+
+            expect(resting(list)).not.toContain(11);
+            expect(window.scrollBy).toHaveBeenCalledWith(0, 100);
+            expect(cardOf(list, 13).getBoundingClientRect().top).toBe(0);
+        });
+
+        it('reads nothing of the page after its changes when the cards above it come back resting at the heights of their boxes', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list, { near: 6 });
             const measure = window.Element.prototype.getBoundingClientRect;
             let changing = false;
             let readsAfter = 0;
@@ -903,12 +926,13 @@ describe('feed-window', () => {
                 return replaceWith.apply(this, nodes);
             });
 
-            // Up by two cards: Post 11 comes back above Post 13, the first on the screen.
-            page.y -= 2 * 500;
+            // Up by four cards: Posts 5 and 6 come back, resting, far above Post 11, the first on the screen.
+            page.y -= 4 * 500;
             window.dispatchEvent(new Event('scroll'));
             await vi.advanceTimersToNextTimerAsync();
 
-            expect(drawn(list)).toContain(11);
+            expect(drawn(list)).toEqual(expect.arrayContaining([5, 6]));
+            expect(resting(list)).toEqual(expect.arrayContaining([5, 6]));
             expect(readsAfter).toBe(0);
             expect(window.scrollBy).not.toHaveBeenCalled();
         });

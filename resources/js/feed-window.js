@@ -352,6 +352,7 @@ export function feedWindow(list, { near, selection }) {
 
     // Put back where its box was, unstarted: Alpine is kept from seeing it come, which would start it. Whether it may
     // come back at another height than its box's: drawn in full, rather than resting at the height it left at.
+    // Resting, it holds its box's height until the browser draws it near the screen.
     const bringBack = ({ item: box, distance }) => {
         const card = markupOf(box)?.firstElementChild;
 
@@ -361,9 +362,10 @@ export function feedWindow(list, { near, selection }) {
             return false;
         }
 
-        const measured = card.hasAttribute(RESTING);
+        // By the screen it is drawn in full at once: at the height it has now, which the page laid out anew at the
+        // same width — a taller or shorter screen — may have made another than the one it rests at.
+        const drawnInFull = distance <= AWAKE || ! card.hasAttribute(RESTING);
 
-        // By the screen it is drawn in full at once.
         if (distance <= AWAKE) {
             wake(card);
         }
@@ -371,7 +373,7 @@ export function feedWindow(list, { near, selection }) {
         unstarted.add(card);
         window.Alpine.mutateDom(() => box.replaceWith(card));
 
-        return ! measured;
+        return drawnInFull;
     };
 
     // Alpine and Livewire start the card as they start one the feed brings, from its copy. The panel may have opened
