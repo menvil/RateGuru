@@ -795,7 +795,7 @@ final class TranslationCenterPage extends Page
      * before the browser takes over: a Livewire round trip has no query string
      * of its own, and the browser keeps the URL current from then on.
      *
-     * @return array{query: string, section: string, game: string, mode: string, unit: ?string}
+     * @return array{query: string, section: string, game: string, mode: string}
      */
     private static function requestedFilters(): array
     {
@@ -803,7 +803,6 @@ final class TranslationCenterPage extends Page
         $section = request()->query('section');
         $game = request()->query('game');
         $mode = request()->query('mode');
-        $unit = request()->query('unit');
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
@@ -811,7 +810,6 @@ final class TranslationCenterPage extends Page
             'section' => is_string($section) && in_array(ProjectContentSection::tryFrom($section), self::sections(), true) ? $section : '',
             'game' => is_string($game) && ctype_digit($game) ? $game : '',
             'mode' => in_array($mode, self::MODES, true) ? $mode : 'all',
-            'unit' => is_string($unit) ? $unit : null,
         ];
     }
 
