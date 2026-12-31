@@ -2,27 +2,33 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { translationCenter } from '../../../resources/js/admin/translation-center.js';
 import { component, html, later, onScreen, override, setVisibility, settle, toastsOf, watcher } from '../support.js';
 
-// A unit as the page passes it: missing unless it has a stored translation.
+// A unit as the page sends it: missing unless it has a stored translation.
 const unit = (id, fields = {}) => ({
     id,
     dom: `tr-${id}`,
     name: `Unit ${id}`,
     section: 'posts',
     game: '',
+    entity: `Unit ${id}`,
+    field: null,
+    key: `posts.${id}`,
+    reference: `English ${id}`,
     max: 20,
     multiline: false,
     placeholders: [],
     stored: '',
     outdated: false,
     fingerprint: `f-${id}`,
-    search: `unit ${id} english`,
+    sourceUrl: null,
+    change: null,
+    previous: null,
     ...fields,
 });
 
 // Four rows in the catalog's order: a missing post, a saved post, an outdated game text and a missing game text
 // that keeps a placeholder.
 const rows = () => [
-    unit('a', { name: 'Alpha', search: 'alpha english' }),
+    unit('a', { name: 'Alpha', entity: 'Alpha' }),
     unit('b', { name: 'Bravo', stored: 'Bravo DE' }),
     unit('c', { name: 'Charlie', section: 'games', game: '7', stored: 'Charlie alt', outdated: true }),
     unit('d', { name: 'Delta', section: 'games', game: '7', max: 10, multiline: true, placeholders: [':name'] }),
@@ -36,6 +42,9 @@ const CONFIG = {
     games: ['7'],
     modes: ['all', 'missing', 'outdated'],
     queryLimit: 100,
+    sectionLabels: { posts: 'Posts', games: 'Games' },
+    // Two rows drawn at a time, so that a handful of units makes more to draw.
+    drawnAtOnce: 2,
     generation: null,
 };
 
@@ -68,10 +77,11 @@ let wire;
 let watch;
 let dispatch;
 
-// The screen as Alpine starts it on a page at `url`.
+// The screen as Alpine starts it on a page at `url`: its units in their script, its settings in its x-data.
 function start({ units = rows(), url = '/admin/translation-center', config = {}, magics = {} } = {}) {
     history.replaceState(history.state, '', url);
-    const screen = component(translationCenter({ ...CONFIG, ...config, units }), { $wire: wire, $dispatch: dispatch, $watch: watch.$watch, ...magics });
+    const root = html(`<div><script type="application/json" data-translation-units>${JSON.stringify(units)}</script></div>`);
+    const screen = component(translationCenter({ ...CONFIG, ...config }), { $el: root, $wire: wire, $dispatch: dispatch, $watch: watch.$watch, ...magics });
 
     screen.init();
 
@@ -265,6 +275,18 @@ describe('translation center', () => {
             expect(screen.note('b')).toBe('Generated just now · Saved version is kept until you save.');
         });
 
+        it('writes out when a suggestion was made only for a row that shows one', () => {
+            const screen = start();
+            const clock = vi.spyOn(Date.prototype, 'toLocaleTimeString');
+
+            ['a', 'b', 'c', 'd'].forEach((id) => screen.note(id));
+            expect(clock).not.toHaveBeenCalled();
+
+            Object.assign(screen.units.a, { value: 'Alpha KI', ai: true, generatedAt: new Date(2026, 11, 30, 9, 41).toISOString() });
+            expect(screen.note('a')).toBe('Generated 09:41 · AI suggestions are drafts until saved.');
+            expect(clock).toHaveBeenCalledTimes(1);
+        });
+
         it('offers the AI action that fits the row, and none over a draft someone typed', () => {
             const screen = start();
             screen.units.d.value = 'Delta :name';
@@ -409,6 +431,168 @@ describe('translation center', () => {
 
             expect([screen.query, screen.section, screen.game, screen.mode]).toEqual(['', '', '', 'all']);
             expect(document.activeElement).toBe(input);
+        });
+    });
+
+    describe('drawing the rows', () => {
+        // Eight missing posts, a to h.
+        const many = () => 'abcdefgh'.split('').map((id) => unit(id));
+
+        it('reads every unit from its script, and what the search looks in from what the row shows', () => {
+            const screen = start({ units: [
+                unit('a', { entity: 'Dogs', field: 'Name', key: 'categories.dogs.name', reference: 'Good Dogs' }),
+                unit('b', { entity: 'Site name', key: 'project_settings.site_name', reference: 'RateGuru' }),
+            ] });
+
+            expect(screen.order).toEqual(['a', 'b']);
+            expect(screen.units.a.search).toBe('good dogs dogs name categories.dogs.name a');
+            // A setting is named by its field alone, which the search finds as well.
+            expect(screen.units.b.search).toBe('rateguru site name site name project_settings.site_name b');
+        });
+
+        it('makes a textarea as tall as its stored text, from three lines to eight', () => {
+            const screen = start({ units: [
+                unit('a', { multiline: true }),
+                unit('b', { multiline: true, stored: 'one\ntwo\nthree\nfour' }),
+                unit('c', { multiline: true, stored: 'x'.repeat(700) }),
+            ] });
+
+            expect(['a', 'b', 'c'].map((id) => screen.units[id].rows)).toEqual([3, 4, 8]);
+        });
+
+        it('draws the first rows the filters show, more on demand, and the first ones again once a filter changes', () => {
+            const screen = start({ units: many() });
+
+            expect(screen.drawn).toEqual(['a', 'b']);
+            expect(screen.shown).toBe(8);
+
+            screen.drawMore();
+            expect(screen.drawn).toEqual(['a', 'b', 'c', 'd']);
+
+            // Set to what it is, a filter draws nothing again.
+            screen.mode = 'all';
+            expect(screen.drawn).toHaveLength(4);
+
+            screen.query = 'english';
+            expect(screen.drawn).toEqual(['a', 'b']);
+
+            screen.query = 'english c';
+            screen.drawMore();
+            expect(screen.drawn).toEqual(['c']);
+        });
+
+        it('hands focus with Show more to the first row it drew', () => {
+            const screen = start({ units: many() });
+            const input = html('<input id="tr-c-field">');
+
+            screen.drawMore(true);
+
+            expect(document.activeElement).toBe(input);
+        });
+
+        it('draws on as focus comes to one of the last rows drawn', () => {
+            const screen = start({ units: many(), config: { drawnAtOnce: 5 } });
+            const into = (id) => ({ target: html(`<div role="row" data-unit="${id}"><input></div>`).querySelector('input') });
+
+            screen.drawAhead(into('a'));
+            screen.drawAhead({ target: html('<div role="row"><input></div>').querySelector('input') });
+            expect(screen.drawn).toHaveLength(5);
+
+            screen.drawAhead(into('c'));
+            expect(screen.drawn).toHaveLength(8);
+        });
+
+        it('draws on while the end of the list is near the screen, and lets go of it with the screen', () => {
+            const observers = [];
+            vi.stubGlobal('IntersectionObserver', class {
+                constructor(callback, options) {
+                    Object.assign(this, { callback, options, observe: vi.fn(), unobserve: vi.fn(), disconnect: vi.fn() });
+                    observers.push(this);
+                }
+            });
+            const more = html('<div></div>');
+            const screen = start({ units: many(), magics: { $refs: { more } } });
+            const [ahead] = observers;
+
+            expect(ahead.observe).toHaveBeenCalledWith(more);
+            expect(ahead.options).toEqual({ rootMargin: '0px 0px 1200px 0px' });
+
+            ahead.callback([{ isIntersecting: false }]);
+            expect(screen.drawn).toHaveLength(2);
+
+            ahead.callback([{ isIntersecting: true }]);
+            expect(screen.drawn).toHaveLength(4);
+            // Looked at again once they are drawn, to draw on while it is still near.
+            expect(ahead.unobserve).toHaveBeenCalledWith(more);
+            expect(ahead.observe).toHaveBeenCalledTimes(2);
+
+            screen.destroy();
+            expect(ahead.disconnect).toHaveBeenCalled();
+        });
+
+        it('keeps Show more alone where the end of the list cannot be watched', () => {
+            expect(start({ units: many(), magics: { $refs: { more: html('<div></div>') } } }).ahead).toBeNull();
+
+            vi.stubGlobal('IntersectionObserver', class { observe() {} });
+            expect(start({ units: many() }).ahead).toBeNull();
+        });
+
+        // Alpine draws the rows after the tick that asked for them: a callback put off to the next tick from inside one
+        // runs in that same tick, before them — here $nextTick runs at once, and the frames when the test says.
+        it('draws a row before focus goes to it, and focuses it once Alpine has drawn it, a frame or more later', () => {
+            const frames = [];
+            vi.stubGlobal('requestAnimationFrame', (callback) => frames.push(callback));
+            const screen = start({ units: many() });
+
+            screen.focusField('f');
+            expect(screen.drawn).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+            expect(document.activeElement).toBe(document.body);
+
+            const input = onScreen(html('<input id="tr-f-field">'));
+            frames.splice(0).forEach((frame) => frame());
+
+            expect(document.activeElement).toBe(input);
+            expect(input.scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest' });
+
+            // One the filters hide stays undrawn.
+            screen.section = 'games';
+            screen.reveal('h');
+            expect(screen.limit).toBe(2);
+        });
+
+        it('goes on with Save & next to a row not drawn yet, focused once it is drawn', async () => {
+            const frames = [];
+            vi.stubGlobal('requestAnimationFrame', (callback) => frames.push(callback));
+            const screen = start({ units: many() });
+            wire.save.mockImplementation(async (id, locale, value) => ({ saved: true, value }));
+
+            screen.units.b.value = 'Bravo DE';
+            await screen.save('b', true);
+
+            expect(screen.drawn).toContain('c');
+
+            const input = onScreen(html('<input id="tr-c-field">'));
+            frames.splice(0).forEach((frame) => frame());
+
+            expect(document.activeElement).toBe(input);
+        });
+
+        it('draws the row a link is to', () => {
+            const screen = start({ units: many(), url: '/admin/translation-center?unit=g' });
+
+            expect(screen.drawn).toContain('g');
+            expect(screen.linked).toBe('g');
+        });
+
+        it('names a row’s section, and counts its English in characters as the server does', () => {
+            const screen = start({ units: [
+                unit('a', { reference: 'Dog' }),
+                unit('b', { section: 'tags', reference: '😀' }),
+                unit('c', { reference: 'x'.repeat(1234) }),
+            ] });
+
+            expect([screen.sectionLabel('a'), screen.sectionLabel('b')]).toEqual(['Posts', 'tags']);
+            expect(['a', 'b', 'c'].map((id) => screen.characters(id))).toEqual(['3 characters', '1 character', '1,234 characters']);
         });
     });
 
