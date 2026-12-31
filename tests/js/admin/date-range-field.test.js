@@ -363,6 +363,24 @@ describe('the date range field', () => {
             expect(observers[0].disconnect).toHaveBeenCalled();
         });
 
+        it('keeps its two months while its panel is closed, to show them at once when it opens again', () => {
+            const { data, root } = range({ inline: true, from: '2026-10-09' });
+            sized(root, { clientWidth: 500 });
+            observers[0].callback();
+            vi.advanceTimersByTime(16);
+
+            // Closed, the panel leaves the calendar no width; opened, it has the width it had.
+            sized(root, { clientWidth: 0 });
+            observers[0].callback();
+            vi.advanceTimersByTime(16);
+            expect(shownMonths(data)).toEqual(['2026-10', '2026-11']);
+
+            sized(root, { clientWidth: 500 });
+            observers[0].callback();
+            vi.advanceTimersByTime(16);
+            expect(shownMonths(data)).toEqual(['2026-10', '2026-11']);
+        });
+
         it('lets go of nothing it never watched', () => {
             expect(() => range().data.destroy()).not.toThrow();
         });

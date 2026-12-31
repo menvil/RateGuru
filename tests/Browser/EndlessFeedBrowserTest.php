@@ -50,6 +50,12 @@ const FEED_SHOWN = 'Alpine.$data(document.querySelector(\'[data-testid="endless-
 /** Every post shown once on the page, drawn or kept, in the order the feed showed them. */
 const FEED_ALL_IN_ORDER = 'JSON.stringify([...document.querySelector(\'[data-testid="endless-feed"] [x-ref="posts"]\').children].map((item) => Number(item.dataset.postId ?? item.dataset.feedKept))) === JSON.stringify(Alpine.$data(document.querySelector(\'[data-testid="endless-feed"]\')).$wire.shown)';
 
+/**
+ * The feed's window done with what the page last did: no look of it under way or waiting for its frame. It looks
+ * after a scroll or a change, and a frame at a time after that, so what it holds is read once it is.
+ */
+const FEED_WINDOW_SETTLED = '(() => { const state = Alpine.$data(document.querySelector(\'[data-testid="endless-feed"]\')).keeper?.describe(); return state !== undefined && ! state.running && ! state.timers.task && ! state.timers.frame; })()';
+
 /** Draws only this many cards on each side of the screen, so that a short feed keeps some in boxes (feed-window.js). */
 function narrowFeedWindow(mixed $page, int $near): void
 {
@@ -372,10 +378,10 @@ it('leaves the cards off the screen undrawn, never one on it, and opens a card\'
     $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
     scrollFeedTo($page, 12);
 
-    // The cards up the page rest, out of the browser's drawing; none on the screen or next to it does.
-    waitForScript($page, "document.querySelectorAll('[data-feed-resting]').length > 0");
-    expect($page->script("[...document.querySelectorAll('[data-feed-resting]')].every((card) => card.getBoundingClientRect().bottom < 0 || card.getBoundingClientRect().top > innerHeight)"))->toBeTrue()
-        ->and($page->script("document.querySelector('{$card}').hasAttribute('data-feed-resting')"))->toBeFalse();
+    // The cards up the page rest, out of the browser's drawing; none on the screen or next to it does. Waited for: the
+    // last of the feed's cards came while the screen was above them, where they rested, and the window wakes them at
+    // its first look after the screen came to them — never later.
+    waitForFeedWindow($page, "(() => { const resting = [...document.querySelectorAll('[data-feed-resting]')]; return resting.length > 0 && resting.every((card) => card.getBoundingClientRect().bottom < 0 || card.getBoundingClientRect().top > innerHeight) && ! document.querySelector('{$card}').hasAttribute('data-feed-resting'); })()", $last->id);
 
     // The delete confirmation drawn inside the last card covers the screen, not the card.
     $page->script("document.querySelector('{$card}').scrollIntoView({ block: 'center' })");
@@ -402,6 +408,8 @@ it('comes back with the cards it kept, and what the visitor left from in its pla
     // Its card, or the box keeping it, to the middle of the screen: drawn there.
     $page->script("document.querySelector('[data-post-id=\"{$left->id}\"], [data-feed-kept=\"{$left->id}\"]').scrollIntoView({ block: 'center' })");
     waitForScript($page, "{$card} !== null");
+    // Read where it is once the window has put back what it puts back there, a frame at a time.
+    waitForScript($page, FEED_WINDOW_SETTLED);
     $before = cardOnScreen($page, 'Post 11');
 
     // A card's author, followed without a page load, and back.
@@ -413,6 +421,7 @@ it('comes back with the cards it kept, and what the visitor left from in its pla
     // As wide a window as by default again: every card it kept is drawn, those above the one left from too, and that
     // one stays where the visitor saw it.
     waitForScript($page, FEED_CARDS.' === '.FEED_SHOWN);
+    waitForScript($page, FEED_WINDOW_SETTLED);
     expect(abs(cardOnScreen($page, 'Post 11') - $before))->toBeLessThanOrEqual(1)
         ->and($page->script(FEED_ALL_IN_ORDER))->toBeTrue();
 

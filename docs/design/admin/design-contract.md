@@ -332,7 +332,8 @@ These are the current migration state, not changes to the target design:
   The scroll container is positioned, so screen-reader-only text in the cells scrolls with it instead of widening
   the page.
 - **Where a search runs:** a bounded list that is already on the page (installed languages, the units of one
-  target language in Translation Center) is searched in the browser; so is a bounded list too long to draw whole
+  target language in Translation Center, sent once as data and drawn fifty rows at a time as the list is gone
+  down) is searched in the browser; so is a bounded list too long to draw whole
   (a language's site texts), sent once as data and drawn a page at a time; a large or paginated list (posts, users, comments) is searched by a server query; the sidebar's global
   search keeps its own backend.
 - **Toolbar (TBL-02):** padding 14 16, gap 10, wraps. Order: search (320) · filters (button + chevron-down, “Field:
@@ -686,6 +687,13 @@ settings (`manage-project-settings`), the boundary Languages uses.
   so a long note (“Generated 09:41 · AI suggestions are drafts until saved.”) never pushes the actions aside. When
   the list's own width leaves the fields too narrow, each row stacks Item, English and the target in that order;
   the page never scrolls sideways.
+- **Drawn as the list is gone down.** Every unit comes with the page once, as data — its text, limits and stored
+  translation, never its markup — and the browser draws the rows the filters show from it: the first fifty as the
+  page opens and after any change of a filter, fifty more each time the end of the list nears the screen or focus
+  reaches its last rows, and with Show more under them (“Show 50 more · 50 of 343 shown”), which moves focus to the
+  first of them. A row focus has to go to — a link to it, Save & next — is drawn first. The table's
+  `aria-rowcount` counts every row shown, drawn or not. A row keeps nothing of its own, so one drawn again shows
+  its draft as it was left; the browser's own find on the page reaches only the rows drawn, the search all of them.
 - **Drafts live in the browser.** Typing changes nothing stored and sends nothing: Saved or Missing becomes
   Edited · not saved (“Saved version is kept until you save”), an info strip counts the drafts (“2 AI suggestions
   and 1 edit not saved yet. Nothing changes for visitors until you save.”, with sparkles once one of them is an AI
