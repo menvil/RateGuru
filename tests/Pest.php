@@ -302,6 +302,8 @@ use Laravel\Socialite\Two\User as SocialiteUser;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Monolog\Handler\TestHandler;
+use Pest\Browser\Playwright\Client;
+use Pest\Browser\ServerManager;
 use PHPUnit\Framework\AssertionFailedError;
 use PHPUnit\Framework\ExpectationFailedException;
 use Sentry\ClientBuilder as SentryClientBuilder;
@@ -317,6 +319,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
+use Tests\Browser\Support\TimeLimitedPlaywrightConnection;
 use Tests\Fixtures\S3InMemory;
 use Tests\TestCase;
 
@@ -349,9 +352,11 @@ pest()->beforeEach(function (): void {
 // The server the browser talks to is kept from corrupting a reused connection:
 // see keepBodilessResponsesOffKeepAliveConnections(); and from handing one
 // request what another left behind: see forgetRequestStateAfterEachRequest().
+// Nothing asked of the browser waits forever: see limitBrowserActions().
 // Where each worker is, for a run that hangs: see traceBrowserTest().
 pest()->beforeEach(function (): void {
     traceBrowserTest('start '.static::class.'::'.$this->name().' '.$this->dataName());
+    limitBrowserActions();
     keepBodilessResponsesOffKeepAliveConnections($this->app);
     forgetRequestStateAfterEachRequest($this->app);
     $this->browserJavaScriptErrors = watchBrowserJavaScriptErrors($this->app);
@@ -9438,6 +9443,35 @@ function eventually(callable $assertions, float $timeoutSeconds = 5.0): mixed
             browserTestPause(0.025);
         }
     }
+}
+
+/**
+ * Has the browser give up on whatever a test asks of it after so many
+ * milliseconds: a click on an element that never appears fails where it is,
+ * with a screenshot, instead of holding the suite until its job is stopped.
+ *
+ * The browser plugin sends its limit in each message's parameters. Playwright
+ * reads it from the message's metadata since 1.62 and takes no limit from the
+ * parameters, so nothing the plugin asks for ever ends by itself. The limit
+ * here is longer than the plugin's own five seconds: the suite has long run
+ * without one, and only what would never end is to fail by it.
+ *
+ * Fixed in the plugin's 5.x, which needs Pest 5, and proposed for its 4.x:
+ * https://github.com/pestphp/pest-plugin-browser/pull/292. Once the installed
+ * plugin sends the limit in the metadata, this can go.
+ */
+function limitBrowserActions(int $milliseconds = 30_000): void
+{
+    // The first test of a process gets here before the plugin has connected; once connected, this does nothing.
+    Client::instance()->connectTo(ServerManager::instance()->playwright()->url());
+
+    $held = new ReflectionProperty(Client::class, 'websocketConnection');
+    $connection = $held->getValue(Client::instance());
+
+    $held->setValue(Client::instance(), new TimeLimitedPlaywrightConnection(
+        $connection instanceof TimeLimitedPlaywrightConnection ? $connection->connection : $connection,
+        $milliseconds,
+    ));
 }
 
 /**
