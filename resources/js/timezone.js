@@ -19,7 +19,7 @@ function rgSendTimezone() {
 
     try {
         zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    } catch (e) {
+    } catch {
         return;
     }
 
@@ -44,7 +44,7 @@ function rgSendTimezone() {
             headers: { 'X-CSRF-TOKEN': csrf ? csrf.content : '', 'Content-Type': 'application/x-www-form-urlencoded', 'X-Requested-With': 'XMLHttpRequest' },
             body: new URLSearchParams({ timezone: zone }).toString(),
         }).then(done, done);
-    } catch (e) {
+    } catch {
         // Never in the member's way.
         done();
     }

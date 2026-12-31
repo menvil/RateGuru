@@ -6,7 +6,9 @@
     var stored = null;
     try {
         stored = localStorage.getItem(STORAGE_KEY);
-    } catch (e) {}
+    } catch {
+        // No storage, as in private browsing: nothing kept, so the page's own preference stands.
+    }
 
     // A choice saved to the signed-in account wins over whatever this browser
     // kept — a guest's choice, or one made on another account — and replaces
@@ -19,7 +21,9 @@
     if (fromAccount) {
         try {
             localStorage.setItem(STORAGE_KEY, preference);
-        } catch (e) {}
+        } catch {
+            // No storage: the account's choice is shown all the same, and comes with every page.
+        }
     }
 
     var applied;

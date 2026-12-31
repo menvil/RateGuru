@@ -470,6 +470,31 @@ describe('traffic', () => {
             expect(Number(presence()[0].auto) & mark).toBe(mark);
         });
 
+        it('says how many cores and how much memory the device has, where the browser tells', async () => {
+            override(navigator, 'hardwareConcurrency', 8);
+            override(navigator, 'deviceMemory', 4);
+            measured();
+            await load('traffic');
+
+            await vi.advanceTimersByTimeAsync(3_000);
+
+            expect(presence()[0]).toMatchObject({ hc: '8', dm: '4' });
+        });
+
+        it('leaves out the cores and the memory of a browser that has neither, as Safari 15', async () => {
+            // Gone from the browser altogether, not merely empty; put back after the test.
+            override(Navigator.prototype, 'hardwareConcurrency', undefined);
+            delete Navigator.prototype.hardwareConcurrency;
+            measured();
+            await load('traffic');
+
+            await vi.advanceTimersByTimeAsync(3_000);
+
+            expect('hardwareConcurrency' in navigator).toBe(false);
+            expect(presence()[0]).not.toHaveProperty('hc');
+            expect(presence()[0]).not.toHaveProperty('dm');
+        });
+
         it('says when WebDriver drives it', async () => {
             override(navigator, 'webdriver', true);
             measured();
