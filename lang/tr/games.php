@@ -103,7 +103,7 @@ return [
         'gate_account_only' => ':rival ile oynamak için hesap gerekiyor.',
         'gate_skip' => 'Şimdi değil',
         'champion_title' => 'Bossu yendiniz!',
-        'champion_text' => '{1} Rakibinizi yendiniz.|[2,*] Art arda yendiğiniz rakipler: :count / :count.',
+        'champion_text' => '{1} Rakibinizi yendiniz.|[2,*] Tüm rakiplerinizi yendiniz: art arda :count galibiyet.',
         'continue' => 'Devam et',
     ],
     'result' => [
