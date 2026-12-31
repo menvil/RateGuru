@@ -59,10 +59,16 @@ final readonly class SiteText
      * The line as a page showed it: its key, English and the language's text.
      * A check sent back with it is recorded only while the release still says
      * the same, so nobody marks right a text they never saw.
+     *
+     * Sixteen hexadecimal characters of the hash, 64 bits: plenty to tell one
+     * release's text from the next, which is all it is for — it guards
+     * against a text changed under the page, not against a guess. Site texts
+     * sends one with each of its nine hundred lines, and a whole hash was
+     * some forty per cent of the page as it travels.
      */
     public function fingerprint(): string
     {
-        return hash('sha256', implode("\0", [$this->key, $this->english, $this->translation ?? '']));
+        return substr(hash('sha256', implode("\0", [$this->key, $this->english, $this->translation ?? ''])), 0, 16);
     }
 
     /**

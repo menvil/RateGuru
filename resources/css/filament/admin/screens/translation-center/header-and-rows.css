@@ -295,6 +295,11 @@
         color: var(--rg-admin-status-due-fg);
     }
 
+    /* What changed, drawn into the row by the browser: no box of its own, its parts laid out as the row's own. */
+    .rg-admin-translation-row__previous-change {
+        display: contents;
+    }
+
     /* What changed: each changed sentence whole, the words taken out struck through and the words put in marked. */
     .rg-admin-translation-row__changes {
         display: flex;

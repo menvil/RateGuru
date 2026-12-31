@@ -699,7 +699,7 @@
             height: auto;
             margin: 0;
             overflow: visible;
-            clip: auto;
+            clip-path: none;
             font-size: var(--rg-admin-text-overline);
             line-height: 16px;
             font-weight: var(--rg-admin-weight-regular);

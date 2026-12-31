@@ -17,8 +17,8 @@
         width: 16px;
         height: 16px;
         border-radius: 999px;
-        background: rgb(0 0 0 / 0.6);
-        color: #fff;
+        background: var(--rg-admin-media-scrim);
+        color: var(--rg-admin-on-media);
     }
 
     .rg-admin-posts__thumb:hover {

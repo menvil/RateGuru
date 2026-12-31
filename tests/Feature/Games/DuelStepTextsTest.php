@@ -76,6 +76,9 @@ it('says how many rivals the champion beat, never a row of one, and 21 as many a
     'English' => ['en', ['You beat your rival.', 'You beat all 3 rivals in a row.', 'You beat all 21 rivals in a row.']],
     'Russian' => ['ru', ['Вы победили 1 соперника.', 'Вы победили всех 3 соперников подряд.', 'Вы победили 21 соперника.']],
     'Ukrainian' => ['uk', ['Ви перемогли 1 суперника.', 'Ви перемогли всіх 3 суперників поспіль.', 'Ви перемогли 21 суперника.']],
+    // One plural form, so the line names its own ranges.
+    'Turkish' => ['tr', ['Rakibinizi yendiniz.', 'Tüm rakiplerinizi yendiniz: art arda 3 galibiyet.', 'Tüm rakiplerinizi yendiniz: art arda 21 galibiyet.']],
+    'Hungarian' => ['hu', ['Legyőzte az ellenfelét.', 'Legyőzte az összes ellenfelét: 3 győzelem egymás után.', 'Legyőzte az összes ellenfelét: 21 győzelem egymás után.']],
 ]);
 
 it('says a text in the site\'s English words in the player\'s language, where it has no translation there', function () {

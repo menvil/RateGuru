@@ -103,7 +103,7 @@ return [
         'gate_account_only' => 'Fiókra van szüksége, hogy :rival ellen játszhasson.',
         'gate_skip' => 'Most nem',
         'champion_title' => 'Legyőzte a főellenfelet!',
-        'champion_text' => 'Legyőzte az ellenfelét.|Legyőzött :count ellenfelet egymás után – az összeset.',
+        'champion_text' => 'Legyőzte az ellenfelét.|Legyőzte az összes ellenfelét: :count győzelem egymás után.',
         'continue' => 'Folytatás',
     ],
     'result' => [

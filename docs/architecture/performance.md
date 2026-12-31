@@ -478,18 +478,30 @@ filtered feed alike. A profile and Saved posts keep their pages.
   `<template>`: the browser neither styles, lays out nor paints it, and no
   script listens on it, so a click costs as much at the feed's five hundredth
   post as at its fiftieth. Nothing on the screen moves. Coming near again, the
-  card is put back from its copy and started as a card the feed brings is,
-  with its votes, its answers and its Save as the visitor left them: Livewire
-  is first asked to write the Save button's state onto its element, as it
-  does before `wire:navigate` keeps a page for Back. The copies are in the
-  page, so Back finds every card. A count of comments told meanwhile goes
-  into the copy, and a deleted post's box leaves. A card the visitor is busy
-  with stays drawn: the keyboard has the focus in it (a press leaves the
-  focus on its button too, and holds nothing), it has a vote or a request on
-  its way, a menu or a dialog open, or its post open in the panel. Cards are
-  kept out once the visitor stops scrolling for a moment, so that the time
-  goes to the cards they come to; putting one back costs what drawing a new
-  one does. A card held drawn is looked at again a second later.
+  card is put back from its copy with its votes, its answers and its Save as
+  the visitor left them: Livewire is first asked to write the Save button's
+  state onto its element, as it does before `wire:navigate` keeps a page for
+  Back. The copies are in the page, so Back finds every card. A count of
+  comments told meanwhile goes into the copy, and a deleted post's box
+  leaves. A card the visitor is busy with stays drawn: the keyboard has the
+  focus in it (a press leaves the focus on its button too, and holds
+  nothing), it has a vote or a request on its way, a menu or a dialog open,
+  or its post open in the panel. Cards are kept out once the visitor stops
+  scrolling for a moment, so that the time goes to the cards they come to. A
+  card held drawn is looked at again a second later.
+- **A card put back costs next to nothing until it is reached.** Its copy
+  rests (below) at the height the card had, so the browser lays it out only
+  as it nears the screen. And it is not started — neither its Alpine state
+  nor its Livewire components — until it is on the screen and the screen
+  has been still for a moment (120 ms), or at once when the visitor presses
+  in it, clicks it, moves the focus into it or types there: each of those
+  comes before what the card's own listeners answer. Until then it shows its
+  copy, which is what it shows started. A redraw of the feed starts the
+  cards it keeps before Livewire changes them. The window reads the page
+  once a frame, before it changes anything, and the next look waits for the
+  browser to have drawn the next frame: a page of hundreds of boxes takes a
+  phone milliseconds to lay out however little changed, and a look that read
+  it after a change paid for that layout again.
 - **The cards drawn off the screen rest.** The same script sets
   `content-visibility: auto` on each card drawn more than two cards off the
   screen, at the height it has, so nothing moves: the browser styles, lays
@@ -501,7 +513,8 @@ filtered feed alike. A profile and Saved posts keep their pages.
   browser draws it. That is why it is not a style sheet rule on every card.
   When the feed is laid out at another width (a phone turned, a post opened
   beside it), the resting cards are drawn once at the new width, in the next
-  frame, and rest again at the heights they have there.
+  frame, and rest again at the heights they have there; the copies in the
+  boxes are woken too, to come back drawn in full at the new width.
 
 The size of the feed hardly matters: measured on a copy with production's
 PHP settings, a page took 57 ms with 114 posts, 56 ms with 1,000 and 68 ms
@@ -513,10 +526,14 @@ real posts, a guest's page then held 6,300 elements instead of 40,000 and
 23 MB instead of 114, with 77 Livewire components instead of 518. An upvote
 answered the tap (as INP counts it) in a median 24 ms instead of 168 for a
 guest, 48 instead of 128 for a member; going back up by 60 cards and down
-again kept frames at 65–74 ms (95th percentile) instead of 100–105. What
-costs more is a run through hundreds of kept cards at once — from the top
-to the end at 36,000 px a second — where every card is started again as it
-comes near.
+again kept frames at 65–74 ms (95th percentile) instead of 100–105. A run
+through all 500 at once — from the top to the end at 36,000 px a second —
+took 250–320 ms frames (95th percentile) while every card put back was laid
+out and started at once, with empty boxes on most frames, against 125 ms
+before the window. With the cards put back resting and started only once
+reached, it keeps them at 89–98 ms for a guest and 75–95 for a member, with
+no frame showing an empty box, and 60 cards up and down again at 43–49 ms.
+After that run the page holds 8–10 MB of script memory instead of 20–30.
 
 ## The upload form and the bell on demand
 
