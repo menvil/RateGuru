@@ -49,7 +49,7 @@ final class DeleteCategoryAction
                 ->lockForUpdate()
                 ->get(['id', 'status']);
 
-            $locked = $category->newQuery()->lockForUpdate()->find($category->getKey());
+            $locked = $category->newQuery()->lockForUpdate()->whereKey($category->getKey())->first();
 
             if ($locked === null) {
                 return;
