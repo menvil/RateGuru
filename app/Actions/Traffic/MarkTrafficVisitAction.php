@@ -249,7 +249,7 @@ final class MarkTrafficVisitAction
             $visit->holds_until,
             $source?->click_id_ttl_hours,
             UnconfirmedAccountsQuery::GRACE_DAYS,
-            $rules->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(),
+            array_values($rules->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()),
             $at,
             CarbonImmutable::now(),
             accountStep: $accountStep,

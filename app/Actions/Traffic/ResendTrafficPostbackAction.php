@@ -68,7 +68,7 @@ final class ResendTrafficPostbackAction
 
             return [
                 'url' => PostbackUrl::withClickId($locked->url, $clickId),
-                'rules' => TrafficSource::query()->whereKey($locked->source_id)->value('response_rules'),
+                'rules' => TrafficSource::query()->whereKey($locked->source_id)->first(['response_rules'])?->response_rules,
                 'attempts' => $locked->attempts,
             ];
         });
