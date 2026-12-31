@@ -77,6 +77,8 @@
     }
 
     .rg-admin-sidebar__header .rg-admin-workspace {
+        flex: 1;
+        min-width: 0;
         padding-block: 0;
     }
 
@@ -178,11 +180,6 @@
         font-size: var(--rg-admin-text-micro);
         line-height: var(--rg-admin-leading-micro);
         color: var(--rg-admin-text-tertiary);
-    }
-
-    .rg-admin-sidebar__header .rg-admin-workspace {
-        flex: 1;
-        min-width: 0;
     }
 
     .rg-admin-workspace__mark {

@@ -97,7 +97,10 @@
 
     /* What a visit's landing page measured, folded under its signs in Logs and in a journey. */
     .rg-admin-traffic__facts {
-        margin-top: 4px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin: 0;
     }
 
     .rg-admin-traffic__facts-toggle {
@@ -163,13 +166,6 @@
         grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
         gap: 16px;
         margin: 16px 0;
-    }
-
-    .rg-admin-traffic__facts {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        margin: 0;
     }
 
     .rg-admin-traffic__facts > div {
