@@ -1,19 +1,20 @@
 import { describe, expect, it, vi } from 'vitest';
+import { dateRangeField } from '../../../resources/js/admin/date-range-field.js';
 import { periodPicker } from '../../../resources/js/admin/period-picker.js';
-import { box, component, html, sized, stubAlpine } from '../support.js';
+import { box, component, html, sized, stubAlpine, stubResizeObserver } from '../support.js';
 
 // The period picker as filament.pages.elements.period-picker draws it: its trigger over a panel with the presets and
-// the date range field drawn in place, whose data Alpine keeps on the field.
-function picker({ trigger: at = { top: 100, bottom: 130 } } = {}) {
+// the date range field drawn in place, whose data Alpine keeps on the field — `calendar` makes it for the field.
+function picker({ trigger: at = { top: 100, bottom: 130 }, calendar = () => ({ reset: vi.fn(), fit: vi.fn() }) } = {}) {
     const alpine = stubAlpine();
     const root = html(`
         <div>
             <button>Last 30 days</button>
-            <div role="dialog"><div class="rg-admin-date-range"><button data-day></button></div></div>
+            <div role="dialog"><div class="rg-admin-date-range" data-now="2026-12-31T12:00:00"><button data-day></button></div></div>
         </div>
     `);
     const [trigger, panel] = root.children;
-    const range = alpine.bind(root.querySelector('.rg-admin-date-range'), { reset: vi.fn() });
+    const range = alpine.bind(root.querySelector('.rg-admin-date-range'), calendar(root.querySelector('.rg-admin-date-range')));
     const $wire = { applyRange: vi.fn() };
     trigger.getBoundingClientRect = box(at);
     sized(panel, { offsetHeight: 400 });
@@ -28,6 +29,41 @@ describe('the period picker', () => {
         data.show();
 
         expect([data.open, data.upward, panel.style.maxHeight]).toEqual([true, false, '622px']);
+    });
+
+    it('fits its calendar to the room it opens into before it shows a day, the window resized while it was closed', () => {
+        vi.useFakeTimers();
+        const { observers } = stubResizeObserver();
+        const { data, panel, range } = picker({
+            calendar: (field) => {
+                const calendar = component(dateRangeField.call({}, { from: '2026-11-06', to: '2026-12-30', fromModel: null, toModel: null, min: null, max: '2026-12-31', most: 93, openEnd: false, inline: true, placeholder: 'Choose the days' }), { $root: field, $refs: { months: field } });
+                calendar.init();
+
+                return calendar;
+            },
+        });
+        const field = panel.firstElementChild;
+        // Hidden as x-show hides it, until Alpine shows it a frame after it opens.
+        panel.style.display = 'none';
+        const months = () => range.visible().map(({ year, month }) => `${year}-${month + 1}`);
+
+        // Opened where two months fit; closed, the calendar keeps them.
+        sized(field, { clientWidth: 500 });
+        data.show();
+        observers[0].callback();
+        vi.advanceTimersByTime(16);
+        expect(months()).toEqual(['2026-11', '2026-12']);
+        data.close(false);
+        sized(field, { clientWidth: 0 });
+        observers[0].callback();
+        vi.advanceTimersByTime(16);
+
+        // Opened again where one fits: that month at once, before the panel shows a day — measured, it is hidden again.
+        sized(field, { clientWidth: 400 });
+        data.show();
+
+        expect(months()).toEqual(['2026-12']);
+        expect(panel.style.display).toBe('none');
     });
 
     it('opens it over the trigger near the window’s foot', () => {
