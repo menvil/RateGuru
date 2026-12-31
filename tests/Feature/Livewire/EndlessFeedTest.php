@@ -249,6 +249,91 @@ it('goes back to its beginning for a post just uploaded', function () {
         ->and(moreOf($feed))->toBe([$posts[2], $posts[3], $posts[4]]);
 });
 
+/**
+ * Sends the feed these in one request, as the page does with what it asked for while an answer was on its way: a post
+ * deleted as one is uploaded, or the next posts asked for meanwhile.
+ *
+ * @param  list<string>  $names  the calls in the order they are sent: `more`, or one of `$events`
+ * @param  array<string, array{0: string, 1: array<string, mixed>}>  $events  by name, an event the feed hears and what it carries
+ * @return list<mixed> what each call answered, in that order
+ */
+function inOneRequest(Testable $feed, array $names, array $events): array
+{
+    $feed->update(calls: array_map(fn (string $name): array => $name === 'more'
+        ? ['method' => 'more', 'params' => [], 'path' => '']
+        : ['method' => '__dispatch', 'params' => $events[$name], 'path' => ''], $names));
+
+    return $feed->effects['returns'];
+}
+
+it('goes back to its beginning for a post just uploaded, whatever comes in the same request', function (array $names) {
+    $author = User::factory()->trusted()->create();
+    $posts = feedOf(9);
+    $feed = Livewire::actingAs($author)->test(PostFeed::class);
+    moreOf($feed);
+    $this->travel(1)->minutes();
+    $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
+    Post::query()->whereKey($posts[1])->delete();
+
+    inOneRequest($feed, $names, [
+        'uploaded' => ['post-uploaded', ['postId' => $new->id]],
+        'deleted' => ['post-deleted', ['postId' => $posts[1]]],
+        'commented' => ['comment-created', ['postId' => $posts[0]]],
+    ]);
+
+    // Drawn again from the new post, without the one deleted, and going on from there.
+    $feed->assertDispatched('feed-started-over');
+    expect($feed->effects)->toHaveKey('html')
+        ->and(cardsIn($feed->html()))->toBe([$new->id, $posts[0], $posts[2]])
+        ->and($feed->get('shown'))->toBe([$new->id, $posts[0], $posts[2]])
+        ->and(moreOf($feed))->toBe([$posts[3], $posts[4], $posts[5]]);
+})->with([
+    'and a post deleted' => [['uploaded', 'deleted']],
+    'after a post deleted' => [['deleted', 'uploaded']],
+    'after a count of comments' => [['commented', 'uploaded']],
+    'and the next posts asked for' => [['uploaded', 'more']],
+    'after the next posts asked for' => [['more', 'uploaded']],
+    'and a post deleted and the next posts asked for' => [['uploaded', 'deleted', 'more']],
+    'after a post deleted and the next posts asked for' => [['deleted', 'more', 'uploaded']],
+]);
+
+it('puts none of the next posts after the cards of a feed going back to its beginning', function () {
+    $author = User::factory()->trusted()->create();
+    $posts = feedOf(9);
+    $feed = Livewire::actingAs($author)->test(PostFeed::class);
+    $this->travel(1)->minutes();
+    $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
+    $uploaded = ['uploaded' => ['post-uploaded', ['postId' => $new->id]]];
+
+    // Asked for once the upload is heard: nothing, for the feed is drawn again from its beginning.
+    expect(inOneRequest($feed, ['uploaded', 'more'], $uploaded)[1])->toBe('');
+
+    // Asked for before it: the page puts after its last card only those among the posts shown (rgEndlessFeed's
+    // put()), and none of these is among them once the feed is drawn again. They are still to come.
+    $brought = cardsIn((string) inOneRequest($feed, ['more', 'uploaded'], $uploaded)[0]);
+
+    expect($brought)->toBe([$posts[2], $posts[3], $posts[4]])
+        ->and(array_intersect($brought, $feed->get('shown')))->toBe([])
+        ->and(cardsIn($feed->html()))->toBe([$new->id, $posts[0], $posts[1]]);
+});
+
+it('is not drawn again for a post deleted as the next posts are asked for', function (array $names) {
+    $posts = feedOf(9);
+    $feed = Livewire::test(PostFeed::class);
+    Post::query()->whereKey($posts[1])->delete();
+
+    $returns = inOneRequest($feed, $names, ['deleted' => ['post-deleted', ['postId' => $posts[1]]]]);
+
+    $feed->assertNotDispatched('feed-started-over');
+    expect($feed->effects)->not->toHaveKey('html')
+        ->and(cardsIn((string) $returns[array_search('more', $names, true)]))->toBe([$posts[3], $posts[4], $posts[5]])
+        ->and($feed->get('shown'))->toBe([$posts[0], $posts[2], $posts[3], $posts[4], $posts[5]])
+        ->and(moreOf($feed))->toBe([$posts[6], $posts[7], $posts[8]]);
+})->with([
+    'deleted first' => [['deleted', 'more']],
+    'asked for first' => [['more', 'deleted']],
+]);
+
 it('is not drawn again for a post deleted or hidden, whose card the page takes out itself', function (string $event) {
     $author = User::factory()->create();
     feedOf(7);

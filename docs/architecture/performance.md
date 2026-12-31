@@ -461,7 +461,12 @@ filtered feed alike. A profile and Saved posts keep their pages.
   taken off the page, and a new count of comments put on its card, by the
   events that tell of them; a hidden one put back comes with the feed's next
   posts. The feed is drawn again, from its beginning, for a post just uploaded,
-  which is there, and when its last post is gone.
+  which is there, and when its last post is gone. An upload wins over what
+  comes in the same request (the page sends calls asked for while an answer
+  was on its way together): a post deleted or a count of comments does not keep
+  the feed from being drawn again, and the next posts asked for after it are
+  none. The handlers for those are `Renderless`, and Livewire skips the render
+  only when every call of a request is.
 - **When asking fails**, a button stays at the end to ask again, and only a
   press of it the server refuses too is told of: whoever scrolls past a deploy sees no
   error over the feed. Leaving the
