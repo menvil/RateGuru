@@ -297,24 +297,37 @@ it('goes back to its beginning for a post just uploaded, whatever comes in the s
     'after a post deleted and the next posts asked for' => [['deleted', 'more', 'uploaded']],
 ]);
 
-it('puts none of the next posts after the cards of a feed going back to its beginning', function () {
+it('answers no next posts once a post just uploaded is heard in the same request', function () {
+    $author = User::factory()->trusted()->create();
+    feedOf(9);
+    $feed = Livewire::actingAs($author)->test(PostFeed::class);
+    $this->travel(1)->minutes();
+    $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
+
+    expect(inOneRequest($feed, ['uploaded', 'more'], ['uploaded' => ['post-uploaded', ['postId' => $new->id]]])[1])->toBe('')
+        ->and(cardsIn($feed->html())[0])->toBe($new->id);
+});
+
+it('draws every post it shows once it goes back to its beginning, for the page to know the next posts asked for before', function () {
     $author = User::factory()->trusted()->create();
     $posts = feedOf(9);
     $feed = Livewire::actingAs($author)->test(PostFeed::class);
     $this->travel(1)->minutes();
     $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
-    $uploaded = ['uploaded' => ['post-uploaded', ['postId' => $new->id]]];
+    Post::query()->whereKey([$posts[0], $posts[1]])->delete();
 
-    // Asked for once the upload is heard: nothing, for the feed is drawn again from its beginning.
-    expect(inOneRequest($feed, ['uploaded', 'more'], $uploaded)[1])->toBe('');
+    $brought = cardsIn((string) inOneRequest($feed, ['deleted', 'more', 'uploaded'], [
+        'deleted' => ['post-deleted', ['postId' => $posts[0]]],
+        'uploaded' => ['post-uploaded', ['postId' => $new->id]],
+    ])[1]);
 
-    // Asked for before it: the page puts after its last card only those among the posts shown (rgEndlessFeed's
-    // put()), and none of these is among them once the feed is drawn again. They are still to come.
-    $brought = cardsIn((string) inOneRequest($feed, ['more', 'uploaded'], $uploaded)[0]);
-
-    expect($brought)->toBe([$posts[2], $posts[3], $posts[4]])
-        ->and(array_intersect($brought, $feed->get('shown')))->toBe([])
-        ->and(cardsIn($feed->html()))->toBe([$new->id, $posts[0], $posts[1]]);
+    // The next posts were read before the upload was heard, and one of them has moved up into the first page, drawn
+    // again: the page puts after its last card only those among the posts shown and not on it already (rgEndlessFeed's
+    // put()). Every post shown is on it, so none of these is put, and the rest are still to come.
+    expect($brought)->toBe([$posts[3], $posts[4], $posts[5]])
+        ->and(cardsIn($feed->html()))->toBe([$new->id, $posts[2], $posts[3]])
+        ->and($feed->get('shown'))->toBe(cardsIn($feed->html()))
+        ->and(moreOf($feed))->toBe([$posts[4], $posts[5], $posts[6]]);
 });
 
 it('is not drawn again for a post deleted as the next posts are asked for', function (array $names) {
