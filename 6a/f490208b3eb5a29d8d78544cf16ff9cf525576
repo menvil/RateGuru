@@ -1,0 +1,38 @@
+app/Livewire/Comments/CommentsSection.php
+  s_b888557d4d545d::t_cf4394574a25d2 105
+app/Livewire/Import/ImportUrlForm.php
+  s_b888557d4d545d::t_eea2b6bba71358 11
+  s_b888557d4d545d::t_26bccee0307142 82
+app/Livewire/Games/PlayGame.php
+  s_b888557d4d545d::t_898b7710400b1b 84-88
+app/Livewire/Feed/UploadPostForm.php
+  s_b888557d4d545d::t_387d8097c18cf1 47-50
+  s_b888557d4d545d::t_188f4f7fd75913 68,82,88-89,128,589,685,759,770,780,799
+  s_b888557d4d545d::t_ba87f2ecb46279 774
+app/Livewire/Feed/PostFeed.php
+  s_b888557d4d545d::t_ab6f6853093f87 39
+app/Livewire/Admin/TranslationNotices.php
+  s_b888557d4d545d::t_f9230938d8841c 34-38
+app/Livewire/Admin/EngagementConditionEditor.php
+  s_b888557d4d545d::t_cf4394574a25d2 62-66
+app/Livewire/Hooks/SupportLanguagePrefix.php
+  s_b888557d4d545d::t_ab6f6853093f87 7,31
+app/Livewire/Games/PreviewGame.php
+  s_b888557d4d545d::t_2d5820b6d9bdc7 109-113
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6af490208b3eb5a29d8d78544cf16ff9cf525576",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
