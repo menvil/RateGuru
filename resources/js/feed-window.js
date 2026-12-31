@@ -13,6 +13,10 @@
 //
 // A card the visitor is busy with stays: one the keyboard has the focus in, has a vote or a request from it on its
 // way, has its menu or a dialog open, or whose post is open in the panel.
+//
+// Each look at the page reads it as the browser laid it out for the last frame, and changes it after: the next look
+// waits for the next frame. Reading it sooner would have the browser lay the page out again for that look, and a
+// page of hundreds of boxes costs a phone milliseconds to lay out however little changed.
 
 // The cards drawn on each side of the screen: dozens of phone screens, so that even a fling does not reach an empty
 // box before its card is back.
@@ -22,7 +26,7 @@ export const NEAR = 40;
 // cards moves none.
 const SLACK = 0.25;
 
-// Of a frame on a slow phone: what is left waits for a task of its own, so neither scrolling nor a tap waits long.
+// Of a frame on a slow phone: what is left waits for the next frame, so neither scrolling nor a tap waits long.
 const BUDGET_MS = 8;
 
 // Cards far from the screen are kept out once the visitor has stopped scrolling for this long: while they move, the
@@ -41,8 +45,10 @@ const AWAKE = 2;
 const KEPT = 'data-feed-kept';
 const RESTING = 'data-feed-resting';
 
-// A task of its own, after the browser has had its turn to draw and to answer the visitor.
-const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
+// A task of its own after the next frame: the browser has laid the page out and drawn it, and answered the visitor.
+const nextFrame = () => new Promise((resolve) => {
+    requestAnimationFrame(() => setTimeout(resolve, 0));
+});
 
 const isKept = (element) => element.hasAttribute(KEPT);
 
@@ -141,7 +147,7 @@ export function feedWindow(list, { near, selection }) {
     };
 
     // What to put back, nearest the screen first, and what to keep out, farthest first, with the heights of those —
-    // read before anything changes, so the page is laid out once for them all.
+    // all read before anything changes, so the page is not laid out anew for any of it.
     const plan = () => {
         // A feed not on the page as it is drawn (a layout that hides it) has no screen to measure against.
         if (items.length === 0 || list.getClientRects().length === 0) {
@@ -165,8 +171,6 @@ export function feedWindow(list, { near, selection }) {
         lastLast = last;
         changed = false;
 
-        rest(first, last);
-
         const from = first - near();
         const to = last + near();
         const slack = Math.max(1, Math.round(near() * SLACK));
@@ -174,13 +178,22 @@ export function feedWindow(list, { near, selection }) {
         let out = [];
         let drawn = 0;
 
+        // What the visitor looks at: the first card on the screen that stays as it is.
+        let anchorAt = first;
+
+        while (anchorAt < last && isKept(items[anchorAt])) {
+            anchorAt++;
+        }
+
+        const anchor = isKept(items[anchorAt]) ? null : items[anchorAt];
+
         for (let index = 0; index < items.length; index++) {
             const item = items[index];
             const distance = index < first ? first - index : index - last;
 
             if (isKept(item)) {
                 if (index >= from && index <= to) {
-                    back.push({ item, distance });
+                    back.push({ item, distance, above: anchor !== null && index < anchorAt });
                 }
 
                 continue;
@@ -202,6 +215,10 @@ export function feedWindow(list, { near, selection }) {
         out.forEach((step) => {
             step.height = step.item.getBoundingClientRect().height;
         });
+        const anchorTop = anchor?.getBoundingClientRect().top ?? 0;
+
+        // The last of the reads, and the first change.
+        rest(first, last);
 
         if (back.length === 0 && out.length === 0) {
             return null;
@@ -210,14 +227,7 @@ export function feedWindow(list, { near, selection }) {
         back.sort((a, b) => a.distance - b.distance);
         out.sort((a, b) => b.distance - a.distance);
 
-        // What the visitor looks at: the first card on the screen that stays as it is.
-        let anchor = null;
-
-        for (let index = first; index <= last && anchor === null; index++) {
-            anchor = isKept(items[index]) ? null : items[index];
-        }
-
-        return { back, out, anchor, anchorTop: anchor?.getBoundingClientRect().top ?? 0 };
+        return { back, out, anchor, anchorTop };
     };
 
     // A drawn card off the screen rests (content-visibility: auto): the browser neither styles, lays out nor paints it,
@@ -297,13 +307,15 @@ export function feedWindow(list, { near, selection }) {
         card.replaceWith(box);
     };
 
+    // Put back where its box was. Whether it may come back at another height than its box's: drawn in full, it is as
+    // tall as it is now.
     const bringBack = async ({ item: box }) => {
         const card = markupOf(box)?.firstElementChild;
 
         if (! card) {
             box.remove();
 
-            return;
+            return false;
         }
 
         box.replaceWith(card);
@@ -318,11 +330,13 @@ export function feedWindow(list, { near, selection }) {
         if (selected !== undefined && state !== null && 'selected' in state) {
             state.selected = selected === postOf(card);
         }
+
+        return true;
     };
 
     // The page is laid out anew for what changed above the screen: where the browser does not hold what the visitor
     // looks at in place (scroll anchoring), it is held here — a card that comes back taller than its box was, on a
-    // screen turned since, would otherwise push it down.
+    // screen turned since, would otherwise push it down. Only then: reading where it is now has the page laid out.
     const steady = (anchor, top) => {
         if (! anchor?.isConnected) {
             return;
@@ -347,16 +361,17 @@ export function feedWindow(list, { near, selection }) {
 
             while (! stopped && (work = plan()) !== null) {
                 const started = performance.now();
+                let moved = false;
 
                 for (const step of [...work.back, ...work.out]) {
                     if (stopped || ! step.item.isConnected) {
                         break;
                     }
 
-                    if (isKept(step.item)) {
-                        await bringBack(step);
-                    } else {
+                    if (! isKept(step.item)) {
                         keep(step);
+                    } else if (await bringBack(step) && step.above) {
+                        moved = true;
                     }
 
                     if (performance.now() - started > BUDGET_MS) {
@@ -364,10 +379,13 @@ export function feedWindow(list, { near, selection }) {
                     }
                 }
 
-                steady(work.anchor, work.anchorTop);
-                // The next plan reads the page as it is now.
+                if (moved) {
+                    steady(work.anchor, work.anchorTop);
+                }
+
+                // The next plan reads the page as the browser lays it out for the next frame.
                 changed = true;
-                await pause();
+                await nextFrame();
             }
         } finally {
             running = false;

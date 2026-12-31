@@ -75,8 +75,8 @@ const box = (list, id) => list.querySelector(`:scope > [data-feed-kept="${id}"]`
 const cardOf = (list, id) => list.querySelector(`:scope > [data-post-id="${id}"]`);
 const range = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => from + index);
 
-// The window's next tasks run: a fake clock fires a timer set for now only once it moves on.
-const tick = () => vi.advanceTimersByTimeAsync(5);
+// The window's next looks run: each waits for the next frame, which a fake clock draws every 16 ms.
+const tick = () => vi.advanceTimersByTimeAsync(50);
 
 describe('feed-window', () => {
     let alpine;
@@ -159,10 +159,10 @@ describe('feed-window', () => {
             expect(kept(list)).toEqual(range(6, 29));
         });
 
-        it('puts cards back a few at a time, each few in a task of its own', async () => {
+        it('puts cards back a few at a time, each few in a frame of its own', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
-            await open(list);
+            const keeper = await open(list);
             // Each card started takes 6 ms of the clock, as a slow phone's would.
             let clock = 0;
             override(performance, 'now', () => (clock += 6));
@@ -171,9 +171,11 @@ describe('feed-window', () => {
             window.dispatchEvent(new Event('scroll'));
             await vi.advanceTimersToNextTimerAsync();
 
-            // Some of the six it comes to, not all of them in one task: those on the screen first.
+            // Some of the six it comes to, not all of them in one task: those on the screen first. The rest wait for
+            // the browser to draw the next frame.
             expect(drawn(list).length).toBeLessThan(8 + 6);
             expect(drawn(list)).toEqual(expect.arrayContaining([2, 3]));
+            expect(keeper.describe().running).toBe(true);
 
             // Asked again on the way, it goes on with the same work, not a second one beside it, to every card it comes to.
             window.dispatchEvent(new Event('scroll'));
@@ -236,6 +238,24 @@ describe('feed-window', () => {
             await open(list);
 
             expect(kept(list)).toEqual([]);
+        });
+
+        it('looks no more once stopped while it waits for the next frame', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            const keeper = await open(list);
+            let clock = 0;
+            override(performance, 'now', () => (clock += 6));
+
+            page.y = 2 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersToNextTimerAsync();
+            const before = drawn(list);
+            keeper.stop();
+            await tick();
+
+            expect(drawn(list)).toEqual(before);
+            expect(keeper.describe()).toMatchObject({ running: false, timers: { task: false, settle: false, frame: false } });
         });
 
         it('asks for nothing more once stopped', async () => {
@@ -609,6 +629,35 @@ describe('feed-window', () => {
 
             expect(window.scrollBy).toHaveBeenCalledWith(0, 100);
             expect(cardOf(list, 15).getBoundingClientRect().top).toBe(top);
+        });
+
+        it('reads nothing of the page after its changes where no card came back above it', async () => {
+            const { list, page } = feed(30);
+            page.y = 15 * 500;
+            await open(list);
+            // What is read of the page once a card has come back, until the next look.
+            const measure = window.Element.prototype.getBoundingClientRect;
+            let changing = false;
+            let readsAfter = 0;
+            override(window.Element.prototype, 'getBoundingClientRect', function () {
+                readsAfter += changing ? 1 : 0;
+
+                return measure.call(this);
+            });
+            const replaceWith = window.Element.prototype.replaceWith;
+            override(window.Element.prototype, 'replaceWith', function (...nodes) {
+                changing = true;
+
+                return replaceWith.apply(this, nodes);
+            });
+
+            // Down by two cards: Post 20 comes back below the screen.
+            page.y += 2 * 500;
+            window.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersToNextTimerAsync();
+
+            expect(drawn(list)).toContain(20);
+            expect(readsAfter).toBe(0);
         });
 
         it('is not moved where nothing above it changed height', async () => {
