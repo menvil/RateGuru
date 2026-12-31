@@ -70,10 +70,10 @@
         width: 100%;
         aspect-ratio: 1200 / 630;
         overflow: hidden;
-        border: 1px solid #25252f;
+        border: 1px solid var(--rg-game-card-border);
         border-radius: 18px;
-        background: linear-gradient(180deg, #1c1c27, #0d0d14);
-        color: #fff;
+        background: linear-gradient(180deg, var(--rg-game-card-top), var(--rg-game-card-bottom));
+        color: var(--rg-game-card-text);
     }
 
     .rg-game__share-card-image {
@@ -90,13 +90,13 @@
         display: grid;
         place-items: center;
         background: radial-gradient(120% 100% at 85% 0%, color-mix(in srgb, var(--rg-accent) 55%, transparent), transparent 60%);
-        color: rgba(255, 255, 255, 0.28);
+        color: var(--rg-game-card-sign);
     }
 
     .rg-game__share-card-shade {
         position: absolute;
         inset: 0;
-        background: linear-gradient(180deg, rgba(5, 5, 10, 0) 35%, rgba(5, 5, 10, 0.86));
+        background: linear-gradient(180deg, var(--rg-game-card-shade-top) 35%, var(--rg-game-card-shade-bottom));
     }
 
     .rg-game__share-card-text {
@@ -113,7 +113,7 @@
         font-weight: 700;
         letter-spacing: 0.14em;
         text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.72);
+        color: var(--rg-game-card-kicker);
     }
 
     .rg-game__share-card-profile {
@@ -131,7 +131,7 @@
     .rg-game__share-card-line {
         font-size: 12.5px;
         line-height: 1.35;
-        color: rgba(255, 255, 255, 0.86);
+        color: var(--rg-game-card-line);
     }
 
     .rg-game__share-card-host {

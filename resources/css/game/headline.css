@@ -27,10 +27,6 @@
         text-wrap: balance;
     }
 
-    .rg-game__title--sm {
-        font-size: clamp(26px, 6.5vw, 38px);
-    }
-
     /* Nastaliq stands far taller than Latin: a headline's tight leading would run its two lines into each other. */
     :lang(ur) :is(.rg-game__title, .rg-game__question, .rg-game__result-headline, .rg-game__share-card-profile) {
         line-height: 1.7;
@@ -52,23 +48,22 @@
 
     .rg-game__title--sm {
         --rg-game-line-cap: 60px;
+
+        font-size: clamp(26px, 6.5vw, 38px);
     }
 
     /* The question shares the screen with the pair: a lower ceiling leaves the pictures their height. */
     .rg-game__question {
         --rg-game-line-cap: 56px;
-    }
 
-    .rg-game__result-headline {
-        --rg-game-line-cap: 64px;
-    }
-
-
-    .rg-game__question {
         font-size: clamp(24px, 6.4vw, 44px);
         line-height: 1.04;
         letter-spacing: -0.03em;
         text-wrap: balance;
+    }
+
+    .rg-game__result-headline {
+        --rg-game-line-cap: 64px;
     }
 
     @media (min-width: 640px) {

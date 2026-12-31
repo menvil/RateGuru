@@ -18,17 +18,17 @@
         justify-content: center;
         gap: 12px;
         height: 190px;
-        border: 1px solid #25252f;
+        border: 1px solid var(--rg-game-locked-border);
         border-radius: 24px;
-        background: linear-gradient(180deg, #16161f, #0d0d14);
-        color: #7d7d8c;
+        background: linear-gradient(180deg, var(--rg-game-locked-top), var(--rg-game-locked-bottom));
+        color: var(--rg-game-locked-text);
     }
 
     .rg-game__locked-line {
         width: 140px;
         height: 12px;
         border-radius: 999px;
-        background: #2b2b38;
+        background: var(--rg-game-locked-line);
     }
 
     .rg-game__locked-line--short {
@@ -44,7 +44,7 @@
         font-weight: 800;
         line-height: 1.2;
         text-align: center;
-        color: #f4f4f7;
+        color: var(--rg-game-locked-name);
         overflow-wrap: anywhere;
     }
 

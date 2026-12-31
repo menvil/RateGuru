@@ -37,18 +37,16 @@
         font-variant-numeric: tabular-nums;
     }
 
-    /* Long menus — every country with visits, twenty paid sources — scroll inside themselves. */
-    .rg-admin-games__country .rg-admin-filter-dropdown__menu,
-    .rg-admin-games__paid-source .rg-admin-filter-dropdown__menu {
-        max-height: 360px;
-        overflow-y: auto;
-    }
-
-    /* Both open leftwards from their trigger, which sits towards the bar's right end. */
+    /*
+     * Long menus — every country with visits, twenty paid sources — scroll inside themselves. Both open leftwards from
+     * their trigger, which sits towards the bar's right end.
+     */
     .rg-admin-games__country .rg-admin-filter-dropdown__menu,
     .rg-admin-games__paid-source .rg-admin-filter-dropdown__menu {
         right: 0;
         left: auto;
+        max-height: 360px;
+        overflow-y: auto;
     }
 
     .rg-admin-games__visit-note {

@@ -68,7 +68,7 @@
     }
 
     .rg-admin-studio__persona-chip[aria-checked="true"] .rg-admin-studio__persona-chip-initials {
-        background: rgb(255 255 255 / 0.18);
+        background: var(--rg-admin-inverse-tint-strong);
         color: var(--rg-admin-text-inverse);
     }
 
