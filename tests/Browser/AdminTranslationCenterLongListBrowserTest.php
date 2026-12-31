@@ -1,5 +1,6 @@
 <?php
 
+use App\Filament\Pages\TranslationCenterPage;
 use App\Models\Tag;
 
 /*
@@ -123,21 +124,32 @@ it('goes on with Tab from the last row drawn into the next one', function () {
     expect(translationRowsDrawn($page)['drawn'])->toBeGreaterThanOrEqual(100);
 });
 
-it('moves Save & next on from the last row drawn to the next one', function () {
+it('moves Save & next on from the last row drawn to the next one, drawing it first', function () {
     $page = visitTranslationCenter('/admin/translation-center', 1440, 900);
     $order = translationOrder($page);
     $tag = Tag::query()->findOrFail((int) explode(':', $order[49])[1]);
+    $next = translationFieldIdOf($page, $order[50]);
 
     expect($order[49])->toStartWith('tags:');
 
-    typeTranslation($page, $order[49], 'Метка');
+    // Typed without focusing the field and without scrolling to it: either would draw the next rows already.
+    $page->script(sprintf("(() => { const field = document.querySelector('[data-unit=\"%s\"] input'); field.value = 'Метка'; field.dispatchEvent(new Event('input', { bubbles: true })) })()", $order[49]));
+    waitForTranslationDraft($page, $order[49], 'Метка');
+
+    // The save answered by the server, its reply held back on its way: the next row is not drawn yet.
+    holdLivewireReplies($page, TranslationCenterPage::class, 'save');
     clickRowButton($page, $order[49], 'Save & next');
+    waitForScript($page, 'window.answeredLivewireReplies()', 1);
 
-    // Stored once the screen has moved on. What is waited on is the page, never the database: the
-    // server runs in the test's own process and answers only while the test talks to the browser.
-    waitForScript($page, 'document.activeElement?.id', translationFieldIdOf($page, $order[50]));
+    expect(translationRowsDrawn($page)['drawn'])->toBe(50)
+        ->and($page->script("document.getElementById('{$next}') === null"))->toBeTrue();
 
-    expect($tag->fresh()->name_translations)->toBe([$this->target => 'Метка'])
+    // With the reply, Save & next draws the next rows and focuses the first of them.
+    $page->script('window.releaseLivewireReplies()');
+    waitForScript($page, 'document.activeElement?.id', $next);
+
+    expect(translationRowsDrawn($page)['drawn'])->toBe(100)
+        ->and($tag->fresh()->name_translations)->toBe([$this->target => 'Метка'])
         ->and(translationRowState($page, $order[49])['state'])->toBe(['Saved']);
 });
 
