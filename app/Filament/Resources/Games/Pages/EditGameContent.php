@@ -22,6 +22,7 @@ use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameVersion;
 use App\Models\GameVersionContentSet;
+use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Games\GameDraftQuery;
@@ -1164,6 +1165,8 @@ final class EditGameContent extends Page
     /**
      * @param  array<string, mixed>  $round
      * @param  array<string, mixed>  $option
+     * @param  Collection<int, Post>  $posts
+     * @param  Collection<int, MediaAsset>  $assets
      * @return array<string, mixed>
      */
     private function optionView(array $round, array $option, int $slot, $posts, $assets, PostImagePresenter $presenter, ?VersusRoundCheck $check): array
@@ -1240,7 +1243,10 @@ final class EditGameContent extends Page
         ];
     }
 
-    /** @return list<array<string, mixed>> */
+    /**
+     * @param  Collection<int, MediaAsset>  $assets
+     * @return list<array<string, mixed>>
+     */
     private function profileRows(DraftContentChecks $checks, $assets, PostImagePresenter $presenter): array
     {
         $points = max(1, (int) ($this->scoring['points_per_round'] ?? 1));

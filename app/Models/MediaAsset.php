@@ -11,6 +11,7 @@ use App\Enums\MediaType;
 use App\Enums\MediaVisibility;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Database\Factories\MediaAssetFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -41,6 +42,7 @@ use Illuminate\Support\Carbon;
  */
 class MediaAsset extends Model
 {
+    /** @use HasFactory<MediaAssetFactory> */
     use HasFactory, SoftDeletes;
 
     protected $guarded = [];

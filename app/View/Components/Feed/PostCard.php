@@ -35,6 +35,8 @@ final class PostCard extends Component
      * What a list of cards reads for all of them at once — the viewer's votes, their answers, the answers so far —
      * it hands each card. A card drawn alone, outside a list, reads its own, as its voting once read it for itself.
      *
+     * @param  array<string, array{distribution: array<int, array{count: int, percent: float, label: string}>, selected_option_id: int|null, waiting: bool}>  $ratingVotingState  read here for a question it lacks
+     * @param  array{vote: ?string, saved: bool|null, canVote: bool, waiting: bool}|array{}  $viewerState  read here when empty
      * @param  Collection<int, RatingGroup>|null  $ratingGroups
      */
     public function __construct(

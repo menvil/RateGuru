@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\MediaVariantName;
+use Database\Factories\MediaVariantFactory;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -18,6 +19,7 @@ use Illuminate\Support\Collection;
  */
 class MediaVariant extends Model
 {
+    /** @use HasFactory<MediaVariantFactory> */
     use HasFactory;
 
     protected $guarded = [];

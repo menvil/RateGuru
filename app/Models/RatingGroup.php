@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Geo\Countries;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Translations\TranslatableField;
+use Database\Factories\RatingGroupFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RatingGroup extends Model
 {
+    /** @use HasFactory<RatingGroupFactory> */
     use HasFactory;
 
     /** The fewest active options a question has: a choice of two at least. */
@@ -150,6 +152,10 @@ class RatingGroup extends Model
         return $this->hasMany(RatingVote::class);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);

@@ -148,7 +148,11 @@ final class SaveEngagementTitleAction
         return ['name' => $name, 'status' => (string) $values['status']];
     }
 
-    /** An unlock as it compares: its type and the fields of it, numbers as numbers. */
+    /**
+     * An unlock as it compares: its type and the fields of it, numbers as numbers.
+     *
+     * @return array<string, mixed>
+     */
     private static function comparable(mixed $unlock): array
     {
         $unlock = is_array($unlock) ? $unlock : [];
@@ -156,7 +160,10 @@ final class SaveEngagementTitleAction
         return array_map(fn (mixed $value): mixed => is_numeric($value) ? (int) $value : $value, array_intersect_key($unlock, array_flip(['type', 'medal', 'tier', 'level', 'board', 'place'])));
     }
 
-    /** @return array{type: string, medal: string, tier: int} */
+    /**
+     * @param  array<string, mixed>  $unlock  as the form sent it, checked here
+     * @return array{type: string, medal: string, tier: int}
+     */
     private static function medal(array $unlock): array
     {
         $medal = EngagementMedal::query()->where('key', (string) ($unlock['medal'] ?? ''))->first();
@@ -173,7 +180,10 @@ final class SaveEngagementTitleAction
         return ['type' => EngagementTitle::BY_MEDAL, 'medal' => $medal->key, 'tier' => $tier];
     }
 
-    /** @return array{type: string, level: int} */
+    /**
+     * @param  array<string, mixed>  $unlock  as the form sent it, checked here
+     * @return array{type: string, level: int}
+     */
     private static function level(array $unlock): array
     {
         $level = (int) ($unlock['level'] ?? 0);
@@ -185,7 +195,10 @@ final class SaveEngagementTitleAction
         return ['type' => EngagementTitle::BY_LEVEL, 'level' => $level];
     }
 
-    /** @return array{type: string, board: string, place: int} */
+    /**
+     * @param  array<string, mixed>  $unlock  as the form sent it, checked here
+     * @return array{type: string, board: string, place: int}
+     */
     private static function place(array $unlock): array
     {
         $board = EngagementBoard::query()->where('key', (string) ($unlock['board'] ?? ''))->first();

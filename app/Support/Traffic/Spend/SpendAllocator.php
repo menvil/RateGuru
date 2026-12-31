@@ -71,7 +71,11 @@ final class SpendAllocator
         return ['visits' => $spend, 'facts' => $result];
     }
 
-    /** 0 for a zone's figure, 1 a site's, 2 a campaign's, 3 the whole source's. */
+    /**
+     * 0 for a zone's figure, 1 a site's, 2 a campaign's, 3 the whole source's.
+     *
+     * @param  array{id: int, campaign_id: int|null, site_ref: string, zone_ref: string, amount: string}  $fact
+     */
     private static function breadth(array $fact): int
     {
         return match (true) {

@@ -8,6 +8,7 @@ final class SlowActionLogger
 {
     public function __construct(private readonly LogContext $logContext) {}
 
+    /** @param  array<string, mixed>  $context */
     public function measure(string $name, callable $callback, ?int $thresholdMs = null, array $context = []): mixed
     {
         $threshold = $thresholdMs ?? (int) config('observability.slow_actions.default_threshold_ms', 500);

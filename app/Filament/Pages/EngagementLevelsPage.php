@@ -90,11 +90,11 @@ final class EngagementLevelsPage extends Page
     /** @var array<string, mixed> the draft */
     public array $data = [];
 
-    /** @var array{actions: array<string, array{xp: int, daily_limit?: int}>, games: array<string, int>, duels: array<string, int>, levels: array<int, array{name: string, threshold: int}>} what is saved, as the draft holds it */
     /** Why the last save was refused, kept on the page until the draft is saved or let go. */
     #[Locked]
     public ?string $refusal = null;
 
+    /** @var array{actions: array<string, array{xp: int, daily_limit?: int}>, games: array<string, int>, duels: array<string, int>, levels: array<int, array{name: string, threshold: int}>} what is saved, as the draft holds it */
     #[Locked]
     public array $saved = ['actions' => [], 'games' => [], 'duels' => [], 'levels' => []];
 
