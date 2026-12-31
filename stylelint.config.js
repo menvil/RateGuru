@@ -3,16 +3,10 @@
 // duplicate that overrides another); the ones that only choose between two ways of
 // writing the same thing are off, since nothing here formats the CSS.
 //
-// What was already there when these rules came in is recorded, file by file and
-// rule by rule, in stylelint-suppressions.json: a file may keep that many of those
-// problems and no more, so new CSS is held to every rule while the old is cleaned
-// up as it is touched. Stylelint keeps a suppression after its problem is fixed,
-// so CI rebuilds the record and fails if it comes out smaller. Once the lint is
-// clean, the record is brought up to date with
-//
-//   npm run lint:css -- --suppress
-//
-// which records whatever is there: never run it over a new problem. Fix that.
+// Every stylesheet is held to every rule, and nothing records a problem to let it
+// stay: a problem is fixed, never suppressed. Stylelint reads a
+// stylelint-suppressions.json wherever one is, which `--suppress` writes: never
+// run it, and keep no such file.
 
 // The files that define the colour tokens. Everywhere else a colour is one of
 // them, read with var(): a literal there is a colour the themes cannot change.

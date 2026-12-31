@@ -175,10 +175,11 @@ jobs:
           echo "size=$(du -sh public/build | cut -f1)" >> "$GITHUB_OUTPUT"
 
   # The site's scripts and stylesheets against their linters' rules
-  # (eslint.config.js, stylelint.config.js). What was there before the rules is
-  # recorded in each linter's suppressions file, and that record may only
-  # shrink: a new problem fails the run, and so does a fixed one still on the
-  # record. Neither linter reads an import, so no PHP dependency is installed.
+  # (eslint.config.js, stylelint.config.js). The stylesheets are held to every
+  # rule: any problem fails the run. What the scripts had before their rules is
+  # recorded in eslint-suppressions.json, and that record may only shrink: a
+  # new problem fails the run, and so does a fixed one still on the record.
+  # Neither linter reads an import, so no PHP dependency is installed.
   frontend-lint:
     name: Frontend lint (ESLint + Stylelint)
     runs-on: ubuntu-24.04
@@ -202,22 +203,8 @@ jobs:
 
       # Run whatever the scripts' result, so one run reports both.
       - name: Lint the stylesheets
-        id: lint-css
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         run: npm run lint:css
-
-      # Stylelint keeps a suppression after the problem is fixed, so the record
-      # is rebuilt from the stylesheets as they are and must come out the same.
-      # Only after a clean lint: then nothing new is in it, and a difference is
-      # a problem fixed and still recorded.
-      - name: Check the stylesheet suppressions are current
-        if: ${{ !cancelled() && steps.lint-css.outcome == 'success' }}
-        run: |
-          npm run lint:css -- --suppress
-          if ! git diff --exit-code -- stylelint-suppressions.json; then
-            echo "::error file=stylelint-suppressions.json::A fixed problem is still recorded: run npm run lint:css -- --suppress and commit stylelint-suppressions.json."
-            exit 1
-          fi
 
   tests:
     name: Tests (Pest + PostgreSQL)
@@ -1489,7 +1476,7 @@ jobs:
               `| PHPStan suppressions | ${baselineFindings} findings · ${baselinePatterns} patterns · ${baselineFiles} files · delta ${baselineDelta} |`,
               `| Architecture findings in baseline | ${value('ARCHITECTURE_SUPPRESSIONS')} |`,
               `| Frontend build | ${details(process.env.FRONTEND_BUILD_RESULT, `${value('BUILD_FILES')} files · ${value('BUILD_SIZE')}`)} |`,
-              `| Frontend lint | ${details(process.env.FRONTEND_LINT_RESULT, 'ESLint and Stylelint: no new problems · suppressions current')} |`,
+              `| Frontend lint | ${details(process.env.FRONTEND_LINT_RESULT, 'ESLint: no new problems · suppressions current · Stylelint: no problems')} |`,
               `| Tests & PostgreSQL | ${details(process.env.TESTS_RESULT, `${tests} tests · ${assertions} assertions · ${value('POSTGRES_MIGRATIONS')} migrations · seed passed`)} |`,
               `| Frontend unit tests | ${details(process.env.FRONTEND_UNIT_TESTS_RESULT, `${value('FRONTEND_UNIT_TESTS')} tests · ${value('FRONTEND_UNIT_LINES')}% of lines · jsdom`)} |`,
               `| Browser tests | ${details(process.env.BROWSER_RESULT, `${browserTests} tests · Chromium · PostgreSQL`)} |`,
