@@ -34,8 +34,10 @@ use Livewire\Livewire;
 /**
  * Translation Center: one target language, every unit of the project's
  * content in one list, saved one unit at a time where the content already
- * keeps its translations. These tests read what the page renders and drive
- * it the way the browser does — and the way no browser would.
+ * keeps its translations. The server sends every unit once, as data, and the
+ * browser draws the rows from it (the Browser tests watch that); these tests
+ * read the data and the row the page renders for the browser to draw from,
+ * and drive it the way the browser does — and the way no browser would.
  */
 function translationCenter(mixed $locale = null, array $query = []): Testable
 {
@@ -43,19 +45,30 @@ function translationCenter(mixed $locale = null, array $query = []): Testable
         ->test(TranslationCenterPage::class);
 }
 
-/** One unit's row, or null when the page does not list it. */
-function translationRow(Testable $page, string $unit): ?string
+/** @return list<array<string, mixed>> every unit, as the browser reads them from the page */
+function translationUnitsSent(Testable $page): array
 {
-    return livewireFragment($page, "//*[@role='table']//*[@role='row'][@data-unit='{$unit}']");
+    $script = livewireDom($page)->query('//script[@type="application/json"][@data-translation-units]')->item(0);
+
+    return $script instanceof DOMElement ? json_decode((string) $script->textContent, true, flags: JSON_THROW_ON_ERROR) : [];
+}
+
+/** One unit as the page sends it for its row, or null when the page does not list it. */
+function translationUnitSent(Testable $page, string $unit): ?array
+{
+    return collect(translationUnitsSent($page))->firstWhere('id', $unit);
 }
 
 /** @return list<string> the units the page lists, in its order */
 function translationRows(Testable $page): array
 {
-    return array_map(
-        fn (DOMElement $row): string => $row->getAttribute('data-unit'),
-        iterator_to_array(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-unit]")),
-    );
+    return array_column(translationUnitsSent($page), 'id');
+}
+
+/** The row every unit is drawn from in the browser, as the page renders it once. */
+function translationRowTemplate(Testable $page): string
+{
+    return (string) livewireFragment($page, "//*[@role='table']/template[@x-for='(unit, index) in drawn']");
 }
 
 /** @return array<string, string> the header's figures, label => value */
@@ -145,11 +158,41 @@ it('offers AI translate on a missing row and an alternative on a saved one', fun
     $saved = Category::factory()->create(['name' => 'Dogs', 'name_translations' => [$target => 'Собаки'], 'is_active' => true]);
     $page = translationCenter($target);
 
-    $aiButton = fn (string $unit, string $label): string => (string) livewireFragment($page, "//*[@data-unit='{$unit}']//button[contains(., '{$label}')]");
+    $aiButton = (string) livewireFragment($page, "//*[@role='table']/template//button[.//*[@x-text='aiLabel(unit)']]");
 
-    // Each drawn as the row opens, labelled by its state; the browser keeps the label from then on.
-    expect($aiButton("categories:{$missing->id}:name", 'AI translate'))->toContain('x-show="offersAi(unit)"')->not->toContain('x-cloak')
-        ->and($aiButton("categories:{$saved->id}:name", 'Suggest alternative'))->toContain('x-show="offersAi(unit)"')->not->toContain('x-cloak');
+    // Shown as each row is drawn, labelled by its state (aiLabel): AI translate for nothing stored, Suggest alternative for a translation.
+    expect($aiButton)->toContain('x-show="offersAi(unit)"')->not->toContain('x-cloak')
+        ->and(translationUnitSent($page, "categories:{$missing->id}:name")['stored'])->toBe('')
+        ->and(translationUnitSent($page, "categories:{$saved->id}:name")['stored'])->toBe('Собаки');
+});
+
+it('sends every unit once, as data the browser draws the rows from, and draws no row itself', function () {
+    [$target] = twoTranslatedLocales();
+    untranslatedCategory();
+    $html = $this->get(TranslationCenterPage::getUrl(['locale' => $target]))->assertOk()->getContent();
+
+    expect(array_column(translationUnitsSent(translationCenter($target)), 'id'))->toBe(array_column(translationCenter($target)->viewData('rows'), 'id'))
+        // The row is a template, drawn by the browser for the rows the filters show; none is drawn here.
+        ->and(livewireDom($html)->query("//*[@role='table']//*[@role='row'][@data-unit]")->length)->toBe(0)
+        ->and(livewireDom($html)->query("//*[@role='table']/template[@x-for='(unit, index) in drawn']")->length)->toBe(1)
+        // Fifty at a time, the next ones as the list nears the screen or Show more is pressed.
+        ->and(translationCenter($target)->viewData('client')['drawnAtOnce'])->toBe(TranslationCenterPage::DRAWN_AT_ONCE)
+        ->and(TranslationCenterPage::DRAWN_AT_ONCE)->toBe(50)
+        ->and(livewireFragment($html, "//*[@x-ref='more']"))->toContain('x-show="drawn.length &lt; shown"')->toContain('x-on:click="drawMore(true)"')
+        // The table counts every row it shows, drawn or not.
+        ->and(livewireFragment($html, "//*[@role='table']"))->toContain('x-bind:aria-rowcount="shown + 1"');
+});
+
+it('sends a unit\'s text as text, never as markup inside the page', function () {
+    [$target] = twoTranslatedLocales();
+    $category = Category::factory()->create(['name' => '</script><img src=x onerror=alert(1)>', 'name_translations' => [$target => '<b>Жирный</b>'], 'is_active' => true]);
+    $page = translationCenter($target);
+
+    expect($page->html())->not->toContain('<img src=x')->not->toContain('<b>Жирный</b>')
+        ->and($page->html())->toContain(trim(json_encode('</script><img src=x onerror=alert(1)>', JSON_HEX_TAG | JSON_UNESCAPED_SLASHES), '"'))
+        ->and(translationUnitSent($page, "categories:{$category->id}:name"))->toMatchArray(['reference' => '</script><img src=x onerror=alert(1)>', 'stored' => '<b>Жирный</b>'])
+        // Drawn as text: the English, the name and the field are each written with x-text.
+        ->and(translationRowTemplate($page))->toContain('x-text="units[unit].reference"')->not->toContain('x-html="units[unit].reference"');
 });
 
 // The target language ---------------------------------------------------------------
@@ -277,29 +320,53 @@ it('lists every unit that needs a translation, in the catalog\'s order, and none
         ->not->toContain("rating_groups:{$group->id}:description");
 });
 
-it('draws a row as the reference does: item, English and the target field with its state', function () {
+it('sends each row what the reference draws of it: item, English and the target field with its state', function () {
     [$target] = twoTranslatedLocales();
     $category = Category::factory()->create(['slug' => 'small-pets', 'name' => 'Rabbits & rodents', 'is_active' => true]);
+    $page = translationCenter($target);
 
-    $row = (string) translationRow(translationCenter($target), "categories:{$category->id}:name");
-    $label = config("locales.supported.{$target}.label");
+    expect(translationUnitSent($page, "categories:{$category->id}:name"))->toBe([
+        'id' => "categories:{$category->id}:name",
+        'dom' => 'rg-admin-tr-13',
+        'name' => 'Rabbits & rodents · Name',
+        'section' => 'categories',
+        'game' => '',
+        'entity' => 'Rabbits & rodents',
+        'field' => 'Name',
+        'key' => 'categories.small-pets.name',
+        'reference' => 'Rabbits & rodents',
+        'max' => 80,
+        'multiline' => false,
+        'placeholders' => [],
+        'stored' => '',
+        'outdated' => false,
+        'fingerprint' => translationCenterFingerprint($page, "categories:{$category->id}:name"),
+        'sourceUrl' => ManageCategories::getUrl(['edit' => $category->id]),
+        'change' => null,
+        'previous' => null,
+    ])
+        ->and($page->viewData('client')['sectionLabels']['categories'])->toBe('Categories')
+        ->and($page->viewData('client')['label'])->toBe(config("locales.supported.{$target}.label"));
 
-    expect($row)
-        ->toContain('>Categories</span>')
-        ->toContain('<div class="rg-admin-translation-row__entity">Rabbits &amp; rodents</div>')
-        ->toContain('<div class="rg-admin-translation-row__field">Name</div>')
-        ->toContain('categories.small-pets.name')
-        ->toContain('<li class="rg-admin-constraint-chip">Max 80</li>')
-        ->toContain('<li class="rg-admin-constraint-chip">Single line</li>')
-        ->toContain('lang="en">Rabbits &amp; rodents</div>')
-        ->toContain('17 characters')
-        ->toContain('href="'.e(ManageCategories::getUrl(['edit' => $category->id])).'"')
-        ->toContain("<label for=\"rg-admin-tr-13-field\" class=\"rg-admin-sr-only\">{$label} translation of Rabbits &amp; rodents · Name</label>")
+    // Every row drawn from the one template, the unit's text written as text; its state, note, count and character
+    // count are the browser's (state(), note(), length(), characters()).
+    expect(translationRowTemplate($page))
+        ->toContain('<span class="rg-admin-badge rg-admin-badge--outline" x-text="sectionLabel(unit)">')
+        ->toContain('<div class="rg-admin-translation-row__entity" x-text="units[unit].entity"></div>')
+        ->toContain('<template x-if="units[unit].field !== null"><div class="rg-admin-translation-row__field" x-text="units[unit].field"></div></template>')
+        ->toContain('<div class="rg-admin-translation-row__key" x-text="units[unit].key"></div>')
+        ->toContain('<li class="rg-admin-constraint-chip" x-text="\'Max \' + figure(units[unit].max)">')
+        ->toContain('<li class="rg-admin-constraint-chip" x-text="units[unit].multiline ? \'Multiline\' : \'Single line\'">')
+        ->toContain('lang="en" x-bind:class="{ \'rg-admin-translation-row__source--long\': units[unit].multiline }"')
+        ->toContain('x-text="units[unit].reference"')
+        ->toContain('<span x-text="characters(unit)"></span>')
+        ->toContain('<a x-bind:href="units[unit].sourceUrl" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link">Edit source')
+        ->toContain('<label class="rg-admin-sr-only" x-bind:for="units[unit].dom + \'-field\'" x-text="label + \' translation of \' + units[unit].name"></label>')
         ->toContain('type="text"')
         ->toContain('placeholder="Missing · type a translation or use AI translate"')
-        ->toContain('aria-describedby="rg-admin-tr-13-note rg-admin-tr-13-counter rg-admin-tr-13-bulk"')
-        ->toContain('Visitors see the English text')
-        ->toContain('0 / 80')
+        ->toContain("x-bind:aria-describedby=\"error(unit) !== null ? units[unit].dom + '-note ' + units[unit].dom + '-counter ' + units[unit].dom + '-bulk' + ' ' + units[unit].dom + '-error' : units[unit].dom + '-note ' + units[unit].dom + '-counter ' + units[unit].dom + '-bulk'\"")
+        ->toContain('x-bind:id="units[unit].dom + \'-note\'" x-show="! waiting(unit)" x-text="note(unit)"')
+        ->toContain('<span x-text="length(unit) + \' / \' + figure(units[unit].max)"></span>')
         ->toContain('Save &amp; next');
 });
 
@@ -311,29 +378,30 @@ it('writes a right-to-left language\'s field right to left, and every other left
     $native = preg_quote(e(config("locales.supported.{$rtl}.native")), '/');
 
     $page = translationCenter($rtl);
-    $line = (string) translationRow($page, "categories:{$category->id}:name");
-    $text = (string) translationRow($page, "rating_groups:{$group->id}:description");
+    $row = translationRowTemplate($page);
 
-    expect($line)->toMatch('/<input[^>]*lang="'.$rtl.'"\s+dir="rtl"/')
-        ->and($text)->toMatch('/<textarea[^>]*lang="'.$rtl.'"\s+dir="rtl"/')
+    // A single line in an input, a multiline text in a textarea, both written the language's way.
+    expect(translationUnitSent($page, "categories:{$category->id}:name")['multiline'])->toBeFalse()
+        ->and(translationUnitSent($page, "rating_groups:{$group->id}:description")['multiline'])->toBeTrue()
+        ->and($row)->toMatch('/<template x-if="! units\[unit\].multiline">.*<input[^>]*lang="'.$rtl.'"\s+dir="rtl"/s')
+        ->and($row)->toMatch('/<template x-if="units\[unit\].multiline"><textarea[^>]*lang="'.$rtl.'"\s+dir="rtl"/')
         // The English beside it, and the screen around it, stay left to right; the language's name is read its own way.
-        ->and($line)->toContain('lang="en">Dogs</div>')
-        ->and($line)->toMatch("/<bdi lang=\"{$rtl}\" dir=\"rtl\"\\s*>{$native}<\\/bdi>\\s*· {$rtl}/u")
+        ->and($row)->toMatch('/<div class="rg-admin-translation-row__source" lang="en" x-bind:class=/')
+        ->and($row)->toMatch("/<bdi lang=\"{$rtl}\" dir=\"rtl\"\\s*>{$native}<\\/bdi>\\s*· {$rtl}/u")
         ->and((string) livewireFragment($page, "//*[@role='columnheader'][3]"))->toMatch("/<bdi lang=\"{$rtl}\" dir=\"rtl\"\\s*>{$native}<\\/bdi>\\s*· {$rtl}/u");
 
-    expect((string) translationRow(translationCenter($ltr), "categories:{$category->id}:name"))->toMatch('/<input[^>]*lang="'.$ltr.'"\s+dir="ltr"/');
+    expect(translationRowTemplate(translationCenter($ltr)))->toMatch('/<input[^>]*lang="'.$ltr.'"\s+dir="ltr"/')->toMatch('/<textarea[^>]*lang="'.$ltr.'"\s+dir="ltr"/');
 });
 
 it('opens a row on its stored translation, and a multiline unit in a textarea', function () {
     [$target] = twoTranslatedLocales();
     $group = RatingGroup::factory()->create(['description' => 'What is it like?', 'description_translations' => [$target => 'Какой он?'], 'is_active' => true]);
 
-    $row = (string) translationRow(translationCenter($target), "rating_groups:{$group->id}:description");
+    $page = translationCenter($target);
 
-    expect($row)->toContain('<li class="rg-admin-constraint-chip">Max 1,000</li>')
-        ->toContain('<li class="rg-admin-constraint-chip">Multiline</li>')
-        ->toContain('>Какой он?</textarea>')
-        ->toContain('Stored translation');
+    // The field starts on the stored text (the browser's value, from stored), in a textarea as tall as it needs.
+    expect(translationUnitSent($page, "rating_groups:{$group->id}:description"))->toMatchArray(['max' => 1000, 'multiline' => true, 'stored' => 'Какой он?'])
+        ->and(translationRowTemplate($page))->toMatch('/<template x-if="units\[unit\].multiline"><textarea[^>]*x-bind:rows="units\[unit\].rows" x-model="units\[unit\].value"/');
 });
 
 it('offers the content of each static page and never its title, which is application text', function () {
@@ -349,7 +417,7 @@ it('offers the content of each static page and never its title, which is applica
     $pageRows = array_values(array_filter(translationRows($page), fn (string $unit): bool => str_starts_with($unit, 'static_pages:')));
 
     expect($pageRows)->toBe(array_map(fn (string $key): string => "static_pages:{$key}:content", array_keys(config('static-pages.defaults'))))
-        ->and(translationRow($page, 'static_pages:about:title'))->toBeNull();
+        ->and(translationUnitSent($page, 'static_pages:about:title'))->toBeNull();
 
     $page->assertDontSee('A title stored before')->assertDontSee('A translated title stored before');
 });
@@ -360,8 +428,11 @@ it('shows each placeholder the translation has to keep', function () {
     $pages['contact']['en']['content'] = 'Write to {contact_email}.';
     ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
 
-    expect(translationRow(translationCenter($target), 'static_pages:contact:content'))
-        ->toContain('<li class="rg-admin-constraint-chip rg-admin-constraint-chip--placeholder">{contact_email}</li>')
+    $page = translationCenter($target);
+
+    expect(translationUnitSent($page, 'static_pages:contact:content')['placeholders'])->toBe(['{contact_email}'])
+        ->and(translationRowTemplate($page))
+        ->toContain('<template x-for="(token, place) in units[unit].placeholders" x-bind:key="place"><li class="rg-admin-constraint-chip rg-admin-constraint-chip--placeholder" x-text="token">')
         // The field's own hint stays the instruction, not the last placeholder listed.
         ->toContain('placeholder="Missing · type a translation or use AI translate"')
         ->not->toContain('placeholder="{contact_email}"');
@@ -373,41 +444,43 @@ it('links each unit to the editor of its English text', function () {
     $option = RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
     $tag = Tag::factory()->create();
     $page = translationCenter($target);
+    $source = fn (string $unit): ?string => translationUnitSent($page, $unit)['sourceUrl'];
 
-    expect(translationRow($page, 'project_settings:site_name'))->toContain(e(route('filament.admin.pages.project-settings')))
-        ->and(translationRow($page, 'static_pages:about:content'))->toContain(e(route('filament.admin.pages.project-settings')))
-        ->and(translationRow($page, "tags:{$tag->id}:name"))->toContain(e(ManageTags::getUrl(['edit' => $tag->id])))
-        ->and(translationRow($page, "rating_groups:{$group->id}:label"))->toContain(e(route('filament.admin.resources.rating-groups.edit', ['record' => $group])))
+    expect($source('project_settings:site_name'))->toStartWith(route('filament.admin.pages.project-settings'))
+        ->and($source('static_pages:about:content'))->toStartWith(route('filament.admin.pages.project-settings'))
+        ->and($source("tags:{$tag->id}:name"))->toBe(ManageTags::getUrl(['edit' => $tag->id]))
+        ->and($source("rating_groups:{$group->id}:label"))->toStartWith(route('filament.admin.resources.rating-groups.edit', ['record' => $group]))
         // An option is edited on its group's page.
-        ->and(translationRow($page, "rating_options:{$option->id}:label"))->toContain(e(route('filament.admin.resources.rating-groups.edit', ['record' => $group])));
+        ->and($source("rating_options:{$option->id}:label"))->toStartWith(route('filament.admin.resources.rating-groups.edit', ['record' => $group]));
 });
 
 it('hands the browser each unit with its stored text and limits, and nothing of other languages', function () {
     [$target, $other] = twoTranslatedLocales();
     $category = Category::factory()->create(['name' => 'Dogs', 'name_translations' => [$target => 'Собаки', $other => 'Кучета'], 'is_active' => true]);
 
-    $client = translationCenter($target)->viewData('client');
-    $unit = collect($client['units'])->firstWhere('id', "categories:{$category->id}:name");
+    $page = translationCenter($target);
+    $unit = translationUnitSent($page, "categories:{$category->id}:name");
 
-    expect($client['locale'])->toBe($target)
-        ->and($unit)->toMatchArray(['section' => 'categories', 'max' => 80, 'multiline' => false, 'placeholders' => [], 'stored' => 'Собаки'])
-        ->and($unit['search'])->toContain('dogs')->toContain("categories:{$category->id}:name")
-        ->and(json_encode($client))->not->toContain('Кучета');
+    // What the browser searches is put together from what the row shows: the English, the name, the field, the key and the id.
+    expect($page->viewData('client')['locale'])->toBe($target)
+        ->and($unit)->toMatchArray(['section' => 'categories', 'max' => 80, 'multiline' => false, 'placeholders' => [], 'stored' => 'Собаки', 'reference' => 'Dogs', 'entity' => 'Dogs'])
+        ->and($unit['key'])->toBe("categories.{$category->slug}.name")
+        ->and($page->html())->not->toContain('Кучета');
 });
 
-it('draws the filters the URL carries, holding the rows back until the browser applies them', function () {
+it('draws the filters the URL carries, and no row before the browser has applied them', function () {
     [$target] = twoTranslatedLocales();
     $page = translationCenter($target, ['q' => '  dogs  ', 'section' => 'categories', 'mode' => 'missing']);
 
     expect(livewireFragment($page, "//*[@id='rg-admin-translation-search']"))->toContain('value="dogs"')
         ->and(livewireFragment($page, "//*[@id='rg-admin-translation-section']"))->toContain('Section:<span x-text="triggers[selected]">Categories</span>')
         ->and(livewireFragment($page, "//*[@role='radiogroup']"))->toContain('aria-checked="true" tabindex="0" x-bind:aria-checked="selected === \'missing\'')
-        ->and(livewireDom($page)->query("//*[@role='table'][@x-cloak]")->length)->toBe(1);
+        // The rows are the browser's, drawn once it has read the filters: none flashes unfiltered first.
+        ->and(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-unit]")->length)->toBe(0);
 
     $plain = translationCenter($target, ['section' => 'posts', 'mode' => 'everything']);
 
-    expect(livewireFragment($plain, "//*[@id='rg-admin-translation-section']"))->toContain('Section:<span x-text="triggers[selected]">All</span>')
-        ->and(livewireDom($plain)->query("//*[@role='table'][@x-cloak]")->length)->toBe(0);
+    expect(livewireFragment($plain, "//*[@id='rg-admin-translation-section']"))->toContain('Section:<span x-text="triggers[selected]">All</span>');
 });
 
 // Outdated translations ---------------------------------------------------------------
@@ -418,24 +491,21 @@ it('marks a translation made from older English, keeping it on the row beside th
     $unit = "categories:{$category->id}:name";
     $page = translationCenter($target);
 
-    $row = (string) translationRow($page, $unit);
+    $sent = translationUnitSent($page, $unit);
 
     expect(collect($page->viewData('rows'))->firstWhere('id', $unit))->toMatchArray(['stored' => 'Willkommen', 'outdated' => true, 'translatedFrom' => 'Welcome'])
-        ->and(collect($page->viewData('client')['units'])->firstWhere('id', $unit))->toMatchArray(['stored' => 'Willkommen', 'outdated' => true])
-        ->and($row)
-        ->toContain('lang="en">Hello</div>')
-        // What changed: the word taken out and the word put in, in their sentence.
-        ->toContain('<span class="rg-admin-translation-row__previous-label">Changed since it was translated</span>')
-        ->toContain('<del><span class="rg-admin-sr-only">Removed:</span>Welcome</del><ins><span class="rg-admin-sr-only">Added:</span>Hello</ins>')
-        // A short text needs no note and no old English in full.
-        ->not->toContain('A long text')
-        ->toContain('x-show="units[unit].outdated"')
         // Still stored, and still what visitors see, until the row is saved.
-        ->toContain('value="Willkommen"')
+        ->and($sent)->toMatchArray(['reference' => 'Hello', 'stored' => 'Willkommen', 'outdated' => true])
+        // What changed: the word taken out and the word put in, in their sentence, drawn as Site texts draws it.
+        ->and($sent['change'])->toContain('<del><span class="rg-admin-sr-only">Removed: </span>Welcome</del><ins><span class="rg-admin-sr-only">Added: </span>Hello</ins>')
+        // A short text needs no note and no old English in full.
+        ->and($sent['change'])->not->toContain('A long text')
+        ->and($sent['previous'])->toBeNull()
+        // The badge, the note and Update with AI are the browser's, from the row's state (state(), note(), aiLabel()).
+        ->and(translationRowTemplate($page))
+        ->toContain('<template x-if="units[unit].change !== null"><div class="rg-admin-translation-row__previous" x-show="units[unit].outdated"><span class="rg-admin-translation-row__previous-label">Changed since it was translated</span><div class="rg-admin-translation-row__previous-change" x-html="units[unit].change"></div>')
         ->toContain('English changed · update</span>')
-        ->toContain('rg-admin-translation-row--outdated')
-        ->toContain('Made from older English. Visitors see it until you save.')
-        ->toContain('Update with AI');
+        ->toContain("'rg-admin-translation-row--outdated': state(unit) === 'outdated'");
 });
 
 it('marks neither a current translation nor one with nothing recorded of its English', function () {
@@ -449,7 +519,8 @@ it('marks neither a current translation nor one with nothing recorded of its Eng
 
     foreach (["categories:{$current->id}:name", "categories:{$unknown->id}:name"] as $unit) {
         expect(collect($page->viewData('rows'))->firstWhere('id', $unit))->toMatchArray(['outdated' => false, 'translatedFrom' => null])
-            ->and(translationRow($page, $unit))->not->toContain('Translated from')->not->toContain('English changed')->toContain('Stored translation');
+            ->and(translationUnitSent($page, $unit))->toMatchArray(['outdated' => false, 'change' => null, 'previous' => null])
+            ->and(translationUnitSent($page, $unit)['stored'])->not->toBe('');
     }
 });
 
@@ -463,16 +534,18 @@ it('shows what changed in a long text sentence by sentence, says to read it all 
     $pages['about']['en']['content'] = "Welcome to our community. Post your cats and dogs. Vote for the cutest ones.\nBe kind to each other.";
     ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
 
-    $row = (string) translationRow(translationCenter($target), 'static_pages:about:content');
+    $page = translationCenter($target);
+    $sent = translationUnitSent($page, 'static_pages:about:content');
 
-    expect($row)
+    expect($sent['change'])
         // Only the changed sentence, whole, with what was taken out and put in.
         ->toContain('<p class="rg-admin-translation-row__change">Post your')
-        ->toContain('<del><span class="rg-admin-sr-only">Removed:</span>pets.</del><ins><span class="rg-admin-sr-only">Added:</span>cats and dogs.</ins></p>')
+        ->toContain('<del><span class="rg-admin-sr-only">Removed: </span>pets.</del><ins><span class="rg-admin-sr-only">Added: </span>cats and dogs.</ins></p>')
         ->not->toContain('<p class="rg-admin-translation-row__change">Welcome to our community.')
         ->toContain('A long text: read the whole translation again, since a change can alter the sentences around it.')
-        ->toContain('<summary>The old English in full</summary>')
-        ->toContain('Welcome to our community. Post your pets. Vote for the cutest ones.');
+        // And the old English in full, behind its own disclosure.
+        ->and($sent['previous'])->toBe($before)
+        ->and(translationRowTemplate($page))->toContain('<template x-if="units[unit].previous !== null"><details class="rg-admin-translation-row__previous-full"><summary>The old English in full</summary>');
 });
 
 it('says when only spaces or line breaks changed in the English, and keeps the old English to compare', function () {
@@ -484,10 +557,12 @@ it('says when only spaces or line breaks changed in the English, and keeps the o
     $pages['about']['en']['content'] = "Post your pets.\nVote for the cutest ones.";
     ProjectSettings::query()->update(['static_pages' => json_encode($pages)]);
 
-    expect((string) translationRow(translationCenter($target), 'static_pages:about:content'))
+    $sent = translationUnitSent(translationCenter($target), 'static_pages:about:content');
+
+    expect($sent['change'])
         ->toContain('Only spaces or line breaks changed: check the translation keeps the ones that matter.')
-        ->toContain('<summary>The old English in full</summary>')
-        ->not->toContain('A long text');
+        ->not->toContain('A long text')
+        ->and($sent['previous'])->toBe('Post your pets. Vote for the cutest ones.');
 });
 
 it('counts the translations that need an update in the header, once there is one', function () {
@@ -517,8 +592,8 @@ it('offers Needs update beside Missing only and All, from the URL as well', func
         ->and(livewireFragment($page, "//*[@role='radiogroup']"))
         ->toContain('Missing only')->toContain('Needs update')->toContain('All')
         ->toContain('aria-checked="true" tabindex="0" x-bind:aria-checked="selected === \'outdated\'')
-        // Filtered in the browser: the rows wait for it to apply the mode.
-        ->and(livewireDom($page)->query("//*[@role='table'][@x-cloak]")->length)->toBe(1);
+        // Filtered in the browser, which draws the rows once it has applied the mode.
+        ->and(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-unit]")->length)->toBe(0);
 });
 
 it('narrows to one game\'s texts by a Game filter, from the URL as well, and offers it only while games are listed', function () {
@@ -531,7 +606,7 @@ it('narrows to one game\'s texts by a Game filter, from the URL as well, and off
     $kittens['game']->update(['title' => 'Kittens or puppies']);
     GameRoundOption::query()->whereIn('round_id', GameRound::query()->where('content_set_id', $kittens['set']->id)->select('id'))->update(['label' => 'This one']);
     $page = translationCenter($target, ['game' => (string) $kittens['game']->id]);
-    $units = collect($page->viewData('client')['units']);
+    $units = collect(translationUnitsSent($page));
 
     expect(array_column($page->viewData('games'), 'label'))->toContain('All games', 'Kittens or puppies')->toHaveCount(3)
         ->and($page->viewData('filters')['game'])->toBe((string) $kittens['game']->id)
@@ -541,8 +616,8 @@ it('narrows to one game\'s texts by a Game filter, from the URL as well, and off
         ->toBe(['game_flow_steps', 'game_result_profiles', 'game_round_options', 'game_rounds', 'games'])
         ->and($units->where('section', 'project_settings')->pluck('game')->unique()->values()->all())->toBe([''])
         ->and(livewireFragment($page, "//*[@id='rg-admin-translation-game']/ancestor-or-self::*[@x-model='game'][1]"))->not->toBeNull()
-        // Narrowed to a game alone, the rows still wait for the browser rather than flash every game's.
-        ->and(livewireDom($page)->query("//*[@role='table'][@x-cloak]")->length)->toBe(1);
+        // Narrowed to a game alone, the rows are drawn by the browser once it has applied it, never every game's first.
+        ->and(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-unit]")->length)->toBe(0);
 
     // A game the page lists no text of reads as every game.
     expect(translationCenter($target, ['game' => '999999'])->viewData('filters')['game'])->toBe('')
@@ -599,7 +674,7 @@ it('saves one unit and answers the browser without re-rendering the page', funct
 
     // Stored, and the page still as it was: the browser keeps the drafts of every other row.
     expect($category->fresh()->name_translations)->toBe([$target => 'Грузинская кухня'])
-        ->and(translationRow($page, "categories:{$category->id}:name"))->toContain('value=""');
+        ->and(translationUnitSent($page, "categories:{$category->id}:name")['stored'])->toBe('');
 });
 
 it('says next to the field what is wrong with the text, and writes nothing', function () {
@@ -711,7 +786,7 @@ it('suggests a translation for one missing unit and answers the browser without 
             && strtotime($result['generatedAt']) !== false);
 
     expect($category->fresh()->name_translations)->toBeNull()
-        ->and(translationRow($page, $unit))->toContain('value=""')
+        ->and(translationUnitSent($page, $unit)['stored'])->toBe('')
         ->and(translationCenterStats($page))->toBe($stats);
 });
 
@@ -731,7 +806,7 @@ it('hands the browser a creative name’s versions, offered under its field', fu
     $page->call('suggest', $unit, $target)
         ->assertReturned(fn (array $result): bool => $result['text'] === 'Версия 1' && $result['variants'] === ['Версия 1', 'Версия 2', 'Версия 3']);
 
-    expect((string) translationRow($page, $unit))->toContain('x-for="version in units[unit].variants"')
+    expect(translationRowTemplate($page))->toContain('x-for="version in units[unit].variants"')
         // The context drawer shows the request sent: the unit's context, and each version it asks for.
         ->and($page->instance()->context($unit, $target)['ai']['versions'])->toBe(array_map(fn (string $version): string => "Creative name: {$version}", array_values(ProjectTranslationRequestFactory::VARIANTS)));
 });
@@ -839,7 +914,7 @@ it('builds no AI request while the page loads: nothing is prepared for a row nob
     $page = translationCenter($target);
 
     expect($provider->received)->toBe([])
-        ->and(json_encode($page->viewData('client')))->not->toContain('Business key')->not->toContain('Кучета');
+        ->and($page->html())->not->toContain('Business key')->not->toContain('Кучета');
 });
 
 // Generate missing --------------------------------------------------------------------
@@ -858,7 +933,7 @@ it('starts background generation from the language alone, answering without a pr
             && $result['generation']['status'] === 'queued');
 
     expect($provider->received)->toBe([])
-        ->and(translationRow($page, "categories:{$category->id}:name"))->toContain('value=""');
+        ->and(translationUnitSent($page, "categories:{$category->id}:name")['stored'])->toBe('');
 });
 
 it('answers a status read with the counts alone while nothing has changed', function () {
@@ -994,7 +1069,7 @@ it('keeps what it saved when the content\'s own editor saves its English', funct
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(translationRow(translationCenter($target), $unit))->toContain('value="From Translation Center"')->toContain('Renamed in English');
+    expect(translationUnitSent(translationCenter($target), $unit))->toMatchArray(['stored' => 'From Translation Center', 'reference' => 'Renamed in English']);
 });
 
 // Reading ----------------------------------------------------------------------------

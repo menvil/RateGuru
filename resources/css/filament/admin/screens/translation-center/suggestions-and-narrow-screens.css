@@ -92,6 +92,14 @@
     }
 
     /* Every row keeps its bottom hairline, whichever is the last one shown; the footer needs none of its own. */
+    /* Where the rows drawn so far end while more follow, as a row of its own. */
+    .rg-admin-translation-center__more {
+        display: flex;
+        justify-content: center;
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
+        border-bottom: 1px solid var(--rg-admin-border-default);
+    }
+
     .rg-admin-translation-center__footer {
         padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
         font-size: var(--rg-admin-text-micro);

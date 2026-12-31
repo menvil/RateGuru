@@ -17363,6 +17363,42 @@ function liveDuelGame(array $draft): GameVersion
     return playableVersion($draft, frozenDuelVersion($draft));
 }
 
+/** A Duel step with these texts, by key: English, and the translations by language. */
+function duelStepHolding(array $texts, array $translations): GameFlowStep
+{
+    return GameFlowStep::factory()->create([
+        'flow_id' => GameFlow::factory(),
+        'position' => 0,
+        'type' => GameFlowStepType::Duel,
+        'settings' => GameFlowStepType::Duel->defaultSettings(),
+        'texts' => $texts,
+        'texts_translations' => $translations,
+    ]);
+}
+
+/** A version of a draft whose flow ends in a Duel step with these texts, frozen as Publish freezes it. */
+function versionFrozenWithDuelTexts(array $texts, array $translations): GameVersion
+{
+    $draft = publishableGameDraft(2);
+    addDuelStep($draft, '')->forceFill(['texts' => $texts, 'texts_translations' => $translations])->save();
+
+    return frozenDuelVersion($draft);
+}
+
+/** The texts of the Duel step a version froze, by key, each by language. */
+function frozenDuelTexts(GameVersion $version): array
+{
+    return collect($version->fresh()->snapshot['flow']['steps'])->firstWhere('type', GameFlowStepType::Duel->value)['texts'];
+}
+
+/** Every row a migration that rewords the site's texts in the database may write, as stored. */
+function rowsTheRewordingReads(): array
+{
+    return collect(['push_messages', 'game_flows', 'game_flow_steps', 'game_versions', 'project_translation_sources'])
+        ->mapWithKeys(fn (string $table): array => [$table => DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all()])
+        ->all();
+}
+
 /** The version's Duel step, its settings changed as given. */
 function changeDuelSettings(GameVersion $version, array $settings): void
 {
