@@ -1,0 +1,403 @@
+resources/js/admin/sidebar.js
+  s_b888557d4d545d::t_39db0a6d251935 1-30,33-47,49-54,56-57,60-74,76-79,82,84-87,90-92
+resources/js/admin/game-frame-theme.js
+  s_b888557d4d545d::t_39db0a6d251935 1-25
+resources/js/admin/pages/game-content.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/views/filament/pages/engagement-levels.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6
+tests/Feature/Filament/StudioSampleLibraryTest.php
+  s_b888557d4d545d::t_39db0a6d251935 137,139-141
+resources/js/admin/studio-discussion.js
+  s_b888557d4d545d::t_39db0a6d251935 1-128
+resources/views/components/admin/ui/number-stepper.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 37-40,63
+tests/js/admin/studio-discussion.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-263
+resources/js/admin/game-flow-goal.js
+  s_b888557d4d545d::t_39db0a6d251935 1-12,14-15,17-23,25-34,36-40,42
+resources/views/filament/pages/studio-plan/discussion.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 21-22
+tests/js/admin/studio-offset-field.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-118
+tests/js/admin/studio-plan.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-461
+resources/views/filament/pages/game-content.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 12
+resources/css/app.css
+  s_b888557d4d545d::t_39db0a6d251935 19-20
+tests/js/admin/pagination.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-50
+tests/Feature/I18n/PhysicalDirectionGuardTest.php
+  s_b888557d4d545d::t_39db0a6d251935 27-29,401,406
+tests/js/admin/site-texts.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-1456
+resources/js/admin/pages/admin-ui-kit.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/views/livewire/admin/studio-plan-offset-field.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 9-12,20,24-25
+tests/Feature/Settings/StaticAddressSettingsTest.php
+  s_b888557d4d545d::t_39db0a6d251935 25-26,82-83
+resources/views/filament/pages/engagement-board.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 7
+resources/js/admin/studio-offset-field.js
+  s_b888557d4d545d::t_39db0a6d251935 1-60
+resources/views/filament/pages/games/content/live-preview.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 13-15,21
+resources/views/filament/pages/tags.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 11-15,49
+resources/js/admin/game-preview.js
+  s_b888557d4d545d::t_39db0a6d251935 1-83
+tests/js/admin/editor.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-83
+resources/js/admin/traffic-flagged-cell.js
+  s_b888557d4d545d::t_39db0a6d251935 1-78
+resources/views/filament/pages/languages.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 54-57,61
+resources/views/filament/pages/studio-plan.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 11
+tests/Feature/Filament/StudioPlanImageUiTest.php
+  s_b888557d4d545d::t_39db0a6d251935 352,355-357,680,683
+resources/js/admin/row-search.js
+  s_b888557d4d545d::t_39db0a6d251935 1-65
+tests/js/admin/push-device.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-134
+tests/js/admin/sidebar.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-202
+resources/views/filament/pages/studio-plan/post.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 31-32,78
+resources/js/admin/pages/translation-center.js
+  s_b888557d4d545d::t_39db0a6d251935 1-5
+vitest.config.js
+  s_b888557d4d545d::t_39db0a6d251935 18-20,23-24,26-40
+resources/views/filament/pages/engagement-signals.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 36-38,43,46
+resources/js/traffic.js
+  s_b888557d4d545d::t_39db0a6d251935 37,158,173-175,185,193-207,226-227,293-295,434-436,475,488-490,603,610
+resources/js/admin/pages/studio-sample-library.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/js/theme-bootstrap.js
+  s_b888557d4d545d::t_39db0a6d251935 9-11,24-26
+resources/views/filament/pages/editor/topbar.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 5
+resources/views/filament/pages/engagement-quest.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6
+resources/js/admin/toast-stack.js
+  s_b888557d4d545d::t_39db0a6d251935 1-5,7-9,11-14,16-17,19-35,37-41,43,45-51,53-59,61-73,75-80,82-83,85-86,88-97
+resources/views/livewire/admin/user-editor.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 10
+resources/js/admin/pages/reports.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/js/admin/studio-plan.js
+  s_b888557d4d545d::t_39db0a6d251935 1-262
+tests/js/admin/overlay.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-101
+resources/views/components/admin/ui/combobox.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 44-47,71,75
+resources/js/admin/pages/game-flow.js
+  s_b888557d4d545d::t_39db0a6d251935 1-15
+resources/views/components/admin/ui/textarea.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 30-33,53
+tests/Feature/Admin/AdminThemeTest.php
+  s_b888557d4d545d::t_39db0a6d251935 3-29,31-33,125-126,143,214-287
+tests/js/admin/admin.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-72
+tests/js/admin/analytics-funnels.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-76
+tests/js/admin/game-preview.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-211
+tests/js/admin/row-search.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-79
+resources/js/admin/date-range-field.js
+  s_b888557d4d545d::t_39db0a6d251935 1-378
+resources/views/components/admin/ui/overlay.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 17-21,26-28,32
+tests/Feature/Traffic/TrafficSourcesPageTest.php
+  s_b888557d4d545d::t_39db0a6d251935 478-480,492,518,526
+tests/js/admin/calendar.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-235
+resources/views/filament/pages/game-general.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 7
+resources/views/components/admin/ui/segmented.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 26-29,44
+tests/js/admin/rating-scales.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-176
+tests/js/traffic.test.js
+  s_b888557d4d545d::t_39db0a6d251935 473-497
+resources/js/admin/engagement-medals.js
+  s_b888557d4d545d::t_39db0a6d251935 1-53
+tests/js/admin/translation-center.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-1298
+tests/js/admin/engagement-signals.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-89
+resources/js/admin/analytics-chart.js
+  s_b888557d4d545d::t_39db0a6d251935 1-32
+resources/js/admin/pages/site-texts.js
+  s_b888557d4d545d::t_39db0a6d251935 1-5
+app/Providers/Filament/AdminPanelProvider.php
+  s_b888557d4d545d::t_39db0a6d251935 5,16,22,25-26,29,35,66,70,78-109,307-309,312-315
+resources/views/filament/pages/categories.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 11-15,49
+resources/views/components/admin/ui/row-menu.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 27-29,33
+resources/js/admin/overlay.js
+  s_b888557d4d545d::t_39db0a6d251935 1-47
+resources/css/filament/admin/theme.css
+  s_b888557d4d545d::t_39db0a6d251935 8
+.github/workflows/ci.yml
+  ai_agent 178-180,198-200,202-207,209-212,215-220,1492
+tests/js/admin/game-flow-insert.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-93
+package-lock.json
+  ai_agent 14,256-283
+resources/views/livewire/admin/persona-editor.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 10
+resources/js/admin/filter-dropdown.js
+  s_b888557d4d545d::t_39db0a6d251935 1-55
+resources/views/filament/pages/analytics/funnels.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 11-12,19
+resources/views/filament/pages/engagement-medals.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6-8,40,44
+resources/views/filament/pages/games/flow/flows.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 7-10,18
+tests/js/admin/date-range-field.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-440
+tests/js/admin/date-time-field.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-565
+tests/js/admin/textarea.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-27
+tests/js/games.test.js
+  s_b888557d4d545d::t_39db0a6d251935 2,195-196,199-201,258-306,319-331
+package.json
+  s_b888557d4d545d::t_39db0a6d251935 15
+resources/views/filament/pages/studio-sample-library/add.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 10-13,40
+resources/css/game.css
+  s_b888557d4d545d::t_39db0a6d251935 13-15
+resources/views/filament/pages/engagement-title.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6
+tests/Feature/Admin/AdminShellTest.php
+  s_b888557d4d545d::t_39db0a6d251935 47,121-124,139,142-144
+tests/js/admin/number-stepper.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-72
+tests/js/admin/traffic-flagged-cell.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-153
+tests/Feature/Filament/StudioPlanDiscussionVotesEditorTest.php
+  s_b888557d4d545d::t_39db0a6d251935 654-658
+tests/js/admin/game-flow-flows.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-33
+resources/js/admin/admin-ui-kit.js
+  s_b888557d4d545d::t_39db0a6d251935 1-23
+resources/views/filament/pages/games/flow/goal.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 15-18,23
+resources/js/app.js
+  s_b888557d4d545d::t_39db0a6d251935 83-92,110,114-121,139,151
+resources/views/components/admin/ui/pagination.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 30-35,50
+tests/Feature/Filament/StudioPlanTextSuggestionsUiTest.php
+  s_b888557d4d545d::t_39db0a6d251935 805-806
+tests/js/admin/filter-dropdown.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-108
+resources/js/admin/pages/project-settings.js
+  s_b888557d4d545d::t_39db0a6d251935 1-9
+resources/views/filament/pages/analytics/retention.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 49,54
+resources/js/admin/game-flow-insert.js
+  s_b888557d4d545d::t_39db0a6d251935 1-47
+resources/views/filament/pages/engagement-medal.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6
+resources/views/filament/pages/analytics/overview.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 78,83
+tests/js/admin/project-settings.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-75
+resources/js/admin/pages/row-search.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/js/admin/date-time-field.js
+  s_b888557d4d545d::t_39db0a6d251935 1-382
+resources/js/admin/editor.js
+  s_b888557d4d545d::t_39db0a6d251935 1-55
+resources/js/admin/placement.js
+  s_b888557d4d545d::t_39db0a6d251935 1-44
+resources/views/filament/pages/studio-plan/media.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 22-23,47,50-54
+resources/js/admin/admin.js
+  s_b888557d4d545d::t_39db0a6d251935 1-45
+resources/js/admin/period-picker.js
+  s_b888557d4d545d::t_39db0a6d251935 1-37
+resources/js/push.js
+  s_b888557d4d545d::t_39db0a6d251935 74,76,528-534
+resources/views/components/admin/ui/radio-cards.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 19-22,38
+resources/js/admin/pages/push-notifications.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/views/components/admin/ui/filter-dropdown.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 31-34,43,46
+resources/js/admin/textarea.js
+  s_b888557d4d545d::t_39db0a6d251935 1-20
+tests/js/support.js
+  s_b888557d4d545d::t_39db0a6d251935 10-24,166-167,169,187-199,221-232,252-288,307-361,363-364,368-369,375-385,399-400
+resources/views/livewire/admin/studio-plan-discussion-editor.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 400-401,447-448,453
+stylelint.config.js
+  s_b888557d4d545d::t_32d9f56b742c5a 6-9
+tests/js/admin/studio-sample-dropzone.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-23
+resources/views/components/admin/ui/toast-stack.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 32-35,41
+resources/js/admin/push-device.js
+  s_b888557d4d545d::t_39db0a6d251935 1-3,5-6,8-12,14,16-17,19-32,34,37-38,40-42,44-50,52-53,55-56,58-78
+resources/js/admin/site-texts.js
+  s_b888557d4d545d::t_39db0a6d251935 1-571,574,576-585,587-784,789-832
+resources/views/filament/pages/game-flow.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 54-57,61
+resources/views/filament/pages/push-notifications.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 5-7
+resources/js/admin/analytics-choice.js
+  s_b888557d4d545d::t_39db0a6d251935 1-31
+resources/views/filament/pages/reports.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 11-12,19
+resources/js/admin/reports.js
+  s_b888557d4d545d::t_39db0a6d251935 1-35
+resources/views/filament/pages/games/flow/insert.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 15-16,20
+resources/js/admin/radio-group.js
+  s_b888557d4d545d::t_39db0a6d251935 1-26
+resources/js/admin/register.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/js/admin/game-flow-flows.js
+  s_b888557d4d545d::t_39db0a6d251935 1-26
+resources/views/filament/pages/project-settings/preset.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6-8,12
+resources/js/admin/pagination.js
+  s_b888557d4d545d::t_39db0a6d251935 1-43
+resources/views/filament/pages/admin-ui-kit.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 2-6,12
+resources/views/filament/pages/translation-center.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 7-9
+resources/js/admin/combobox.js
+  s_b888557d4d545d::t_39db0a6d251935 1-111
+resources/js/admin/rating-scales.js
+  s_b888557d4d545d::t_39db0a6d251935 1-162
+resources/js/admin/number-stepper.js
+  s_b888557d4d545d::t_39db0a6d251935 1-56
+resources/js/admin/pages/rating-group.js
+  s_b888557d4d545d::t_39db0a6d251935 1-9
+tests/js/admin/admin-ui-kit.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-26
+resources/js/admin/engagement-signals.js
+  s_b888557d4d545d::t_39db0a6d251935 1-68
+resources/views/components/admin/ui/date-time-field.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 50-52,147,153
+tests/js/admin/analytics-choice.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-82
+resources/js/admin/pages/game-preview.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/views/filament/pages/site-texts.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 8-9
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_b888557d4d545d::t_39db0a6d251935 2170
+resources/js/admin/calendar.js
+  s_b888557d4d545d::t_39db0a6d251935 1-168
+resources/js/admin/row-menu.js
+  s_b888557d4d545d::t_39db0a6d251935 1-110
+resources/js/admin/pages/engagement-medals.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/views/filament/pages/elements/period-picker.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 20-22,28
+resources/js/admin/project-settings.js
+  s_b888557d4d545d::t_39db0a6d251935 1-65
+resources/js/timezone.js
+  s_b888557d4d545d::t_39db0a6d251935 22,47
+resources/views/filament/pages/rating-group.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 9
+tests/js/admin/engagement-medals.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-95
+tests/js/admin/period-picker.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-74
+tests/js/admin/placement.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-69
+resources/js/admin/translation-center.js
+  s_b888557d4d545d::t_39db0a6d251935 1-328,330,332-444,446-711,715-716,719-1039
+resources/js/admin/pages/engagement-signals.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+tests/js/admin/analytics-chart.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-58
+tests/js/admin/row-menu.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-276
+tests/js/admin/radio-group.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-54
+resources/js/admin/pages/analytics.js
+  s_b888557d4d545d::t_39db0a6d251935 1-12
+tests/js/admin/reports.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-79
+resources/js/admin/scroll-lock.js
+  s_b888557d4d545d::t_39db0a6d251935 1-64
+resources/views/components/admin/ui/date-range-field.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 56-59,108-113,120
+tests/js/admin/game-frame-theme.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-52
+tests/js/push.test.js
+  s_b888557d4d545d::t_39db0a6d251935 2,13,54,56-57,76-85,505,607-608,735-736,749,803,900,914
+tests/js/admin/register.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-28
+tests/js/admin/game-flow-goal.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-75
+eslint.config.js
+  s_b888557d4d545d::t_39db0a6d251935 1-5,7,9-10,20-25,78-80,82-84
+resources/js/admin/pages/traffic-sources.js
+  s_b888557d4d545d::t_39db0a6d251935 1-6
+resources/js/admin/studio-sample-dropzone.js
+  s_b888557d4d545d::t_39db0a6d251935 1-13
+resources/js/admin/pages/studio-plan.js
+  s_b888557d4d545d::t_39db0a6d251935 1-16
+resources/js/games.js
+  s_b888557d4d545d::t_39db0a6d251935 105-133,135-161,163-164,166-167,169-170,172-173,175-178,181-186
+resources/views/filament/pages/engagement-challenge.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6
+resources/views/filament/pages/engagement-streaks.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6
+resources/views/livewire/admin/rating-scales-editor.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 7-9
+resources/views/livewire/admin/sidebar.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 11-13,17
+resources/js/admin/analytics-funnels.js
+  s_b888557d4d545d::t_39db0a6d251935 1-28
+resources/views/filament/pages/traffic-sources/flagged-cell.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 23-26,40
+resources/views/livewire/admin/studio-plan-discussion-votes-editor.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 143,224
+resources/views/filament/pages/game-preview.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 13-16,24-25
+resources/views/filament/pages/analytics/engagement.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 84,89
+tests/Feature/ViewComponents/AdminUiComponentsTest.php
+  s_b888557d4d545d::t_39db0a6d251935 402,408-411,413,422-425,430-431,433-435,446-448,461,547-551,714-716,718,814,816-819,821-825,835,904,911-915,921-927,962,967-973,1038,1047-1049,1122,1175
+tests/js/admin/toast-stack.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-172
+tests/js/admin/scroll-lock.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-30,32-34,36-43,45-47,49-50,52-147,149-152
+resources/views/filament/pages/project-settings.blade.php
+  s_b888557d4d545d::t_39db0a6d251935 6-9,39,42
+tests/js/admin/pages.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-75
+vite.config.js
+  s_b888557d4d545d::t_39db0a6d251935 8-35
+tests/js/admin/combobox.test.js
+  s_b888557d4d545d::t_39db0a6d251935 1-236
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "27edae46125adcd6173486fd0cd329051fb577dd",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
