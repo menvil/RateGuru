@@ -1,10 +1,16 @@
 /*
- * The browser's half of Translation Center: the units of the target
- * language as the server drew them, the drafts, the filters and the URL.
+ * The browser's half of Translation Center: every unit of the target
+ * language as the server sent it — data, not rows — the rows drawn from it,
+ * the drafts, the filters and the URL.
  *
  * Filtering never asks the server: the search, the section and Missing only /
- * Needs update / All run over the units already on the page and are kept in
- * the URL with replaceState. A draft lives here only — typing sends nothing, and visitors
+ * Needs update / All run over every unit and are kept in the URL with
+ * replaceState. Of the rows they let through, the first drawnAtOnce are drawn
+ * as the page opens and after any change of a filter, and as many again
+ * each time the end of the list nears the screen, is tabbed to, or Show more
+ * is pressed; a row focus has to go to — a link to it, Save & next — is drawn
+ * first. A row keeps nothing of its own, so one drawn again shows its unit as
+ * it was left. A draft lives here only — typing sends nothing, and visitors
  * keep the stored translation until Save sends that one unit. An AI
  * suggestion is a draft too: AI translate asks the server for one missing
  * unit, Suggest alternative for another version of a saved one, and what
@@ -32,18 +38,23 @@
  * page, after asking whenever it would drop volatile drafts; leaving the
  * page with them asks the browser's own question.
  *
- * The page's x-data passes the units as `config` (rgAdminTranslationCenter,
- * registered by pages/translation-center.js before Alpine starts).
+ * The page's x-data passes its settings as `config` (rgAdminTranslationCenter,
+ * registered by pages/translation-center.js before Alpine starts); the units
+ * come in the JSON script beside it.
  */
 export const translationCenter = (config) => ({
     locale: config.locale,
     label: config.label,
     units: {},
     order: [],
-    query: '',
-    section: '',
-    game: '',
-    mode: 'all',
+    // The filters, each change of which draws the list from its first rows again; read and written as query,
+    // section, game and mode.
+    filters: { query: '', section: '', game: '', mode: 'all' },
+    drawnAtOnce: config.drawnAtOnce,
+    // How many of the rows the filters show are drawn: drawnAtOnce, and more as the list is gone down.
+    limit: config.drawnAtOnce,
+    // Watches the end of the rows drawn, to draw the next ones before it is on screen.
+    ahead: null,
     linked: null,
     context: null,
     pendingTarget: null,
@@ -72,7 +83,7 @@ export const translationCenter = (config) => ({
         this.server = () => wire
         this.notify = (name, detail) => dispatch(name, detail)
 
-        for (const unit of config.units) {
+        for (const unit of JSON.parse(this.$el.querySelector(':scope > script[data-translation-units]').textContent)) {
             // ai and generatedAt describe the draft only while it is the suggestion as it came;
             // attempt tells a suggestion that arrives after its row was discarded from one that is awaited.
             // persisted marks the untouched background suggestion the server holds; bulk, the batch a
@@ -83,6 +94,11 @@ export const translationCenter = (config) => ({
             this.units[unit.id] = {
                 ...unit, value: unit.stored, error: null, saving: 0, ai: false, generating: false, generatedAt: null, attempt: 0,
                 persisted: false, bulk: null, bulkPending: false, bulkIssue: null, variants: [], variantsAt: null,
+                // What the search looks in besides the translation: the English text, the content's name, its
+                // field — named as the content is when it has no name of its own — its key and its id.
+                search: [unit.reference, unit.entity, unit.field ?? unit.entity, unit.key, unit.id].join(' ').toLowerCase(),
+                // A textarea as tall as the stored text needs, between three lines and eight.
+                rows: Math.min(8, Math.max(3, unit.stored.split('\n').length + Math.floor(Array.from(unit.stored).length / 70))),
             }
             this.order.push(unit.id)
         }
@@ -116,6 +132,7 @@ export const translationCenter = (config) => ({
             }
 
             this.schedulePoll()
+            this.watchEnd()
         })
     },
     destroy() {
@@ -123,6 +140,7 @@ export const translationCenter = (config) => ({
         this.destroyed = true
         clearTimeout(this.pollTimer)
         document.removeEventListener('visibilitychange', this.onVisibility)
+        this.ahead?.disconnect()
     },
 
     // Figures -------------------------------------------------------------
@@ -256,6 +274,38 @@ export const translationCenter = (config) => ({
 
     // Filters -------------------------------------------------------------
 
+    get query() {
+        return this.filters.query
+    },
+    set query(value) {
+        this.filter('query', value)
+    },
+    get section() {
+        return this.filters.section
+    },
+    set section(value) {
+        this.filter('section', value)
+    },
+    get game() {
+        return this.filters.game
+    },
+    set game(value) {
+        this.filter('game', value)
+    },
+    get mode() {
+        return this.filters.mode
+    },
+    set mode(value) {
+        this.filter('mode', value)
+    },
+    // A search or a filter changed: the rows it shows drawn from the first ones again. Set to what it already is —
+    // as a control bound to it may, starting — the rows drawn stay as they are.
+    filter(name, value) {
+        if (this.filters[name] !== value) {
+            this.filters[name] = value
+            this.limit = this.drawnAtOnce
+        }
+    },
     get needle() {
         return this.query.trim().toLowerCase()
     },
@@ -287,6 +337,73 @@ export const translationCenter = (config) => ({
     },
     get shown() {
         return this.visible().length
+    },
+
+    // Drawing the rows ----------------------------------------------------
+
+    // The rows drawn: the first `limit` of those the filters show.
+    get drawn() {
+        return this.visible().slice(0, this.limit)
+    },
+    // The next rows drawn after the ones there are. Show more hands focus on to the first of them, as the button
+    // it was on goes on down. Still near the screen once they are drawn — a long scroll, a tall window — the end
+    // of the list is looked at again, to draw on until it is not.
+    drawMore(focus = false) {
+        const first = this.drawn.length
+
+        if (first >= this.shown) {
+            return
+        }
+
+        this.limit = first + this.drawnAtOnce
+        this.$nextTick(() => {
+            const more = this.$refs.more
+
+            if (this.ahead && more) {
+                this.ahead.unobserve(more)
+                this.ahead.observe(more)
+            }
+
+            focus && this.focusField(this.visible()[first])
+        })
+    },
+    // Focus come to one of the last rows drawn — Tab down the list — draws the next ones, for the next Tab to reach.
+    drawAhead(event) {
+        const id = event.target.closest?.('[role="row"][data-unit]')?.dataset.unit
+        const drawn = this.drawn
+
+        if (id !== undefined && drawn.indexOf(id) >= drawn.length - 3) {
+            this.drawMore()
+        }
+    },
+    // Draws the next rows while the end of the list is less than a long screen below the window, so scrolling
+    // finds them drawn. A browser that cannot tell keeps Show more.
+    watchEnd() {
+        const more = this.$refs.more
+
+        if (! more || typeof IntersectionObserver === 'undefined') {
+            return
+        }
+
+        this.ahead = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && this.drawMore(), { rootMargin: '0px 0px 1200px 0px' })
+        this.ahead.observe(more)
+    },
+    // The rows down to this one drawn, for focus to go to it; one the filters hide stays undrawn.
+    reveal(id) {
+        const index = this.visible().indexOf(id)
+
+        if (index >= this.limit) {
+            this.limit = Math.ceil((index + 1) / this.drawnAtOnce) * this.drawnAtOnce
+        }
+    },
+    sectionLabel(id) {
+        return config.sectionLabels[this.units[id].section] ?? this.units[id].section
+    },
+    // The English text's length in code points, as the server counts it.
+    characters(id) {
+        const count = Array.from(this.units[id].reference).length
+
+        return `${this.figure(count)} ${count === 1 ? 'character' : 'characters'}`
     },
     get resultText() {
         return `${this.figure(this.shown)} of ${this.figure(this.total)} ${this.total === 1 ? 'item' : 'items'}`
@@ -334,6 +451,7 @@ export const translationCenter = (config) => ({
             }
         }
 
+        this.reveal(id)
         this.linked = id
         this.focusWhenShown(id)
         setTimeout(() => this.linked === id && (this.linked = null), 4000)
@@ -349,11 +467,16 @@ export const translationCenter = (config) => ({
             requestAnimationFrame(() => this.focusWhenShown(id, frames - 1))
         }
     },
+    // A row not drawn yet is drawn first, and focused once it is, on Alpine's next tick.
     focusField(id, block = 'nearest') {
-        const field = document.getElementById(`${this.units[id].dom}-field`)
+        const field = () => document.getElementById(`${this.units[id].dom}-field`)
+        const go = () => {
+            field()?.scrollIntoView({ block })
+            field()?.focus({ preventScroll: true })
+        }
 
-        field?.scrollIntoView({ block })
-        field?.focus({ preventScroll: true })
+        this.reveal(id)
+        field() ? go() : this.$nextTick(go)
     },
 
     // Drafts --------------------------------------------------------------
