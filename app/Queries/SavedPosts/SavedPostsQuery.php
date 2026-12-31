@@ -10,6 +10,7 @@ use Illuminate\Pagination\LengthAwarePaginator;
 
 final class SavedPostsQuery implements StablePaginationBoundary
 {
+    /** @return LengthAwarePaginator<int, Post> */
     public function forUser(User $user, int $perPage = 12): LengthAwarePaginator
     {
         return Post::query()

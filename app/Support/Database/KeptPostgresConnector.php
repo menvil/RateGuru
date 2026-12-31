@@ -21,6 +21,7 @@ use Throwable;
  */
 final class KeptPostgresConnector extends PostgresConnector
 {
+    /** @param  array<string, mixed>  $config  the connection as config/database.php sets it */
     public function connect(array $config): PDO
     {
         return $this->connectUnlessLost($config) ?? parent::connect($config);

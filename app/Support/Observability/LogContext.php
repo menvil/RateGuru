@@ -7,6 +7,7 @@ use Throwable;
 
 final class LogContext
 {
+    /** @return array{request_id: string, app_env: string, route_name?: string, locale: string, user_id?: int, theme_preference?: string} */
     public function base(): array
     {
         return [...$this->request(), ...$this->visitor()];
@@ -15,6 +16,8 @@ final class LogContext
     /**
      * What is known about the request itself: available from the first
      * middleware on, before any session is read.
+     *
+     * @return array{request_id: string, app_env: string, route_name?: string}
      */
     public function request(): array
     {
@@ -35,6 +38,8 @@ final class LogContext
     /**
      * Who is asking, and in which language: only true once the session has
      * started and the locale has been resolved.
+     *
+     * @return array{locale: string, user_id?: int, theme_preference?: string}
      */
     public function visitor(): array
     {

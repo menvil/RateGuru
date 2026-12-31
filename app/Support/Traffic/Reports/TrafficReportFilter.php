@@ -26,7 +26,11 @@ final readonly class TrafficReportFilter
         return new self($today->subDays($days - 1)->toDateString(), $today->toDateString());
     }
 
-    /** The same period, one step further down the tree. */
+    /**
+     * The same period, one step further down the tree.
+     *
+     * @param  array<string, int|string|null>  $values  by visit column, as $where
+     */
     public function within(TrafficDimension $dimension, array $values): self
     {
         $where = $this->where;

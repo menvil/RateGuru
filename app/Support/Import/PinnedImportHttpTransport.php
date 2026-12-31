@@ -201,10 +201,6 @@ final class PinnedImportHttpTransport implements ImportHttpTransport
     }
 
     /**
-     * @param  array<string, list<string>>  $headers
-     * @return array<string, string>
-     */
-    /**
      * The cURL options of one hop, keyed by the cURL constants themselves —
      * joined with `+`, never spread: spreading renumbers integer keys, and
      * turned the trickle limit into CURLOPT_TLSAUTH_USERNAME, which Guzzle
@@ -229,6 +225,10 @@ final class PinnedImportHttpTransport implements ImportHttpTransport
         ] : []);
     }
 
+    /**
+     * @param  array<string, list<string>>  $headers
+     * @return array<string, string>
+     */
     private function flattenHeaders(array $headers): array
     {
         $flat = [];

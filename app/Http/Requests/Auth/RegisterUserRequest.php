@@ -13,6 +13,7 @@ use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Auth\TurnstileVerifier;
 use App\Support\Games\Play\GameVisitorResolver;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules;
@@ -24,6 +25,7 @@ final class RegisterUserRequest extends FormRequest
         failedValidation as private failForSurface;
     }
 
+    /** @return array<string, list<string|ValidationRule|Rules\Password>> */
     public function rules(): array
     {
         return [

@@ -73,6 +73,16 @@ describe('push', () => {
             expect(serviceWorker.register).not.toHaveBeenCalled();
         });
 
+        it('gives nothing, and asks nothing, in a browser with no notifications', async () => {
+            const { serviceWorker } = pushBrowser({ permission: 'default' });
+            vi.stubGlobal('Notification', undefined);
+            delete window.Notification;
+            await loadPush();
+
+            await expect(window.rgPush.subscribe(PUBLIC_KEY)).resolves.toBeNull();
+            expect(serviceWorker.register).not.toHaveBeenCalled();
+        });
+
         it('subscribes with the site’s key and tells the site, which then knows the browser for today', async () => {
             const { serviceWorker, pushManager } = pushBrowser({ permission: 'default' });
             const fetch = stubFetch({});

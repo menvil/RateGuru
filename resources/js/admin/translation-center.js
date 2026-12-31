@@ -537,29 +537,32 @@ export const translationCenter = (config) => ({
         unit.attempt++
     },
     // A draft that came from a background suggestion is let go on the server first, or a
-    // reload would bring it back; if the server cannot be told, the draft stays.
+    // reload would bring it back; if the server cannot be told, the draft stays. Letting it go
+    // there resets the row too, before any wait for the batch: resetting it again here would
+    // wipe what was typed into it meanwhile.
     async discard(id) {
         const unit = this.units[id]
 
-        if (unit.bulk !== null && ! await this.discardGenerated(unit.bulk, id)) {
+        if (unit.bulk === null) {
+            this.reset(id)
+        } else if (! await this.discardGenerated(unit.bulk, id)) {
             return
         }
 
-        this.reset(id)
         this.$nextTick(() => this.focusField(id))
     },
     // Every draft the strip counts: the ones only this page holds. A background suggestion edited
     // since is let go on the server too, or a reload would bring it back; untouched ones are
-    // Discard generated's.
+    // Discard generated's. As with one row, letting a suggestion go on the server resets its row.
     async discardAll(focus = true) {
         for (const id of this.order.filter((id) => this.isVolatile(id))) {
             const unit = this.units[id]
 
-            if (unit.bulk !== null && ! await this.discardGenerated(unit.bulk, id)) {
+            if (unit.bulk === null) {
+                this.reset(id)
+            } else if (! await this.discardGenerated(unit.bulk, id)) {
                 return
             }
-
-            this.reset(id)
         }
 
         if (focus) {
@@ -894,19 +897,13 @@ export const translationCenter = (config) => ({
         }
 
         const running = this.generationRunning
-        let result = null
-
-        try {
-            result = await this.server().generationStatus(this.locale, this.generation?.version ?? null)
-        } catch {
-            result = null
-        }
+        const result = await this.readGeneration()
 
         if (this.destroyed) {
             return
         }
 
-        if (! result?.read) {
+        if (result === null) {
             this.generationError = 'Progress could not be refreshed. Trying again…'
             this.schedulePoll()
 
@@ -921,6 +918,17 @@ export const translationCenter = (config) => ({
         }
 
         this.schedulePoll()
+    },
+    // What the server holds of the batch now — the counts alone when the version the page has is still current — or
+    // null when it could not be read. Asked for whole, it names no version and always gets the suggestions too.
+    async readGeneration(whole = false) {
+        try {
+            const result = await this.server().generationStatus(this.locale, whole ? null : this.generation?.version ?? null)
+
+            return result?.read ? result : null
+        } catch {
+            return null
+        }
     },
     askToGenerate() {
         if (this.missing + this.outdated > 0 && this.offersGenerate && ! this.generationBusy) {
@@ -1043,15 +1051,20 @@ export const translationCenter = (config) => ({
             } else if (unit.persisted) {
                 this.reset(item.unit)
             }
-
-            if (item.outcome !== 'saved') {
-                unit.bulkIssue = item.message ?? null
-            }
         }
 
         this.applyGeneration(result.generation)
+
+        // Why each row was skipped, said once the batch is applied: applying it clears every row's reason and gives
+        // one back only to a row still missing or outdated, never to one someone else translated meanwhile.
+        for (const item of result.results) {
+            if (item.outcome !== 'saved' && this.units[item.unit]) {
+                this.units[item.unit].bulkIssue = item.message ?? null
+            }
+        }
     },
-    // Lets one background suggestion go on the server — or, with no unit, every ready one.
+    // Lets one background suggestion go on the server, and its row with it — or, with no unit,
+    // every ready one.
     async discardGenerated(batch, unit) {
         let result = null
 
@@ -1063,8 +1076,21 @@ export const translationCenter = (config) => ({
 
         // One suggestion the server no longer holds as ready — saved, discarded or expired
         // meanwhile — cannot come back with a reload either: the row lets it go all the same.
+        // The page still counted it ready, and its batch may be gone: the batch is read again,
+        // or Save all, Discard generated and Generate missing would answer to what was.
         if (! result?.discarded && unit !== null && ['not_ready', 'unavailable'].includes(result?.reason)) {
             this.units[unit] && this.reset(unit)
+
+            // Read whole: another batch may have taken this one's place, and every batch counts its
+            // version from nothing — one that has reached the version the page holds would come
+            // back as the counts alone, and its suggestions would never show.
+            const status = await this.readGeneration(true)
+
+            // A read that fails leaves the strip as it was, until the next poll or a reload.
+            if (status !== null && ! this.destroyed) {
+                this.applyGeneration(status.generation)
+                this.schedulePoll()
+            }
 
             return true
         }

@@ -157,7 +157,11 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
         return $this->narrowed('accepted', $locale)->whereNull('batch_id')->count();
     }
 
-    /** One tab, a page at a time, newest first, narrowed to one language — and one batch — when one is named. */
+    /**
+     * One tab, a page at a time, newest first, narrowed to one language — and one batch — when one is named.
+     *
+     * @return LengthAwarePaginator<int, SiteTextSuggestion>
+     */
     public function paginate(string $tab, string $locale, int $page, ?int $batch = null): LengthAwarePaginator
     {
         return $this->narrowed($tab, $locale)

@@ -305,12 +305,17 @@ final class StudioActionPlan
         ], array_values(array_filter($thread->comments, fn (array $comment): bool => isset($labels['posted'][$comment['id']]))));
     }
 
-    /** When an entry of a final timeline happens. */
+    /**
+     * When an entry of a final timeline happens.
+     *
+     * @param  array{key: string, at: CarbonImmutable}|PlannedStudioAction  $item  a comment already on the post (posted()) or a planned action
+     */
     private static function momentOf(array|PlannedStudioAction $item): CarbonImmutable
     {
         return is_array($item) ? $item['at'] : $item->occursAt;
     }
 
+    /** @param  array{key: string, at: CarbonImmutable}|PlannedStudioAction  $item  a comment already on the post (posted()) or a planned action */
     private static function keyOf(array|PlannedStudioAction $item): string
     {
         return is_array($item) ? $item['key'] : $item->key;

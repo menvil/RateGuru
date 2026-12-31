@@ -40,6 +40,7 @@ final class ProcessVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
 
     public int $maxExceptions = 2;
 
+    /** @var list<int> */
     public array $backoff = [60];
 
     /** How long a job that found the asset busy waits before trying again. */

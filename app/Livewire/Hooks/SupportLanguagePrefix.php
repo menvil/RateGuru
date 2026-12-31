@@ -4,6 +4,7 @@ namespace App\Livewire\Hooks;
 
 use App\Support\Locale\LanguagePrefix;
 use Livewire\ComponentHook;
+use Livewire\Mechanisms\HandleComponents\ComponentContext;
 
 /**
  * A component drawn at a language edition's address keeps the edition in its
@@ -27,6 +28,7 @@ final class SupportLanguagePrefix extends ComponentHook
         }
     }
 
+    /** @param  ComponentContext  $context */
     public function dehydrate($context): void
     {
         $edition = app(LanguagePrefix::class)->current();

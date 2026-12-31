@@ -71,11 +71,9 @@ window.rgPush = {
     },
 
     // Asks the browser — call it straight from a click — subscribes with the site's key and tells the site; null when the
-    // person said no or closed the question.
+    // person said no or closed the question, or the browser has no notifications to ask about (see supported()).
     async subscribe(publicKey) {
-        const permission = await Notification.requestPermission()
-
-        if (permission !== 'granted') {
+        if (! ('Notification' in window) || (await Notification.requestPermission()) !== 'granted') {
             return null
         }
 
@@ -527,8 +525,13 @@ whenAlpine(() => {
                 subscription = null
             }
 
-            // What the browser's own question was answered, whether or not the site then kept the subscription.
-            const answer = Notification.permission
+            // What the browser's own question was answered, whether or not the site then kept the subscription. A browser
+            // with no notifications is offered no such button, and would have no answer to give.
+            let answer = 'default'
+
+            if ('Notification' in window) {
+                answer = Notification.permission
+            }
 
             this.record(answer === 'granted' ? 'allowed' : (answer === 'denied' ? 'blocked' : 'no_answer'))
             this.busy = false

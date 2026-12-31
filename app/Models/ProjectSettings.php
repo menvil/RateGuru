@@ -2,11 +2,13 @@
 
 namespace App\Models;
 
+use Database\Factories\ProjectSettingsFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
 class ProjectSettings extends Model
 {
+    /** @use HasFactory<ProjectSettingsFactory> */
     use HasFactory;
 
     protected $fillable = [

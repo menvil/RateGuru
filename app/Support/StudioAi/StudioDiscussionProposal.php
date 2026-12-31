@@ -276,7 +276,10 @@ final readonly class StudioDiscussionProposal
         return new self($prompt->mode, [], [$scope[0] => trim($text)], array_values(array_intersect($flagged, [$slot->key])));
     }
 
-    /** @return list<string> */
+    /**
+     * @param  array<mixed>  $result  as a generation keeps it, unchecked
+     * @return list<string>
+     */
     private static function flaggedIn(array $result): array
     {
         return array_values(array_filter(is_array($result['flagged'] ?? null) ? $result['flagged'] : [], is_string(...)));

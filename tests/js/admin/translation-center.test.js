@@ -1271,8 +1271,36 @@ describe('translation center', () => {
             await screen.saveAll();
 
             expect([screen.units.a.stored, screen.units.d.value, screen.units.d.persisted]).toEqual(['Alpha by someone', '', false]);
+            expect([screen.units.a.bulkIssue, screen.units.d.bulkIssue]).toEqual(['Saved meanwhile', 'English changed']);
             expect(toastsOf(dispatch)).toEqual([{ message: '0 translations saved · 1 to generate again · 1 skipped', tone: 'info' }]);
             expect(screen.announcement).toBe('0 translations saved, 1 to generate again, 1 skipped');
+        });
+
+        it('keeps saying why a row was skipped once the batch it answers with is applied, a translation saved meanwhile included', async () => {
+            const screen = withSuggestions();
+            const meanwhile = 'This translation was saved by someone else meanwhile.';
+            wire.saveAllGenerated.mockResolvedValueOnce({
+                saved: true,
+                count: 1,
+                skipped: 1,
+                results: [
+                    { unit: 'a', outcome: 'already_translated', value: 'Alpha by someone', message: meanwhile },
+                    { unit: 'd', outcome: 'saved', value: 'Delta :name', message: null },
+                ],
+                generation: generationOf({
+                    version: 2,
+                    counts: { total: 2, pending: 0, ready: 0, failed: 0, skipped: 1, saved: 1, discarded: 0 },
+                    items: [
+                        { unit: 'a', status: 'skipped', fingerprint: 'f-a', issue: 'already_translated', message: meanwhile },
+                        { unit: 'd', status: 'saved', fingerprint: 'f-d' },
+                    ],
+                }),
+            });
+
+            await screen.saveAll();
+
+            expect([screen.units.a.stored, screen.state('a'), screen.units.a.bulkIssue]).toEqual(['Alpha by someone', 'saved', meanwhile]);
+            expect([screen.units.d.stored, screen.units.d.bulkIssue]).toEqual(['Delta :name', null]);
         });
 
         it('says why nothing was saved', async () => {
@@ -1345,6 +1373,143 @@ describe('translation center', () => {
 
             wire.discardGenerated.mockResolvedValueOnce({ discarded: true, generation: null });
             expect(await screen.discardGenerated('b1', 'gone')).toBe(true);
+        });
+
+        describe('refused for one row whose suggestion the server holds no more', () => {
+            // One ready suggestion, edited since: the row's draft still names the batch it came from.
+            const editedSuggestion = () => {
+                const counts = { total: 1, pending: 0, ready: 1, failed: 0, skipped: 0, saved: 0, discarded: 0 };
+                const screen = start({ config: { generation: generationOf({ version: 3, counts, items: [ready('a', 'Alpha KI')] }) } });
+                screen.units.a.value = 'Alpha KI edited';
+                screen.edited('a');
+
+                return screen;
+            };
+
+            it('reads the batch again, so the figures and the strip say what is left of it', async () => {
+                const screen = editedSuggestion();
+                wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready', error: 'This suggestion is no longer available. Reload the page to review it.' });
+                wire.generationStatus.mockResolvedValueOnce({
+                    read: true,
+                    generation: generationOf({
+                        version: 4,
+                        counts: { total: 1, pending: 0, ready: 0, failed: 0, skipped: 0, saved: 0, discarded: 1 },
+                        items: [{ unit: 'a', status: 'discarded', fingerprint: 'f-a' }],
+                    }),
+                });
+                expect([screen.readyCount, screen.offersGenerate]).toEqual([1, false]);
+
+                await screen.discard('a');
+
+                expect(wire.generationStatus).toHaveBeenCalledWith('de', null);
+                expect([screen.units.a.value, screen.readyCount, screen.offersGenerate, screen.generation.version]).toEqual(['', 0, true, 4]);
+                expect(toastsOf(dispatch)).toEqual([]);
+            });
+
+            it('lets the generation go when its batch is gone, and follows the one the language has now', async () => {
+                vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+                const gone = editedSuggestion();
+                wire.discardGenerated.mockResolvedValue({ discarded: false, reason: 'unavailable' });
+                wire.generationStatus.mockResolvedValueOnce({ read: true, generation: null });
+
+                await gone.discard('a');
+
+                expect([gone.generation, gone.readyCount, gone.offersGenerate]).toEqual([null, 0, true]);
+
+                const another = editedSuggestion();
+                const running = generationOf({ batch: 'b2', status: 'running', version: 1, counts: { total: 1, pending: 1, ready: 0 }, items: [{ unit: 'a', status: 'pending' }] });
+                wire.generationStatus.mockReset().mockResolvedValue({ read: true, generation: running });
+
+                await another.discard('a');
+
+                expect([another.generation.batch, another.generationRunning]).toEqual(['b2', true]);
+
+                await vi.advanceTimersByTimeAsync(1000);
+
+                expect(wire.generationStatus).toHaveBeenCalledTimes(2);
+            });
+
+            it('reads the batch that replaced it whole, though it has counted to the same version, so its suggestions show', async () => {
+                const screen = editedSuggestion();
+                // Every batch counts from nothing: the one the language has now has reached the version the page holds.
+                const replacement = generationOf({
+                    batch: 'b2',
+                    version: 3,
+                    counts: { total: 1, pending: 0, ready: 1, failed: 0, skipped: 0, saved: 0, discarded: 0 },
+                    items: [ready('d', 'Delta :name')],
+                });
+                wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready' });
+                // As the server answers: the counts alone when the version asked about is the batch's own.
+                wire.generationStatus.mockImplementation(async (locale, version) => {
+                    const { items, ...summary } = replacement;
+
+                    return { read: true, generation: version === replacement.version ? { ...summary, unchanged: true } : replacement };
+                });
+
+                await screen.discard('a');
+
+                expect([screen.generation.batch, screen.units.d.value, screen.units.d.bulk, screen.saveAllUnits]).toEqual(['b2', 'Delta :name', 'b2', ['d']]);
+            });
+
+            it('still lets the row go when the batch cannot be read, the figures as they were', async () => {
+                const screen = editedSuggestion();
+                wire.discardGenerated.mockResolvedValue({ discarded: false, reason: 'not_ready' });
+                wire.generationStatus.mockResolvedValueOnce({ read: false, error: 'Store down' }).mockRejectedValueOnce(new Error('offline'));
+
+                await screen.discard('a');
+
+                expect([screen.units.a.value, screen.readyCount, screen.generation.version]).toEqual(['', 1, 3]);
+
+                screen.units.a.value = 'Alpha KI edited';
+                screen.units.a.bulk = 'b1';
+                await screen.discard('a');
+
+                expect([screen.units.a.value, screen.readyCount]).toEqual(['', 1]);
+                expect(toastsOf(dispatch)).toEqual([]);
+            });
+
+            it('lets the row go once, before the batch is read, and keeps what is typed into it meanwhile', async () => {
+                for (const discarding of [(screen) => screen.discard('a'), (screen) => screen.discardAll(false)]) {
+                    const screen = editedSuggestion();
+                    const reply = later();
+                    wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready' });
+                    wire.generationStatus.mockReturnValueOnce(reply.promise);
+
+                    const discarded = discarding(screen);
+                    await settle();
+
+                    expect(screen.units.a.value).toBe('');
+
+                    screen.units.a.value = 'Alpha typed';
+                    screen.edited('a');
+                    reply.resolve({
+                        read: true,
+                        generation: generationOf({
+                            version: 4,
+                            counts: { total: 1, pending: 0, ready: 0, failed: 0, skipped: 0, saved: 0, discarded: 1 },
+                            items: [{ unit: 'a', status: 'discarded', fingerprint: 'f-a' }],
+                        }),
+                    });
+                    await discarded;
+
+                    expect([screen.units.a.value, screen.readyCount]).toEqual(['Alpha typed', 0]);
+                }
+            });
+
+            it('applies nothing to a screen that is gone by the time the batch is read', async () => {
+                const screen = editedSuggestion();
+                const reply = later();
+                wire.discardGenerated.mockResolvedValueOnce({ discarded: false, reason: 'not_ready' });
+                wire.generationStatus.mockReturnValueOnce(reply.promise);
+
+                const discarding = screen.discard('a');
+                await settle();
+                screen.destroy();
+                reply.resolve({ read: true, generation: null });
+                await discarding;
+
+                expect(screen.generation.version).toBe(3);
+            });
         });
     });
 

@@ -33,6 +33,7 @@ final class ModerationContentPurgeService
         private readonly OpenReportHold $openReports,
     ) {}
 
+    /** @return Builder<Post> */
     public function postCandidates(int $olderThanDays): Builder
     {
         return Post::query()
@@ -41,6 +42,7 @@ final class ModerationContentPurgeService
             ->where('moderation_removed_at', '<=', now()->subDays($olderThanDays));
     }
 
+    /** @return Builder<Comment> */
     public function commentCandidates(int $olderThanDays): Builder
     {
         return Comment::withTrashed()
