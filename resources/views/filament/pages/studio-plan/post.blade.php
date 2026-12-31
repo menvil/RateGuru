@@ -28,7 +28,8 @@
     again — Write the thread in the post's language, once the thread is in
     another — offered once the title, description or language changed after
     the thread was written, waiting while the post or its thread is on its way
-    (the `rgStudioPost` store, which Post text's card sets), and the post's
+    (the `rgStudioPost` store, which Post text's card sets;
+    resources/js/admin/studio-plan.js makes it), and the post's
     source address. Last, its category and tags beside the author's own
     answers to the rating questions. Nothing here is a vote: the votes are the
     Votes tab's.
@@ -38,20 +39,6 @@
     $threadLanguages = \Illuminate\Support\Js::from($thread['languages']);
     $otherLanguage = $thread['languages'] !== [] && ! in_array($postLanguage, $thread['languages'], true);
 @endphp
-<script>
-    (() => {
-        // Whether the post or its thread is on its way, or about to be written again — Write the thread again waits (busy) —
-        // and whether the post's own request is, the final fields read-only and the analysis line waiting meanwhile
-        // (writing): StudioPlanTextSuggestionsCard.
-        const register = () => {
-            if (! window.Alpine.store('rgStudioPost')) {
-                window.Alpine.store('rgStudioPost', { busy: false, writing: false })
-            }
-        }
-
-        window.Alpine ? register() : document.addEventListener('alpine:init', register)
-    })()
-</script>
 <div class="rg-admin-studio__post">
     {{-- The post's language and its author first: what it is written in, and whom its personas are drawn from. --}}
     <x-admin.ui.card title="Post" class="rg-admin-studio__post-meta" data-testid="studio-post-meta">
@@ -88,29 +75,7 @@
                 --}}
                 <div
                     class="rg-admin-field"
-                    x-data="{
-                        open: false,
-                        upward: false,
-                        room: 380,
-                        toggle() {
-                            if (! this.open) {
-                                const box = this.$refs.trigger.getBoundingClientRect()
-                                const ceiling = Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom))
-                                const floor = Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top))
-                                const below = floor - box.bottom - 16
-                                const above = box.top - ceiling - 16
-
-                                this.upward = below < 380 && above > below
-                                this.room = Math.max(160, Math.min(380, this.upward ? above : below))
-                            }
-
-                            this.open = ! this.open
-
-                            if (this.open) {
-                                this.$nextTick(() => document.getElementById('rg-admin-studio-author-search')?.focus())
-                            }
-                        },
-                    }"
+                    x-data="rgAdminStudioAuthorPicker"
                     x-on:keydown.escape="if (open) { open = false; $refs.trigger.focus() }"
                     x-on:click.outside="open = false"
                 >

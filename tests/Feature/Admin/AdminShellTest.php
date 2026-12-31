@@ -44,6 +44,7 @@ use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\StudioPlan;
 use App\Models\User;
+use App\Providers\Filament\AdminPanelProvider;
 use App\Support\Auth\SessionGeneration;
 use Filament\Facades\Filament;
 use Filament\Livewire\Sidebar as FilamentSidebar;
@@ -117,7 +118,10 @@ it('draws every admin page inside the Admin v2 shell', function () {
 it('keeps every admin page still under its dialogs and drawers with one counted lock, which no admin view goes around', function () {
     $html = $this->actingAs(User::factory()->admin()->create())->get('/admin')->assertOk()->getContent();
 
-    expect(substr_count($html, "Alpine.directive('admin-scroll-lock'"))->toBe(1);
+    // The lock is the admin's script's, which every admin page loads once (AdminThemeTest): the page carries none of it.
+    expect($html)->not->toContain("Alpine.directive('admin-scroll-lock'")
+        ->and(substr_count((string) file_get_contents(resource_path('js/admin/scroll-lock.js')), "Alpine.directive('admin-scroll-lock'"))->toBe(1)
+        ->and((string) file_get_contents(base_path(AdminPanelProvider::SCRIPTS)))->toContain('registerScrollLock(Alpine);', 'watchScrollLock();');
 
     // A lock of its own on the document notes the overflow it found and puts it back as it lets go: two overlays
     // removed by one answer let go in the wrong order and leave the page still. The focus trap's noscroll is one,
@@ -132,10 +136,12 @@ it('keeps every admin page still under its dialogs and drawers with one counted 
         ->and(preg_match($locks, "document.body.classList.add('rg-admin-dragging')"))->toBe(0)
         ->and(preg_match($locks, '<div x-trap.inert="! closing">'))->toBe(0);
 
+    // The admin's views, and the admin's scripts their code is in.
     $own = collect(File::allFiles(resource_path('views')))
         ->filter(fn (SplFileInfo $view): bool => preg_match('#^(components/admin|filament|livewire/admin)/#', $view->getRelativePathname()) === 1)
-        ->filter(fn (SplFileInfo $view): bool => preg_match($locks, (string) file_get_contents($view->getPathname())) === 1)
-        ->map(fn (SplFileInfo $view): string => $view->getRelativePathname())
+        ->merge(File::allFiles(resource_path('js/admin')))
+        ->filter(fn (SplFileInfo $file): bool => preg_match($locks, (string) file_get_contents($file->getPathname())) === 1)
+        ->map(fn (SplFileInfo $file): string => $file->getPathname())
         ->values()
         ->all();
 

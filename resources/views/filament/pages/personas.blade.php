@@ -14,8 +14,6 @@
 @endphp
 
 <div class="rg-admin rg-admin-screen" x-data>
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-personas-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-personas-title" class="rg-admin-page-header__title">Personas</h1>

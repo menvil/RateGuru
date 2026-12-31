@@ -4,8 +4,9 @@
      * translation, English beside the target field. The rows come from the
      * server once per target language; the browser filters them, keeps the
      * drafts — AI suggestions among them — and saves one row at a time
-     * (filament.pages.translation-center.script). The whole screen is keyed by
-     * the target language, so choosing another one draws it afresh.
+     * (resources/js/admin/translation-center.js, which the panel loads on this
+     * screen). The whole screen is keyed by the target language, so choosing
+     * another one draws it afresh.
      */
     $filtered = $target !== null && ($filters['query'] !== '' || $filters['section'] !== '' || $filters['game'] !== '' || $filters['mode'] !== 'all' || $filters['unit'] !== null);
     // A background generation the page opens with: running, or with suggestions waiting, it replaces Generate missing.
@@ -23,8 +24,6 @@
 @endphp
 
 <div class="rg-admin rg-admin-screen">
-    @include('filament.pages.translation-center.script')
-
     @if ($target === null)
         <section class="rg-admin-page-header" aria-labelledby="rg-admin-translation-center-title">
             <div class="rg-admin-page-header__text">

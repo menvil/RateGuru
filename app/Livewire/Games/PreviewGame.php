@@ -106,6 +106,11 @@ final class PreviewGame extends Component
     #[Locked]
     public bool $emailLeft = false;
 
+    /**
+     * The pick just made and how it is judged, while its reveal is on screen: in a Duel, of which fight too.
+     *
+     * @var array{duel?: int, round: int, position: int, answer: int|null, outcome: string, last: bool}|null
+     */
     #[Locked]
     public ?array $reveal = null;
 

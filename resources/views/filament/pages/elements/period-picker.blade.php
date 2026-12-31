@@ -17,50 +17,15 @@
     row. The panel opens under the trigger, or over it when the room under it
     is too short and the room over it longer, and is never taller than the
     room it opens into.
+
+    What it does is the admin script's (rgAdminPeriodPicker,
+    resources/js/admin/period-picker.js).
 --}}
 @php($align ??= 'start')
 <div
     @class(['rg-admin-period', 'rg-admin-period--end' => $align === 'end'])
     wire:key="{{ $id }}-{{ $picker['value'] }}-{{ $picker['from'] }}-{{ $picker['to'] }}"
-    x-data="{
-        open: false,
-        upward: false,
-        show() {
-            this.open = true
-            this.$nextTick(() => this.place(this.$refs.trigger, this.$refs.panel))
-        },
-        {{-- Under the trigger, or over it when the room under it is too short and the room over it longer; never taller than the room it opens into, scrolling inside instead, whatever it comes to hold while open. --}}
-        place(trigger, panel) {
-            const box = trigger.getBoundingClientRect()
-            const ceiling = Math.max(0, ...[...document.querySelectorAll('[data-admin-ceiling]')].map((bar) => bar.getBoundingClientRect().bottom))
-            const floor = Math.min(window.innerHeight, ...[...document.querySelectorAll('[data-admin-floor]')].map((bar) => bar.getBoundingClientRect().top))
-            const below = floor - box.bottom - 16
-            const above = box.top - ceiling - 16
-
-            panel.style.maxHeight = ''
-            {{-- Its own most height, where its stylesheet sets one. --}}
-            const most = parseFloat(getComputedStyle(panel).maxHeight) || Infinity
-            this.upward = panel.offsetHeight > below && above > below
-            panel.style.maxHeight = `${Math.max(0, Math.min(most, this.upward ? above : below))}px`
-        },
-        close(returnFocus) {
-            if (! this.open) {
-                return
-            }
-
-            this.open = false
-            // A start picked without an end is dropped, wherever the focus was: the calendar hears only its own Escape.
-            Alpine.$data(this.$root.querySelector('.rg-admin-date-range')).reset()
-
-            if (returnFocus) {
-                this.$refs.trigger.focus()
-            }
-        },
-        takeRange(range) {
-            this.open = false
-            this.$wire.applyRange(range.from, range.to)
-        },
-    }"
+    x-data="rgAdminPeriodPicker"
     x-on:click.outside="close(false)"
     x-on:keydown.escape.prevent.stop="close(true)"
 >

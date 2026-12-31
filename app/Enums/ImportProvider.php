@@ -18,6 +18,7 @@ enum ImportProvider: string
         return self::tryFrom($value) !== null;
     }
 
+    /** @return list<self> */
     public static function socialProviders(): array
     {
         return [

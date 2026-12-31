@@ -7,7 +7,10 @@
      * is said by the drop zone with why, and stays out of the list; Read
      * waits while any file is on its way. Cancel, Escape and the scrim close
      * it: uploads still on their way are cancelled, and files chosen and not
-     * read are dropped.
+     * read are dropped. Read waits for every upload, picked or dropped: the
+     * drop zone tells it by a window event, Read being in the footer
+     * (rgAdminStudioSampleDropzone, resources/js/admin/studio-sample-dropzone.js,
+     * which the panel loads on this screen).
      */
 @endphp
 
@@ -34,15 +37,7 @@
 
             <div
                 class="rg-admin-studio__dropzone"
-                x-data="{
-                    dragging: false,
-                    uploading: false,
-                    {{-- Read waits for every upload, picked or dropped: it is told by a window event, being in the footer. --}}
-                    busy(uploading) {
-                        this.uploading = uploading
-                        this.$dispatch('studio-samples-uploading', { uploading })
-                    },
-                }"
+                x-data="rgAdminStudioSampleDropzone"
                 x-bind:class="{ 'rg-admin-studio__dropzone--dragging': dragging }"
                 x-on:dragover.prevent="dragging = true"
                 x-on:dragleave.prevent="dragging = false"

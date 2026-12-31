@@ -16,6 +16,10 @@
      * stop, the arrow keys, Home and End move the choice with the focus.
      * The choice is the component's own state, exposed to wire:model and
      * x-model (x-modelable).
+     *
+     * What it does is the admin script's (rgAdminRadioGroup,
+     * resources/js/admin/radio-group.js), as the segmented control's: the
+     * cards pass it the value chosen and every value.
      */
     $values = array_map(strval(...), array_keys($options));
 
@@ -31,19 +35,7 @@
     role="radiogroup"
     aria-label="{{ $label }}"
     style="--rg-admin-radio-cards-columns: {{ count($values) }}"
-    x-data="{
-        selected: @js($value),
-        values: @js($values),
-        move(by) {
-            const at = Math.max(0, this.values.indexOf(this.selected))
-
-            this.choose(this.values[(at + by + this.values.length) % this.values.length])
-        },
-        choose(value) {
-            this.selected = value
-            this.$nextTick(() => this.$root.querySelector('[aria-checked=true]')?.focus())
-        },
-    }"
+    x-data="rgAdminRadioGroup({ selected: @js($value), values: @js($values) })"
     x-modelable="selected"
     x-on:keydown.arrow-right.prevent="move(1)"
     x-on:keydown.arrow-down.prevent="move(1)"

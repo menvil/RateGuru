@@ -172,6 +172,7 @@
         display: flex;
         align-items: flex-start;
         gap: 6px;
+        max-width: 100%;
         margin: 0;
         color: var(--rg-admin-text-secondary);
         font-size: var(--rg-admin-text-caption);
@@ -258,10 +259,6 @@
     }
 
     /* A long key or address with no space in it wraps inside the column, never across the next one. */
-    .rg-admin-site-text__note {
-        max-width: 100%;
-    }
-
     .rg-admin-site-text__note > span {
         min-width: 0;
     }

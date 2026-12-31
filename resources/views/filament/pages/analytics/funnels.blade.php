@@ -8,27 +8,15 @@
      * period, or that shows something else, is another one: the answer to a
      * count of the one before, still on its way, is let go with it. The
      * control that asked for it is drawn anew with it, and has the focus
-     * again; where it is no more, what it led to has it.
+     * again; where it is no more, what it led to has it (rgAdminAnalyticsFunnels,
+     * resources/js/admin/analytics-funnels.js).
      */
     $view = $data['funnel'] === '' ? ['funnel-list', $data['only']] : ['funnel-screen', $data['funnel'], $data['split'], $data['with'], $data['traffic'], $data['before'] ? 'before' : '', $data['over'] ? 'over' : '', $data['inside']];
     $key = implode(' ', [...$view, $data['period'], $data['from'], $data['to']]);
 @endphp
 
 <div
-    x-data="{
-        focused: '',
-        remember(control) {
-            const choice = control.closest('[role=radiogroup][id]')
-            this.focused = choice ? `#${choice.id} [aria-checked=true]` : (control.id && `#${control.id}`)
-        },
-        restore(drawn, otherwise = null) {
-            this.$nextTick(() => {
-                if (document.activeElement === document.body && this.focused) {
-                    ;(drawn.querySelector(this.focused) ?? (otherwise && drawn.querySelector(otherwise)))?.focus({ preventScroll: true })
-                }
-            })
-        },
-    }"
+    x-data="rgAdminAnalyticsFunnels"
     x-on:focusin="remember($event.target)"
 >
     @if ($data['funnel'] === '')

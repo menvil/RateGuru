@@ -7,7 +7,7 @@
      * Moderation history (DOM-02). Cancel, Escape and the scrim close it.
      *
      * The footer counts what is unsaved from the draft against `saved`
-     * (filament.pages.editor.script, on the list), and the browser asks
+     * (resources/js/admin/editor.js, on the list), and the browser asks
      * before the page is left with any. A Persona's account is drawn
      * read-only, with no Password at all, and leads to its editor in Content
      * Studio for whoever may manage Personas. Confirmations — a change of

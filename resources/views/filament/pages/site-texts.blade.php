@@ -5,15 +5,14 @@
      * the texts themselves read only, each marked checked or not. Every line
      * comes from the server once per target language, as data; the browser
      * searches and filters all of them, draws one page of rows at a time and
-     * opens one line's context (filament.pages.site-texts.script). The whole
+     * opens one line's context (resources/js/admin/site-texts.js, which the
+     * panel loads on this screen). The whole
      * screen is keyed by the target language, so choosing another one draws
      * it afresh.
      */
 @endphp
 
 <div class="rg-admin rg-admin-screen">
-    @include('filament.pages.site-texts.script')
-
     @if ($target === null)
         <section class="rg-admin-page-header" aria-labelledby="rg-admin-site-texts-title">
             <div class="rg-admin-page-header__text">

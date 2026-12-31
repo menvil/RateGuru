@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ReportReason;
 use App\Enums\ReportStatus;
+use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -17,6 +18,7 @@ use Illuminate\Support\Carbon;
  */
 class Report extends Model
 {
+    /** @use HasFactory<ReportFactory> */
     use HasFactory;
 
     protected $fillable = ['reporter_id', 'target_type', 'target_id', 'reason', 'message', 'status', 'resolved_by', 'resolved_at', 'resolution_note'];

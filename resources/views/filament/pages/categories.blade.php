@@ -8,17 +8,17 @@
     $total = count($rows);
 
     /*
-     * The rows come from the server; the search over them is the browser's.
-     * The card is keyed by what its rows show, so when a save, an activation
-     * or a deletion changes them, the browser counts afresh.
+     * The rows come from the server; the search over them is the browser's
+     * (rgAdminRowSearch, resources/js/admin/row-search.js, which the panel
+     * loads on this screen). The card is keyed by what its rows show, so when
+     * a save, an activation or a deletion changes them, the browser counts
+     * afresh.
      */
     $rowsKey = 'rg-admin-categories-rows-'.md5(json_encode(array_map(fn (array $row): array => [$row['id'], $row['search']], array_values($rows))));
     $noMatch = new \Illuminate\Support\HtmlString('Nothing matches “<span x-text="query.trim()"></span>”');
 @endphp
 
 <div class="rg-admin rg-admin-screen">
-    @include('filament.pages.taxonomy.search-script')
-
     <section class="rg-admin-page-header" aria-labelledby="rg-admin-categories-title">
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-categories-title" class="rg-admin-page-header__title">Categories</h1>
@@ -46,7 +46,7 @@
         </dl>
     </section>
 
-    <div class="rg-admin-screen__body" x-data="rgAdminTaxonomySearch('rg-admin-categories-search')" x-on:popstate.window="query = new URLSearchParams(location.search).get('q') ?? ''">
+    <div class="rg-admin-screen__body" x-data="rgAdminRowSearch('rg-admin-categories-search')" x-on:popstate.window="query = new URLSearchParams(location.search).get('q') ?? ''">
         <div
             class="rg-admin-table"
             wire:key="{{ $rowsKey }}"

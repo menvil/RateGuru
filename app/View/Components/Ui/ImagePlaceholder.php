@@ -14,6 +14,7 @@ class ImagePlaceholder extends Component
         public string $ratio = 'square',
     ) {}
 
+    /** @return array<string, array{from: string, mid: string, to: string}> */
     public function palettes(): array
     {
         return [
@@ -45,6 +46,7 @@ class ImagePlaceholder extends Component
         ];
     }
 
+    /** @return array<string, string> */
     public function ratios(): array
     {
         return [
@@ -61,6 +63,7 @@ class ImagePlaceholder extends Component
         return $this->ratios()[$this->ratio] ?? $this->ratios()['feed'];
     }
 
+    /** @return array{from: string, mid: string, to: string} */
     public function colors(): array
     {
         return $this->palettes()[$this->palette] ?? $this->palettes()['neutral'];

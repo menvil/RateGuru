@@ -134,7 +134,11 @@ it('keeps Read waiting while a dropped or picked file is on its way, and cancels
     Livewire::test(StudioSampleLibrary::class)
         ->call('addSamples')
         ->assertSeeHtml('x-on:studio-samples-uploading.window="uploading = $event.detail.uploading"')
+        ->assertSeeHtml('x-data="rgAdminStudioSampleDropzone"')
         ->assertSeeHtml("x-on:dismiss=\"\$wire.cancelUpload('incoming'); \$wire.closeAdding()\"");
+
+    // The drop zone tells Read of its uploads by the window event Read listens for.
+    expect((string) file_get_contents(resource_path('js/admin/studio-sample-dropzone.js')))->toContain("this.\$dispatch('studio-samples-uploading', { uploading });");
 });
 
 it('says a file was not taken when the queue would not take its job, rather than counting it queued', function () {

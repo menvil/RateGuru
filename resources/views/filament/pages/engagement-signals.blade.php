@@ -33,45 +33,17 @@
         keep themselves in the address (?q=, ?group=) with replaceState, so a link
         or a reload opens the same view without a request per keystroke. Nothing
         here talks to the server (wire:ignore), so a re-render leaves the rows as
-        the browser filtered them.
+        the browser filtered them. What they do is the screen's script's
+        (rgAdminEngagementSignals, resources/js/admin/engagement-signals.js,
+        which the panel loads on this screen).
     --}}
     <div
         class="rg-admin-screen__body"
         wire:ignore
-        x-data="{
+        x-data="rgAdminEngagementSignals({
             query: @js($query),
             group: @js($group),
-            rows: [],
-            init() {
-                this.$watch('query', () => this.remember())
-                this.$watch('group', () => this.remember())
-            },
-            get needle() {
-                return this.query.trim().toLowerCase().replaceAll('’', &quot;'&quot;)
-            },
-            matches(search, group) {
-                return (this.needle === '' || search.includes(this.needle)) && (this.group === '' || group === this.group)
-            },
-            get shown() {
-                return this.rows.filter((row) => this.matches(row.search, row.group)).length
-            },
-            remember() {
-                const url = new URL(location.href)
-                const query = this.query.trim()
-
-                query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
-                this.group === '' ? url.searchParams.delete('group') : url.searchParams.set('group', this.group)
-
-                if (url.href !== location.href) {
-                    history.replaceState(history.state, '', url)
-                }
-            },
-            clear() {
-                this.query = ''
-                this.group = ''
-                this.$nextTick(() => document.getElementById('rg-admin-engagement-signals-search')?.focus())
-            },
-        }"
+        })"
     >
         @if ($stats['recorded'] === 0)
             <x-admin.ui.inline-notice tone="info">

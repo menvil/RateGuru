@@ -8,7 +8,7 @@
      * Continue, held back only while a photo is on its way.
      *
      * The browser counts what is unsaved from the draft against `saved`
-     * (filament.pages.editor.script) and asks before a page with unsaved
+     * (resources/js/admin/editor.js) and asks before a page with unsaved
      * changes is left; moving between steps is never a change, and neither
      * is the photo, which is saved the moment it is chosen. Leaving the
      * Discussion step with its comment votes not saved asks first whether to
@@ -66,8 +66,6 @@
     x-effect="$store.adminEditor.changes = rgAdminEditorChanges({{ $draft }}, $wire.saved); $store.adminEditor.authorUserId = String($wire.authorUserId ?? ''); $store.adminEditor.blocked = {{ $blocked }}; $store.adminEditor.saveLabel = {{ $saveLabel }}"
     x-on:beforeunload.window="if (rgAdminEditorChanges({{ $draft }}, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
-    @include('filament.pages.editor.script')
-
     <section class="rg-admin-page-header rg-admin-studio__header" aria-labelledby="rg-admin-studio-plan-title">
         <div class="rg-admin-page-header__text">
             <div class="rg-admin-studio__title-row">

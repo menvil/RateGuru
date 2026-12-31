@@ -4,7 +4,9 @@ namespace App\Support\Rating;
 
 use App\Exceptions\Rating\InvalidRatingGroupConfigurationException;
 use App\Models\RatingGroup;
+use App\Models\RatingOption;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 
 /**
@@ -96,6 +98,7 @@ class RatingConfigurationManager
         }
     }
 
+    /** @param  HasMany<RatingOption, RatingGroup>  $query  a question's options, eager loaded */
     private function activeOptions(Relation $query): void
     {
         $query->getQuery()

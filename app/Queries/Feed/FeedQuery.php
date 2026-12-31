@@ -35,7 +35,11 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         return Post::query();
     }
 
-    /** @return Builder<Post> */
+    /**
+     * @param  array<mixed>|string|null  $category  category slugs as the address gave them; anything not a slug is ignored
+     * @param  array<mixed>  $ratingFilters  question keys to option keys, as the address gave them; anything else is ignored
+     * @return Builder<Post>
+     */
     public function query(
         ?string $search = null,
         ?string $tag = null,
@@ -130,6 +134,11 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         };
     }
 
+    /**
+     * @param  array<mixed>|string|null  $category  category slugs as the address gave them; anything not a slug is ignored
+     * @param  array<mixed>  $ratingFilters  question keys to option keys, as the address gave them; anything else is ignored
+     * @return Collection<int, Post>
+     */
     public function get(
         ?string $search = null,
         ?string $tag = null,
@@ -146,7 +155,11 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         )->get();
     }
 
-    /** @return LengthAwarePaginator<int, Post> */
+    /**
+     * @param  array<mixed>|string|null  $category  category slugs as the address gave them; anything not a slug is ignored
+     * @param  array<mixed>  $ratingFilters  question keys to option keys, as the address gave them; anything else is ignored
+     * @return LengthAwarePaginator<int, Post>
+     */
     public function paginate(
         ?string $search = null,
         ?string $tag = null,
@@ -324,7 +337,10 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         return $scores[(int) floor(max(0, min(100, $percentile)) / 100 * ($scores->count() - 1))];
     }
 
-    /** @return list<string> */
+    /**
+     * @param  array<mixed>|string|null  $values
+     * @return list<string>
+     */
     private function optionKeys(array|string|null $values): array
     {
         return collect((array) $values)
@@ -335,7 +351,10 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             ->all();
     }
 
-    /** @return array<string, list<string>> */
+    /**
+     * @param  array<mixed>  $filters
+     * @return array<string, list<string>>
+     */
     private function normalizeRatingFilters(array $filters): array
     {
         $normalized = [];

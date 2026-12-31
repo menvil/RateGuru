@@ -253,7 +253,10 @@ final class EngagementQuestPage extends Page
         return SaveEngagementQuestAction::period((string) $this->data['kind'], $this->data['starts_on'] ?: null, $this->data['ends_on'] ?: null);
     }
 
-    /** @return list<string> a condition's rows in words */
+    /**
+     * @param  array<string, mixed>  $condition  as stored
+     * @return list<string> a condition's rows in words
+     */
     private static function rowsIn(array $condition): array
     {
         try {

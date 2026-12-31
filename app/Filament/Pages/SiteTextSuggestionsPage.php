@@ -408,12 +408,10 @@ final class SiteTextSuggestionsPage extends Page
      * One suggestion as its row shows it, with whether the line still reads as
      * when it was suggested — a release may have changed it since.
      *
-     * @return array<string, mixed>
-     */
-    /**
      * @param  array<string, SiteTextNote>  $notes
      * @param  list<string>  $busy  the lines with a change waiting or accepted (SiteTextSuggestionsQuery::line())
      * @param  list<int>  $latest  the Live suggestions that are their line's last on the site
+     * @return array<string, mixed>
      */
     private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog, array $notes = [], array $busy = [], array $latest = []): array
     {

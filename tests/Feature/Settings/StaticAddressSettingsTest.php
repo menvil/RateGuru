@@ -22,6 +22,8 @@ beforeEach(function () {
         'resources/js/app.js' => 'assets/app-1.js',
         'resources/css/app.css' => 'assets/app-1.css',
         'resources/css/filament/admin/theme.css' => 'assets/theme-1.css',
+        'resources/js/admin/admin.js' => 'assets/admin-1.js',
+        'resources/js/admin/pages/project-settings.js' => 'assets/project-settings-1.js',
         'resources/js/push.js' => 'assets/push-1.js',
         'resources/js/games.js' => 'assets/games-1.js',
     ], $this->files)['public'];
@@ -77,6 +79,8 @@ it('loads them from the static address, over one connection, and the administrat
 
     $this->actingAs(User::factory()->admin()->create())->get(ProjectSettingsPage::getUrl())->assertOk()
         ->assertSee(asset('build/assets/theme-1.css'), escape: false)
+        ->assertSee(asset('build/assets/admin-1.js'), escape: false)
+        ->assertSee(asset('build/assets/project-settings-1.js'), escape: false)
         ->assertDontSee('static.example.test/build', escape: false);
 });
 
