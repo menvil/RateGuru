@@ -342,11 +342,27 @@ What a page still reads twice, and why it stays:
 Settings, the viewer's role, the language and the visitor's country are read
 once a request or come from the cache: none of them is read again by a page.
 
+## The content before the dialogs
+
+The layout writes the page's own content straight after the header, and what
+opens over it — the sign-in dialog, the phone's menu, the sliding post panel —
+after that, though each is drawn closed. A browser reads the page in the order
+it is written and asks for the first picture when it reaches it. With the
+dialogs in front, a post's picture came after 34 KB of the compressed page; now
+it comes after 27 KB, and a game's first two after 25 KB rather than 30 KB. A
+server starts a new connection with about 14 KB and doubles it with each round
+trip, so that is one round trip less before the picture is asked for.
+
+A dialog's place in the page says nothing of its layer: each has a z-index of
+its own.
+
 ## One dialog per page
 
 A list of posts draws each card's own controls, not a copy of every dialog they
 open. The page carries one of each, in the layout, and a card opens it for its
-post:
+post. Share, the full-screen picture and the sliding post panel are only on the
+pages that list posts as cards (`AppLayoutData::ROUTES_WITH_POST_CARDS`); a game,
+a post's own page and a static page draw none of them:
 
 - **Share** — `livewire:posts.post-share-dialog`, opened by `open-share`
   (`postId`).
@@ -365,8 +381,8 @@ opening (`answered`): a request that fails — for another post, or for the same
 one opened again — leaves the placeholder, never what an earlier opening
 showed. A post that is not
 public, or any post for a guest while guests may not view the site, leaves the
-dialog empty: the dialogs are on every page, the static ones too, so they keep
-the guest-viewing rule themselves. Each takes the focus and gives it back on
+dialog empty: the post's id is the browser's to send, so each dialog keeps the
+guest-viewing rule itself. Each takes the focus and gives it back on
 close; the menu a report is chosen from closes as its dialog opens, handing
 the focus to its own button first.
 
