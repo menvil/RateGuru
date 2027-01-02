@@ -90,12 +90,13 @@ class OpenGraphParser
     private function extractTitle(DOMXPath $xpath): ?string
     {
         $nodes = $xpath->query('//title');
+        $title = $nodes === false ? null : $nodes->item(0);
 
-        if ($nodes === false || $nodes->length === 0) {
+        if (! $title instanceof DOMElement) {
             return null;
         }
 
-        $text = trim($nodes->item(0)->textContent);
+        $text = trim($title->textContent);
 
         return $text !== '' ? $text : null;
     }

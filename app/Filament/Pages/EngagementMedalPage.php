@@ -304,12 +304,12 @@ final class EngagementMedalPage extends Page
             return [['tier' => 0, 'label' => 'Medal', 'url' => $presenter->url($medal->artAsset), 'name' => $medal->artAsset?->original_filename]];
         }
 
-        return $medal->tiers->map(fn (EngagementMedalTier $tier): array => [
+        return array_values($medal->tiers->map(fn (EngagementMedalTier $tier): array => [
             'tier' => $tier->position,
             'label' => SaveEngagementMedalAction::TIERS[$tier->position - 1] ?? 'Tier '.$tier->position,
             'url' => $presenter->url($tier->artAsset),
             'name' => $tier->artAsset?->original_filename,
-        ])->values()->all();
+        ])->all());
     }
 
     /**
@@ -346,10 +346,10 @@ final class EngagementMedalPage extends Page
     {
         try {
             $rows = $medal->type === EngagementMedal::TIERS
-                ? $medal->tiers->map(fn (EngagementMedalTier $tier): array => [
+                ? array_values($medal->tiers->map(fn (EngagementMedalTier $tier): array => [
                     'label' => (SaveEngagementMedalAction::TIERS[$tier->position - 1] ?? 'Tier '.$tier->position).' · '.number_format($tier->threshold),
                     'members' => $query->matching($medal->conditionAt($tier->threshold), $now),
-                ])->values()->all()
+                ])->all())
                 : [['label' => 'Would have it', 'members' => $query->matching($medal->parsedCondition() ?? throw new InvalidArgumentException('No condition.'), $now)]];
         } catch (InvalidArgumentException $exception) {
             return ['byHand' => false, 'rows' => [], 'error' => $exception->getMessage()];

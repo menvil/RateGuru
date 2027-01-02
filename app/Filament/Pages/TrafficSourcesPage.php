@@ -83,6 +83,9 @@ final class TrafficSourcesPage extends Page
     /** Every report page's presets: all time is every network day since the first visit, as far back as visits are kept. */
     public const array PERIODS = ReportPeriod::PRESETS;
 
+    /** A postback as Add begins it: for a goal of a game, off. */
+    private const array BLANK_RULE = ['id' => null, 'event' => TrafficEvent::Goal->value, 'goal_code' => '', 'needs_event' => '', 'url_template' => '', 'enabled' => false, 'goal_id' => '', 'goal_step' => '', 'campaign_id' => ''];
+
     /** A ticked site or zone: its source, its level and its ID, up to 120 characters, as many as a ref holds in any script. */
     private const string SELECTION_KEY = '/^\d+:(site|zone):.{1,120}$/u';
 
@@ -706,7 +709,7 @@ final class TrafficSourcesPage extends Page
 
         if (str_starts_with($what, 'new:')) {
             $key = substr($what, 4);
-            $taken = TrafficSource::query()->pluck('link_key')->all();
+            $taken = array_values(TrafficSource::query()->pluck('link_key')->map(fn (mixed $key): string => (string) $key)->all());
             $preset = $catalog->find($key);
             $defaults = $key === 'placement' || $preset === null
                 ? SourceDefaults::forPlacement()
@@ -760,10 +763,8 @@ final class TrafficSourcesPage extends Page
         }
 
         if (! $has) {
-            $this->addRule();
-            $begun = array_key_last($this->draft['rules']);
             // The network is told at one address, whatever of.
-            $this->draft['rules'][$begun] = [...$this->draft['rules'][$begun], 'event' => TrafficEvent::FunnelGoal->value, 'goal_id' => (string) $goal->id, 'campaign_id' => (string) $campaignId, 'url_template' => $this->draft['rules'][0]['url_template'] ?? ''];
+            $this->draft['rules'][] = [...self::BLANK_RULE, 'event' => TrafficEvent::FunnelGoal->value, 'goal_id' => (string) $goal->id, 'campaign_id' => (string) $campaignId, 'url_template' => $this->draft['rules'][0]['url_template'] ?? ''];
         }
     }
 
@@ -789,7 +790,7 @@ final class TrafficSourcesPage extends Page
 
     public function addRule(): void
     {
-        $this->draft['rules'][] = ['id' => null, 'event' => TrafficEvent::Goal->value, 'goal_code' => '', 'needs_event' => '', 'url_template' => '', 'enabled' => false, 'goal_id' => '', 'goal_step' => '', 'campaign_id' => ''];
+        $this->draft['rules'][] = self::BLANK_RULE;
     }
 
     /**

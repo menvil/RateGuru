@@ -93,7 +93,8 @@ final readonly class FunnelReport
     {
         $shares = array_filter(array_map(fn (array $group): ?float => $group['figures']->conversion($this->fewest), $groups), is_float(...));
         // The best and the lowest are told of groups that differ alone.
-        $marks = count(array_unique($shares)) < 2 ? [] : [array_search(max($shares), $shares, true) => 'best', array_search(min($shares), $shares, true) => 'lowest'];
+        $distinct = array_unique($shares);
+        $marks = count($distinct) < 2 ? [] : [array_search(max($distinct), $shares, true) => 'best', array_search(min($distinct), $shares, true) => 'lowest'];
         $rows = [];
 
         foreach ($groups as $at => $group) {

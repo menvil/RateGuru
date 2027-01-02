@@ -33,7 +33,7 @@ final class Sidebar extends Component
 
     public function render(): View
     {
-        $workspace = (string) filament()->getBrandName();
+        $workspace = AdminShellNavigation::text(filament()->getBrandName());
 
         return view('livewire.admin.sidebar', [
             'workspace' => $workspace,

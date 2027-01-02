@@ -327,7 +327,7 @@ class FunnelPeople extends Component
 
         $by = isset($options[$looked->by]) ? $looked->by : array_key_first($options);
 
-        return ['by' => $by, 'options' => $options, ...($by === null ? ['rows' => [], 'others' => null] : $report->groups($by, $options[$by]))];
+        return ['by' => $by, 'options' => $options, ...($by === null ? ['rows' => [], 'others' => null] : $report->groups($by, $options[$by] ?? []))];
     }
 
     /**

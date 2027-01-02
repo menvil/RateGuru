@@ -560,7 +560,7 @@ final class EditGameContent extends Page
     /** @return list<int> */
     private function personaIds(): array
     {
-        return array_map(fn (array $persona): int => (int) $persona['user_id'], $this->personas);
+        return array_values(array_map(fn (array $persona): int => (int) $persona['user_id'], $this->personas));
     }
 
     private function personaIndex(mixed $userId): ?int
@@ -942,8 +942,8 @@ final class EditGameContent extends Page
         ])->orderBy('position')->orderBy('id')->get();
         $set = $sets->firstWhere('id', $this->setId);
         $draftQuery = app(GameDraftQuery::class);
-        $posts = $draftQuery->posts(collect($this->rounds)->flatMap(fn (array $round) => array_column($round['options'], 'post_id'))->filter()->map(fn (mixed $id): int => (int) $id)->values()->all());
-        $assets = $draftQuery->assets(collect($this->rounds)->flatMap(fn (array $round) => array_column($round['options'], 'asset_id'))->merge(array_column($this->profiles, 'share_asset_id'))->filter()->map(fn (mixed $id): int => (int) $id)->values()->all());
+        $posts = $draftQuery->posts(array_values(collect($this->rounds)->flatMap(fn (array $round) => array_column($round['options'], 'post_id'))->filter()->map(fn (mixed $id): int => (int) $id)->all()));
+        $assets = $draftQuery->assets(array_values(collect($this->rounds)->flatMap(fn (array $round) => array_column($round['options'], 'asset_id'))->merge(array_column($this->profiles, 'share_asset_id'))->filter()->map(fn (mixed $id): int => (int) $id)->all()));
         $presenter = app(PostImagePresenter::class);
 
         $round = $this->rounds[$this->selected] ?? null;
@@ -971,7 +971,7 @@ final class EditGameContent extends Page
             ], $this->rounds, array_keys($this->rounds)),
             'round' => $round,
             'roundCheck' => $roundCheck,
-            'options' => $round === null ? [] : array_map(fn (array $option, int $slot): array => $this->optionView($round, $option, $slot, $posts, $assets, $presenter, $roundCheck), $round['options'], array_keys($round['options'])),
+            'options' => $round === null ? [] : array_map(fn (array $option, int $slot): array => $this->optionView($round, $option, $slot, $posts, $assets, $presenter, $roundCheck), array_values($round['options']), array_keys(array_values($round['options']))),
             'crowd' => $roundCheck?->crowd === null ? null : $this->crowdView($roundCheck->crowd, $round),
             'limits' => [
                 'question' => ContentSetDraftRules::QUESTION_MAX,
@@ -1251,7 +1251,7 @@ final class EditGameContent extends Page
     {
         $points = max(1, (int) ($this->scoring['points_per_round'] ?? 1));
 
-        return array_map(function (array $profile) use ($assets, $presenter, $points): array {
+        return array_values(array_map(function (array $profile) use ($assets, $presenter, $points): array {
             $upload = $this->uploads['profile:'.$profile['key']] ?? null;
             $asset = ! empty($profile['share_asset_id']) ? $assets->get((int) $profile['share_asset_id']) : null;
 
@@ -1266,7 +1266,7 @@ final class EditGameContent extends Page
                 'shareImage' => $upload instanceof TemporaryUploadedFile ? ($upload->isPreviewable() ? $upload->temporaryUrl() : null) : $presenter->assetThumbnailUrl($asset),
                 'hasShareImage' => $upload instanceof TemporaryUploadedFile || $asset !== null,
             ];
-        }, $this->profiles);
+        }, $this->profiles));
     }
 
     /**
@@ -1340,7 +1340,7 @@ final class EditGameContent extends Page
     /** An option as a Persona's choice shows it: A or B. */
     private static function letter(int $position): string
     {
-        return chr(ord('A') + $position);
+        return VersusRoundCheck::optionLetter($position);
     }
 
     /**

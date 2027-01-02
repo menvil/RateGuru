@@ -86,7 +86,7 @@ class TrafficBlockListing extends Model
      * missing from (PENDING). A listing that says no more goes; one of a
      * campaign that may have been sent the block already is kept for that.
      *
-     * @param  list<int>  $blockIds
+     * @param  array<int, int>  $blockIds
      */
     public static function takeBackMarks(array $blockIds): void
     {

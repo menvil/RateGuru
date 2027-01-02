@@ -1064,7 +1064,7 @@ final class StudioPlanDiscussionEditor extends Component
             'flaggedCount' => count($flagged),
             'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed, $votes, $written, $postedNames) : $displayed,
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
-            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people, $plan, $thread, $postedNames) : null,
+            'dialogData' => $this->dialog !== null ? $this->dialogData($this->dialog, $rows, $labels, $people, $plan, $thread, $postedNames) : null,
             'deletingRow' => $this->deleting !== null ? $this->deletingData($rows, $ordered, $labels, $people) : null,
         ]);
     }
@@ -1391,7 +1391,7 @@ final class StudioPlanDiscussionEditor extends Component
         $team = $plan !== null ? $this->pickedForTree($plan) : [];
         $team = array_values(array_filter($team, fn (int $id): bool => app(PersonasQuery::class)->active($id) !== null));
 
-        return $team !== [] ? $team : app(PersonasQuery::class)->activeChoices('', 2, $plan?->language)->map(fn (User $persona): int => (int) $persona->id)->values()->all();
+        return $team !== [] ? $team : array_values(app(PersonasQuery::class)->activeChoices('', 2, $plan?->language)->map(fn (User $persona): int => (int) $persona->id)->all());
     }
 
     /**
@@ -1547,15 +1547,15 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
+     * @param  array{mode: string, id: int|null, parentId: int|null, postedId?: int|null}  $dialog
      * @param  list<array<string, mixed>>  $rows
      * @param  array<int, string>  $labels
      * @param  Collection<int, User>  $people
      * @param  array<int, string>  $postedNames  the comments already under the post, as the tree names them (StudioBoostThread::postedLabels())
      * @return array<string, mixed>
      */
-    private function dialogData(array $rows, array $labels, Collection $people, ?StudioPlan $plan = null, ?StudioBoostThread $thread = null, array $postedNames = []): array
+    private function dialogData(array $dialog, array $rows, array $labels, Collection $people, ?StudioPlan $plan = null, ?StudioBoostThread $thread = null, array $postedNames = []): array
     {
-        $dialog = (array) $this->dialog;
         $byId = collect($rows)->keyBy('id');
         $parent = $dialog['parentId'] !== null ? $byId->get($dialog['parentId']) : null;
         $posted = ($dialog['postedId'] ?? null) !== null ? $thread?->comment((int) $dialog['postedId']) : null;

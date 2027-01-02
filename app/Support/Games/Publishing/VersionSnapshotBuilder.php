@@ -95,7 +95,7 @@ final class VersionSnapshotBuilder
         $rounds = self::rounds($content, $text);
         $profiles = self::profiles($set, $text);
 
-        $steps = $flow->steps->map(function (GameFlowStep $step) use ($text): SnapshotStep {
+        $steps = array_values($flow->steps->map(function (GameFlowStep $step) use ($text): SnapshotStep {
             $texts = [];
 
             foreach (array_keys($step->type->texts()) as $key) {
@@ -103,7 +103,7 @@ final class VersionSnapshotBuilder
             }
 
             return new SnapshotStep($step->key(), $step->type, $step->audience, $step->settings ?? [], $texts);
-        })->values()->all();
+        })->all());
 
         $duelStep = $flow->steps->first(fn (GameFlowStep $step): bool => $step->type === GameFlowStepType::Duel);
         // Frozen before the languages are read: a Duel's set can be the only text in one.
@@ -227,7 +227,7 @@ final class VersionSnapshotBuilder
     /** @return list<SnapshotRound> */
     private static function rounds(ContentSetReport $content, Closure $text): array
     {
-        return $content->set->rounds->map(function (GameRound $round) use ($content, $text): SnapshotRound {
+        return array_values($content->set->rounds->map(function (GameRound $round) use ($content, $text): SnapshotRound {
             $check = $content->rounds[(int) $round->id];
 
             return new SnapshotRound(
@@ -239,7 +239,7 @@ final class VersionSnapshotBuilder
                 scored: $check->scored,
                 showCrowd: $round->show_crowd,
                 answer: $check->answer ?? $check->decided,
-                options: $round->options->map(function (GameRoundOption $option) use ($text): SnapshotOption {
+                options: array_values($round->options->map(function (GameRoundOption $option) use ($text): SnapshotOption {
                     $post = $option->source === GameOptionSource::Post ? $option->post : null;
 
                     return new SnapshotOption(
@@ -251,15 +251,15 @@ final class VersionSnapshotBuilder
                         upvotes: $post === null ? 0 : (int) $post->upvotes_count,
                         downvotes: $post === null ? 0 : (int) $post->downvotes_count,
                     );
-                })->values()->all(),
+                })->all()),
             );
-        })->values()->all();
+        })->all());
     }
 
     /** @return list<SnapshotProfile> */
     private static function profiles(GameContentSet $set, Closure $text): array
     {
-        return $set->profiles->map(fn (GameResultProfile $profile): SnapshotProfile => new SnapshotProfile(
+        return array_values($set->profiles->map(fn (GameResultProfile $profile): SnapshotProfile => new SnapshotProfile(
             key: $profile->key,
             name: $text($profile->name, $profile->name_translations),
             description: $text($profile->description, $profile->description_translations),
@@ -268,6 +268,6 @@ final class VersionSnapshotBuilder
             icon: $profile->icon,
             shareText: $text($profile->share_text, $profile->share_text_translations),
             shareAssetId: $profile->share_asset_id,
-        ))->values()->all();
+        ))->all());
     }
 }

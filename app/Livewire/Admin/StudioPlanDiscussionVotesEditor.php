@@ -437,8 +437,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
         if (in_array($seconds, [...$offered, ...$current], true)) {
             foreach ($key !== null ? [$key] : array_keys($this->nodeTargets()) as $target) {
-                $this->targets[$target][$field] = $seconds;
-                $this->targets[$target]['moments'] = [];
+                $this->targets[$target] = [...$this->targets[$target], $field => $seconds, 'moments' => []];
             }
 
             if ($node === null) {
@@ -1383,10 +1382,10 @@ final class StudioPlanDiscussionVotesEditor extends Component
     {
         $plan = $keys !== [] ? StudioPlan::query()->find($this->planId) : null;
 
-        return $plan === null ? [] : StudioBoostThread::stillShown($plan, array_map(fn (int|string $key): int => (int) substr((string) $key, 1), $keys))
+        return $plan === null ? [] : array_values(StudioBoostThread::stillShown($plan, array_map(fn (int|string $key): int => (int) substr((string) $key, 1), $keys))
             ->keys()
             ->map(fn (int $id): string => 'p'.$id)
-            ->all();
+            ->all());
     }
 
     /**
@@ -1628,7 +1627,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
         return array_map(
             fn (array $entry): StudioDiscussionNode => $nodes->get((int) $entry['row']['id']),
-            StudioPlanDiscussionEditor::ordered($nodes->map(fn (StudioDiscussionNode $node): array => self::nodeRow($node))->values()->all()),
+            StudioPlanDiscussionEditor::ordered(array_values($nodes->map(fn (StudioDiscussionNode $node): array => self::nodeRow($node))->all())),
         );
     }
 

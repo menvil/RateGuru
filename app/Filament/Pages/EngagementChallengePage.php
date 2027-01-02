@@ -196,11 +196,11 @@ final class EngagementChallengePage extends Page
                     'countries' => array_values(array_filter(array_map(trim(...), explode(',', (string) $data['countries'])))),
                 ],
                 'tasks' => $data['tasks'],
-                'rewards' => array_map(fn (array $reward): array => match ($reward['type']) {
+                'rewards' => array_values(array_map(fn (array $reward): array => match ($reward['type']) {
                     QuestRewards::XP => ['type' => $reward['type'], 'xp' => $reward['xp']],
                     QuestRewards::MEDAL => ['type' => $reward['type'], 'medal' => $reward['medal']],
                     default => ['type' => $reward['type'], 'count' => $reward['count']],
-                }, $data['rewards']),
+                }, $data['rewards'])),
                 'prize' => $prized ? (string) $data['prize'] : null,
                 'prizes' => $prized ? (int) $data['prizes'] : 0,
                 'overbooking' => $prized ? (int) $data['overbooking'] : 0,

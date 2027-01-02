@@ -674,12 +674,11 @@ final class UploadPostForm extends Component
             return [];
         }
 
-        return collect($this->authorAnswers)
+        return array_values(collect($this->authorAnswers)
             ->filter(fn ($optionId): bool => $optionId !== '' && $optionId !== null)
             ->map(fn ($optionId): int => (int) $optionId)
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @param  array{title?: string|null, description?: string|null, imageUrl?: string|null, sourceUrl?: string|null, provider?: string|null}  $preview  as ImportUrlForm::usePreview() sends it */
@@ -716,35 +715,26 @@ final class UploadPostForm extends Component
 
     public function toggleTag(int $tagId): void
     {
-        $tagIds = collect($this->tagIds)
-            ->map(fn ($id): int => (int) $id)
-            ->filter(fn (int $id): bool => $id > 0)
-            ->values();
+        $tagIds = array_values(array_filter(array_map(intval(...), $this->tagIds), fn (int $id): bool => $id > 0));
 
-        if ($tagIds->contains($tagId)) {
-            $this->tagIds = $tagIds
-                ->reject(fn (int $id): bool => $id === $tagId)
-                ->values()
-                ->all();
+        if (in_array($tagId, $tagIds, true)) {
+            $this->tagIds = array_values(array_diff($tagIds, [$tagId]));
 
             return;
         }
 
-        if ($tagIds->count() >= PostContentRules::MOST_TAGS) {
+        if (count($tagIds) >= PostContentRules::MOST_TAGS) {
             return;
         }
 
-        $this->tagIds = $tagIds
-            ->push($tagId)
-            ->values()
-            ->all();
+        $this->tagIds = [...$tagIds, $tagId];
 
         $this->tagSearch = '';
     }
 
     private function loadTags(): void
     {
-        $this->tags = Tag::query()
+        $this->tags = array_values(Tag::query()
             ->withCount('posts')
             ->orderBy('name')
             ->get(['id', 'name'])
@@ -753,7 +743,7 @@ final class UploadPostForm extends Component
                 'name' => $tag->name,
                 'posts_count' => $tag->posts_count,
             ])
-            ->all();
+            ->all());
     }
 
     /** @return list<array{id: int, name: string, posts_count: int}> */
@@ -761,39 +751,28 @@ final class UploadPostForm extends Component
     {
         $selectedIds = collect($this->tagIds)->map(fn ($id): int => (int) $id)->all();
 
-        return collect($this->tags)
-            ->filter(fn (array $tag): bool => in_array((int) $tag['id'], $selectedIds, true))
-            ->values()
-            ->all();
+        return array_values(array_filter($this->tags, fn (array $tag): bool => in_array((int) $tag['id'], $selectedIds, true)));
     }
 
     /** @return list<array{id: int, name: string, posts_count: int}> */
     private function popularTags(): array
     {
-        return collect($this->tags)
+        return array_values(collect($this->tags)
             ->sortByDesc(fn (array $tag): int => (int) $tag['posts_count'])
             ->take(4)
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** @return list<array{id: int, name: string, posts_count: int}> */
     private function filteredTags(): array
     {
         $search = trim($this->tagSearch);
-        $tags = collect($this->tags);
+        $tags = $search === '' ? $this->tags : array_values(array_filter($this->tags, fn (array $tag): bool => str_contains(
+            mb_strtolower($tag['name']),
+            mb_strtolower($search),
+        )));
 
-        if ($search !== '') {
-            $tags = $tags->filter(fn (array $tag): bool => str_contains(
-                mb_strtolower($tag['name']),
-                mb_strtolower($search),
-            ));
-        }
-
-        return $tags
-            ->take(12)
-            ->values()
-            ->all();
+        return array_slice($tags, 0, 12);
     }
 
     /** @return list<array{id: int, name: string, posts_count: int}> */
@@ -801,9 +780,6 @@ final class UploadPostForm extends Component
     {
         $selectedIds = collect($this->tagIds)->map(fn ($id): int => (int) $id)->all();
 
-        return collect($this->filteredTags())
-            ->filter(fn (array $tag): bool => ! in_array((int) $tag['id'], $selectedIds, true))
-            ->values()
-            ->all();
+        return array_values(array_filter($this->filteredTags(), fn (array $tag): bool => ! in_array((int) $tag['id'], $selectedIds, true)));
     }
 }

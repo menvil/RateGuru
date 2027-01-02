@@ -76,7 +76,7 @@ final class EngagementTitlesPage extends Page
             ->orderBy('position')->orderBy('id')->get();
         $holders = EngagementTitleHolder::query()->whereIn('title_id', $titles->where('kind', EngagementTitle::HOLDER)->modelKeys())->whereNull('lost_at')
             ->with('user:id,username')->get()->groupBy('title_id');
-        $names = self::names($titles->all());
+        $names = self::names(array_values($titles->all()));
 
         return [
             'rows' => $titles->map(function (EngagementTitle $title) use ($holders, $names): array {

@@ -113,7 +113,7 @@ final class GameAnalyticsView
         $goals = ($versionId !== null ? $versions->only([$versionId]) : $versions)->map(fn (GameVersion $version): string => $version->flowGoal()->label())->unique()->values();
         // Of the versions the figures are of: the one chosen, or every one.
         $ofScope = $versionId !== null ? $versions->only([$versionId]) : $versions;
-        $emailVersions = $ofScope->filter(fn (GameVersion $version): bool => $version->asksAnonymousForEmail())->keys()->all();
+        $emailVersions = array_values($ofScope->filter(fn (GameVersion $version): bool => $version->asksAnonymousForEmail())->keys()->all());
         // Each person once, however many of those versions they finished.
         $finishedWithEmail = count($emailVersions) === $ofScope->count() ? $total->finishers : $metrics->finishers($scope, $emailVersions);
         // The ways on those versions offer the audience.
@@ -121,7 +121,7 @@ final class GameAnalyticsView
         $ways = array_values(array_filter(GameOnwardKind::cases(), fn (GameOnwardKind $way): bool => $waysOf->contains(fn (array $own): bool => in_array($way, $own, true))));
         // Those whose step sending to a post asks for ratings: Rated the post is of the people they sent there, each
         // once — of everyone sent to a post (null) while every version sending to one asks.
-        $ratingVersions = $ofScope->filter(fn (GameVersion $version): bool => $version->asksForPostRatings($audience))->keys()->all();
+        $ratingVersions = array_values($ofScope->filter(fn (GameVersion $version): bool => $version->asksForPostRatings($audience))->keys()->all());
         $asksForRatings = $ratingVersions !== [];
         $askedToRate = ! $asksForRatings || count($ratingVersions) === $waysOf->filter(fn (array $own): bool => in_array(GameOnwardKind::Post, $own, true))->count()
             ? null
@@ -505,7 +505,7 @@ final class GameAnalyticsView
      * first among equals; the newest version when nobody started any.
      *
      * @param  Collection<int, GameVersion>  $versions
-     * @param  array<int, GameFunnel>  $byVersion
+     * @param  array<int|string, GameFunnel>  $byVersion
      */
     private static function busiest(Collection $versions, array $byVersion): ?GameVersion
     {
@@ -934,7 +934,7 @@ final class GameAnalyticsView
         $named = match ($by) {
             'flow' => $versions->filter(fn (GameVersion $version): bool => (int) $version->flow_id === $key),
             'set' => $versions->filter(fn (GameVersion $version): bool => (int) $version->content_set_id === $key),
-            default => $versions->only([$key]),
+            default => $versions->only([(int) $key]),
         };
         $first = $named->first();
 
@@ -986,11 +986,11 @@ final class GameAnalyticsView
             ->orderByDesc('id')
             ->limit(20)
             ->get();
-        $funnels = $metrics->periodFunnel($periods->map(fn (GameTrafficPeriod $period): int => (int) $period->id)->all(), ExperimentsView::maturedBefore());
+        $funnels = $metrics->periodFunnel(array_values($periods->map(fn (GameTrafficPeriod $period): int => (int) $period->id)->all()), ExperimentsView::maturedBefore());
         $results = ExperimentsPage::canAccess();
         $scopes = app(TrafficPeriodScopesQuery::class)->labels($periods);
 
-        return $periods
+        return array_values($periods
             ->map(function (GameTrafficPeriod $period) use ($funnels, $audience, $version, $results, $scopes): array {
                 $byVersion = $funnels[(int) $period->id] ?? [];
                 [$visitors, $started, $completed] = [0, 0, 0];
@@ -1017,7 +1017,7 @@ final class GameAnalyticsView
                     'resultsUrl' => $state !== null && $results ? ExperimentsPage::getUrl(['period' => $period->id]) : null,
                 ];
             })
-            ->all();
+            ->all());
     }
 
     /**

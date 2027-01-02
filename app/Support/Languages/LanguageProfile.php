@@ -115,7 +115,7 @@ final class LanguageProfile
 
         $sum = array_sum($totals);
 
-        if ($sum <= 0) {
+        if ($totals === [] || $sum <= 0) {
             return [null, 0.0];
         }
 

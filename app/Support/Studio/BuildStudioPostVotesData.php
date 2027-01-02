@@ -96,7 +96,7 @@ final class BuildStudioPostVotesData
             ->get();
         $errors = [];
 
-        [$voters, $keepers] = $this->voters($settings, $authorId, $leftOut, $this->personas->activeCohort($plan->language), $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
+        [$voters, $keepers] = $this->voters($settings, $authorId, $leftOut, $this->personas->activeCohort($plan->language), array_values($saved->pluck('persona_user_id')->map(intval(...))->unique()->all()), $errors);
         $blocks = [$this->postBlock($settings, $saved, $errors), ...$this->ratingBlocks($settings, $saved, $errors)];
 
         foreach ($blocks as $index => $block) {

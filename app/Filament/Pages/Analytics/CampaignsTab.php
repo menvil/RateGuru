@@ -929,7 +929,7 @@ final class CampaignsTab implements AnalyticsTab
     private function paidSources(Collection $sources, AnalyticsFilter $filter): array
     {
         $base = $filter->periodAndDevice();
-        $keys = $sources->map(fn (TrafficSource $source): string => AnalyticsSource::paid((int) $source->id))->values()->all();
+        $keys = array_values($sources->map(fn (TrafficSource $source): string => AnalyticsSource::paid((int) $source->id))->all());
         $people = $this->visits->of($base, AnalyticsDimension::Source, $keys);
         $spent = [];
 

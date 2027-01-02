@@ -70,13 +70,12 @@ final class StudioAuthorForLanguage
             return [];
         }
 
-        return StudioPlanVote::query()
+        return array_values(StudioPlanVote::query()
             ->where('studio_plan_id', $planId)
             ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating])
             ->distinct()
             ->pluck('persona_user_id')
             ->map(fn (mixed $id): int => (int) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 }

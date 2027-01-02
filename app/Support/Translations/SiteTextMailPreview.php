@@ -12,7 +12,9 @@ use App\Notifications\SocialAccountConnectedNotification;
 use App\Notifications\SocialAccountDisconnectedNotification;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Traits\Localizable;
+use LogicException;
 
 /**
  * An email that carries a line of the site's own text, drawn in one language
@@ -133,6 +135,11 @@ final class SiteTextMailPreview
             str_starts_with($key, 'mail.challenge_prize.') => (new ChallengePrizeGivenNotification(0, 0, withJourney: true))->toMail($reader),
             default => (new ResetPassword('preview'))->toMail($reader),
         };
+
+        // Laravel's own emails are drawn by the site's MailMessage (MailLocalizationServiceProvider), never a Mailable.
+        if (! $message instanceof MailMessage) {
+            throw new LogicException('An email the preview draws is not a MailMessage.');
+        }
 
         return [(string) $message->subject, (string) $message->render()];
     }

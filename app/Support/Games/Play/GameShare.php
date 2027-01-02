@@ -24,7 +24,7 @@ final class GameShare
     {
         $own = $profile->shareText->in($locale);
 
-        return strtr($own !== '' ? $own : __('games.play.share_default'), ['{profile}' => $profile->name->in($locale), '{game}' => $gameTitle]);
+        return strtr($own !== '' ? $own : (string) __('games.play.share_default'), ['{profile}' => $profile->name->in($locale), '{game}' => $gameTitle]);
     }
 
     /**

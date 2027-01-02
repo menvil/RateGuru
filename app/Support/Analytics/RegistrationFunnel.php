@@ -29,7 +29,7 @@ final readonly class RegistrationFunnel
      * constant, by name — read from the rows by RegistrationFunnelQuery, kept
      * a set each in the cells by AnalyticsCellsQuery.
      *
-     * @var array<string, array{0: string, 1: string, 2: bool|int}>
+     * @var array<string, array{0: literal-string, 1: '='|'>', 2: bool|int}>
      */
     public const array DID = [
         'auth_opened' => ['auth_opened', '=', true],
