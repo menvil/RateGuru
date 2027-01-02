@@ -188,7 +188,7 @@ it('shows the count each button leaves after a count was typed, and steps the to
 
     // A step is from the total there is now, and no answer is lost to it.
     $page->click('button[aria-label="Increase answers"]');
-    waitForScript($page, "{$counts}.split(' ')[0]", '5');
+    waitForScript($page, "(() => { const [total, natural, silicone] = {$counts}.split(' ').map(Number); return total === 5 && natural + silicone === 5 && natural >= 1 && silicone >= 3 })()");
     waitForScript($page, "document.querySelector('.rg-admin-studio__votes-step .rg-admin-studio__generate-summary').textContent.includes('5 answers')");
 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteRating)->count())->toBe(5);
