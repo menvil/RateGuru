@@ -2,7 +2,6 @@
 
 use App\Enums\ContentRating;
 use App\Enums\FeedContentMode;
-use App\Livewire\Feed\ContentModeSwitcher;
 use App\Livewire\Feed\FeedPage;
 use App\Models\Post;
 use App\Models\User;
@@ -34,11 +33,26 @@ function queuedContentMode(): ?string
 
 beforeEach(fn () => Cookie::flushQueuedCookies());
 
-it('shows the mode the visitor chose, from this browser before their account, else the site\'s default', function (?string $cookie, string|false|null $account, string $shown) {
-    $user = $account === false ? null : User::factory()->create(['content_mode' => $account]);
-    $test = $cookie === null ? Livewire::withoutLazyLoading() : Livewire::withCookie(ContentModePreference::COOKIE, $cookie);
+/** The mode each switcher of a page shows: what its button names, or the one pressed of the three side by side. */
+function contentModesShownOn(string $html): array
+{
+    preg_match_all('/data-testid="content-mode-(?:choice|option)-(\w+)"/', implode('', preg_match_all('/<button(?=[^>]*aria-pressed="true")[^>]*>/s', $html, $pressed) ? $pressed[0] : []), $modes);
 
-    ($user === null ? $test : $test->actingAs($user))->test(ContentModeSwitcher::class)->assertSet('mode', $shown);
+    return $modes[1];
+}
+
+it('shows the mode the visitor chose, from this browser before their account, else the site\'s default', function (?string $cookie, string|false|null $account, string $shown) {
+    $test = $cookie === null ? $this : $this->withCookie(ContentModePreference::COOKIE, $cookie);
+
+    if ($account !== false) {
+        $test->actingAs(User::factory()->create(['content_mode' => $account]));
+    }
+
+    $html = $test->get('/about')->assertOk()->getContent();
+
+    // The header's and the drawer's.
+    expect(contentModesShownOn($html))->toBe([$shown, $shown])
+        ->and(substr_count($html, 'aria-label="Show: '.__('ui.content_mode.'.$shown).'"'))->toBe(2);
 })->with([
     'a guest who chose nothing' => [null, false, 'nsfw'],
     'a guest who chose' => ['sfw', false, 'sfw'],
@@ -51,16 +65,11 @@ it('shows the mode the visitor chose, from this browser before their account, el
 it('follows the site\'s default for a visitor who chose nothing', function () {
     config(['feed.content_mode' => 'all']);
 
-    Livewire::test(ContentModeSwitcher::class)->assertSet('mode', 'all');
+    expect(contentModesShownOn($this->get('/about')->getContent()))->toBe(['all', 'all']);
 });
 
-it('keeps a guest\'s choice in this browser for a year, and tells the page', function () {
-    Livewire::test(ContentModeSwitcher::class)
-        ->call('setContentMode', 'sfw')
-        ->assertSet('mode', 'sfw')
-        ->assertDispatched('content-mode-changed', mode: 'sfw');
-
-    $cookie = Cookie::queued(ContentModePreference::COOKIE);
+it('keeps a guest\'s choice in this browser for a year', function () {
+    $cookie = $this->postJson('/content-mode', ['mode' => 'sfw'])->assertNoContent()->getCookie(ContentModePreference::COOKIE);
 
     expect($cookie?->getValue())->toBe('sfw')
         ->and($cookie->isHttpOnly())->toBeTrue()
@@ -71,22 +80,17 @@ it('keeps a guest\'s choice in this browser for a year, and tells the page', fun
 it('keeps a member\'s choice in this browser and on their account', function () {
     $user = User::factory()->create(['content_mode' => null]);
 
-    Livewire::actingAs($user)->test(ContentModeSwitcher::class)->call('setContentMode', 'all');
+    $this->actingAs($user)->postJson('/content-mode', ['mode' => 'all'])->assertNoContent()->assertCookie(ContentModePreference::COOKIE, 'all');
 
-    expect($user->refresh()->content_mode)->toBe('all')
-        ->and(queuedContentMode())->toBe('all');
+    expect($user->refresh()->content_mode)->toBe('all');
 });
 
 it('changes nothing for something that is no mode', function (mixed $mode) {
     $user = User::factory()->create(['content_mode' => 'sfw']);
 
-    Livewire::actingAs($user)->test(ContentModeSwitcher::class)
-        ->call('setContentMode', $mode)
-        ->assertSet('mode', 'sfw')
-        ->assertNotDispatched('content-mode-changed');
+    $this->actingAs($user)->postJson('/content-mode', ['mode' => $mode])->assertUnprocessable()->assertCookieMissing(ContentModePreference::COOKIE);
 
-    expect($user->refresh()->content_mode)->toBe('sfw')
-        ->and(queuedContentMode())->toBeNull();
+    expect($user->refresh()->content_mode)->toBe('sfw');
 })->with([
     'no mode' => ['neon'],
     'nothing' => [''],
@@ -94,22 +98,11 @@ it('changes nothing for something that is no mode', function (mixed $mode) {
     'a list' => [['sfw']],
 ]);
 
-it('shows a mode chosen in another switcher on the page, and nothing else', function () {
-    Livewire::test(ContentModeSwitcher::class, ['layout' => 'menu'])
-        ->dispatch('content-mode-changed', mode: 'sfw')->assertSet('mode', 'sfw')
-        ->dispatch('content-mode-changed', mode: 'neon')->assertSet('mode', 'sfw');
-});
+it('marks the mode shown of the three side by side in the account\'s settings', function () {
+    $user = User::factory()->create(['content_mode' => 'sfw']);
 
-it('marks the mode shown, in the header\'s menu and side by side', function (string $layout, string $pressed) {
-    Livewire::withCookie(ContentModePreference::COOKIE, 'sfw')
-        ->test(ContentModeSwitcher::class, ['layout' => $layout])
-        ->assertSeeHtmlInOrder([$pressed.'="true"'])
-        ->assertSee('data-testid="content-mode-'.($layout === 'menu' ? 'option' : 'choice').'-sfw"', false);
-})->with([
-    'the header\'s' => ['header', 'aria-pressed'],
-    'the drawer\'s' => ['compact', 'aria-pressed'],
-    'side by side' => ['menu', 'aria-pressed'],
-]);
+    expect(contentModesShownOn($this->actingAs($user)->get(route('profile.edit'))->assertOk()->getContent()))->toBe(['sfw', 'sfw', 'sfw']);
+});
 
 it('shows a feed without ?mode= by the visitor\'s choice, a guest\'s and a member\'s', function (Closure $visit, array $seen, array $unseen) {
     contentModeFeedPosts();
@@ -231,7 +224,7 @@ it('shows the account\'s mode on the very page a remember-me sign-in happens on,
 });
 
 it('keeps the three a group of buttons the switcher shows and hides, and goes back to it on Escape', function () {
-    $html = Livewire::test(ContentModeSwitcher::class)->html();
+    $html = (string) $this->blade('<x-content-mode-switcher />');
 
     expect($html)->toContain('x-bind:aria-expanded')
         ->toContain('aria-controls=')

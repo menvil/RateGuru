@@ -22,7 +22,7 @@ it('turns the theme the other way with each press, from the device\'s own at fir
     $page->click($toggle);
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
     $page->assertAttributeContains('html[lang]', 'data-theme', 'light');
-    waitForScript($page, "document.querySelector('{$toggle}').dataset.themeCurrent", 'light');
+    waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-label')", 'Theme: Light');
 });
 
 it('names the theme just chosen on every button on the page, the pressed one and the drawer\'s', function () {
@@ -31,18 +31,14 @@ it('names the theme just chosen on every button on the page, the pressed one and
 
     waitForScript($page, $labels, 'Theme: Light,Theme: Light');
 
-    // Turned off from the server too: the labels change on the page itself, at the press.
-    gateLivewireRequests($page);
-    $page->script('window.livewireGate.hold = true');
     $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
 
     waitForScript($page, $labels, 'Theme: Dark,Theme: Dark');
-    $page->script('window.releaseLivewire()');
 });
 
 it('shows a guest the theme they chose, after a reload too, in every switcher on the page', function () {
     $page = visit(route('feed'));
-    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";
+    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.getAttribute('aria-label')).join(',')";
 
     $page->click('[data-testid="desktop-header-theme"] [data-testid="theme-toggle"]');
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'dark');
@@ -50,15 +46,15 @@ it('shows a guest the theme they chose, after a reload too, in every switcher on
     $page->navigate(route('feed'));
 
     // The header's button and the drawer's.
-    waitForScript($page, $shown, 'dark,dark');
+    waitForScript($page, $shown, 'Theme: Dark,Theme: Dark');
 });
 
 it('marks a guest\'s theme in every switcher after a page reached through a navigate link too', function () {
     $post = Post::factory()->published()->create();
     $page = visit(route('feed'));
-    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.dataset.themeCurrent).join(',')";
+    $shown = "[...document.querySelectorAll('[data-testid=\"theme-toggle\"]')].map((button) => button.getAttribute('aria-label')).join(',')";
 
-    // Pressed twice at once, before the server answers the first: there and back.
+    // Pressed twice at once: there and back.
     $page->script("const toggle = document.querySelector('[data-testid=\"desktop-header-theme\"] [data-testid=\"theme-toggle\"]'); toggle.click(); toggle.click()");
     waitForScript($page, 'document.documentElement.dataset.themePreference', 'light');
 
@@ -66,7 +62,7 @@ it('marks a guest\'s theme in every switcher after a page reached through a navi
     $page->script("document.querySelector('a[wire\\\\:navigate][href=\"".route('profile.show', $post->user->public_username)."\"]').click()");
     waitForScript($page, 'location.pathname', parse_url(route('profile.show', $post->user->public_username), PHP_URL_PATH));
 
-    waitForScript($page, $shown, 'light,light');
+    waitForScript($page, $shown, 'Theme: Light,Theme: Light');
 });
 
 it('lets the theme saved to the account outrank the one the browser kept, on a load and after a navigate link', function () {
@@ -103,7 +99,7 @@ it('gives a signed-in member the theme button in the header row where a guest ha
 
     $page->click($toggle);
     waitForScript($page, 'document.documentElement.dataset.theme', 'dark');
-    waitForScript($page, "document.querySelector('{$toggle}').dataset.themeCurrent", 'dark');
+    waitForScript($page, "performance.getEntriesByType('resource').some((entry) => entry.name.endsWith('/account/theme') && entry.responseEnd > 0)", true);
 
     expect($member->fresh()->theme_preference)->toBe('dark');
 });

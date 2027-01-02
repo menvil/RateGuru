@@ -200,4 +200,6 @@ it('gives the focus back to the content mode button once a mode is chosen from i
 
     waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'false');
     waitForScript($page, "document.activeElement === document.querySelector('{$toggle}')");
+    // The header's switcher shows it too, once it is kept.
+    waitForScript($page, "[...document.querySelectorAll('[data-testid=\"content-mode-current\"]')].map((mode) => mode.textContent.trim()).join()", 'SFW,SFW');
 });

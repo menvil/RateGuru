@@ -36,13 +36,36 @@ function askToReload(text) {
     }
 }
 
+// Says of a request answered with this status what the page says of it, if anything.
+function tell(status, text) {
+    if (status === 419) {
+        askToReload(text);
+    } else {
+        window.dispatchEvent(new CustomEvent('toast', { detail: { message: text } }));
+    }
+}
+
+function textFor(status) {
+    const { expired, limited, unavailable, failed } = texts();
+
+    return { 419: expired, 429: limited, 503: unavailable }[status] ?? failed;
+}
+
+// For a request the page sent without Livewire, on the visitor's word (switchers.js).
+export function tellOfFailure(status) {
+    const text = textFor(status);
+
+    if (text) {
+        tell(status, text);
+    }
+}
+
 window.Livewire.interceptRequest(({ onError }) => onError(({ response, preventDefault }) => {
     if (response.aborted) {
         return;
     }
 
-    const { expired, limited, unavailable, failed } = texts();
-    const text = { 419: expired, 429: limited, 503: unavailable }[response.status] ?? failed;
+    const text = textFor(response.status);
 
     if (! text) {
         return;
@@ -52,14 +75,8 @@ window.Livewire.interceptRequest(({ onError }) => onError(({ response, preventDe
 
     // This hears of the failure before the component that asked does: what that one leaves untold is known only then.
     queueMicrotask(() => {
-        if (quiet.has(response)) {
-            return;
-        }
-
-        if (response.status === 419) {
-            askToReload(text);
-        } else {
-            window.dispatchEvent(new CustomEvent('toast', { detail: { message: text } }));
+        if (! quiet.has(response)) {
+            tell(response.status, text);
         }
     });
 }));

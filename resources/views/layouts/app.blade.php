@@ -138,7 +138,7 @@
                         </a>
 
                         <div class="hidden sm:block" data-testid="header-content-mode" data-header-fit="7" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
-                            <livewire:feed.content-mode-switcher />
+                            <x-content-mode-switcher />
                         </div>
                     </div>
 
@@ -200,7 +200,7 @@
                             @endif
 
                             <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
-                                <livewire:theme.theme-switcher />
+                                <x-theme-switcher :preference="$themePreference" />
                             </div>
 
                             <div
@@ -368,7 +368,7 @@
                             @endif
 
                             <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
-                                <livewire:theme.theme-switcher />
+                                <x-theme-switcher :preference="$themePreference" />
                             </div>
                         </div>
                     @endauth
@@ -523,11 +523,11 @@
                             <x-brand-wordmark />
                         </a>
                         <div class="shrink-0" data-testid="mobile-nav-content-mode">
-                            <livewire:feed.content-mode-switcher layout="compact" />
+                            <x-content-mode-switcher layout="compact" />
                         </div>
                         <x-locale-switcher compact align="start" />
                         <div class="shrink-0" data-testid="mobile-nav-theme">
-                            <livewire:theme.theme-switcher layout="compact" />
+                            <x-theme-switcher :preference="$themePreference" layout="compact" />
                         </div>
                         <button
                             type="button"

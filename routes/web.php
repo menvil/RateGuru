@@ -2,6 +2,7 @@
 
 use App\Enums\SocialProvider;
 use App\Http\Controllers\App\AppInstallController;
+use App\Http\Controllers\Feed\ContentModeController;
 use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\Moderation\WithdrawnMediaController;
 use App\Http\Controllers\Notifications\OpenNoticeController;
 use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
+use App\Http\Controllers\Profile\MemberThemeController;
 use App\Http\Controllers\Profile\MemberTimezoneController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Push\OpenPushController;
@@ -55,6 +57,9 @@ use Illuminate\Support\Facades\Route;
 $languagePrefix = [LanguagePrefix::ROUTE_ACTION => true];
 
 Route::post('/locale', ChangeLocaleController::class)->name('locale.change')->middleware('throttle:10,1');
+
+// Which posts the feed shows, chosen in a switcher (x-content-mode-switcher, resources/js/switchers.js).
+Route::post('/content-mode', ContentModeController::class)->name('content-mode.keep')->middleware('throttle:30,1,content-mode');
 
 // What a page's script tells the traffic tracker: the page ran, or a sign-up
 // form was shown (docs/architecture/traffic.md). Outside the guest-viewing
@@ -246,6 +251,9 @@ Route::middleware('auth')->group(function () use ($languagePrefix) {
 
     // The member's time zone, sent by the page when their browser's differs from the one kept (resources/js/timezone.js).
     Route::post('/account/timezone', MemberTimezoneController::class)->middleware('throttle:10,1,account-timezone')->name('account.timezone');
+
+    // The theme a member turned the page to (x-theme-switcher, resources/js/switchers.js): a guest's stays in the browser.
+    Route::post('/account/theme', MemberThemeController::class)->middleware('throttle:60,1,account-theme')->name('account.theme');
 
     // What an open page asks by itself while it listens for live updates (docs/architecture/live-updates.md): the
     // member may be away from it, so it counts for no visit. The first is how a page asks on every connection; it

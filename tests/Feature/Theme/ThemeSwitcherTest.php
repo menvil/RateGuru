@@ -1,6 +1,5 @@
 <?php
 
-use App\Livewire\Theme\ThemeSwitcher;
 use App\Models\ProjectSettings;
 use App\Models\User;
 
@@ -21,24 +20,23 @@ it('renders the theme switcher on the feed as one button, where a guest and a me
         ->and(strpos($member, 'data-testid="desktop-header-theme"'))->toBeLessThan(strpos($member, 'data-testid="header-user-menu-trigger"'));
 });
 
-it('turns the theme the page shows the other way, light or dark, worked out on the page when pressed, and names the theme in use', function (string $preference, string $label) {
-    Livewire\Livewire::actingAs(User::factory()->create(['theme_preference' => $preference]))
-        ->test(ThemeSwitcher::class)
-        ->assertSet('preference', $preference)
-        ->assertSee('data-theme-current="'.$preference.'"', false)
-        ->assertSee('wire:key="theme-toggle"', false)
-        ->assertSee("document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'", false)
-        // The theme in use, by the page's data-theme: a sun, or a moon in the dark.
-        ->assertSee('[[data-theme=dark]_&]:hidden', false)
-        ->assertSee('[[data-theme=dark]_&]:block', false)
+/** The theme buttons of a page, one per place it draws them. */
+function themeButtonsOn(string $html): array
+{
+    preg_match_all('/<button(?=[^>]*data-testid="theme-toggle")[^>]*>/s', $html, $found);
+
+    return $found[0];
+}
+
+it('names the theme the page applies until the page names the one it shows, with both names for it to choose from', function (string $preference, string $label) {
+    $this->blade('<x-theme-switcher :preference="$preference" />', ['preference' => $preference])
+        ->assertSee('title="'.$label.'"', false)
         ->assertSee('aria-label="'.$label.'"', false)
         ->assertSee('data-label-light="Theme: Light"', false)
         ->assertSee('data-label-dark="Theme: Dark"', false)
-        // Every button on the page names the theme the page shows: as it starts, whatever the server's label
-        // (a guest's choice kept in the browser), and once it changes, the pressed button and the others.
-        ->assertSee('x-init="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false)
-        ->assertDontSee('data-chosen', false)
-        ->assertSee('x-on:rg-theme-applied.window="$el.title = $el.ariaLabel = $el.dataset[document.documentElement.dataset.theme === \'dark\' ? \'labelDark\' : \'labelLight\']"', false);
+        // The theme in use, by the page's data-theme: a sun, or a moon in the dark.
+        ->assertSee('[[data-theme=dark]_&]:hidden', false)
+        ->assertSee('[[data-theme=dark]_&]:block', false);
 })->with([
     // Following the device, the page names the theme it shows.
     'system' => ['system', 'Theme'],
@@ -46,51 +44,30 @@ it('turns the theme the page shows the other way, light or dark, worked out on t
     'dark' => ['dark', 'Theme: Dark'],
 ]);
 
-it('keeps the theme just chosen', function () {
-    Livewire\Livewire::test(ThemeSwitcher::class)
-        ->assertSet('preference', 'system')
-        ->call('setThemePreference', 'dark')
-        ->assertSet('preference', 'dark')
-        ->assertSee('data-theme-current="dark"', false);
-});
-
 it('draws the button 40px in the header and the drawer\'s size there', function (string $layout, string $size) {
-    Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => $layout])->assertSee($size, false);
+    $this->blade('<x-theme-switcher preference="dark" :layout="$layout" />', ['layout' => $layout])->assertSee($size, false);
 })->with([
     'the header' => ['header', 'size-10 rounded-rgControl'],
     'the drawer' => ['compact', 'size-8 rounded-rgSm'],
 ]);
 
-it('shows a theme chosen in another switcher on the page', function () {
-    $other = Livewire\Livewire::test(ThemeSwitcher::class, ['layout' => 'compact'])->assertSet('preference', 'system');
-
-    Livewire\Livewire::test(ThemeSwitcher::class)
-        ->call('setThemePreference', 'dark')
-        ->assertDispatched('theme-preference-changed', preference: 'dark');
-
-    $other->dispatch('theme-preference-changed', preference: 'dark')->assertSet('preference', 'dark');
-
-    // Something that is no theme changes nothing.
-    $other->dispatch('theme-preference-changed', preference: 'neon')->assertSet('preference', 'dark');
-});
-
-it('mounts with user preference for authenticated user', function () {
-    $user = User::factory()->create(['theme_preference' => 'light']);
-
-    Livewire\Livewire::actingAs($user)
-        ->test(ThemeSwitcher::class)
-        ->assertSet('preference', 'light');
-});
-
-it('marks the project\'s default theme for someone who chose none, as the page applies it', function (?User $who) {
+it('names on every button of a page the member\'s own theme, or the project\'s default for someone who chose none', function (?User $who, string $label) {
     ProjectSettings::factory()->create(['default_theme' => 'light']);
 
-    ($who === null ? Livewire\Livewire::test(ThemeSwitcher::class) : Livewire\Livewire::actingAs($who)->test(ThemeSwitcher::class))
-        ->assertSet('preference', 'light');
+    $buttons = themeButtonsOn(($who === null ? $this : $this->actingAs($who))->get(route('feed'))->getContent());
+
+    expect($buttons)->toHaveCount(2)
+        ->each->toContain('aria-label="'.$label.'"');
 })->with([
-    'a guest' => [null],
-    'a member with no choice saved' => [fn () => User::factory()->create(['theme_preference' => null])],
+    'a guest' => [null, 'Theme: Light'],
+    'a member with no choice saved' => [fn () => User::factory()->create(['theme_preference' => null]), 'Theme: Light'],
+    'a member who chose' => [fn () => User::factory()->create(['theme_preference' => 'dark']), 'Theme: Dark'],
 ]);
+
+it('sends a member\'s choice to their account, and a guest\'s nowhere: it stays in the browser', function () {
+    expect(themeButtonsOn($this->get(route('feed'))->getContent()))->each->not->toContain('data-keep-at')
+        ->and(themeButtonsOn($this->actingAs(User::factory()->create())->get(route('feed'))->getContent()))->each->toContain('data-keep-at="/account/theme"');
+});
 
 it('tells the browser whether the theme on the page is one the account saved', function (?string $saved, string $source) {
     ProjectSettings::factory()->create(['default_theme' => 'dark']);

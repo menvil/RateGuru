@@ -321,7 +321,7 @@ Which mode a feed shows, the first that applies:
    member, `users.content_mode`.
 3. **The default:** `feed.content_mode` (`nsfw`).
 
-- **Choosing:** the content mode switcher (`App\Livewire\Feed\ContentModeSwitcher`)
+- **Choosing:** the content mode switcher (`x-content-mode-switcher`)
   is beside the brand in the header: the mode's name and an arrow, opening
   the three in a list styled like the language switcher's. The header shows
   it where the row has room beside the brand (`header-fit.js`, see

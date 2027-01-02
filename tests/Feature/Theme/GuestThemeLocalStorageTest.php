@@ -15,12 +15,6 @@ it('theme switcher uses global rgSetTheme function for localStorage persistence'
     expect($appJs)->toContain('rateguru.theme.preference');
 });
 
-it('theme switcher view calls rgSetTheme on click', function () {
-    $content = file_get_contents(resource_path('views/livewire/theme/theme-switcher.blade.php'));
-
-    expect($content)->toContain('rgSetTheme');
-});
-
 it('bootstrap script reads localStorage and applies theme before css renders', function () {
     $content = file_get_contents(resource_path('js/theme-bootstrap.js'));
 

@@ -31,6 +31,7 @@ import './feed-links.js';
 import './post-video.js';
 import './traffic.js';
 import './timezone.js';
+import './switchers.js';
 // Registration's challenge: in the bundle, not fetched when a form shows one. A chunk fetched later can be gone by then
 // — a release rolled back, or another one out since the page loaded — and a sign-up form without its challenge cannot
 // be sent where Turnstile is enforced.

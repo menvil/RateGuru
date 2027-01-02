@@ -393,6 +393,26 @@ On a feed of 12 posts this took the page's HTML from 466 to 268 KB for a
 guest and from 705 to 372 KB for a member, and a member's Livewire components
 on it from 45 to 24.
 
+## The header's switchers
+
+The theme's and the content mode's switchers are on every page twice, in the
+header and in the drawer, and each was a Livewire component: four of the nine
+a guest's post page started with. They are plain page controls now
+(`x-theme-switcher`, `x-content-mode-switcher`, `resources/js/switchers.js`).
+
+- **The theme** was the page's own business already: the button turns it, and
+  every button follows the event the page tells of it by. Only a member's
+  choice is sent, to be kept on the account (`POST /account/theme`); a
+  guest's stays in the browser, and the press asks nothing of the server.
+- **The content mode** is sent to be kept (`POST /content-mode`: the cookie,
+  and a member's account), and then told to the page (`content-mode-changed`)
+  as before, for the other switchers and the feed to follow.
+- Choices are sent one after another, so the last one made is the last one
+  kept; one that failed is said as any failed request is.
+
+A guest's post page went from 9 components to 5 and from 134 KB to 131, and
+is drawn about 2 ms sooner.
+
 ## One voting per list
 
 A post card draws its own voting — its arrows and each of its rating
