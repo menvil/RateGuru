@@ -426,7 +426,9 @@ In production the locked identifier, the number stepper and the switch are Blade
   whole number typed is the server's to validate. Anything else — the field emptied to type another number, a sign
   alone — is never told to `wire:model`, and a field left without a number gets back the last one it held. In a
   table's cell or a settings row, `hide-label` keeps its label for assistive technology alone, an `aria-describedby`
-  given joins its own hint or error, and its `unit` may be a slot whose attributes go to it, for a unit that follows
+  given joins its own hint or error. A count the server works out and buttons beside it change — an option's answers,
+  a question's, a comment's votes — is marked `data-rg-drawn` and sends itself through `rgAdminSent()`: it then shows
+  what was drawn last, never over a number still being typed or saved. Its `unit` may be a slot whose attributes go to it, for a unit that follows
   the number (“a day”, “No limit” at 0). `x-admin.ui.text-field` takes `hide-label` too.
 - **`x-admin.ui.switch` (FRM-06):** a real button with `role="switch"` and `aria-checked`, named by its label, the
   state in words beside it and a hint for each state; really disabled when disabled; its value exposed to
@@ -1389,7 +1391,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     with the moment and how far it is from now — the past in the due colour — over a dialog of quick picks (Now,
     Today 18:00, Tomorrow 09:00, In 2 days, A week ago, A month ago), the month as a grid of days from Monday, the
     time in hours and five-minute steps with 09:00, 12:00, 14:00, 18:00 and 21:00, and the moment as it stands;
-    Apply takes it, Cancel, Escape or a click outside leave the date as it was. The days are an ARIA `grid` with
+    Apply takes it, Cancel, Escape or a click outside leave the date as it was. A screen's own moments come first
+    among the picks (`quick-picks`): comments for a published post offer “Post published”, the moment it was
+    published, and no day, pick or time before it can be taken. The days are an ARIA `grid` with
     one tab stop: the arrows move a day or a week, Home and End to the week's ends, Page Up and Page Down a month
     (with Shift a year). The dialog opens under the trigger, over it when only there is room for all of it, and
     otherwise wherever it is whole between the top bar and the footer.

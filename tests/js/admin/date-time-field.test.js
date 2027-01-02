@@ -199,6 +199,22 @@ describe('the date and time field', () => {
             expect(data.presets().map((pick) => pick.label)).toEqual(['Now', 'Today 18:00', 'Tomorrow 09:00', 'In 2 days', 'A week ago', 'A month ago']);
         });
 
+        it('offers a screen’s own moments first, to the second, and the ones before its least moment not at all', () => {
+            const { data } = field({ min: '2026-10-23T09:12:41', quickPicks: [{ label: 'Post published', at: '2026-10-23T09:12:41' }] });
+
+            data.show();
+            expect(data.draft).toBe(moment('2026-10-26T14:00'));
+
+            const [published] = data.presets();
+            expect(published).toEqual({ label: 'Post published', moment: moment('2026-10-23T09:12:41') });
+            expect(data.presets().filter((pick) => ! data.allowed(pick.moment)).map((pick) => pick.label)).toEqual(['A week ago', 'A month ago']);
+
+            data.choose(published.moment);
+            data.apply();
+
+            expect(data.value).toBe('2026-10-23T09:12:41');
+        });
+
         it('offers a date-only field the days it names, with its labels', () => {
             const { data } = field({ dateOnly: true, quickPicks: [{ key: 'tomorrow', label: 'Tomorrow' }, { key: 'month-end', label: 'End of month' }] });
 

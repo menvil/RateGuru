@@ -16,7 +16,9 @@ use function Pest\Laravel\actingAs;
  * Review and confirm asked first, the plan run to its end — every job of it
  * handled the moment it is pushed, as the test server runs them — and
  * followed; the executor switched on from the queue, and an action cancelled
- * there with its branch. Neither page ever scrolls sideways.
+ * there with its branch; and a published post's comments started at the
+ * moment it was published, from the calendar's own button. Neither page ever
+ * scrolls sideways.
  *
  * One kind of page per test: the test server reads the top bar's actions
  * from the first page it drew.
@@ -97,3 +99,42 @@ it('runs what waited the moment the executor is switched on in the Action queue,
     expect(StudioAction::query()->whereKey([$actions['c1']->id, $actions['c2']->id, $actions['c3']->id])->pluck('status')->unique()->values()->all())->toBe([StudioActionStatus::Cancelled])
         ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
 })->with([1440, 390]);
+
+it('starts a published post\'s comments at the moment it was published, from a button of the calendar, which lets nothing be chosen before it', function () {
+    $post = memberPublishedPost('2026-12-10 09:12:41');
+    $boost = studioBoostOf($post);
+    $page = visitAdminEditor("/admin/studio-plans/{$boost->id}/edit");
+    $dialog = '#rg-admin-studio-publish-at-dialog';
+    $value = "document.querySelector('#rg-admin-studio-publish-at .rg-admin-date-time__value')?.textContent.trim()";
+    $preset = "[...document.querySelectorAll('{$dialog} .rg-admin-date-time__preset')].find((pick) => pick.textContent.trim() === 'Post published')";
+
+    $page->script("[...document.querySelectorAll('.rg-admin-studio__step')][2].click()");
+    waitForScript($page, "document.querySelector('.rg-admin-studio__position')?.textContent.trim()", 'Step 3 of 3 · Publication');
+    $page->script("[...document.querySelectorAll('.rg-admin-radio-card')].find((card) => card.textContent.includes('Start at a chosen moment')).click()");
+    waitForScript($page, $value, 'Choose a date and time');
+
+    // In another zone — the browser's own, which the page asks for — the same moment, a wall clock of that zone.
+    $page->script(<<<'JS'
+        (() => {
+            const options = Intl.DateTimeFormat.prototype.resolvedOptions
+            Intl.DateTimeFormat.prototype.resolvedOptions = function () { return { ...options.call(this), timeZone: 'Asia/Tokyo' } }
+        })()
+    JS);
+    $page->script("Livewire.find(document.querySelector('#rg-admin-studio-publish-at').closest('[wire\\\\:id]').getAttribute('wire:id')).useZone('Asia/Tokyo')");
+    waitForScript($page, "document.querySelector('#rg-admin-studio-publish-at-hint').textContent.includes('Asia/Tokyo')");
+
+    $page->click('#rg-admin-studio-publish-at');
+    waitForScript($page, "!! {$preset} && ! {$preset}.disabled");
+    $page->script("{$preset}.click()");
+    waitForScript($page, "document.querySelector('{$dialog} .rg-admin-date-time__summary').textContent.trim().startsWith('Thu 10 Dec 2026 · 18:12:41')");
+
+    expect($page->script("document.querySelector('{$dialog} button[aria-label=\"Wednesday 9 December 2026\"]').disabled"))->toBeTrue()
+        ->and($page->script("document.querySelector('{$dialog} button[aria-label=\"Thursday 10 December 2026\"]').disabled"))->toBeFalse();
+
+    $page->script("[...document.querySelectorAll('{$dialog} button')].find((button) => button.textContent.trim() === 'Apply').click()");
+    waitForScript($page, $value, 'Thu 10 Dec 2026 · 18:12:41');
+    $page->click('.rg-admin-topbar__editor .rg-admin-button--primary');
+    waitForScript($page, "[...document.querySelectorAll('.rg-admin-toast .rg-admin-toast__text')].at(-1)?.textContent.trim() ?? ''", 'Draft saved');
+
+    expect($boost->fresh()->publish_at->toDateTimeString())->toBe('2026-12-10 09:12:41');
+});

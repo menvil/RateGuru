@@ -68,7 +68,8 @@ export function longMoment(at, dateOnly) {
  * The date and time field (x-admin.ui.date-time-field): a trigger over a dialog with quick picks, a month — or the
  * months of a year — and the time; Apply takes the moment chosen. A date-only field takes a day the moment it is
  * clicked. `value` is the field's text, exposed to wire:model and x-model by the field's x-modelable; the field
- * passes value, min, max, dateOnly and quickPicks, and the moment the server drew it in its data-now.
+ * passes value, min, max, dateOnly and quickPicks — the days a date-only field offers, or a field with a time's own
+ * moments, offered before the usual ones — and the moment the server drew it in its data-now.
  */
 export function dateTimeField(config) {
     return {
@@ -162,7 +163,7 @@ export function dateTimeField(config) {
                 return this.quickPicks.map((pick) => ({ label: pick.label, moment: days[pick.key] }));
             }
 
-            return momentPicks(now);
+            return [...this.quickPicks.map((pick) => ({ label: pick.label, moment: parseMoment(pick.at) })), ...momentPicks(now)];
         },
         weeks() {
             return monthWeeks(this.view.year, this.view.month);
@@ -334,7 +335,7 @@ export function dateTimeField(config) {
         },
         show() {
             this.tick = Date.now();
-            const start = this.chosen ?? this.clamp(this.dateOnly ? dayOf(this.now()) : this.presets()[0].moment);
+            const start = this.chosen ?? this.clamp(this.dateOnly ? dayOf(this.now()) : momentPicks(this.now())[0].moment);
             const date = new Date(start);
 
             // A day alone shows as chosen only the day it holds; otherwise the dialog opens on today.

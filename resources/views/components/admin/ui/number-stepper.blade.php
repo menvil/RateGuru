@@ -22,7 +22,9 @@
      * what the field holds, stays within min and max, and tells the input it
      * changed, so wire:model or x-model sees a step as it sees typing.
      * Attributes go to the input (wire:model="sortOrder"); a whole number
-     * typed is the server's to validate. Anything else — the field emptied to
+     * typed is the server's to validate; a field that sends its number itself
+     * instead is marked data-rg-drawn, to show what the server then draws
+     * (resources/js/admin/drawn-fields.js). Anything else — the field emptied to
      * type another number, a sign alone — is never told to wire:model, which
      * would unset an `int` property: the field waits for a number, and left
      * without one gets back the last number it held.

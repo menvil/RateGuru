@@ -7,6 +7,7 @@ import { onAlpine } from './register.js';
 import { combobox } from './combobox.js';
 import { dateRangeField } from './date-range-field.js';
 import { dateTimeField } from './date-time-field.js';
+import { sent, watchDrawnFields } from './drawn-fields.js';
 import { registerEditorStore, savedValuesChanged, valuesChanged } from './editor.js';
 import { filterDropdown } from './filter-dropdown.js';
 import { numberStepper } from './number-stepper.js';
@@ -20,9 +21,10 @@ import { sidebar } from './sidebar.js';
 import { textarea } from './textarea.js';
 import { toastStack } from './toast-stack.js';
 
-// Called by name from the editor pages' bindings.
+// Called by name from the pages' own bindings.
 window.rgAdminEditorChanges = savedValuesChanged;
 window.rgAdminEditorListChanges = valuesChanged;
+window.rgAdminSent = sent;
 
 onAlpine((Alpine) => {
     registerScrollLock(Alpine);
@@ -43,3 +45,4 @@ onAlpine((Alpine) => {
 });
 
 watchScrollLock();
+watchDrawnFields();
