@@ -344,6 +344,14 @@ pest()->beforeEach(function (): void {
     $this->withoutVite();
 })->in('Feature');
 
+// Demo seeders seed mt_rand() so that every run draws the same people. Faker
+// seeds it anew, at random, whenever one of its generators is freed, and the
+// one an earlier test left behind can be freed while a seeder is drawing: it
+// is freed before the test begins instead.
+pest()->beforeEach(function (): void {
+    gc_collect_cycles();
+})->in('Feature/Seeders');
+
 // A Browser test fails on any JavaScript error any page it opened raised,
 // whether or not it asserts on that page: see watchBrowserJavaScriptErrors().
 // The server the browser talks to is kept from corrupting a reused connection:
