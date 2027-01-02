@@ -1,0 +1,19 @@
+app/Support/Translations/TranslationGlossary.php
+  ai_agent 102,104
+app/Support/Translations/Generation/ProjectTranslationGenerationItemStatus.php
+  ai_agent 29-46
+app/Support/Translations/Generation/ProjectTranslationGenerationStore.php
+  ai_agent 387,391
+app/Support/Translations/SiteTextBatchFile.php
+  ai_agent 58,66
+app/Support/Translations/SiteTextMailPreview.php
+  ai_agent 15,17,139-142
+app/Support/Translations/EnglishChange.php
+  ai_agent 129-136,164,166
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6a8e19304f62763d0008efca7d908c4d4cda0ac8",
+  "prompts": {}
+}
