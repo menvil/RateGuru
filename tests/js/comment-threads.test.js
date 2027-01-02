@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { html, load, onScreen, settle, stubAlpine } from './support.js';
+import { html, later, load, onScreen, settle, stubAlpine } from './support.js';
 
 const at = (hash) => window.history.replaceState(null, '', `/posts/1${hash}`);
 
@@ -220,6 +220,125 @@ describe('comment-threads', () => {
 
             await expect(section(wire).reply(1, replyButton())).resolves.toBeUndefined();
             expect(document.querySelector('input[aria-hidden="true"]')).toBeNull();
+        });
+    });
+
+    describe('a vote on a comment', () => {
+        const buttons = (pressed = '', disabled = '') => `
+            <div data-comment-voting="2">
+                <button value="up" aria-pressed="${pressed === 'up'}" ${disabled}><svg></svg></button>
+                <span>${pressed === 'up' ? 1 : 0}</span>
+                <button value="down" aria-pressed="${pressed === 'down'}" ${disabled}><svg></svg></button>
+            </div>
+        `;
+        const voting = () => root.querySelector('[data-comment-voting="2"]');
+        const up = () => voting().querySelector('[value="up"]');
+        const down = () => voting().querySelector('[value="down"]');
+        const held = () => [up().disabled, down().disabled];
+        let thread;
+        let answer;
+        let wire;
+
+        const press = (target) => thread.votePressed({ target });
+
+        beforeEach(() => {
+            root.querySelector('#comment-2').insertAdjacentHTML('beforeend', buttons());
+            answer = later();
+            wire = { voteOnComment: vi.fn(() => answer.promise) };
+            thread = section(wire);
+            // The buttons drawn anew take the place of the ones there, the elements staying, as Alpine's morph keeps
+            // them.
+            window.Alpine.morph = vi.fn((target, markup) => {
+                const drawn = html(markup, document.createElement('div'));
+                target.querySelectorAll('button').forEach((button, at) => {
+                    const fresh = drawn.querySelectorAll('button')[at];
+                    button.disabled = fresh.disabled;
+                    button.setAttribute('aria-pressed', fresh.getAttribute('aria-pressed'));
+                });
+            });
+        });
+
+        it('sends the comment and the way of the button pressed, wherever in the button the press fell', async () => {
+            const pressed = press(up().querySelector('svg'));
+
+            expect(wire.voteOnComment).toHaveBeenCalledWith(2, 'up');
+
+            answer.resolve(buttons('up'));
+            await pressed;
+
+            expect(window.Alpine.morph).toHaveBeenCalledWith(voting(), buttons('up'));
+            expect(up().getAttribute('aria-pressed')).toBe('true');
+            expect(held()).toEqual([false, false]);
+        });
+
+        it('holds the comment’s buttons while the vote is on its way, and casts no second one meanwhile', async () => {
+            const pressed = press(up());
+
+            expect(held()).toEqual([true, true]);
+            await press(down());
+            // The section drawn anew meanwhile, its buttons on.
+            voting().outerHTML = buttons();
+            await press(up());
+
+            expect(wire.voteOnComment).toHaveBeenCalledTimes(1);
+
+            answer.resolve(buttons('up'));
+            await pressed;
+            await press(up());
+
+            expect(wire.voteOnComment).toHaveBeenCalledTimes(2);
+        });
+
+        it('leaves the buttons to press again when the vote was not cast', async () => {
+            const pressed = press(up());
+
+            answer.reject(new Error('offline'));
+            await pressed;
+
+            expect(window.Alpine.morph).not.toHaveBeenCalled();
+            expect(held()).toEqual([false, false]);
+
+            wire.voteOnComment.mockResolvedValue(buttons('up'));
+            await press(up());
+
+            expect(wire.voteOnComment).toHaveBeenCalledTimes(2);
+        });
+
+        it('draws nothing for a comment gone from the page before the answer', async () => {
+            const pressed = press(up());
+
+            root.querySelector('#comment-2').remove();
+            answer.resolve(buttons('up'));
+            await pressed;
+
+            expect(window.Alpine.morph).not.toHaveBeenCalled();
+        });
+
+        it('leaves a press on anything else alone, and on a button that is off', async () => {
+            await press(root.querySelector('[data-testid="reply"]'));
+            await press(voting().querySelector('span'));
+            voting().outerHTML = buttons('', 'disabled');
+            await press(up());
+
+            expect(wire.voteOnComment).not.toHaveBeenCalled();
+        });
+
+        it('gives the focus back to the button it was on, unless it went elsewhere meanwhile', async () => {
+            up().focus();
+            let pressed = press(up());
+            document.activeElement.blur();
+            answer.resolve(buttons('up'));
+            await pressed;
+
+            expect(document.activeElement).toBe(up());
+
+            answer = later();
+            pressed = press(up());
+            root.querySelector('[data-testid="reply"]').focus();
+            answer.resolve(buttons());
+            await pressed;
+
+            expect(document.activeElement).toBe(root.querySelector('[data-testid="reply"]'));
         });
     });
 

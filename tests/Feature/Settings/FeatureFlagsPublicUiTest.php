@@ -3,7 +3,6 @@
 use App\Enums\VoteType;
 use App\Livewire\Comments\CommentForm;
 use App\Livewire\Comments\CommentsSection;
-use App\Livewire\Comments\CommentVoting;
 use App\Livewire\Feed\FeedPage;
 use App\Models\Comment;
 use App\Models\CommentVote;
@@ -192,12 +191,12 @@ it('takes no vote on a comment from a thread drawn before comments were switched
     $comment = Comment::factory()->for(Post::factory()->published())->create();
     $member = User::factory()->create();
 
-    $voting = Livewire::actingAs($member)->test(CommentVoting::class, ['commentId' => $comment->id]);
+    $section = Livewire::actingAs($member)->test(CommentsSection::class, ['postId' => $comment->post_id]);
 
     $settings->update(['feature_flags' => ['show_comments' => false]]);
     app(ProjectSettingsManager::class)->flush();
 
-    $voting->call('vote', VoteType::Up->value)->assertForbidden();
+    $section->call('voteOnComment', $comment->id, VoteType::Up->value)->assertForbidden();
 
     expect(CommentVote::query()->count())->toBe(0);
 });

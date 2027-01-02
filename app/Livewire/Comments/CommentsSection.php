@@ -11,6 +11,8 @@ use App\Enums\VoteType;
 use App\Exceptions\Comments\CannotCommentException;
 use App\Exceptions\Comments\CannotDeleteCommentException;
 use App\Exceptions\Comments\CannotHideCommentException;
+use App\Livewire\Concerns\CastsCommentVotes;
+use App\Livewire\Concerns\OpensAuthModal;
 use App\Models\Comment;
 use App\Models\CommentVote;
 use App\Models\User;
@@ -33,6 +35,8 @@ use Livewire\Mechanisms\ExtendBlade\ExtendBlade;
 /** @property-read Collection<int, Comment> $comments */
 final class CommentsSection extends Component
 {
+    use CastsCommentVotes, OpensAuthModal;
+
     /** Set once by the published post that mounts it, never by the client. */
     #[Locked]
     public int $postId;
@@ -157,14 +161,26 @@ final class CommentsSection extends Component
     #[Computed]
     public function viewerVotes(): array
     {
+        if (auth()->guest()) {
+            return [];
+        }
+
+        $threads = $this->threadDrawnAlone !== null ? new Collection([$this->threadDrawnAlone]) : $this->comments;
+
+        return $this->votesOn($threads->flatMap(fn (Comment $comment): array => [$comment->id, ...$comment->replies->modelKeys()])->all());
+    }
+
+    /**
+     * @param  array<int, int>  $ids
+     * @return array<int, string> the viewer's votes on these comments, by comment
+     */
+    private function votesOn(array $ids): array
+    {
         $user = auth()->user();
 
         if ($user === null) {
             return [];
         }
-
-        $threads = $this->threadDrawnAlone !== null ? new Collection([$this->threadDrawnAlone]) : $this->comments;
-        $ids = $threads->flatMap(fn (Comment $comment): array => [$comment->id, ...$comment->replies->modelKeys()])->all();
 
         return CommentVote::query()
             ->where('user_id', $user->id)
@@ -174,16 +190,51 @@ final class CommentsSection extends Component
             ->all();
     }
 
-    /** @return array{score: int, vote: ?string, own: bool, mayVote: bool} */
+    /** @return array{score: int, vote: string|null, refused: bool} */
     public function votingStateFor(Comment $comment): array
     {
+        return self::votingState($comment, $this->viewerVotes[$comment->id] ?? null);
+    }
+
+    /**
+     * What a comment's vote buttons show (livewire.comments.partials.voting).
+     *
+     * @return array{score: int, vote: string|null, refused: bool}
+     */
+    private static function votingState(Comment $comment, ?string $vote): array
+    {
+        $user = auth()->user();
+
         return [
             'score' => (int) $comment->score,
-            'vote' => $this->viewerVotes[$comment->id] ?? null,
-            'own' => auth()->check() && (int) $comment->user_id === (int) auth()->id(),
-            // The policy's answer, from the account and the comment in hand.
-            'mayVote' => auth()->user()?->can('vote', $comment) ?? false,
+            'vote' => $vote,
+            // Where the policy refuses — one's own comment, or an account that has lost voting — the buttons are
+            // off, as every vote would be refused. A guest's are on: pressing one asks them to sign in.
+            'refused' => $user !== null && ! $user->can('vote', $comment),
         ];
+    }
+
+    /**
+     * A vote on one of the post's comments: its buttons drawn anew, as the vote left them or with why it was
+     * refused, for the section's script to put in place of the comment's own (resources/js/comment-threads.js).
+     * The section is not drawn again: the answer carries one comment's buttons (docs/architecture/performance.md,
+     * "One voting for a post's comments").
+     */
+    #[Renderless]
+    public function voteOnComment(int $commentId, string $type): string
+    {
+        $comment = fn (): ?Comment => Comment::query()->where('post_id', $this->postId)->find($commentId);
+        $voteType = VoteType::tryFrom($type);
+        $error = $voteType === null ? '' : $this->castCommentVote($commentId, $comment(), $voteType);
+
+        // Refused or not, the comment as it is now.
+        $now = $comment();
+
+        return $this->drawnAsTheSection(view('livewire.comments.partials.voting', [
+            'commentId' => $commentId,
+            'state' => $now === null ? null : self::votingState($now, $this->votesOn([$now->id])[$now->id] ?? null),
+            'error' => $error,
+        ]));
     }
 
     /**

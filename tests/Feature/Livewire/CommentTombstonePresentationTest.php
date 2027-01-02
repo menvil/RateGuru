@@ -51,7 +51,7 @@ it('renders an author-deleted parent as a neutral tombstone above its reply', fu
         ->assertDontSee('Parent Author')
         ->assertDontSee('@parent_author', false)
         ->assertDontSee('/u/parent_author', false)
-        ->assertDontSee('comment-voting-'.$parent->id, false)
+        ->assertDontSee('data-comment-voting="'.$parent->id.'"', false)
         ->assertDontSee('hideComment('.$parent->id.')', false)
         ->assertDontSee('deleteComment('.$parent->id.')', false)
         ->assertDontSee('data-testid="comment-reply"', false);

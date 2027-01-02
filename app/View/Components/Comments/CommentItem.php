@@ -19,9 +19,10 @@ final class CommentItem extends Component
         public bool $canDelete = false,
         public bool $canHide = false,
         public bool $canReply = false,
-        /** @var array{score: int, vote: ?string, own: bool}|null what the thread read for this comment's voting; null reads it there */
+        /** @var array{score: int, vote: string|null, refused: bool}|null what the section read for this comment's vote buttons; null, outside a section, draws its score and nobody's vote */
         public ?array $votingState = null,
     ) {
+        $this->votingState ??= ['score' => (int) $comment->score, 'vote' => null, 'refused' => false];
         $this->isTombstone = $comment->isStructuralTombstone();
 
         // A structural tombstone exists publicly only to anchor its

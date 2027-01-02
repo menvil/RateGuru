@@ -448,6 +448,41 @@ components from 48 to 13 and a guest's from 45 to 10, and the page's HTML
 from 480 to 420 KB for a member and from 394 to 334 KB for a guest. The
 page's Alpine components stay as many: the card's own carries its votes.
 
+## One voting for a post's comments
+
+Every comment and reply carried a Livewire component for its two arrows and
+its score, each with a snapshot of its own and started in the browser on its
+own. Now the section that draws the comments takes their votes.
+
+- **The comment draws its buttons** with Blade
+  (`livewire.comments.partials.voting`), from what the section already read
+  for the whole page: the scores with the comments, the viewer's votes in one
+  query (`CommentsSection::viewerVotes()`).
+- **One listener for them all.** The section's root hears a press on any vote
+  button and its script (`votePressed()`, `resources/js/comment-threads.js`)
+  sends it to `CommentsSection::voteOnComment()`, which takes a vote on the
+  post's own comments alone, casts it as before (`CastsCommentVotes`, around
+  `VoteCommentAction`), and answers with that comment's buttons drawn anew —
+  as the vote left them, or with why it was refused. The section is not drawn
+  again (`Renderless`).
+- **In the page**, a comment's buttons are off while its vote is on its way,
+  and a second press meanwhile sends nothing; the answer is morphed into
+  place, wherever the section has drawn that comment by then, and the button
+  pressed keeps the focus.
+
+On a post with five threads, one of them of 200 replies, measured on the same
+machine one after the other (the median of seven drawings, three for the
+thread):
+
+| | before | after |
+|---|---|---|
+| guest, the section's Livewire components | 18 | 2 |
+| guest, the section's HTML | 102 KB | 76 KB |
+| guest, time to draw the section | 38 ms | 25 ms |
+| guest, "Show 197 more replies" | 1,106 KB, 326 ms | 813 KB, 199 ms |
+| moderator, the section's HTML | 156 KB | 130 KB |
+| moderator, "Show 197 more replies" | 1,730 KB, 384 ms | 1,436 KB, 246 ms |
+
 ## The endless feed
 
 The feed goes on by itself as the visitor nears its end, unless Project
@@ -574,8 +609,7 @@ feed of 12 posts this took 4 queries — the all-tags count among them — and
 
 A post's comments come a page of threads at a time ("View more", five more),
 and each thread used to bring every one of its replies with it: a post with
-one long thread drew all of them, each with its own voting component, the
-moment it was opened.
+one long thread drew all of them the moment it was opened.
 
 - **A thread shows its first replies** (`CommentListQuery::FIRST_REPLIES`, 3),
   oldest first as before, and a "Show N more replies" for the rest. They are
@@ -593,10 +627,9 @@ moment it was opened.
   with Livewire's morph markers, as an island is drawn), and the section's
   script puts it into the list (`rgCommentsSection`,
   `resources/js/comment-threads.js`), as the endless feed puts its next cards
-  after the last. A reply already on the page stays the element it was, its
-  voting with it — Livewire sends a placeholder for a voting component the
-  page has — and the answer's new replies go around it in the thread's order,
-  so the list is what the section would have drawn. Every other thread, an
+  after the last. A reply already on the page stays the element it was, and the
+  answer's new replies go around it in the thread's order, so the list is what
+  the section would have drawn. Every other thread, an
   open menu and a reply being written are not touched, and drawing the section
   again later (a new order, "View more", a reply posted) finds the thread
   whole and every element where it would draw it. The thread is read on its
@@ -669,11 +702,11 @@ once, for whoever asks for it. Its button's response, measured the same way
 | moderator, time to show them | 4,647 ms | 801 ms |
 
 The answer sheds the rest of the section, but the thread itself is almost
-all of it: each of its 197 replies is about 5.7 KB of HTML, a fifth of it its
-own voting component's snapshot, and the three it had shown come back as
-well, their voting as placeholders. What would make it smaller is a lighter
-reply — its voting without a component of its own — or the thread brought a
-page at a time; neither is done. The times fell more than the size: the page
+all of it: each of its 197 replies was then about 5.7 KB of HTML, a fifth of
+it the snapshot of a voting component of its own, since gone ("One voting for
+a post's comments", above), and the three it had shown come back as well.
+What would make it smaller still is the thread brought a page at a time; that
+is not done. The times fell more than the size: the page
 no longer compares the whole section with the answer before it adds the
 thread, and the server draws one thread. Times move with the machine's load;
 the sizes do not.
