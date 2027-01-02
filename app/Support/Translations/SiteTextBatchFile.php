@@ -55,7 +55,7 @@ final class SiteTextBatchFile
      */
     public function contents(SiteTextBatch $batch): array
     {
-        $changes = $batch->suggestions()
+        $changes = array_values($batch->suggestions()
             // What is on the site already stays in its batch: applying it again leaves it as it is.
             ->whereIn('status', [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live])
             ->orderBy('locale')
@@ -63,8 +63,7 @@ final class SiteTextBatchFile
             ->orderBy('id')
             ->get()
             ->map(fn (SiteTextSuggestion $suggestion): array => self::change($suggestion))
-            ->values()
-            ->all();
+            ->all());
 
         return [
             'format' => self::FORMAT,

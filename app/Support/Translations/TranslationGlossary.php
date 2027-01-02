@@ -99,8 +99,8 @@ final class TranslationGlossary
     /** @return list<array{locale: string, term: string, form: string}> */
     private function terms(string $locale): array
     {
-        return TranslationGlossaryTerm::query()->whereIn('locale', [$locale, self::EVERY_LANGUAGE])->orderBy('id')->get(['locale', 'term', 'form'])
+        return array_values(TranslationGlossaryTerm::query()->whereIn('locale', [$locale, self::EVERY_LANGUAGE])->orderBy('id')->get(['locale', 'term', 'form'])
             ->map(fn (TranslationGlossaryTerm $term): array => ['locale' => $term->locale, 'term' => $term->term, 'form' => $term->form])
-            ->values()->all();
+            ->all());
     }
 }

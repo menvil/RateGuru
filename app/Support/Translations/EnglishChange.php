@@ -126,6 +126,15 @@ final readonly class EnglishChange
     }
 
     /**
+     * @param  list<string>  $items
+     * @return list<array{0: 'same', 1: string}>
+     */
+    private static function same(array $items): array
+    {
+        return array_map(fn (string $item): array => ['same', $item], $items);
+    }
+
+    /**
      * The longest common subsequence of two lists, walked into what stayed,
      * what was taken out and what was put in — taken out before put in where
      * both happen at one place. Lists too long to compare cell by cell are
@@ -151,12 +160,10 @@ final readonly class EnglishChange
             $end++;
         }
 
-        $same = fn (array $items): array => array_map(fn (string $item): array => ['same', $item], $items);
-
         return [
-            ...$same(array_slice($old, 0, $start)),
+            ...self::same(array_slice($old, 0, $start)),
             ...self::compared(array_slice($old, $start, count($old) - $start - $end), array_slice($new, $start, count($new) - $start - $end)),
-            ...$same(array_slice($old, count($old) - $end)),
+            ...self::same(array_slice($old, count($old) - $end)),
         ];
     }
 
