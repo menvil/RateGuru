@@ -18,6 +18,7 @@ use App\Services\Traffic\Connectors\ReplacesBlockLists;
 use App\Services\Traffic\Connectors\TrafficNetworkConnector;
 use App\Support\Observability\SensitiveDataRedactor;
 use App\Support\Traffic\Presets\PresetSchema;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
@@ -28,6 +29,8 @@ use Illuminate\Support\Sleep;
  */
 
 beforeEach(function () {
+    // The days read below are of this month: some networks keep only the last two, and answer nothing for an older one.
+    $this->travelTo(CarbonImmutable::parse('2026-11-17 12:00:00'));
     Http::preventStrayRequests();
     Sleep::fake();
 });

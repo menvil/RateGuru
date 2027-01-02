@@ -18,6 +18,7 @@ use App\Models\TrafficBlockListing;
 use App\Models\TrafficSource;
 use App\Models\User;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -81,7 +82,7 @@ final class BlockTrafficRefsAction
                 || ($locked !== null && $viaApi && $method !== TrafficBlockMethod::Auto && in_array($block->network_state, self::SENT_AGAIN, true)));
             TrafficBlock::query()->whereKey($again->pluck('id')->all())
                 ->increment('request_version', 1, ['network_state' => TrafficBlockNetworkState::Pending, 'network_error' => null]);
-            $this->forgetMarks($again->modelKeys());
+            $this->forgetMarks($again);
             $taken = $existing->pluck('ref')->all();
             $new = array_values(array_diff($refs, $taken));
 
@@ -119,7 +120,7 @@ final class BlockTrafficRefsAction
                 ]);
             }
 
-            $sent = $again->where('network_state', '!=', TrafficBlockNetworkState::Removing)->pluck('ref')->map(fn (mixed $ref): string => (string) $ref)->values()->all();
+            $sent = array_values($again->where('network_state', '!=', TrafficBlockNetworkState::Removing)->pluck('ref')->map(fn (mixed $ref): string => (string) $ref)->all());
 
             if ($sent !== [] && $locked !== null) {
                 $this->logSentAgain($current, $level, $sent, $locked);
@@ -157,7 +158,7 @@ final class BlockTrafficRefsAction
 
             $blocks = TrafficBlock::query()->where('source_id', $current->id)->where('level', $level)->whereIn('ref', $refs)
                 ->where('network_state', '!=', TrafficBlockNetworkState::Pending)->lockForUpdate()->get();
-            $this->forgetMarks($blocks->modelKeys());
+            $this->forgetMarks($blocks);
 
             foreach ($blocks as $block) {
                 $block->forceFill([
@@ -169,7 +170,7 @@ final class BlockTrafficRefsAction
             }
 
             if ($blocks->isNotEmpty()) {
-                $this->logSentAgain($current, $level, $blocks->pluck('ref')->map(fn (mixed $ref): string => (string) $ref)->values()->all(), $locked);
+                $this->logSentAgain($current, $level, array_values($blocks->pluck('ref')->map(fn (mixed $ref): string => (string) $ref)->all()), $locked);
             }
 
             return $blocks->count();
@@ -224,12 +225,12 @@ final class BlockTrafficRefsAction
      * went — go, or it would go to those alone. Only an unblock leaves a
      * block not waiting with marks, so the sync's own are never touched.
      *
-     * @param  list<int>  $blockIds
+     * @param  Collection<int, TrafficBlock>  $blocks
      */
-    private function forgetMarks(array $blockIds): void
+    private function forgetMarks(Collection $blocks): void
     {
-        if ($blockIds !== []) {
-            TrafficBlockListing::takeBackMarks($blockIds);
+        if ($blocks->isNotEmpty()) {
+            TrafficBlockListing::takeBackMarks(array_values($blocks->map(fn (TrafficBlock $block): int => (int) $block->id)->all()));
         }
     }
 

@@ -61,7 +61,7 @@ final class CompleteQuestsAction
     /**
      * The quests a member's facts meet on the periods a moment of theirs falls in, completed.
      *
-     * @param  list<EngagementQuest>  $quests
+     * @param  array<int, EngagementQuest>  $quests
      */
     private function completeOn(User $user, array $quests, CarbonImmutable $at, CarbonImmutable $now): int
     {
@@ -146,7 +146,7 @@ final class CompleteQuestsAction
      * The member's offers of these quests for the periods their day falls in, by quest and period: never the
      * days and weeks gone.
      *
-     * @param  list<EngagementQuest>  $quests
+     * @param  array<int, EngagementQuest>  $quests
      * @return array<string, EngagementQuestOffer>
      */
     public function offersOf(User $user, array $quests, string $today): array

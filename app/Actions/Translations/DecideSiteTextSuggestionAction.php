@@ -176,7 +176,7 @@ final class DecideSiteTextSuggestionAction
                 ->get();
 
             // What their authors were told of them — accepted, then replaced — is no longer so: they wait again.
-            $this->notifier->retractAll($restored->modelKeys(), [SiteTextReviewNotice::ACCEPTED, SiteTextReviewNotice::REPLACED]);
+            $this->notifier->retractAll(array_values(array_map(intval(...), $restored->modelKeys())), [SiteTextReviewNotice::ACCEPTED, SiteTextReviewNotice::REPLACED]);
 
             SiteTextSuggestion::query()
                 ->whereKey($restored->modelKeys())

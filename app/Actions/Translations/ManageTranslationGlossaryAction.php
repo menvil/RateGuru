@@ -47,7 +47,7 @@ final class ManageTranslationGlossaryAction
             // moved to another language counts there, as a new one does.
             $current = $id === null ? null : ($rows->firstWhere('id', $id) ?? throw new InvalidArgumentException('This term was removed meanwhile.'));
 
-            if (($current === null || $current->locale !== $locale) && self::reach($others->pluck('locale')->all(), $locale) >= TranslationBatchRequest::MAX_GLOSSARY_TERMS) {
+            if (($current === null || $current->locale !== $locale) && self::reach(array_values($others->map(fn (TranslationGlossaryTerm $row): string => $row->locale)->all()), $locale) >= TranslationBatchRequest::MAX_GLOSSARY_TERMS) {
                 throw new InvalidArgumentException('The glossary is full for that language: '.TranslationBatchRequest::MAX_GLOSSARY_TERMS.' terms with those for every language. Remove one first.');
             }
 

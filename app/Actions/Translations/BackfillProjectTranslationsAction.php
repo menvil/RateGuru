@@ -89,19 +89,23 @@ final class BackfillProjectTranslationsAction
 
         $presetKey = ProjectSettings::query()->value('active_preset_key');
         $preset = is_string($presetKey) ? $this->repository->forPreset($presetKey) : [];
-        $bySection = collect($preset)->groupBy(fn (RepositoryTranslation $entry): string => $entry->section->value);
+        $bySection = [];
 
-        $this->projectSettings($bySection->get(ProjectContentSection::ProjectSettings->value, collect())->all(), $locales);
+        foreach ($preset as $entry) {
+            $bySection[$entry->section->value][] = $entry;
+        }
 
-        foreach ($bySection->get(ProjectContentSection::Categories->value, collect()) as $entry) {
+        $this->projectSettings($bySection[ProjectContentSection::ProjectSettings->value] ?? [], $locales);
+
+        foreach ($bySection[ProjectContentSection::Categories->value] ?? [] as $entry) {
             $this->model($entry, $locales, fn (): Builder => Category::query()->where('slug', $entry->identity['slug']));
         }
 
-        foreach ($bySection->get(ProjectContentSection::RatingGroups->value, collect()) as $entry) {
+        foreach ($bySection[ProjectContentSection::RatingGroups->value] ?? [] as $entry) {
             $this->model($entry, $locales, fn (): Builder => RatingGroup::query()->where('key', $entry->identity['key']));
         }
 
-        foreach ($bySection->get(ProjectContentSection::RatingOptions->value, collect()) as $entry) {
+        foreach ($bySection[ProjectContentSection::RatingOptions->value] ?? [] as $entry) {
             // An option key is unique within its group only.
             // A preset's options are the questions' own, never a regional scale's.
             $this->model($entry, $locales, fn (): Builder => RatingOption::query()
@@ -110,7 +114,7 @@ final class BackfillProjectTranslationsAction
                 ->whereHas('group', fn (Builder $group) => $group->where('key', $entry->identity['group'])));
         }
 
-        foreach ($bySection->get(ProjectContentSection::Tags->value, collect()) as $entry) {
+        foreach ($bySection[ProjectContentSection::Tags->value] ?? [] as $entry) {
             $this->model($entry, $locales, fn (): Builder => Tag::query()->where('slug', $entry->identity['slug']));
         }
 
@@ -393,6 +397,7 @@ final class BackfillProjectTranslationsAction
         return $changed ? $translations : null;
     }
 
+    /** @param  'filled'|'already_present'|'skipped_customized'|'skipped_unknown'  $outcome */
     private function tally(string $outcome, int $by = 1): void
     {
         $this->counts[$outcome] += $by;

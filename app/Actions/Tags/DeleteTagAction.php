@@ -40,7 +40,7 @@ final class DeleteTagAction
                 throw CannotDeleteTagException::becauseUserIsNotAllowed();
             }
 
-            $locked = $tag->newQuery()->lockForUpdate()->find($tag->getKey());
+            $locked = $tag->newQuery()->lockForUpdate()->whereKey($tag->getKey())->first();
 
             if ($locked === null) {
                 return;

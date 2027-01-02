@@ -50,7 +50,8 @@ final class SaveRatingScaleAction
             $locked = $scale === null ? null : RatingScale::query()
                 ->where('rating_group_id', $lockedGroup->id)
                 ->lockForUpdate()
-                ->find($scale->getKey());
+                ->whereKey($scale->getKey())
+                ->first();
 
             if ($scale !== null && $locked === null) {
                 throw new InvalidRatingScaleException('This scale is gone: it was deleted since the page was opened.');
@@ -135,7 +136,7 @@ final class SaveRatingScaleAction
             throw new InvalidRatingScaleException('A country sees one scale of a question. Already taken: '.implode(', ', $taken).'.');
         }
 
-        return $codes->sort()->values()->all();
+        return array_values($codes->sort()->all());
     }
 
     /**

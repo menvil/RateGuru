@@ -29,7 +29,7 @@ trait LocksAndAuthorizesPostModeration
     ): array {
         $lockedActor = $this->lockActor($moderator);
 
-        $locked = $post->newQuery()->lockForUpdate()->find($post->getKey());
+        $locked = $post->newQuery()->lockForUpdate()->whereKey($post->getKey())->first();
 
         if ($locked === null || $locked->status !== $expectedStatus) {
             throw CannotModeratePostException::becausePostStatusIsInvalid();

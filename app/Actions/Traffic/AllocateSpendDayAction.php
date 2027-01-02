@@ -48,7 +48,7 @@ final class AllocateSpendDayAction
     public function handle(TrafficSource $source, string $day, CarbonImmutable $now): void
     {
         $facts = TrafficSpendDay::query()->where('source_id', $source->id)->where('network_day', $day)->orderBy('id')->get();
-        $drawnFrom = $facts->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        $drawnFrom = array_values($facts->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
         // The network's own figures count only for a source that takes its spend from them.
         $origin = collect(self::ORDER)->first(fn (TrafficSpendOrigin $candidate): bool => $facts->contains('origin', $candidate)
             && ($candidate !== TrafficSpendOrigin::Api || $source->spend_mode === TrafficSpendMode::Api));
@@ -86,12 +86,12 @@ final class AllocateSpendDayAction
             ->get(['id', 'campaign_id', 'site_ref', 'zone_ref', 'cost', 'spend', 'spend_basis', 'spend_estimated']);
 
         $plan = SpendAllocator::plan(
-            $counted->map(fn (TrafficSpendDay $fact): array => [
+            array_values($counted->map(fn (TrafficSpendDay $fact): array => [
                 'id' => (int) $fact->id, 'campaign_id' => $fact->campaign_id, 'site_ref' => $fact->site_ref, 'zone_ref' => $fact->zone_ref, 'amount' => (string) $fact->amount,
-            ])->all(),
-            $visits->map(fn (TrafficVisit $visit): array => [
+            ])->all()),
+            array_values($visits->map(fn (TrafficVisit $visit): array => [
                 'id' => (int) $visit->id, 'campaign_id' => $visit->campaign_id, 'site_ref' => $visit->site_ref, 'zone_ref' => $visit->zone_ref, 'cost' => $visit->cost === null ? null : (string) $visit->cost,
-            ])->all(),
+            ])->all()),
         );
         $basis = TrafficSpendBasis::from($origin->value);
         $estimated = $origin === TrafficSpendOrigin::Fixed && $start->addDay()->greaterThan($now);

@@ -82,7 +82,7 @@ final class ApplyGameTrafficAction
                 }
             }
 
-            $assignable = GameVersion::query()->where('game_id', $locked->id)->where('status', GameVersionStatus::Active)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+            $assignable = array_values(GameVersion::query()->where('game_id', $locked->id)->where('status', GameVersionStatus::Active)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
             $issues = TrafficShareValidator::issues($shares, $assignable);
 
             if ($issues !== []) {

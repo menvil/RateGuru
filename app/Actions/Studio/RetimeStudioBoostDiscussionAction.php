@@ -48,7 +48,7 @@ final class RetimeStudioBoostDiscussionAction
             throw CannotManageStudioPlanException::becauseUserIsNotAllowed();
         }
 
-        $current = StudioPlan::query()->find($plan->getKey()) ?? throw CannotManageStudioPlanException::becausePlanIsGone();
+        $current = StudioPlan::query()->whereKey($plan->getKey())->first() ?? throw CannotManageStudioPlanException::becausePlanIsGone();
         $post = $current->isBoost() && $current->target_post_id !== null ? Post::query()->find($current->target_post_id) : null;
 
         if ($post === null || ! $post->canReceiveComments()) {

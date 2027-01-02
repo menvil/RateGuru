@@ -44,7 +44,7 @@ final class RestoreCommentAction
                 ->lockForUpdate()
                 ->first();
 
-            $locked = $comment->newQuery()->lockForUpdate()->find($comment->getKey());
+            $locked = $comment->newQuery()->lockForUpdate()->whereKey($comment->getKey())->first();
 
             if ($lockedPost === null || $locked === null || $locked->status !== CommentStatus::Hidden) {
                 throw CannotRestoreCommentException::becauseCommentStatusIsInvalid();

@@ -199,7 +199,7 @@ final class RequestStudioDiscussionGenerationAction
      */
     private function decide(StudioPlan $plan, StudioDiscussionGenerationData $data): array
     {
-        $current = StudioPlan::query()->find($plan->getKey()) ?? throw CannotManageStudioPlanException::becausePlanIsGone();
+        $current = StudioPlan::query()->whereKey($plan->getKey())->first() ?? throw CannotManageStudioPlanException::becausePlanIsGone();
         $post = $current->isBoost() && $current->target_post_id !== null ? Post::query()->find($current->target_post_id) : null;
 
         if ($current->isBoost() && ($post === null || ! $post->canReceiveComments())) {
