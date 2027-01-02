@@ -80,6 +80,24 @@ it('draws what a card opens on the pages with post cards alone', function (strin
     ['a game', false],
 ]);
 
+it('writes the page\'s content before what opens over it', function (string $where) {
+    $post = Post::factory()->published()->create();
+    $html = (string) $this->get(match ($where) {
+        'the feed' => route('feed'),
+        'the post\'s own page' => route('posts.show', $post),
+        'a game' => route('games.play', ['slug' => tap(publishableGameDraft(2), fn (array $draft) => liveGame($draft))['game']->slug]),
+    })->assertOk()->getContent();
+
+    $content = strpos($html, '</main>');
+    $dialogs = collect(['auth-modal-root', 'mobile-nav-drawer', 'post-detail-overlay-host', 'post-detail-overlay-backdrop-root'])
+        ->map(fn (string $dialog): int|false => strpos($html, 'data-testid="'.$dialog.'"'))
+        ->reject(fn (int|false $at): bool => $at === false);
+
+    expect($content)->not->toBeFalse()
+        ->and($dialogs)->not->toBeEmpty()
+        ->and($dialogs->min())->toBeGreaterThan($content);
+})->with(['the feed', 'the post\'s own page', 'a game']);
+
 it('knows every page that draws post cards', function () {
     $views = collect(File::allFiles(resource_path('views')))
         ->filter(fn (SplFileInfo $view): bool => str_contains((string) file_get_contents($view->getPathname()), '<x-feed.post-card'))

@@ -342,6 +342,20 @@ What a page still reads twice, and why it stays:
 Settings, the viewer's role, the language and the visitor's country are read
 once a request or come from the cache: none of them is read again by a page.
 
+## The content before the dialogs
+
+The layout writes the page's own content straight after the header, and what
+opens over it — the sign-in dialog, the phone's menu, the sliding post panel —
+after that, though each is drawn closed. A browser reads the page in the order
+it is written and asks for the first picture when it reaches it. With the
+dialogs in front, a post's picture came after 34 KB of the compressed page; now
+it comes after 27 KB, and a game's first two after 25 KB rather than 30 KB. A
+server starts a new connection with about 14 KB and doubles it with each round
+trip, so that is one round trip less before the picture is asked for.
+
+A dialog's place in the page says nothing of its layer: each has a z-index of
+its own.
+
 ## One dialog per page
 
 A list of posts draws each card's own controls, not a copy of every dialog they

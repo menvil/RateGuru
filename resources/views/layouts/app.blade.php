@@ -97,15 +97,7 @@
             class="min-h-screen"
             x-data="{ mobileNavOpen: false, mobileSearchOpen: @js(filled(request('search'))) }"
         >
-            @if ($focused)
-                {{-- A focused page draws its own bar. The sign-in dialog stays, in the
-                     header's z-[60] stacking context, for the game's sign-up step. --}}
-                @guest
-                    <div class="relative z-[60]">
-                        <x-auth.modal />
-                    </div>
-                @endguest
-            @else
+            @unless ($focused)
             {{-- z-[60]: must sit above the post-detail overlay (z-50), or the header's own
                  dropdowns (user menu, notifications, search suggestions) open invisibly
                  behind the open panel — they cannot escape the header's stacking context. --}}
@@ -402,17 +394,48 @@
                         class="flex items-center gap-2"
                     />
                 </div>
-
-                @guest
-                    {{-- Rendered once, and inside the header like the upload modal: the
-                         header's z-[60] stacking context is what puts a dialog above the
-                         page, the post-detail overlay and the header itself. Outside the
-                         action row on purpose, so it is not one more item in its layout. --}}
-                    <x-auth.modal />
-                @endguest
             </header>
             <script>{!! file_get_contents(resource_path('js/header-fit.js')) !!}</script>
-            @endif
+            @endunless
+
+            <div @class(['mx-auto grid w-full max-w-[1440px]', 'lg:grid-cols-[240px_minmax(0,1fr)]' => ! $focused])>
+                @unless ($focused)
+                    @include('layouts.partials.app-sidebar')
+                @endunless
+
+                <div class="min-w-0">
+                    @isset($header)
+                        <section class="border-b border-rg-border bg-rg-surface">
+                            <div class="px-4 py-6 sm:px-6 lg:px-8">
+                                {{ $header }}
+                            </div>
+                        </section>
+                    @endisset
+
+                    <x-account-restriction-notice />
+                    <x-account-confirmation-notice />
+
+                    <main
+                        class="{{ $focused ? 'px-0 py-0' : ($isFeedRoute ? 'px-2 py-4 sm:px-6 sm:py-6 lg:px-6' : 'px-4 py-10 sm:px-6 lg:px-8') }}"
+                        data-testid="app-main"
+                    >
+                        {{ $slot ?? '' }}
+                        @yield('content')
+                    </main>
+                </div>
+            </div>
+
+            {{-- What opens over the page comes after what the page shows, though it is drawn closed: a browser reads the
+                 page in the order it is written, so the first picture is asked for that much sooner
+                 (docs/architecture/performance.md, "The content before the dialogs"). Each stands above the page by its
+                 own z-index, not by its place here. --}}
+            @guest
+                {{-- The one sign-in dialog, a game's sign-up step included. As high as the header (z-[60]) and after it,
+                     so above it, the page and the post panel; below the menu (z-[65]) and the toasts (z-[70]). --}}
+                <div class="relative z-[60]">
+                    <x-auth.modal />
+                </div>
+            @endguest
 
             @unless ($focused)
             {{-- Mobile navigation drawer --}}
@@ -588,33 +611,6 @@
 
                 <livewire:feed.post-drawer wire:key="global-post-detail-overlay-drawer" :as-overlay="true" />
             @endif
-
-            <div @class(['mx-auto grid w-full max-w-[1440px]', 'lg:grid-cols-[240px_minmax(0,1fr)]' => ! $focused])>
-                @unless ($focused)
-                    @include('layouts.partials.app-sidebar')
-                @endunless
-
-                <div class="min-w-0">
-                    @isset($header)
-                        <section class="border-b border-rg-border bg-rg-surface">
-                            <div class="px-4 py-6 sm:px-6 lg:px-8">
-                                {{ $header }}
-                            </div>
-                        </section>
-                    @endisset
-
-                    <x-account-restriction-notice />
-                    <x-account-confirmation-notice />
-
-                    <main
-                        class="{{ $focused ? 'px-0 py-0' : ($isFeedRoute ? 'px-2 py-4 sm:px-6 sm:py-6 lg:px-6' : 'px-4 py-10 sm:px-6 lg:px-8') }}"
-                        data-testid="app-main"
-                    >
-                        {{ $slot ?? '' }}
-                        @yield('content')
-                    </main>
-                </div>
-            </div>
         </div>
 
         {{-- The votes waiting for an account, counted at the bottom of the page (docs/architecture/guest-votes.md);
