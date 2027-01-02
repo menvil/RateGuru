@@ -31,15 +31,17 @@ final class PreviewAttempt
         }
 
         $rows = new Collection;
+        $outcomes = [];
 
         foreach ($answers as $index => $answer) {
+            $outcomes[] = $outcome = GameAnswerOutcome::from($answer['outcome']);
             $row = new GameAnswer;
-            $row->forceFill(['round_index' => $index, 'option_position' => $answer['position'], 'outcome' => GameAnswerOutcome::from($answer['outcome']), 'points' => $answer['points']]);
+            $row->forceFill(['round_index' => $index, 'option_position' => $answer['position'], 'outcome' => $outcome, 'points' => $answer['points']]);
             $rows->push($row);
         }
 
         $completed = count($answers) >= $snapshot->roundCount();
-        $result = GameScorer::result($snapshot, $rows->pluck('outcome')->all());
+        $result = GameScorer::result($snapshot, $outcomes);
 
         $attempt = new GameAttempt;
         $attempt->forceFill([
