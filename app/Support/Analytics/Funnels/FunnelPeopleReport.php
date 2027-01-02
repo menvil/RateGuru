@@ -100,7 +100,8 @@ final readonly class FunnelPeopleReport
         $shown = array_slice($groups, 0, self::MOST, true);
         $rates = array_map(fn (array $group): ?float => self::share($group['over'], $group['of'], $this->fewest), $shown);
         $told = array_filter($rates, is_float(...));
-        $most = count(array_unique($told)) < 2 ? null : (string) array_search(max($told), $told, true);
+        $distinct = array_unique($told);
+        $most = count($distinct) < 2 ? null : (string) array_search(max($distinct), $told, true);
         $widest = max(1, ...array_column($groups, 'count'));
         $rows = [];
 
