@@ -39,7 +39,7 @@ final readonly class TasteMatch
         foreach ($votes as $vote) {
             // Shares of votes are kept to a few places: a tie read from them still agrees, and a sum read from them
             // is nobody's vote below that.
-            if (array_sum($vote['counts']) < 1e-9) {
+            if ($vote['counts'] === [] || array_sum($vote['counts']) < 1e-9) {
                 continue;
             }
 
