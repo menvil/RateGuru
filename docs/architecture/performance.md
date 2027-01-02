@@ -346,7 +346,9 @@ once a request or come from the cache: none of them is read again by a page.
 
 A list of posts draws each card's own controls, not a copy of every dialog they
 open. The page carries one of each, in the layout, and a card opens it for its
-post:
+post. Share, the full-screen picture and the sliding post panel are only on the
+pages that list posts as cards (`AppLayoutData::ROUTES_WITH_POST_CARDS`); a game,
+a post's own page and a static page draw none of them:
 
 - **Share** — `livewire:posts.post-share-dialog`, opened by `open-share`
   (`postId`).

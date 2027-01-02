@@ -533,10 +533,14 @@
             </div>
             @endunless
 
+            @php
+                $hasPostCards = request()->routeIs(...\App\Support\View\AppLayoutData::ROUTES_WITH_POST_CARDS);
+            @endphp
+
             {{-- The feed in its split view draws a selected post itself (its detail column, and
                  its own overlay on a phone); every other page with post cards — a profile, the
                  saved posts — has only this one, whatever the view mode. --}}
-            @if(! $focused && ($projectSettings->featureFlag('post_detail_overlay_mode', false) || ! request()->routeIs('feed', \App\Livewire\Feed\FeedPage::SFW_ROUTE)))
+            @if($hasPostCards && ($projectSettings->featureFlag('post_detail_overlay_mode', false) || ! request()->routeIs('feed', \App\Livewire\Feed\FeedPage::SFW_ROUTE)))
                 {{-- Global post detail overlay: shared across the feed, profile, and saved-posts
                      pages so clicking a post always opens the same sliding panel. The backdrop
                      has no Livewire-driven content, so plain window-event Alpine state is safe
@@ -637,8 +641,10 @@
         @endauth
 
         {{-- The page's one share dialog and one picture viewer, opened from any post card on it. --}}
-        <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
-        <livewire:posts.post-viewer wire:key="page-post-viewer" />
+        @if ($hasPostCards)
+            <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
+            <livewire:posts.post-viewer wire:key="page-post-viewer" />
+        @endif
 
         @if ($cookieNoticeDue)
             <x-cookie-notice />
