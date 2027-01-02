@@ -6,6 +6,7 @@ use App\Models\RatingOption;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use App\Support\Studio\StudioVoteValidationRules;
 
 use function Pest\Laravel\actingAs;
 
@@ -192,6 +193,27 @@ it('shows the count each button leaves after a count was typed, and steps the to
     waitForScript($page, "document.querySelector('.rg-admin-studio__votes-step .rg-admin-studio__generate-summary').textContent.includes('5 answers')");
 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteRating)->count())->toBe(5);
+});
+
+it('goes back to the total the server has, not to the one typed over it, when the field is emptied', function () {
+    $group = RatingGroup::factory()->create(['label' => 'Is it fake or real?', 'is_active' => true]);
+    RatingOption::factory()->for($group, 'group')->create(['label' => 'Natural', 'is_active' => true]);
+    $page = visitPostVotes($this->plan);
+    $total = "#rg-admin-votes-answers-{$group->id}";
+    $held = "document.querySelector('{$total}').value";
+    $most = (string) StudioVoteValidationRules::MOST_VOTES;
+    waitForScript($page, $held, '0');
+
+    // More than a question may have: the server takes the most.
+    $page->click($total);
+    $page->keys($total, [...str_split($most.'0'), 'Enter']);
+    waitForScript($page, $held, $most);
+
+    $page->script("document.querySelector('{$total}').select()");
+    $page->keys($total, ['Backspace']);
+    expect($page->script($held))->toBe('');
+    $page->keys($total, ['Enter']);
+    expect($page->script($held))->toBe($most);
 });
 
 it('sends nothing for a number field emptied to type another, gives the number back when the field is left, and saves the number typed', function () {

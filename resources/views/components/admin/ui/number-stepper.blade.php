@@ -84,6 +84,8 @@
                 x-on:input.capture="if (whole($el.value)) { kept = $el.value } else { $event.stopImmediatePropagation() }"
                 {{-- A number typed, then something else: the field goes back to the number, and a change-only listener, which heard neither, is told it. --}}
                 x-on:change.capture="if (! whole($el.value)) { $event.stopImmediatePropagation(); restore($el); if ($el.value !== committed) $el.dispatchEvent(new Event('change', { bubbles: true })) } else { committed = $el.value }"
+                {{-- Given the number the server drew (data-rg-drawn): that is the one to go back to. --}}
+                x-on:rg-drawn="kept = committed = $el.value"
                 x-on:keydown.arrow-up.prevent="step(1)"
                 x-on:keydown.arrow-down.prevent="step(-1)"
                 @if ($error !== null) aria-invalid="true" @endif

@@ -15,15 +15,25 @@ const sending = new WeakMap();
 const isDrawn = (target) => target instanceof HTMLInputElement && target.hasAttribute('data-rg-drawn');
 
 const show = (input) => {
-    if (typing.has(input) || sending.get(input) || input.value === input.defaultValue) {
+    if (typing.has(input) || sending.get(input)) {
         return;
     }
 
+    if (input.value !== input.defaultValue) {
+        put(input, input.defaultValue);
+    }
+
+    // For a field that remembers the number it held (the number stepper): it is this one now. Said of a number the
+    // browser took from the attribute by itself too, as it does in a field never typed in.
+    input.dispatchEvent(new CustomEvent('rg-drawn'));
+};
+
+const put = (input, value) => {
     // Just entered, its number is selected for the next one to replace it: a new value would let go of the selection,
     // and the digit typed next would be added to the number.
     const selected = input === document.activeElement && input.selectionStart === 0 && input.selectionEnd === input.value.length;
 
-    input.value = input.defaultValue;
+    input.value = value;
 
     if (selected) {
         input.select();

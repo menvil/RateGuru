@@ -115,6 +115,19 @@ describe('a field that shows what the server drew', () => {
         expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
     });
 
+    it('tells the field of the number it shows now, typed in before or not, and of none over text still being typed', () => {
+        const told = [];
+        input.addEventListener('rg-drawn', () => told.push(input.value));
+
+        redraw('5');
+        input.value = '9';
+        redraw('6');
+        type('12');
+        redraw('7');
+
+        expect(told).toEqual(['5', '6']);
+    });
+
     it('reaches a field its component draws elsewhere on the page', () => {
         input.value = '3';
         input.setAttribute('value', '4');
