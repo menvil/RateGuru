@@ -209,9 +209,20 @@ files of their own.
   in `url()` or quoted as `image-set()` and `@import` give one (`BuiltFiles`:
   the static address, or the site), so the fonts still come from the static
   address. Other addresses are left as they are.
+- **Only classes the site names.** Tailwind builds the classes it finds in the
+  files `app.css` lists — the views, the scripts, `app/` — and looks nowhere
+  else (`source(none)`). Left to itself it reads the whole repository: words in
+  the documents and the servers' configuration had become about 6 KB of rules
+  every page carried, and a build differed with what lay in the working copy.
 - **Size.** `tests/Browser/BuiltPageStylesTest.php` keeps what a page writes in
-  under 200 KB, measured on a real build. The site's styles are about 105 KB,
+  under 200 KB, measured on a real build. The site's styles are about 97 KB,
   a game's about 23 KB more.
+- **No stylesheet of a game's own.** A game draws a fraction of the site's
+  rules, so one holding only those was built and timed: the page's 30 KB
+  (brotli) became 24. On a phone with 9 Mbit/s and 80 ms the first paint came at
+  the same moment; with 1.6 Mbit/s and 150 ms it came about 60 ms sooner. Both
+  pages take the same two rounds of a new connection. In return, every view a
+  game may draw would have to be listed, and one left out would lose its look.
 - **The dev server.** While Vite's hot file is there the styles stay links,
   which Vite swaps as their sources change. The administration links its own
   theme, as before.
