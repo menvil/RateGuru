@@ -179,7 +179,8 @@ This section is the target design from the prototype. Production builds it as de
 
 - **Frame:** sidebar 300 · main column. The main column is a top bar (62), an optional header band, then a
   scrolling body on the app ground with a 28 gutter.
-- **Sidebar (NAV-01):** workspace switcher (name 16/600, subtitle 13 tertiary); global search (40, “Search
+- **Sidebar (NAV-01):** the site's name (16/600, subtitle 13 tertiary), a link to its home page in a new tab, marked
+  by a 14 arrow after the name (on the rail, the mark with an “Open the site” tooltip); global search (40, “Search
   posts, users”, `⌘K` focuses it; results popover 6 padding, rows 44 high, Escape closes, Enter opens the first
   result); navigation sections; user menu at the bottom (avatar 36, name 15/500, role 13 tertiary).
 - **Navigation structure:**
@@ -426,7 +427,9 @@ In production the locked identifier, the number stepper and the switch are Blade
   whole number typed is the server's to validate. Anything else — the field emptied to type another number, a sign
   alone — is never told to `wire:model`, and a field left without a number gets back the last one it held. In a
   table's cell or a settings row, `hide-label` keeps its label for assistive technology alone, an `aria-describedby`
-  given joins its own hint or error, and its `unit` may be a slot whose attributes go to it, for a unit that follows
+  given joins its own hint or error. A count the server works out and buttons beside it change — an option's answers,
+  a question's, a comment's votes — is marked `data-rg-drawn` and sends itself through `rgAdminSent()`: it then shows
+  what was drawn last, never over a number still being typed or saved. Its `unit` may be a slot whose attributes go to it, for a unit that follows
   the number (“a day”, “No limit” at 0). `x-admin.ui.text-field` takes `hide-label` too.
 - **`x-admin.ui.switch` (FRM-06):** a real button with `role="switch"` and `aria-checked`, named by its label, the
   state in words beside it and a hint for each state; really disabled when disabled; its value exposed to
@@ -1389,7 +1392,9 @@ Action queue. Every write goes through the plan's actions (`docs/architecture/st
     with the moment and how far it is from now — the past in the due colour — over a dialog of quick picks (Now,
     Today 18:00, Tomorrow 09:00, In 2 days, A week ago, A month ago), the month as a grid of days from Monday, the
     time in hours and five-minute steps with 09:00, 12:00, 14:00, 18:00 and 21:00, and the moment as it stands;
-    Apply takes it, Cancel, Escape or a click outside leave the date as it was. The days are an ARIA `grid` with
+    Apply takes it, Cancel, Escape or a click outside leave the date as it was. A screen's own moments come first
+    among the picks (`quick-picks`): comments for a published post offer “Post published”, the moment it was
+    published, and no day, pick or time before it can be taken. The days are an ARIA `grid` with
     one tab stop: the arrows move a day or a week, Home and End to the week's ends, Page Up and Page Down a month
     (with Shift a year). The dialog opens under the trigger, over it when only there is room for all of it, and
     otherwise wherever it is whole between the top bar and the footer.
@@ -2498,7 +2503,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Translate on Project settings | opens Translation Center on the section | on the first missing text of the card or the page, in the first offered language it is missing from | the text is what was asked about |
 | Global search | sidebar search over records, settings, pages, languages and media | the same field and results, over the records Filament's global search finds | see [Transitional omissions](#transitional-omissions) |
 | Sidebar header | ~73 high, its hairline below the top bar's | 62, as tall as the top bar | the two hairlines run as one line |
-| Workspace switcher | a switcher button with a chevron | a static identity block | there is only one workspace |
+| Workspace switcher | a switcher button with a chevron | a link to the site's home page, with an arrow after the name | there is only one workspace, and the site is what its admin goes to look at |
 | Translation AI period and Refresh | “Updated”, the period and Refresh in the top bar | in the header band, under the model filter | they drive this page's own state, and the top bar holds no screen's controls |
 | Translation AI model statuses | Default, Active and Retired models, from a fixed list | Current or Not current, from the models recorded and the one configured | the application knows which model is configured and which were used, not a lifecycle of models |
 | Translation AI health | Configured (success, dot) before telemetry existed; Degraded in red | Configured is neutral; Degraded is warning, as STS-01 has it | a configured key is not proof that translation works |
