@@ -292,30 +292,34 @@ final class EngagementLevelsPage extends Page
      * Where both of a pair moved, or neither did, the upper one is told. Level 1 is never edited.
      *
      * @param  list<int>  $positions
+     * @param  int<1, max>  $index  the level's place among them
      */
     private function thresholdOutOfOrder(array $positions, int $index): ?string
     {
-        $at = function (int $i) use ($positions): ?int {
-            $value = $i === 0 ? $this->saved['levels'][$positions[0]]['threshold'] : ($this->data['levels'][$positions[$i]]['threshold'] ?? null);
+        $at = function (int $position) use ($positions): ?int {
+            $value = $position === $positions[0] ? $this->saved['levels'][$position]['threshold'] : ($this->data['levels'][$position]['threshold'] ?? null);
 
             return is_numeric($value) ? (int) $value : null;
         };
-        $moved = fn (int $i): bool => $at($i) !== $this->saved['levels'][$positions[$i]]['threshold'];
-        $value = $at($index);
+        $moved = fn (int $position): bool => $at($position) !== $this->saved['levels'][$position]['threshold'];
+        $here = $positions[$index];
+        $value = $at($here);
 
         if ($value === null) {
             return null;
         }
 
-        $before = $at($index - 1);
+        $lower = $positions[$index - 1];
+        $before = $at($lower);
 
-        if ($before !== null && $value <= $before && ! ($moved($index - 1) && ! $moved($index))) {
+        if ($before !== null && $value <= $before && ! ($moved($lower) && ! $moved($here))) {
             return 'Enter more than '.number_format($before).': each level starts above the one before.';
         }
 
-        $after = $index + 1 < count($positions) ? $at($index + 1) : null;
+        $upper = $positions[$index + 1] ?? null;
+        $after = $upper === null ? null : $at($upper);
 
-        if ($after !== null && $after <= $value && $moved($index) && ! $moved($index + 1)) {
+        if ($after !== null && $after <= $value && $moved($here) && ! $moved($upper)) {
             return 'Enter less than '.number_format($after).': each level starts below the one after.';
         }
 
@@ -336,10 +340,13 @@ final class EngagementLevelsPage extends Page
         $signals = self::actionSignals();
 
         foreach ($validated['actions'] ?? [] as $key => $values) {
-            foreach ($values as $field => $value) {
-                if ((int) $value !== $this->saved['actions'][$key][$field]) {
-                    $changes['rules'][$signals[$key]->value][$field] = $field === 'daily_limit' && (int) $value === 0 ? null : (int) $value;
-                }
+            if ((int) $values['xp'] !== $this->saved['actions'][$key]['xp']) {
+                $changes['rules'][$signals[$key]->value]['xp'] = (int) $values['xp'];
+            }
+
+            // One given once in an account's life has no limit to edit.
+            if (isset($this->saved['actions'][$key]['daily_limit'], $values['daily_limit']) && (int) $values['daily_limit'] !== $this->saved['actions'][$key]['daily_limit']) {
+                $changes['rules'][$signals[$key]->value]['daily_limit'] = (int) $values['daily_limit'] === 0 ? null : (int) $values['daily_limit'];
             }
         }
 
@@ -359,7 +366,7 @@ final class EngagementLevelsPage extends Page
             } elseif ($key === 'daily_cap') {
                 $changes['groups'][EngagementXpGroup::GAMES]['daily_cap'] = $value === 0 ? null : $value;
             } else {
-                $changes['rules'][$game]['options'][$key] = $value;
+                $changes['rules'][$game]['options'][(string) $key] = $value;
             }
         }
 
@@ -370,6 +377,7 @@ final class EngagementLevelsPage extends Page
         }
 
         foreach ($validated['levels'] ?? [] as $position => $values) {
+            $position = (int) $position;
             $name = (string) $values['name'];
 
             if ($name !== $this->saved['levels'][$position]['name']) {

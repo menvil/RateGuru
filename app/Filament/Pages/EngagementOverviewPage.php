@@ -82,7 +82,7 @@ final class EngagementOverviewPage extends Page
             'quests' => $quests->count(),
             'boards' => $boards->count(),
             'titled' => User::query()->whereHas('shownTitle', fn ($title) => $title->where('status', EngagementTitle::ACTIVE))->count(),
-            'attention' => $this->attention($medals->all(), $boards->all(), $now),
+            'attention' => $this->attention(array_values($medals->all()), array_values($boards->all()), $now),
             'earned' => $medals->filter(fn (EngagementMedal $medal): bool => (int) $medal->getAttribute('lately') > 0)->take(6)
                 ->map(fn (EngagementMedal $medal): array => ['name' => $medal->name, 'count' => (int) $medal->getAttribute('lately'), 'href' => EngagementMedalPage::getUrl(['medal' => $medal->key])])->values()->all(),
             'running' => $quests->map(fn (EngagementQuest $quest): array => ['name' => $quest->name, 'kind' => EngagementQuest::KINDS[$quest->kind] ?? $quest->kind, 'done' => (int) $quest->getAttribute('done'), 'href' => EngagementQuestPage::getUrl(['quest' => $quest->key])])->all(),
