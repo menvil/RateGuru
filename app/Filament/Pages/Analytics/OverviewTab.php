@@ -85,7 +85,7 @@ final class OverviewTab implements AnalyticsTab
                 $quality['spend'],
             );
         }
-        $names = $this->view->sourceNames([...array_map(fn (array $row): int|string|null => $row['keys']['source_key'], $table['rows']), $filter->sourceKey]);
+        $names = $this->view->sourceNames([...array_map(fn (array $row): ?string => is_string($row['keys']['source_key']) ? $row['keys']['source_key'] : null, $table['rows']), $filter->sourceKey]);
         $scope = $this->scope($filter, $names, $this->view->campaignNames([$filter->campaignKey], withSource: $filter->sourceKey === null));
         $sources = $this->sources($table, $all, $quality, $names, $lit, (string) $page->sort);
 

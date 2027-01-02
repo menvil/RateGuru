@@ -111,7 +111,8 @@ final readonly class StudioBoostThread
                 'id' => (int) $comment->id,
                 'alias' => $aliases[(int) $comment->id] ?? self::ALIAS.($index + 1),
                 'by' => $by,
-                'parent_id' => $parentId,
+                // A reply whose parent is hidden or gone is read as a comment of its own.
+                'parent_id' => $parentId !== null && $visible->has($parentId) ? $parentId : null,
                 'root_id' => $parentId ?? (int) $comment->id,
                 'user_id' => $userId,
                 'body' => (string) $comment->body,
@@ -120,14 +121,10 @@ final readonly class StudioBoostThread
                 // A comment on the post may be answered; a reply's parent hidden or gone leaves it with nothing to answer under.
                 'repliable' => $parentId === null,
             ];
-
-            if ($parentId !== null && ! $visible->has($parentId)) {
-                $comments[array_key_last($comments)]['parent_id'] = null;
-            }
         }
 
-        $commenters = Comment::withTrashed()->where('post_id', $post->id)->distinct()->pluck('user_id')
-            ->map(fn (mixed $id): int => (int) $id)->sort()->values()->all();
+        $commenters = array_values(Comment::withTrashed()->where('post_id', $post->id)->distinct()->pluck('user_id')
+            ->map(fn (mixed $id): int => (int) $id)->sort()->all());
         $names = self::namesOf($comments, (int) $post->user_id);
         $comments = array_map(fn (array $comment): array => [...$comment, 'text' => self::scrubbed($comment['body'], $names)], $comments);
 
@@ -148,8 +145,8 @@ final readonly class StudioBoostThread
             return [];
         }
 
-        return User::query()->whereKey($this->commenters)->where('role', UserRole::Persona)->orderBy('id')->pluck('id')
-            ->map(fn (mixed $id): int => (int) $id)->all();
+        return array_values(User::query()->whereKey($this->commenters)->where('role', UserRole::Persona)->orderBy('id')->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)->all());
     }
 
     /**
@@ -238,8 +235,8 @@ final readonly class StudioBoostThread
      */
     private static function answeredBy(StudioPlan $plan): array
     {
-        return StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
-            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+        return array_values(StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
+            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->all());
     }
 
     /**
@@ -251,11 +248,11 @@ final readonly class StudioBoostThread
      */
     private static function votedIn(StudioPlan $plan): array
     {
-        return Comment::query()
+        return array_values(Comment::query()
             ->whereIn('id', StudioPlanVote::query()->select('comment_id')->where('studio_plan_id', $plan->getKey())->whereNotNull('comment_id'))
             ->get(['id', 'parent_id'])
             ->map(fn (Comment $comment): int => (int) ($comment->parent_id ?? $comment->id))
-            ->unique()->values()->all();
+            ->unique()->all());
     }
 
     /**
@@ -371,7 +368,7 @@ final readonly class StudioBoostThread
      */
     public function personasScheduled(?int $exceptPlanId = null): array
     {
-        return StudioAction::query()
+        return array_values(StudioAction::query()
             ->whereIn('studio_plan_id', self::openPlansOf($this->postId, $this->postMediaId, [StudioPlanStatus::Approved, StudioPlanStatus::Running], $exceptPlanId))
             ->whereIn('type', [StudioActionType::CreateComment, StudioActionType::CreateReply])
             ->whereIn('status', [StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Dispatched, StudioActionStatus::Running])
@@ -379,7 +376,7 @@ final readonly class StudioBoostThread
             ->orderBy('actor_user_id')
             ->pluck('actor_user_id')
             ->map(fn (mixed $id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /**
@@ -456,7 +453,7 @@ final readonly class StudioBoostThread
     {
         $statuses ??= [StudioPlanStatus::Draft, StudioPlanStatus::Approved, StudioPlanStatus::Running];
 
-        return StudioPlan::query()
+        return array_values(StudioPlan::query()
             ->where(fn ($plans) => $plans
                 ->where(fn ($boosts) => $boosts->where('kind', StudioPlanKind::Boost)->where('target_post_id', $postId)
                     ->whereIn('status', array_map(fn (StudioPlanStatus $status): string => $status->value, $statuses)))
@@ -467,7 +464,7 @@ final readonly class StudioBoostThread
             ->orderBy('id')
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /**

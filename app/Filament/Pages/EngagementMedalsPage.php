@@ -184,7 +184,7 @@ final class EngagementMedalsPage extends Page
         // The medals with a condition, for every collection at once.
         $conditioned = $medals->filter(fn (EngagementMedal $medal): bool => $medal->condition !== null);
 
-        return EngagementCollection::query()->orderBy('position')->orderBy('id')->get()->map(function (EngagementCollection $collection) use ($medals, $conditioned): array {
+        return array_values(EngagementCollection::query()->orderBy('position')->orderBy('id')->get()->map(function (EngagementCollection $collection) use ($medals, $conditioned): array {
             $counting = ManageCollectionsAction::countedBy($collection->key, $conditioned);
             $inIt = $medals->where('collection_id', $collection->id)->whereNotIn('id', array_map(fn (array $each): int => $each['medal']->id, $counting))->count();
 
@@ -204,7 +204,7 @@ final class EngagementMedalsPage extends Page
                         'name' => $medal->name,
                         // A row of what must not be true: an exclusion, whatever it compares.
                         'excludes' => $excludes,
-                        'tiers' => $tiered ? $medal->tiers->pluck('threshold')->map(fn (mixed $threshold): int => (int) $threshold)->all() : null,
+                        'tiers' => $tiered ? array_values($medal->tiers->pluck('threshold')->map(fn (mixed $threshold): int => (int) $threshold)->all()) : null,
                         // Its own tiers' awards count too, where it is in the collection it climbs.
                         'own' => $tiered && $medal->collection_id === $collection->id,
                         // "Earned by N awards" only where the row asks for at least N of all time, and the condition for
@@ -215,7 +215,7 @@ final class EngagementMedalsPage extends Page
                     ];
                 }, $counting),
             ];
-        })->all();
+        })->all());
     }
 
     /** A new draft medal, opened in its editor. */

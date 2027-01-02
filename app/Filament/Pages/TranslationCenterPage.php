@@ -218,7 +218,7 @@ final class TranslationCenterPage extends Page
         return $this->generation(fn (User $user): array => [
             'started' => true,
             'generation' => app(StartProjectTranslationGenerationAction::class)->handle($user, $locale),
-        ], 'started');
+        ], fn (array $refusal): array => ['started' => false, ...$refusal]);
     }
 
     /**
@@ -240,7 +240,7 @@ final class TranslationCenterPage extends Page
             }
 
             return ['read' => true, 'generation' => $generation];
-        }, 'read');
+        }, fn (array $refusal): array => ['read' => false, ...$refusal]);
     }
 
     /**
@@ -260,7 +260,7 @@ final class TranslationCenterPage extends Page
 
         return $this->generation(fn (User $user): array => self::savedAnswer(
             app(SaveProjectTranslationGenerationAction::class)->handle($user, $locale, $batch, $unit),
-        ), 'saved');
+        ), fn (array $refusal): array => ['saved' => false, ...$refusal]);
     }
 
     /**
@@ -274,7 +274,7 @@ final class TranslationCenterPage extends Page
     {
         return $this->generation(fn (User $user): array => self::savedAnswer(
             app(SaveProjectTranslationGenerationAction::class)->handle($user, $locale, $batch, null, $units),
-        ), 'saved');
+        ), fn (array $refusal): array => ['saved' => false, ...$refusal]);
     }
 
     /**
@@ -305,18 +305,21 @@ final class TranslationCenterPage extends Page
         return $this->generation(fn (User $user): array => [
             'discarded' => true,
             'generation' => app(DiscardProjectTranslationGenerationAction::class)->handle($user, $locale, $batch, $unit),
-        ], 'discarded');
+        ], fn (array $refusal): array => ['discarded' => false, ...$refusal]);
     }
 
     /**
      * Runs a background generation operation as the signed-in administrator,
      * answering a refusal — or a store that cannot be reached — with a safe
-     * message and its reason under $flag => false, never an error page.
+     * message and its reason, as the operation says no, never an error page.
      *
-     * @param  Closure(User): array<string, mixed>  $operation
-     * @return array<string, mixed>
+     * @template TAnswer of array<string, mixed>
+     *
+     * @param  Closure(User): TAnswer  $operation
+     * @param  Closure(array{error: string, reason: string}): TAnswer  $refused
+     * @return TAnswer
      */
-    private function generation(Closure $operation, string $flag): array
+    private function generation(Closure $operation, Closure $refused): array
     {
         $user = auth()->user();
 
@@ -327,7 +330,7 @@ final class TranslationCenterPage extends Page
 
             return $operation($user);
         } catch (CannotGenerateTranslationsException $exception) {
-            return [$flag => false, 'error' => $exception->getMessage(), 'reason' => $exception->reason];
+            return $refused(['error' => $exception->getMessage(), 'reason' => $exception->reason]);
         }
     }
 

@@ -70,7 +70,7 @@ final readonly class GamePublishReadiness
             $lines[] = new ReadinessLine('flow', false, "The flow “{$flow->name}” is archived. Restore it or choose another.");
         }
 
-        $steps = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
+        $steps = array_values($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->all());
         $goal = $flow->namedGoal();
         $flowIssues = GameFlowValidator::issues($steps, $goal, $facts);
         // A flow is no set's own: how many rounds there are is known only of the two together.

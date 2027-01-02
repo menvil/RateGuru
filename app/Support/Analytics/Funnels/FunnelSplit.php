@@ -8,9 +8,10 @@ namespace App\Support\Analytics\Funnels;
  * step, how many had an attempt whose time is over get there, and how many
  * stopped there — went no further, with no attempt that still has time. So
  * who got to a step are those who got to the next, those who stopped and
- * those who may still go on. Pure.
+ * those who may still go on. Each count is kept by the step's place, from 0.
+ * Pure.
  *
- * @phpstan-type Counts array{people: list<int>, settled: list<int>, stopped: list<int>}
+ * @phpstan-type Counts array{people: array<int, int>, settled: array<int, int>, stopped: array<int, int>}
  */
 final readonly class FunnelSplit
 {

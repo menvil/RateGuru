@@ -25,6 +25,7 @@ use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
 use App\Support\Engagement\EngagementOnSite;
+use App\Support\Games\Versus\VersusRoundCheck;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use Closure;
@@ -454,42 +455,42 @@ final class ProjectTranslationCatalog
 
         // The collections in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementCollections) {
-            return $this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->values()->all();
+            return array_values($this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->all());
         }
 
         // The titles in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementTitles) {
-            return $this->titles()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementTitle $title): array => $this->titleUnits($title))->values()->all();
+            return array_values($this->titles()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementTitle $title): array => $this->titleUnits($title))->all());
         }
 
         // The leaderboards in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementBoards) {
-            return $this->boards()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementBoard $board): array => $this->boardUnits($board))->values()->all();
+            return array_values($this->boards()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementBoard $board): array => $this->boardUnits($board))->all());
         }
 
         // The challenges in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementChallenges) {
-            return $this->challenges()->orderBy('id')->get()->flatMap(fn (EngagementChallenge $challenge): array => $this->challengeUnits($challenge))->values()->all();
+            return array_values($this->challenges()->orderBy('id')->get()->flatMap(fn (EngagementChallenge $challenge): array => $this->challengeUnits($challenge))->all());
         }
 
         // The quests in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementQuests) {
-            return $this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->values()->all();
+            return array_values($this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->all());
         }
 
         // The site's levels in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementLevels) {
-            return $this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->values()->all();
+            return array_values($this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->all());
         }
 
         // The pushes' texts in the order of their priority, as units() lists them.
         if ($section === ProjectContentSection::PushMessages) {
-            return $this->pushMessages()->get()
+            return array_values($this->pushMessages()->get()
                 ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
-                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->values()->all();
+                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->all());
         }
 
-        return $this->records($section)->orderBy('id')->get()->flatMap(fn (Model $row): array => $this->rowUnits($section, $row))->values()->all();
+        return array_values($this->records($section)->orderBy('id')->get()->flatMap(fn (Model $row): array => $this->rowUnits($section, $row))->all());
     }
 
     /** The unit with this id among the units of one row, or null. */
@@ -961,7 +962,7 @@ final class ProjectTranslationCatalog
         $round = $option->round;
         $set = $round->contentSet;
         $game = $set->game;
-        $slot = chr(ord('A') + (int) $option->position);
+        $slot = VersusRoundCheck::optionLetter((int) $option->position);
         $key = "{$game->slug}.set-{$set->id}.round-".($round->position + 1).'.'.strtolower($slot);
         $label = "{$game->title} → {$set->name} → {$round->internal_name} → {$slot}";
         $location = ['set' => (int) $set->id, 'round' => (int) $round->position];

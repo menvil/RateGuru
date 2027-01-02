@@ -51,7 +51,7 @@ class RatingVoteDistribution
 
         $line = $scaled ? RatingScaleLine::forGroup($group, $options) : RatingScaleLine::of($options);
         $shown = $view ?? $options;
-        $results = $line->results($counts, $shown->modelKeys());
+        $results = $line->results($counts, array_values(array_map(intval(...), $shown->modelKeys())));
 
         return $shown
             ->mapWithKeys(fn (RatingOption $option): array => [

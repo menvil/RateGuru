@@ -170,16 +170,16 @@ final class EngagementQuestPage extends Page
                 'name' => (string) $data['name'],
                 'status' => (string) $data['status'],
                 'kind' => (string) $data['kind'],
-                'days' => array_map(intval(...), (array) $data['days']),
+                'days' => array_values(array_map(intval(...), (array) $data['days'])),
                 'starts_on' => $data['starts_on'] === '' ? null : $data['starts_on'],
                 'ends_on' => $data['ends_on'] === '' ? null : $data['ends_on'],
                 'audience' => $data['everyone'] ? null : $data['audience'],
                 'tasks' => $data['tasks'],
-                'rewards' => array_map(fn (array $reward): array => match ($reward['type']) {
+                'rewards' => array_values(array_map(fn (array $reward): array => match ($reward['type']) {
                     QuestRewards::XP => ['type' => $reward['type'], 'xp' => $reward['xp']],
                     QuestRewards::MEDAL => ['type' => $reward['type'], 'medal' => $reward['medal']],
                     default => ['type' => $reward['type'], 'count' => $reward['count']],
-                }, $data['rewards']),
+                }, $data['rewards'])),
             ]);
         } catch (CannotManageEngagementException $exception) {
             if ($exception->isNotAllowed()) {

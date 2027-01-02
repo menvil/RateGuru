@@ -351,7 +351,7 @@ final class StudioPlanApprovalPreflight
         }
 
         $problems = [];
-        $data = new StudioDiscussionData($nodes->map(fn (StudioDiscussionNode $node): StudioDiscussionNodeData => StudioDiscussionNodeData::of($node))->values()->all());
+        $data = new StudioDiscussionData(array_values($nodes->map(fn (StudioDiscussionNode $node): StudioDiscussionNodeData => StudioDiscussionNodeData::of($node))->all()));
 
         try {
             $this->discussionRules->validated($data);

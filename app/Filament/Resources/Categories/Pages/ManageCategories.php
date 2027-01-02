@@ -333,31 +333,28 @@ final class ManageCategories extends Page
         $status = app(ContentTranslationStatus::class);
         $translate = $status->canTranslate();
 
-        return $this->rows = Category::query()
-            ->withCount('posts')
-            ->withExists(['posts as retained' => self::evenDeleted(...)])
-            ->ordered()
-            ->get()
-            ->mapWithKeys(function (Category $category) use ($status, $translate): array {
-                $chips = $status->chips($category->name_translations);
+        $rows = [];
 
-                return [$category->id => [
-                    'id' => $category->id,
-                    'name' => $category->name,
-                    'slug' => $category->slug,
-                    'active' => $category->is_active,
-                    'sort' => $category->sort_order,
-                    'posts' => (int) $category->posts_count,
-                    'retained' => (bool) $category->getAttribute('retained'),
-                    'chips' => $chips,
-                    'missing' => $category->is_active ? ContentTranslationStatus::missing($chips) : 0,
-                    'search' => mb_strtolower("{$category->name} {$category->slug}"),
-                    // Translation Center lists what visitors can see: an inactive category waits until it is active again.
-                    'translate' => $translate && $category->is_active ? $status->translateUrl(ProjectContentSection::Categories, $category->id, ['name' => $chips]) : null,
-                    'url' => self::getUrl(['edit' => $category->id]),
-                ]];
-            })
-            ->all();
+        foreach (Category::query()->withCount('posts')->withExists(['posts as retained' => self::evenDeleted(...)])->ordered()->get() as $category) {
+            $chips = $status->chips($category->name_translations);
+            $rows[$category->id] = [
+                'id' => $category->id,
+                'name' => $category->name,
+                'slug' => $category->slug,
+                'active' => $category->is_active,
+                'sort' => $category->sort_order,
+                'posts' => (int) $category->posts_count,
+                'retained' => (bool) $category->getAttribute('retained'),
+                'chips' => $chips,
+                'missing' => $category->is_active ? ContentTranslationStatus::missing($chips) : 0,
+                'search' => mb_strtolower("{$category->name} {$category->slug}"),
+                // Translation Center lists what visitors can see: an inactive category waits until it is active again.
+                'translate' => $translate && $category->is_active ? $status->translateUrl(ProjectContentSection::Categories, $category->id, ['name' => $chips]) : null,
+                'url' => self::getUrl(['edit' => $category->id]),
+            ];
+        }
+
+        return $this->rows = $rows;
     }
 
     /**

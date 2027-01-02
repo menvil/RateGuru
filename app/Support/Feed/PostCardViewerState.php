@@ -62,7 +62,7 @@ final class PostCardViewerState
      */
     public function votesFor(Collection $posts, ?User $viewer): array
     {
-        $ids = $posts->modelKeys();
+        $ids = array_values(array_map(intval(...), $posts->modelKeys()));
 
         if ($ids === []) {
             return [];

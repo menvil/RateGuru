@@ -105,7 +105,7 @@ final readonly class StudioDiscussionContext
         }
 
         $personas = array_map(fn (int $id): StudioDiscussionPersona => StudioDiscussionPersona::of($accounts->get($id)), $personaIds);
-        $nodes = self::ordered($plan->discussionNodes()->get()->all());
+        $nodes = self::ordered(array_values($plan->discussionNodes()->get()->all()));
         $description = StudioPlanData::normalizedText($post !== null ? $post->description : $plan->description);
         $language = $plan->language !== '' ? $plan->language : StudioLanguage::default();
         $thread = $post !== null ? StudioBoostThread::of($post, $aliases) : null;
@@ -160,15 +160,14 @@ final readonly class StudioDiscussionContext
      */
     public static function authorsOf(StudioPlan $plan, array $nodeIds): array
     {
-        return StudioDiscussionNode::query()
+        return array_values(StudioDiscussionNode::query()
             ->where('studio_plan_id', $plan->getKey())
             ->whereKey($nodeIds)
             ->pluck('persona_user_id')
             ->map(fn (mixed $id): int => (int) $id)
             ->unique()
             ->sort()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -180,7 +179,7 @@ final readonly class StudioDiscussionContext
      */
     public static function scopeOf(StudioPlan $plan, StudioDiscussionGenerationMode $mode, ?int $targetId): ?array
     {
-        return self::scopeIn(self::ordered($plan->discussionNodes()->get()->all()), $mode, $targetId);
+        return self::scopeIn(self::ordered(array_values($plan->discussionNodes()->get()->all())), $mode, $targetId);
     }
 
     /**
@@ -230,7 +229,7 @@ final readonly class StudioDiscussionContext
     {
         $labels = [];
 
-        foreach (self::ordered($plan->discussionNodes()->get()->all()) as $index => $node) {
+        foreach (self::ordered(array_values($plan->discussionNodes()->get()->all())) as $index => $node) {
             $labels[$node->id] = 'existing_'.($index + 1);
         }
 

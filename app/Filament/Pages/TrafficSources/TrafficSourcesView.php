@@ -154,7 +154,7 @@ final class TrafficSourcesView
     /** @var array<string, array{general: array<string, int|string>, rules: array<int, array<string, int|string>>, startRates: array<int, float|null>, openRates: array<int, float|null>, campaignTargets: array<int, string>, sourceTargets: array<int, string|null>, worthKnown: bool, blocks: Collection<string, TrafficBlock>, firstClicks: array<string, CarbonImmutable>, windowFrom: CarbonImmutable, now: CarbonImmutable, reachHints: array<string, array{tip: string, replacesProfit: bool}>}> what the block rule needs, by filter, for this render */
     private array $judged = [];
 
-    /** @var array<string, array<string, CarbonImmutable>> each network site's and zone's first click in the rule's 30 days, by the source read ('*' for all), for this render */
+    /** @var array<int|string, array<string, CarbonImmutable>> each network site's and zone's first click in the rule's 30 days, by the source read ('*' for all), for this render */
     private array $firstClicks = [];
 
     /** @var array<string, ReachTally> the network's impressions and the visits that reached RateGuru, by period and the source read ('*' for all), for this render */
@@ -188,8 +188,8 @@ final class TrafficSourcesView
 
         return [
             'source' => array_map(fn (mixed $value): mixed => $value instanceof BackedEnum ? $value->value : $value, $values),
-            'rules' => $source->postbackRules->map(fn ($rule): array => ['id' => $rule->id, 'event' => $rule->event->value, 'goal_code' => (string) $rule->goal_code, 'needs_event' => (string) $rule->needs_event?->value, 'url_template' => $rule->url_template, 'enabled' => (bool) $rule->enabled,
-                'goal_id' => (string) $rule->goal_id, 'goal_step' => (string) $rule->goal_step, 'campaign_id' => (string) $rule->campaign_id])->values()->all(),
+            'rules' => array_values($source->postbackRules->map(fn ($rule): array => ['id' => $rule->id, 'event' => $rule->event->value, 'goal_code' => (string) $rule->goal_code, 'needs_event' => (string) $rule->needs_event?->value, 'url_template' => $rule->url_template, 'enabled' => (bool) $rule->enabled,
+                'goal_id' => (string) $rule->goal_id, 'goal_step' => (string) $rule->goal_step, 'campaign_id' => (string) $rule->campaign_id])->all()),
         ];
     }
 
@@ -685,8 +685,8 @@ final class TrafficSourcesView
                 ...array_values(array_filter($groups, fn (array $group): bool => in_array($group['keys']['channel'], ['network', 'placement'], true))),
                 ...($unpaid === [] ? [] : [['keys' => ['channel' => 'unpaid'], 'figures' => collect($unpaid)->reduce(fn (ReportFigures $sum, array $group): ReportFigures => $sum->plus($group['figures']), new ReportFigures), 'count' => count($unpaid)]]),
             ];
-            $order = ['network' => 0, 'placement' => 1, 'unpaid' => 2];
-            usort($groups, fn (array $a, array $b): int => $order[$a['keys']['channel']] <=> $order[$b['keys']['channel']]);
+            $order = ['network', 'placement', 'unpaid'];
+            usort($groups, fn (array $a, array $b): int => array_search($a['keys']['channel'], $order, true) <=> array_search($b['keys']['channel'], $order, true));
         } else {
             usort($groups, fn (array $a, array $b): int => [(float) $b['figures']->spend, $b['figures']->visits] <=> [(float) $a['figures']->spend, $a['figures']->visits]);
         }
@@ -1182,13 +1182,13 @@ final class TrafficSourcesView
                 .($early->isNotEmpty() ? ' '.$early->count().' are too early to judge the money (under '.TrafficMoney::format($rule['block_min_spend']).' and '.number_format((int) $rule['block_min_clicks']).' clicks each'
                     .($targets ? ', or under '.self::multiple((string) $rule['block_target_multiple']).' × the target price of an account where one is set' : '').') yet spent '.TrafficMoney::format($early->sum(fn (array $row): float => (float) $row['figures']->spend)).' together; bots show after '.number_format((int) $rule['block_bot_clicks']).' clicks and a weak start after '.number_format((int) $rule['block_start_clicks']).', so those are caught early.'
                     .($own ? ' Sources with thresholds of their own are judged by them.' : '') : ''),
-            'selectable' => collect($list['rows'])->filter(fn (array $row): bool => $page->segment === 'blocked' ? $row['blocked'] : ! $row['blocked'])->pluck('key')->values()->all(),
+            'selectable' => array_values(array_map(fn (array $row): string => $row['key'], array_filter($list['rows'], fn (array $row): bool => $page->segment === 'blocked' ? $row['blocked'] : ! $row['blocked']))),
             'selected' => count($page->selected),
             'selectedBlocked' => $ticked->where('blocked', true)->count(),
             'blockGoes' => $this->blockGoes($ticked->where('blocked', false)->countBy(fn (array $row): string => $row['source_id'].':'.$row['level']), $sources, $ticked->where('marked', true)->countBy('source_id')),
             'copyIds' => $ticked->pluck('ref')->implode("\n"),
             // What the cost filter is measured against: the cost of a step over every row past the clicks threshold, before the filter.
-            'averageCost' => array_key_exists((string) $page->shareColumn, SiteZoneList::COSTS) ? SiteZoneList::averageCost($all->values()->all(), (string) $page->shareColumn) : null,
+            'averageCost' => array_key_exists((string) $page->shareColumn, SiteZoneList::COSTS) ? SiteZoneList::averageCost(array_values($all->all()), (string) $page->shareColumn) : null,
             'from' => count($list['matching']) === 0 ? 0 : ($list['page'] - 1) * SiteZoneList::PER_PAGE + 1,
             'to' => min(count($list['matching']), $list['page'] * SiteZoneList::PER_PAGE),
         ];
@@ -1379,8 +1379,8 @@ final class TrafficSourcesView
      */
     private function blockCounts(): array
     {
-        return TrafficBlock::query()->toBase()->get(['source_id', 'network_state'])->partition('network_state', TrafficBlockNetworkState::ByHand->value)
-            ->map(fn (Collection $blocks): Collection => $blocks->countBy('source_id'))->all();
+        return array_values(TrafficBlock::query()->toBase()->get(['source_id', 'network_state'])->partition('network_state', TrafficBlockNetworkState::ByHand->value)
+            ->map(fn (Collection $blocks): Collection => $blocks->countBy('source_id'))->all());
     }
 
     /** How many sites and zones the block rule picks out on the filters, not blocked yet. */
@@ -1416,7 +1416,7 @@ final class TrafficSourcesView
 
         return [
             'selectable' => $list['selectable'],
-            'matchingSelectable' => collect($list['matching'])->filter(fn (string $key): bool => $page->segment === 'blocked' ? (bool) ($rows[$key]['blocked'] ?? false) : ! ($rows[$key]['blocked'] ?? true))->values()->all(),
+            'matchingSelectable' => array_values(array_filter($list['matching'], fn (string $key): bool => $page->segment === 'blocked' ? (bool) ($rows[$key]['blocked'] ?? false) : ! ($rows[$key]['blocked'] ?? true))),
         ];
     }
 
@@ -1713,7 +1713,7 @@ final class TrafficSourcesView
 
         $bySource = collect($this->reports->level($filter, TrafficDimension::Source))->keyBy(fn (array $group): string => (string) ($group['keys']['source_id'] ?? ''));
 
-        return $placements->map(function (TrafficSource $source) use ($bySource, $waiting): array {
+        return array_values($placements->map(function (TrafficSource $source) use ($bySource, $waiting): array {
             $figures = $bySource->get((string) $source->id)['figures'] ?? new ReportFigures;
             $paid = TrafficMoney::of($figures->spend)->plus(TrafficMoney::of($waiting[$source->id] ?? null));
             $value = $figures->value();
@@ -1732,7 +1732,7 @@ final class TrafficSourcesView
                 'paid' => (string) $paid,
                 'ratio' => $paid->isZero() ? null : (float) (string) $value->dividedBy($paid, 4, RoundingMode::HalfUp),
             ];
-        })->all();
+        })->all());
     }
 
     /**
@@ -2142,19 +2142,21 @@ final class TrafficSourcesView
         $failing = TrafficPostback::query()->where('status', TrafficPostbackStatus::Failed)->where('created_at', '>=', now()->subDays(7))->when($source !== null, fn ($query) => $query->where('source_id', $source))->count();
         $linked = GrowthAnalyticsPage::canAccess();
         $byId = $sources->keyBy('id');
+        $listed = collect($logPage->items());
+        $clicks = $listed->whereInstanceOf(TrafficVisit::class);
 
         return [
             'labels' => ['source_id' => self::named($sources->pluck('name', 'id'))],
             'logPage' => $logPage,
-            'logRows' => $page->log === 'postbacks' ? $this->postbackRows($logPage->items(), $linked) : [],
+            'logRows' => $page->log === 'postbacks' ? $this->postbackRows(array_values($listed->whereInstanceOf(TrafficPostback::class)->all()), $linked) : [],
             'visitors' => match ($page->log) {
-                'clicks' => collect($logPage->items())->mapWithKeys(fn (TrafficVisit $visit): array => [$visit->id => self::journey($visit->visitor_hash, $linked)])->all(),
-                'milestones' => collect($logPage->items())->mapWithKeys(fn (TrafficConversion $conversion): array => [$conversion->id => self::journey($conversion->visit?->visitor_hash, $linked)])->all(),
+                'clicks' => $clicks->mapWithKeys(fn (TrafficVisit $visit): array => [$visit->id => self::journey($visit->visitor_hash, $linked)])->all(),
+                'milestones' => $listed->whereInstanceOf(TrafficConversion::class)->mapWithKeys(fn (TrafficConversion $conversion): array => [$conversion->id => self::journey($conversion->visit?->visitor_hash, $linked)])->all(),
                 default => [],
             },
             // Where each click's spend comes from, on hovering it, read from the click and its source's spend mode — no read of its own.
             'spendHints' => $page->log === 'clicks'
-                ? collect($logPage->items())->mapWithKeys(fn (TrafficVisit $visit): array => [$visit->id => SpendHint::of($visit->spend_basis, (bool) $visit->spend_estimated, $visit->cost, $visit->spend, $byId->get($visit->source_id)?->spend_mode)])->all()
+                ? $clicks->mapWithKeys(fn (TrafficVisit $visit): array => [$visit->id => SpendHint::of($visit->spend_basis, (bool) $visit->spend_estimated, $visit->cost, $visit->spend, $byId->get($visit->source_id)?->spend_mode)])->all()
                 : [],
             'failing' => $failing,
             'tries' => count(PostbackSchedule::RETRY_AFTER) + 1,

@@ -35,7 +35,7 @@ enum AnalyticsCellLevel: string
         'utm_campaign', 'utm_source', 'utm_medium', 'utm_content', 'utm_term',
     ];
 
-    /** @return list<string> the visit columns a cell of the level is split by */
+    /** @return list<literal-string> the visit columns a cell of the level is split by */
     public function columns(): array
     {
         return match ($this) {

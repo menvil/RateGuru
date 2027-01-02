@@ -38,6 +38,7 @@ use App\Filament\Resources\Tags\TagResource;
 use App\Filament\Resources\Users\UserResource;
 use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
+use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\Str;
 
 /**
@@ -109,7 +110,7 @@ final class AdminShellNavigation
     {
         return array_values(array_map(
             fn (NavigationGroup $group): array => [
-                'label' => $group->getLabel(),
+                'label' => self::text($group->getLabel()),
                 'items' => array_values(array_map(
                     fn (NavigationItem $item): array => self::item($item),
                     self::itemsOf($group),
@@ -191,6 +192,16 @@ final class AdminShellNavigation
         };
     }
 
+    /**
+     * A name of Filament's as text: one given as HTML, without its tags.
+     *
+     * @return ($name is null ? null : string)
+     */
+    public static function text(string|Htmlable|null $name): ?string
+    {
+        return $name instanceof Htmlable ? strip_tags($name->toHtml()) : $name;
+    }
+
     /** @return AdminShellNavigationItem */
     private static function item(NavigationItem $item): array
     {
@@ -199,14 +210,14 @@ final class AdminShellNavigation
 
         return [
             'key' => $item->getKey(),
-            'label' => $item->getLabel(),
+            'label' => self::text($item->getLabel()),
             'url' => $item->getUrl(),
             'icon' => self::iconFor($item->getKey()),
             'active' => $item->isActive(),
             'newTab' => $item->shouldOpenUrlInNewTab(),
             'badge' => filled($badge) ? (string) $badge : null,
             'badgeTone' => self::badgeTone($item->getBadgeColor($badge)),
-            'badgeLabel' => filled($badgeTooltip) ? strip_tags((string) $badgeTooltip) : null,
+            'badgeLabel' => filled($badgeTooltip) ? strip_tags(self::text($badgeTooltip)) : null,
         ];
     }
 

@@ -54,17 +54,24 @@ final class SpendAllocator
             }
             $amount = TrafficMoney::of($fact['amount']);
             $given = BigDecimal::zero();
-            // The newest visit with a share takes what the rounding leaves: never one its price gave nothing.
-            $newest = max(array_column(array_filter($matched, fn (array $visit, int $index): bool => $weights[$index]->isPositive(), ARRAY_FILTER_USE_BOTH), 'id'));
+            // The newest visit with a share takes what the rounding leaves: never one its price gave nothing. As the
+            // weights add up to more than nothing, there is always one.
+            $newest = null;
 
             foreach ($matched as $index => $visit) {
                 $share = $amount->multipliedBy($weights[$index])->dividedBy($total, TrafficMoney::SCALE, RoundingMode::Down);
                 $spend[$visit['id']] = (string) $share;
                 $given = $given->plus($share);
                 $taken[$visit['id']] = true;
+
+                if ($weights[$index]->isPositive()) {
+                    $newest = max($newest ?? $visit['id'], $visit['id']);
+                }
             }
 
-            $spend[$newest] = (string) TrafficMoney::of($spend[$newest])->plus($amount->minus($given))->toScale(TrafficMoney::SCALE);
+            if ($newest !== null) {
+                $spend[$newest] = (string) TrafficMoney::of($spend[$newest])->plus($amount->minus($given))->toScale(TrafficMoney::SCALE);
+            }
             $result[$fact['id']] = ['allocated' => TrafficMoney::stored($amount), 'matched' => count($matched)];
         }
 

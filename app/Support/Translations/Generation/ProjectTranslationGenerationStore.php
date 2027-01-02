@@ -384,11 +384,11 @@ final class ProjectTranslationGenerationStore
             foreach ($batch['chunks'][$chunkId]['items'] ?? [] as $item) {
                 $status = ProjectTranslationGenerationItemStatus::from($item['status']);
                 $counts['total']++;
-                $counts[$status->isPending() ? 'pending' : $status->value]++;
+                $counts[$status->summarized()]++;
 
                 $items[] = array_filter([
                     'unit' => $item['id'],
-                    'status' => $status->isPending() ? 'pending' : $status->value,
+                    'status' => $status->summarized(),
                     'fingerprint' => $item['fingerprint'],
                     'text' => $status === ProjectTranslationGenerationItemStatus::Ready ? $item['text'] : null,
                     'generatedAt' => $status === ProjectTranslationGenerationItemStatus::Ready ? $item['generated_at'] : null,

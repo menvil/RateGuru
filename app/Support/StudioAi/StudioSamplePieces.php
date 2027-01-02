@@ -2,6 +2,7 @@
 
 namespace App\Support\StudioAi;
 
+use Generator;
 use JsonException;
 
 /**
@@ -272,7 +273,18 @@ final class StudioSamplePieces
             return self::asLines(self::lineChunks(self::indented($decoded), $max));
         }
 
-        $chunks = [];
+        return iterator_to_array(self::itemChunks($decoded, $max), false);
+    }
+
+    /**
+     * A JSON list's items, as many to a chunk as fit; an item too large for
+     * one alone written as lines.
+     *
+     * @param  array<mixed>  $decoded
+     * @return Generator<int, array{0: string, 1: StudioSamplePiece::ITEMS|StudioSamplePiece::LINES}>
+     */
+    private static function itemChunks(array $decoded, int $max): Generator
+    {
         $items = [];
         $size = 2;
 
@@ -281,13 +293,13 @@ final class StudioSamplePieces
             $oversized = strlen($encoded) + 2 > $max;
 
             if ($items !== [] && ($oversized || $size + 1 + strlen($encoded) > $max)) {
-                $chunks[] = ['['.implode(',', $items).']', StudioSamplePiece::ITEMS];
+                yield ['['.implode(',', $items).']', StudioSamplePiece::ITEMS];
                 $items = [];
                 $size = 2;
             }
 
             if ($oversized) {
-                array_push($chunks, ...self::asLines(self::lineChunks(self::indented($item), $max)));
+                yield from self::asLines(self::lineChunks(self::indented($item), $max));
 
                 continue;
             }
@@ -297,10 +309,8 @@ final class StudioSamplePieces
         }
 
         if ($items !== []) {
-            $chunks[] = ['['.implode(',', $items).']', StudioSamplePiece::ITEMS];
+            yield ['['.implode(',', $items).']', StudioSamplePiece::ITEMS];
         }
-
-        return $chunks;
     }
 
     /**

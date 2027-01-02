@@ -15,6 +15,7 @@ use App\Enums\PostImageContext;
 use App\Enums\ShareProvider;
 use App\Enums\SocialProvider;
 use App\Models\Game;
+use App\Models\GameAnswer;
 use App\Models\GameAttempt;
 use App\Models\GameVersion;
 use App\Models\MediaAsset;
@@ -30,6 +31,7 @@ use App\Support\Games\Duel\DuelSaveBlock;
 use App\Support\Games\Flow\GameFlowRunner;
 use App\Support\Games\Scoring\GameScorer;
 use App\Support\Games\Snapshot\GameVersionSnapshot;
+use App\Support\Games\Snapshot\SnapshotOption;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
@@ -487,7 +489,7 @@ final readonly class GamePlayView
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
         // An option's picture as its round draws it: the one chosen in the editor, or its own.
-        $picture = fn (int $at, object $option): ?ResponsiveImage => isset($pictures[$at.':'.$option->position])
+        $picture = fn (int $at, SnapshotOption $option): ?ResponsiveImage => isset($pictures[$at.':'.$option->position])
             ? new ResponsiveImage($pictures[$at.':'.$option->position]['src'], null, null, $pictures[$at.':'.$option->position]['width'], $pictures[$at.':'.$option->position]['height'], adult: AdultContent::notKnownSafe($assets->get((int) $option->assetId)))
             : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES);
 
@@ -563,7 +565,7 @@ final readonly class GamePlayView
     /** @return array<string, mixed> */
     private static function result(Game $game, int $versionId, GameVersionSnapshot $snapshot, GameAttempt $attempt, GameVisitor $visitor, string $locale, bool $preview): array
     {
-        $outcomes = $attempt->answers->sortBy('round_index')->pluck('outcome')->values()->all();
+        $outcomes = array_values($attempt->answers->sortBy('round_index')->map(fn (GameAnswer $answer): GameAnswerOutcome => $answer->outcome)->all());
         $result = GameScorer::result($snapshot, $outcomes);
         $profile = $attempt->profile_key !== null ? $snapshot->profile($attempt->profile_key) : $result->profile;
         $title = $snapshot->title->in($locale);

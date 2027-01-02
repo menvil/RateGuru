@@ -52,8 +52,8 @@ final class RatingVotingStateLoader
         }
 
         $groups ??= $this->configuration->activeGroups();
-        $postIds = $posts->modelKeys();
-        $groupIds = $groups->modelKeys();
+        $postIds = array_values(array_map(intval(...), $posts->modelKeys()));
+        $groupIds = array_values(array_map(intval(...), $groups->modelKeys()));
         $counts = $this->voteCounts->forPostsAndGroups($postIds, $groupIds);
         // The viewer's answers are the ones waiting for an account while theirs wait (docs/architecture/guest-votes.md).
         $waiter = $this->voters->waits($user) ? $this->voters->current($user) : null;
@@ -83,7 +83,7 @@ final class RatingVotingStateLoader
                 // Votes cast in a regional scale are read in the question's own answers, shared by how they overlap.
                 $line = $lines[$group->id] ??= RatingScaleLine::forGroup($group);
                 $buttons = $views[$group->id]['options'];
-                $results = $line->results($groupCounts, $buttons->modelKeys());
+                $results = $line->results($groupCounts, array_values(array_map(intval(...), $buttons->modelKeys())));
 
                 foreach ($results as $optionId => $result) {
                     $distribution[$optionId] = [
@@ -123,6 +123,6 @@ final class RatingVotingStateLoader
 
         $labels = $buttons->mapWithKeys(fn (RatingOption $option): array => [(int) $option->id => $option->translatedLabel()]);
 
-        return array_map(fn (int $id): string => (string) $labels[$id], $line->reading($chosen, $buttons->modelKeys()));
+        return array_map(fn (int $id): string => (string) $labels[$id], $line->reading($chosen, array_values(array_map(intval(...), $buttons->modelKeys()))));
     }
 }

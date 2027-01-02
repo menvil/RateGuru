@@ -220,12 +220,12 @@ final class StudioActionPlan
         $labels = $this->labels($plan, array_map(fn (StudioAction $action): array => ['actorId' => $action->actor_user_id, 'payload' => $action->payload], $shown));
         $byId = $all->keyBy('id');
 
-        $timeline = $all->map(fn (StudioAction $action): array => [
+        $timeline = array_values($all->map(fn (StudioAction $action): array => [
             'part' => self::partOf($action->type),
             'at' => $action->occurs_at,
             'tone' => self::tone($action, $now),
             'title' => self::short($action->occurs_at, $now).' · '.$action->status->name,
-        ])->values()->all();
+        ])->all());
 
         $rows = array_map(function (StudioAction $action) use ($plan, $labels, $now, $byId): array {
             $failure = StudioActionFailure::tryFrom((string) $action->failure_code);
@@ -436,12 +436,12 @@ final class StudioActionPlan
     private function labels(StudioPlan $plan, array $items): array
     {
         $nodes = StudioDiscussionNode::query()->where('studio_plan_id', $plan->id)->get(['id', 'parent_id', 'offset_seconds', 'sort_order', 'body']);
-        $ordered = StudioPlanDiscussionEditor::ordered($nodes->map(fn (StudioDiscussionNode $node): array => [
+        $ordered = StudioPlanDiscussionEditor::ordered(array_values($nodes->map(fn (StudioDiscussionNode $node): array => [
             'id' => (int) $node->id,
             'parentId' => $node->parent_id !== null ? (int) $node->parent_id : null,
             'offsetSeconds' => (int) $node->offset_seconds,
             'sortOrder' => (int) $node->sort_order,
-        ])->all());
+        ])->all()));
         $ids = fn (string $field): array => array_values(array_unique(array_filter(array_map(fn (array $item): mixed => $item['payload'][$field] ?? null, $items), is_int(...))));
 
         return [

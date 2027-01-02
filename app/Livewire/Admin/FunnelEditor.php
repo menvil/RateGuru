@@ -190,7 +190,8 @@ final class FunnelEditor extends Component
         $to = is_int($at) && in_array($by, [-1, 1], true) ? $at + $by : -1;
 
         if (is_int($at) && isset($this->keys[$to])) {
-            [$this->keys[$at], $this->keys[$to]] = [$this->keys[$to], $this->keys[$at]];
+            $moved = array_splice($this->keys, $at, 1);
+            array_splice($this->keys, $to, 0, $moved);
             $this->changed();
             $this->dispatch('funnel-step-settled', step: $key, button: $by === -1 ? 'up' : 'down');
         }

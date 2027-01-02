@@ -132,7 +132,7 @@ class PostFeed extends Component
 
         if ($ranking->hitEvery > 0 && $unfiltered && in_array($this->sort, ['newest', 'hot'], true)) {
             $this->hitEvery = $ranking->hitEvery;
-            $this->hitIds = $feedQuery->hitCandidates($language, auth()->id(), $ranking->hitTopPercent, $now, contentMode: FeedContentMode::fromQuery($this->mode));
+            $this->hitIds = $feedQuery->hitCandidates($language, $user?->id, $ranking->hitTopPercent, $now, contentMode: FeedContentMode::fromQuery($this->mode));
         }
     }
 
@@ -237,7 +237,7 @@ class PostFeed extends Component
         $contentMode = FeedContentMode::fromQuery($this->mode);
 
         $paginator = $this->pageThatExists(fn () => $languages !== null && $this->hitIds !== []
-            ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery, contentMode: $contentMode, ownPostsOf: auth()->id())
+            ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery, contentMode: $contentMode, ownPostsOf: auth()->user()?->id)
             : $feedQuery->paginate(...$this->filters()))->onEachSide(1)
             // The pages' links carry the feed's filters, as its address does (FeedPage's URL names), so one opened
             // in a new tab is the same list.
@@ -271,7 +271,7 @@ class PostFeed extends Component
     {
         return $this->languageOrder === null ? null : new FeedLanguageOrder(
             viewerLanguage: $this->languageOrder['language'],
-            viewerId: auth()->id(),
+            viewerId: auth()->user()?->id,
             since: $this->languageOrder['since'] === null ? null : CarbonImmutable::parse($this->languageOrder['since']),
             hotFloor: $this->languageOrder['hot_floor'],
         );
@@ -290,10 +290,10 @@ class PostFeed extends Component
             'sort' => $this->sort,
             'category' => $this->category,
             'ratingFilters' => $this->ratings,
-            'followedByUserId' => $this->followingOnly ? auth()->id() : null,
+            'followedByUserId' => $this->followingOnly ? auth()->user()?->id : null,
             'languages' => $this->languages(),
             'contentMode' => FeedContentMode::fromQuery($this->mode),
-            'ownPostsOf' => auth()->id(),
+            'ownPostsOf' => auth()->user()?->id,
         ];
     }
 

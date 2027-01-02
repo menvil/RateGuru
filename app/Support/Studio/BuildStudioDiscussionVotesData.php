@@ -99,7 +99,7 @@ final class BuildStudioDiscussionVotesData
         $errors = [];
         $cohort = $this->personas->activeCohort($plan->language);
 
-        [$voters, $keepers] = $this->voters($settings, $cohort, $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
+        [$voters, $keepers] = $this->voters($settings, $cohort, array_values($saved->pluck('persona_user_id')->map(intval(...))->unique()->all()), $errors);
         $anchors = [
             ...array_map(fn (StudioDiscussionVoteTargetSettings $target): array => [$target, self::nodeAnchor($nodes->get($target->nodeId))], array_values($settings->targets)),
             ...self::postedAnchors($plan, $settings->posted),
@@ -447,7 +447,7 @@ final class BuildStudioDiscussionVotesData
                 $draw -= $weight;
 
                 if ($draw <= 0) {
-                    $spread[$key][$way]++;
+                    $spread[$key] = [...$spread[$key], $way => $spread[$key][$way] + 1];
 
                     break;
                 }
