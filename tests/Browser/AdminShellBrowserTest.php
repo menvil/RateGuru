@@ -148,6 +148,61 @@ it('navigates from the sidebar', function () {
     $page->assertPathIs('/admin/languages')->assertSee('Manage which installed languages are available to visitors');
 });
 
+it('opens the site\'s home page from its name in the sidebar, in another tab, at every width', function (int $width, bool $named) {
+    actingAs(User::factory()->admin()->create());
+
+    $page = adminShellAt('/admin/posts', $width, 800);
+
+    if ($width < 1024) {
+        $page->click('.rg-admin-topbar__menu');
+        waitForAdminShellSidebarOpen($page);
+    }
+
+    // Inside the header, as tall as it allows, and clear of the close button beside it.
+    expect($page->script(<<<'JS'
+        (() => {
+            const header = document.querySelector('.rg-admin-sidebar__header').getBoundingClientRect()
+            const link = document.querySelector('.rg-admin-sidebar__header a')
+            const box = link.getBoundingClientRect()
+            const close = document.querySelector('.rg-admin-sidebar__close').getBoundingClientRect()
+            const shown = (name) => link.querySelector(name).getBoundingClientRect().width > 0
+
+            return {
+                inside: box.top >= header.top && box.bottom <= header.bottom && box.left >= header.left && box.right <= header.right,
+                clear: close.width === 0 || box.right <= close.left,
+                named: shown('.rg-admin-workspace__name') && shown('.rg-admin-workspace__open'),
+                mark: shown('.rg-admin-workspace__mark'),
+            }
+        })()
+    JS))->toBe(['inside' => true, 'clear' => true, 'named' => $named, 'mark' => ! $named]);
+
+    if (! $named) {
+        $page->script("document.querySelector('.rg-admin-sidebar__header a').focus()");
+        waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-shell-tooltip')).display !== 'none' && document.querySelector('.rg-admin-shell-tooltip').textContent.trim()", 'Open the site');
+    }
+
+    // The tab it opens is counted rather than opened: the page it is pressed on stays.
+    $page->script(<<<'JS'
+        document.querySelector('.rg-admin-sidebar__header a').addEventListener('click', (event) => {
+            event.preventDefault()
+            window.opened = [event.currentTarget.target, event.currentTarget.href === `${location.origin}/`].join(' ')
+        })
+    JS);
+    $page->click('.rg-admin-sidebar__header a');
+    waitForScript($page, 'window.opened', '_blank true');
+    $page->assertPathIs('/admin/posts');
+    // On the rail its label does not stay over the page left behind.
+    waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-shell-tooltip')).display", 'none');
+
+    if ($width < 1024) {
+        waitForAdminShellSidebarClosed($page, 'Open navigation');
+    }
+})->with([
+    'the full sidebar' => [1440, true],
+    'the rail' => [1100, false],
+    'the drawer on a phone' => [390, true],
+]);
+
 it('names the rail\'s icons, and expands it into the full sidebar that Escape closes', function () {
     actingAs(User::factory()->admin()->create());
 

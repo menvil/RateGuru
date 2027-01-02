@@ -65,6 +65,7 @@ use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\StudioAuthorForLanguage;
+use App\Support\Studio\StudioDiscussionValidationRules;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
@@ -1608,7 +1609,22 @@ trait EditsStudioPlan
             return CarbonImmutable::parse($this->drawnPublishAt);
         }
 
+        // The moment the post was published, as the calendar offers it: that very moment, for the same reason.
+        if ($this->postedAt() !== null && $this->publishAt === $this->dateInput($this->postedAt())) {
+            return $this->postedAt();
+        }
+
         return $this->parsedDate($this->publishAt);
+    }
+
+    /** When the published post these comments are for was published: the earliest they may start; none for a publication. */
+    private function postedAt(): ?CarbonImmutable
+    {
+        return once(function (): ?CarbonImmutable {
+            $plan = $this->boost ? StudioPlan::query()->find($this->planId) : null;
+
+            return $plan === null ? null : StudioDiscussionValidationRules::boostFloor($plan);
+        });
     }
 
     /**
@@ -2083,7 +2099,9 @@ trait EditsStudioPlan
                 'description' => PostContentRules::DESCRIPTION_LIMIT,
                 'sourceUrl' => PostContentRules::SOURCE_URL_LIMIT,
                 'tags' => PostContentRules::MOST_TAGS,
-                'earliest' => $this->dateInput(CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
+                // Comments for a published post start no earlier than it, as the save holds them to.
+                'earliest' => $this->dateInput($this->postedAt() ?? CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
+                'posted' => $this->postedAt() !== null ? $this->dateInput($this->postedAt()) : null,
                 'latest' => $this->dateInput(CarbonImmutable::parse(StudioPlanValidationRules::LATEST_PUBLISH_AT)->startOfMinute()),
             ],
             'modes' => $this->boost ? [

@@ -2348,6 +2348,13 @@ which reads two ways, never moves on a save. Every date is stored, compared
 and run in UTC. A local moment a change of the clocks skips is taken as the
 one after it.
 
+Comments for a published post start at a moment chosen on the Publication step
+or once the plan is approved. The calendar offers **Post published**, the very
+moment the post was published, to the second, and lets nothing be taken before
+it — the floor `StudioDiscussionValidationRules::boostFloor()` also holds the
+save and the approval to, whatever the page sends. Every new comment and vote
+is timed forward from the start, so none is dated before the post.
+
 ### Later
 
 A boost's comments notify
