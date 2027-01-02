@@ -4,12 +4,12 @@
 @php
     $labels = collect($modes)->mapWithKeys(fn (\App\Enums\FeedContentMode $one): array => [$one->value => __('ui.content_mode.'.$one->value)])->all();
     $named = __('ui.content_mode.label').': '.$labels[$mode->value];
-    $data = \Illuminate\Support\Js::from(['mode' => $mode->value, 'labels' => $labels, 'keepAt' => route('content-mode.keep', absolute: false)]);
+    $data = \Illuminate\Support\Js::from(['labels' => $labels, 'keepAt' => route('content-mode.keep', absolute: false)]);
 @endphp
 
 @if ($layout === 'menu')
     {{-- The three side by side: the account menu, the mobile menu, the account's settings. --}}
-    <div data-testid="content-mode-switcher" class="flex gap-1" role="group" aria-label="{{ __('ui.content_mode.label') }}" x-data="rgContentModeSwitcher({{ $data }})" x-on:content-mode-changed.window="follow($event.detail)">
+    <div data-testid="content-mode-switcher" class="flex gap-1" role="group" aria-label="{{ __('ui.content_mode.label') }}" data-mode="{{ $mode->value }}" x-data="rgContentModeSwitcher({{ $data }})" x-on:content-mode-changed.window="follow($event.detail)">
         @foreach ($modes as $option)
             <button
                 type="button"
@@ -37,7 +37,7 @@
          its own that Tab reaches; Escape hides them and goes back to it.
          Taken before the drawer's own Escape, which then never sees it: the
          drawer, and the button focus goes back to, stay open. --}}
-    <div class="relative shrink-0" x-data="rgContentModeSwitcher({{ $data }})" x-on:content-mode-changed.window="follow($event.detail)" x-on:click.outside="open = false" x-on:keydown.escape.window.capture="if (open) { open = false; $event.stopPropagation(); $refs.toggle.focus() }" data-testid="content-mode-switcher">
+    <div class="relative shrink-0" data-mode="{{ $mode->value }}" x-data="rgContentModeSwitcher({{ $data }})" x-on:content-mode-changed.window="follow($event.detail)" x-on:click.outside="open = false" x-on:keydown.escape.window.capture="if (open) { open = false; $event.stopPropagation(); $refs.toggle.focus() }" data-testid="content-mode-switcher">
         <button
             type="button"
             x-ref="toggle"

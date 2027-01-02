@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { component, html, later, load, meta, settle, stubAlpine, stubFetch } from './support.js';
+import { component, html, later, load, meta, recordNavigations, settle, stubAlpine, stubFetch } from './support.js';
 
 const root = document.documentElement;
 const answer = (status) => new Response(status === 204 ? null : '{}', { status });
@@ -76,7 +76,12 @@ describe('the switchers of a page', () => {
 
     describe('the content mode’s', () => {
         const labels = { all: 'All', sfw: 'SFW', nsfw: 'NSFW' };
-        const switcher = () => component(data('rgContentModeSwitcher', { mode: 'nsfw', labels, keepAt: '/content-mode' }));
+        const switcher = ($root = html('<div data-mode="nsfw"></div>')) => {
+            const one = component(data('rgContentModeSwitcher', { labels, keepAt: '/content-mode' }), { $root });
+            one.init();
+
+            return one;
+        };
 
         it('says which mode is shown', () => {
             const one = switcher();
@@ -102,6 +107,25 @@ describe('the switchers of a page', () => {
             expect(one.mode).toBe('sfw');
             one.follow({ mode: 'neon' });
             expect(one.mode).toBe('sfw');
+        });
+
+        it('shows what was chosen on it once more when the page it was chosen on is brought back from its markup', () => {
+            const one = switcher();
+            one.follow({ mode: 'sfw' });
+
+            expect(switcher(html(one.$root.outerHTML)).label).toBe('SFW');
+        });
+
+        it('changes nothing when the visitor is turned away first, and goes where the site sends them', async () => {
+            const navigations = recordNavigations();
+            const turnedAway = new Response('<html></html>', { status: 200 });
+            Object.defineProperties(turnedAway, { redirected: { value: true }, url: { value: 'http://localhost:3000/login' } });
+            stubFetch(turnedAway);
+
+            await switcher().choose('sfw');
+
+            expect(dispatch).not.toHaveBeenCalled();
+            expect(navigations).toHaveLength(1);
         });
 
         it('changes nothing when the choice was not kept, and says why', async () => {

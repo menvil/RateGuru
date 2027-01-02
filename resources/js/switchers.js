@@ -23,6 +23,14 @@ function keep(url, field, value) {
                 keepalive: true,
             });
 
+            // Turned away before it was kept — the session ended meanwhile, the account gone: on to where the site sends
+            // the visitor, as Livewire goes.
+            if (response.redirected) {
+                window.location.href = response.url;
+
+                return false;
+            }
+
             if (! response.ok) {
                 tellOfFailure(response.status);
             }
@@ -64,9 +72,15 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 
-    window.Alpine.data('rgContentModeSwitcher', ({ mode, labels, keepAt }) => ({
-        mode,
+    window.Alpine.data('rgContentModeSwitcher', ({ labels, keepAt }) => ({
+        mode: null,
         open: false,
+
+        // Written on the element, not given to this: Back to a page Livewire kept (wire:navigate) starts it from the
+        // page's markup, which then says what was chosen on it, as the feed it kept does.
+        init() {
+            this.mode = this.$root.dataset.mode;
+        },
 
         get label() {
             return labels[this.mode];
@@ -90,6 +104,7 @@ document.addEventListener('alpine:init', () => {
         follow({ mode: chosen }) {
             if (chosen in labels) {
                 this.mode = chosen;
+                this.$root.dataset.mode = chosen;
             }
         },
     }));

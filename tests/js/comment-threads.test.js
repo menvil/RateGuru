@@ -289,6 +289,19 @@ describe('comment-threads', () => {
             expect(wire.voteOnComment).toHaveBeenCalledTimes(2);
         });
 
+        it('turns the buttons of a vote on its way on again when the page is brought back from its markup, and no others', async () => {
+            press(up());
+            root.querySelector('#comment-1').insertAdjacentHTML('beforeend', buttons('', 'disabled').replace('"2"', '"1"'));
+            // As wire:navigate keeps the page: its markup, without what its script knew.
+            root.innerHTML = root.innerHTML;
+
+            section(wire).init();
+
+            expect(held()).toEqual([false, false]);
+            expect(voting().hasAttribute('data-held')).toBe(false);
+            expect(root.querySelector('[data-comment-voting="1"] button').disabled).toBe(true);
+        });
+
         it('leaves the buttons to press again when the vote was not cast', async () => {
             const pressed = press(up());
 
