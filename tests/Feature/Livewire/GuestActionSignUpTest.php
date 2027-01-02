@@ -1,7 +1,7 @@
 <?php
 
 use App\Enums\VoteType;
-use App\Livewire\Comments\CommentVoting;
+use App\Livewire\Comments\CommentsSection;
 use App\Livewire\Posts\PostVoting;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\AccountBrowser;
@@ -35,7 +35,11 @@ function guestActionOpens(string $action, ?string $token): mixed
 
             return $test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])->call('vote', $option->id);
         })(),
-        'comment_vote' => $test(CommentVoting::class, ['commentId' => Comment::factory()->for(Post::factory()->published(), 'post')->create()->id])->call('vote', VoteType::Up->value),
+        'comment_vote' => (function () use ($test) {
+            $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create();
+
+            return $test(CommentsSection::class, ['postId' => $comment->post_id])->call('voteOnComment', $comment->id, VoteType::Up->value);
+        })(),
     };
 }
 

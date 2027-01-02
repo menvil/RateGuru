@@ -15,11 +15,15 @@
      (CommentListQuery::MOST_ROOTS) stays unshown, and so do its replies.
 
      "Show more replies" brings that thread's replies alone (showAllReplies()), put into its list by the script,
-     and the focus goes to the first reply it brought, as the button leaves the page. --}}
+     and the focus goes to the first reply it brought, as the button leaves the page.
+
+     A press on any comment's vote button is heard here, once for all of them (votePressed()), and sent to
+     voteOnComment(), which answers with that comment's buttons alone. --}}
 <section
     data-testid="comments-section"
     class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5"
     x-data="rgCommentsSection"
+    x-on:click="votePressed($event)"
 >
     @if ($showHeader)
         <div class="flex items-center justify-between gap-3">

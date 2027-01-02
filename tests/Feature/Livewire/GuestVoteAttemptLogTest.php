@@ -4,7 +4,7 @@ use App\Enums\CommentStatus;
 use App\Enums\PostStatus;
 use App\Enums\VoteType;
 use App\Exceptions\Observability\SecurityLogUnavailableException;
-use App\Livewire\Comments\CommentVoting;
+use App\Livewire\Comments\CommentsSection;
 use App\Livewire\Posts\PostVoting;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\Comment;
@@ -76,8 +76,8 @@ it('records a guest\'s comment vote, and still refuses it', function () {
     $log = fakeSecurityLog();
     $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create();
 
-    Livewire::test(CommentVoting::class, ['commentId' => $comment->id])
-        ->call('vote', VoteType::Down->value);
+    Livewire::test(CommentsSection::class, ['postId' => $comment->post_id])
+        ->call('voteOnComment', $comment->id, VoteType::Down->value);
 
     expect(CommentVote::query()->count())->toBe(0)
         ->and(guestVoteAttempts($log))->toHaveCount(1)
@@ -162,9 +162,9 @@ it('answers a guest\'s vote for a comment that cannot take votes with that, not 
     $log = fakeSecurityLog();
     $comment = $comment();
 
-    Livewire::test(CommentVoting::class, ['commentId' => $comment->id])
-        ->call('vote', VoteType::Up->value)
-        ->assertSet('error', __('ui.voting.errors.comment_not_visible'))
+    Livewire::test(CommentsSection::class, ['postId' => $comment->post_id])
+        ->call('voteOnComment', $comment->id, VoteType::Up->value)
+        ->assertReturned(fn (string $html): bool => str_contains($html, e(__('ui.voting.errors.comment_not_visible'))))
         ->assertNotDispatched('open-auth-modal');
 
     expect(guestVoteAttempts($log))->toHaveCount(1);
@@ -182,7 +182,7 @@ it('records nothing when a signed-in account votes', function () {
     $option = RatingOption::factory()->for($group, 'group')->create();
 
     Livewire::actingAs($user)->test(PostVoting::class, ['postId' => $post->id])->call('vote', VoteType::Up->value);
-    Livewire::actingAs($user)->test(CommentVoting::class, ['commentId' => $comment->id])->call('vote', VoteType::Up->value);
+    Livewire::actingAs($user)->test(CommentsSection::class, ['postId' => $comment->post_id])->call('voteOnComment', $comment->id, VoteType::Up->value);
     Livewire::actingAs($user)->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])->call('vote', $option->id);
 
     expect(PostVote::query()->count())->toBe(1)
