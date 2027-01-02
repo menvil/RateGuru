@@ -32,7 +32,11 @@ final class TrafficMoney
         return BigDecimal::of((string) $amount)->toScale(self::SCALE, RoundingMode::HalfUp);
     }
 
-    /** As stored: eight decimals, or as many as the column keeps. */
+    /**
+     * As stored: eight decimals, or as many as the column keeps.
+     *
+     * @param  int<0, max>  $scale
+     */
     public static function stored(mixed $amount, int $scale = self::SCALE): string
     {
         return (string) self::of($amount)->toScale($scale, RoundingMode::HalfUp);
@@ -92,7 +96,11 @@ final class TrafficMoney
         return $sign.'$'.number_format(abs((float) (string) $value), $decimals, '.', ',');
     }
 
-    /** Rounded to so many decimals, trailing zeros dropped down to the least kept, with a true minus. */
+    /**
+     * Rounded to so many decimals, trailing zeros dropped down to the least kept, with a true minus.
+     *
+     * @param  int<0, max>  $decimals
+     */
     private static function trimmed(BigDecimal $value, int $decimals, int $least): string
     {
         [$whole, $fraction] = explode('.', (string) $value->abs()->toScale($decimals, RoundingMode::HalfUp));
