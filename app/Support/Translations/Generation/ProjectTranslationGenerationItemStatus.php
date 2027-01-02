@@ -26,4 +26,22 @@ enum ProjectTranslationGenerationItemStatus: string
     {
         return $this === self::Queued || $this === self::Running;
     }
+
+    /**
+     * As a batch's summary tells it to the browser: queued and running both
+     * as pending.
+     *
+     * @return 'pending'|'ready'|'failed'|'skipped'|'saved'|'discarded'
+     */
+    public function summarized(): string
+    {
+        return match ($this) {
+            self::Queued, self::Running => 'pending',
+            self::Ready => 'ready',
+            self::Failed => 'failed',
+            self::Skipped => 'skipped',
+            self::Saved => 'saved',
+            self::Discarded => 'discarded',
+        };
+    }
 }

@@ -195,7 +195,7 @@ final class SegmentRules
      * match nothing.
      *
      * @param  list<SegmentRule>  $rules
-     * @return array{0: string, 1: list<int|string>}
+     * @return array{0: literal-string, 1: list<int|string>}
      */
     public static function predicate(array $rules): array
     {

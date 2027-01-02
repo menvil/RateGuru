@@ -6,13 +6,15 @@ use App\Models\RatingOption;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use App\Support\Studio\StudioVoteValidationRules;
 
 use function Pest\Laravel\actingAs;
 
 /**
  * The Post step's Votes tab in a real browser: reached with Continue from the
  * post's texts, drawn whole at every width, its votes saved as each setting
- * moves, and a vote's moment set by hand on the Timing tab.
+ * moves, a count shown as the buttons beside it leave it, typed in before or
+ * not, and a vote's moment set by hand on the Timing tab.
  */
 beforeEach(function () {
     actingAs(User::factory()->admin()->create(['username' => 'daria_k']));
@@ -160,6 +162,58 @@ it('takes an option\'s answers typed straight in, saving them, the total followi
 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteRating)->pluck('rating_option_id')->countBy()->all())
         ->toBe([$natural->id => 2, $silicone->id => 1]);
+});
+
+it('shows the count each button leaves after a count was typed, and steps the total from the one it has now', function () {
+    $group = RatingGroup::factory()->create(['label' => 'Is it fake or real?', 'is_active' => true]);
+    foreach (['Natural', 'Silicone'] as $place => $label) {
+        RatingOption::factory()->for($group, 'group')->create(['label' => $label, 'sort_order' => $place, 'is_active' => true]);
+    }
+    User::factory()->persona()->count(3)->create();
+    $page = visitPostVotes($this->plan);
+    $counts = "[...document.querySelectorAll('input[aria-label^=\"Answers for\"], #rg-admin-votes-answers-{$group->id}')].map((field) => field.value).join(' ')";
+    waitForScript($page, $counts, '0 0 0');
+
+    // The total stepped, then an option's answers typed: the total follows.
+    $page->click('button[aria-label="Increase answers"]');
+    waitForScript($page, $counts, '1 1 0');
+    $page->click('input[aria-label="Answers for Silicone"]');
+    $page->keys('input[aria-label="Answers for Silicone"]', ['3', 'Enter']);
+    waitForScript($page, $counts, '4 1 3');
+
+    // One answer moved off the option typed in, and back to it.
+    $page->click('button[aria-label="Move an answer away from Silicone"]');
+    waitForScript($page, $counts, '4 2 2');
+    $page->click('button[aria-label="Move an answer to Silicone"]');
+    waitForScript($page, $counts, '4 1 3');
+
+    // A step is from the total there is now, and no answer is lost to it.
+    $page->click('button[aria-label="Increase answers"]');
+    waitForScript($page, "(() => { const [total, natural, silicone] = {$counts}.split(' ').map(Number); return total === 5 && natural + silicone === 5 && natural >= 1 && silicone >= 3 })()");
+    waitForScript($page, "document.querySelector('.rg-admin-studio__votes-step .rg-admin-studio__generate-summary').textContent.includes('5 answers')");
+
+    expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteRating)->count())->toBe(5);
+});
+
+it('goes back to the total the server has, not to the one typed over it, when the field is emptied', function () {
+    $group = RatingGroup::factory()->create(['label' => 'Is it fake or real?', 'is_active' => true]);
+    RatingOption::factory()->for($group, 'group')->create(['label' => 'Natural', 'is_active' => true]);
+    $page = visitPostVotes($this->plan);
+    $total = "#rg-admin-votes-answers-{$group->id}";
+    $held = "document.querySelector('{$total}').value";
+    $most = (string) StudioVoteValidationRules::MOST_VOTES;
+    waitForScript($page, $held, '0');
+
+    // More than a question may have: the server takes the most.
+    $page->click($total);
+    $page->keys($total, [...str_split($most.'0'), 'Enter']);
+    waitForScript($page, $held, $most);
+
+    $page->script("document.querySelector('{$total}').select()");
+    $page->keys($total, ['Backspace']);
+    expect($page->script($held))->toBe('');
+    $page->keys($total, ['Enter']);
+    expect($page->script($held))->toBe($most);
 });
 
 it('sends nothing for a number field emptied to type another, gives the number back when the field is left, and saves the number typed', function () {

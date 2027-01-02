@@ -26,6 +26,13 @@ final class FunnelStepDraft
     /** @var array<string, string> what was done after a result, by `did` */
     public const array AFTER_RESULT = ['' => 'Did anything', 'post' => 'Went to a post', 'feed' => 'Went to the feed', 'page' => 'Went to a page', 'next_game' => 'Went for the next game', 'replay' => 'Played again', 'share' => 'Shared the result'];
 
+    /**
+     * What a step can be narrowed to that the form holds as it was saved, as
+     * text: the others (a rating, several votes, a duel won, the days of a
+     * return) each have a choice of their own.
+     */
+    private const array TEXT = ['post', 'game', 'version', 'trigger', 'medal', 'level', 'days', 'did', 'at', 'key'];
+
     /** @var StepDraft a step of no type, with the numbers its steppers begin at */
     private const array BLANK = ['type' => '', 'post' => '', 'game' => '', 'version' => '', 'kind' => '', 'times' => '3', 'trigger' => '', 'medal' => '', 'level' => '', 'days' => '3', 'did' => '', 'at' => '1', 'won' => '', 'key' => '', 'when' => '', 'from' => '2', 'to' => '7'];
 
@@ -55,7 +62,7 @@ final class FunnelStepDraft
         $saved = $step->toArray();
         $draft = self::blank($step->type);
 
-        foreach (array_diff(FunnelStep::refinements($step->type), ['rating', 'times', 'won', 'from_day', 'to_day']) as $name) {
+        foreach (array_intersect(self::TEXT, FunnelStep::refinements($step->type)) as $name) {
             if (isset($saved[$name])) {
                 $draft[$name] = (string) $saved[$name];
             }

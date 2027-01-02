@@ -65,6 +65,7 @@ use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\StudioAuthorForLanguage;
+use App\Support\Studio\StudioDiscussionValidationRules;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
@@ -1566,7 +1567,7 @@ trait EditsStudioPlan
 
             return $data;
         } catch (ValidationException $exception) {
-            $this->step = $this->stepOf(array_key_first($exception->errors()) ?? '') ?? $this->step;
+            $this->step = $this->stepOf((string) array_key_first($exception->errors())) ?? $this->step;
             $this->postTab = $this->step === 'post' ? 'texts' : $this->postTab;
 
             throw $exception;
@@ -1608,7 +1609,22 @@ trait EditsStudioPlan
             return CarbonImmutable::parse($this->drawnPublishAt);
         }
 
+        // The moment the post was published, as the calendar offers it: that very moment, for the same reason.
+        if ($this->postedAt() !== null && $this->publishAt === $this->dateInput($this->postedAt())) {
+            return $this->postedAt();
+        }
+
         return $this->parsedDate($this->publishAt);
+    }
+
+    /** When the published post these comments are for was published: the earliest they may start; none for a publication. */
+    private function postedAt(): ?CarbonImmutable
+    {
+        return once(function (): ?CarbonImmutable {
+            $plan = $this->boost ? StudioPlan::query()->find($this->planId) : null;
+
+            return $plan === null ? null : StudioDiscussionValidationRules::boostFloor($plan);
+        });
     }
 
     /**
@@ -2083,7 +2099,9 @@ trait EditsStudioPlan
                 'description' => PostContentRules::DESCRIPTION_LIMIT,
                 'sourceUrl' => PostContentRules::SOURCE_URL_LIMIT,
                 'tags' => PostContentRules::MOST_TAGS,
-                'earliest' => $this->dateInput(CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
+                // Comments for a published post start no earlier than it, as the save holds them to.
+                'earliest' => $this->dateInput($this->postedAt() ?? CarbonImmutable::parse(StudioPlanValidationRules::EARLIEST_PUBLISH_AT)),
+                'posted' => $this->postedAt() !== null ? $this->dateInput($this->postedAt()) : null,
                 'latest' => $this->dateInput(CarbonImmutable::parse(StudioPlanValidationRules::LATEST_PUBLISH_AT)->startOfMinute()),
             ],
             'modes' => $this->boost ? [
@@ -2397,7 +2415,7 @@ trait EditsStudioPlan
      */
     private function authorChoices(): array
     {
-        return app(PersonasQuery::class)
+        return array_values(app(PersonasQuery::class)
             ->choices(mb_substr(trim($this->authorSearch), 0, 100), self::CHOICES + 1, $this->postLanguage)
             ->reject(fn (User $persona): bool => (string) $persona->id === $this->authorUserId)
             ->take(self::CHOICES)
@@ -2407,8 +2425,7 @@ trait EditsStudioPlan
                 return $shown !== null ? [...$shown, 'languages' => $persona->personaProfile?->languageCodes() ?? []] : null;
             })
             ->filter()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -2475,12 +2492,12 @@ trait EditsStudioPlan
         $tags = Tag::query()->orderBy('name')->get(['id', 'name']);
 
         return [
-            'chosen' => $tags->filter(fn (Tag $tag): bool => in_array($tag->id, $chosenIds, true))
-                ->map(fn (Tag $tag): array => ['id' => (int) $tag->id, 'name' => (string) $tag->name])->values()->all(),
-            'offered' => $tags->reject(fn (Tag $tag): bool => in_array($tag->id, $chosenIds, true))
+            'chosen' => array_values($tags->filter(fn (Tag $tag): bool => in_array($tag->id, $chosenIds, true))
+                ->map(fn (Tag $tag): array => ['id' => (int) $tag->id, 'name' => (string) $tag->name])->all()),
+            'offered' => array_values($tags->reject(fn (Tag $tag): bool => in_array($tag->id, $chosenIds, true))
                 ->filter(fn (Tag $tag): bool => $search === '' || str_contains(mb_strtolower((string) $tag->name), $search))
                 ->take(self::CHOICES * 2)
-                ->map(fn (Tag $tag): array => ['id' => (int) $tag->id, 'name' => (string) $tag->name])->values()->all(),
+                ->map(fn (Tag $tag): array => ['id' => (int) $tag->id, 'name' => (string) $tag->name])->all()),
             'full' => count($chosenIds) >= PostContentRules::MOST_TAGS,
         ];
     }
@@ -2504,7 +2521,7 @@ trait EditsStudioPlan
             }
         }
 
-        return $groups->values()->map(function (RatingGroup $group) use ($saved): array {
+        return array_values($groups->map(function (RatingGroup $group) use ($saved): array {
             $options = $group->options->map(fn (RatingOption $option): array => ['value' => (string) $option->id, 'label' => $option->translatedLabel()]);
 
             foreach ($saved->where('rating_group_id', $group->id) as $option) {
@@ -2519,6 +2536,6 @@ trait EditsStudioPlan
                 'inactive' => ! $group->is_active,
                 'options' => [['value' => '', 'label' => 'No answer'], ...$options->values()->all()],
             ];
-        })->all();
+        })->all());
     }
 }

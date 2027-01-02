@@ -79,11 +79,10 @@ class RatingConfigurationManager
      */
     public function allActiveOptionIds(?Collection $groups = null): array
     {
-        return ($groups ?? $this->activeGroups())
+        return array_values(($groups ?? $this->activeGroups())
             ->flatMap(fn (RatingGroup $group) => $group->options->pluck('id'))
             ->map(fn ($id): int => (int) $id)
-            ->values()
-            ->all();
+            ->all());
     }
 
     public function validateGroupHasAllowedOptionCount(RatingGroup $group): void

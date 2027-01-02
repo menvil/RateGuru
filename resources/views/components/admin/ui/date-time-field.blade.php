@@ -28,6 +28,8 @@
      * application's by default — as a datetime-local input holds one, and is
      * exposed to wire:model and x-model (x-modelable); min and max, in the same
      * form, bound what Apply takes. What is taken is the server's to validate.
+     * A screen's own moments go before the usual quick picks, as `quick-picks`:
+     * each a label and, in `at`, its moment in the value's form.
      *
      * With `date-only` it is a day and nothing more, as a date input holds one:
      * the value, min and max are Y-m-d, the trigger shows the day and how many
@@ -70,7 +72,7 @@
     ];
     $quickPicks = $dateOnly
         ? array_map(fn (string $pick): array => ['key' => $pick, 'label' => $dayPicks[$pick] ?? throw new \InvalidArgumentException("No quick pick named {$pick}.")], $quickPicks ?? ['today', 'yesterday', 'tomorrow', 'week-ago', 'month-start'])
-        : [];
+        : array_map(fn (array $pick): array => ['label' => $pick['label'], 'at' => $pick['at']], $quickPicks ?? []);
 
     $parse = function (?string $text) use ($timezone, $dateOnly): ?\Carbon\CarbonImmutable {
         foreach ($dateOnly ? ['Y-m-d'] : ['Y-m-d\TH:i:s', 'Y-m-d\TH:i'] as $format) {

@@ -6,7 +6,7 @@ use App\Filament\Support\ListPageNumber;
 use App\Models\Post;
 use App\Queries\Games\GamePostPickerQuery;
 use App\Support\Media\PostImagePresenter;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
  * The post picker a game editor opens (the Content tab for a round's

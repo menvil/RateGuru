@@ -64,7 +64,7 @@ final class SiteMedals
             'name' => TranslatableField::resolve($medal->name_translations, $medal->name),
             'description' => $threshold === null ? $description : self::counted($description, (int) $threshold, $in),
             'tier' => $tier,
-            'tierName' => $tier > 0 ? __('engagement.medals.tier.'.$tier) : null,
+            'tierName' => $tier > 0 ? (string) __('engagement.medals.tier.'.$tier) : null,
             'art' => $this->art->url($tierRow->artAsset ?? $medal->artAsset, $size),
             'artAvif' => $this->art->avifUrl($tierRow->artAsset ?? $medal->artAsset, $size),
             'rarity' => $this->rarity((int) $medal->id),
@@ -138,7 +138,7 @@ final class SiteMedals
                 'name' => TranslatableField::resolve($collection->name_translations, $collection->name),
                 'earned' => $inIt->filter(fn (EngagementMedal $medal): bool => $had->has($medal->id))->count(),
                 'total' => $inIt->count(),
-                'medals' => $inIt->map(function (EngagementMedal $medal) use ($had, $viewer, $viewerHas): array {
+                'medals' => array_values($inIt->map(function (EngagementMedal $medal) use ($had, $viewer, $viewerHas): array {
                     $mine = $had->get($medal->id);
 
                     return [
@@ -149,7 +149,7 @@ final class SiteMedals
                         // Its page, where the viewer may open it.
                         'linked' => self::visibleTo($medal, $viewer, isset($viewerHas[$medal->id])),
                     ];
-                })->values()->all(),
+                })->all()),
             ];
         }
 
@@ -209,9 +209,9 @@ final class SiteMedals
         $medals = EngagementMedal::query()->active()->where('hidden', false)->with(['artAsset.variants', 'tiers.artAsset.variants'])
             ->whereKey(array_column($rows, 'medal'))->get()->keyBy('id');
 
-        return collect($rows)->filter(fn (array $row): bool => $medals->has($row['medal']) && $row['share'] < 1)->take($most)
+        return array_values(collect($rows)->filter(fn (array $row): bool => $medals->has($row['medal']) && $row['share'] < 1)->take($most)
             ->map(fn (array $row): array => [...$this->present($medals[$row['medal']], $row['tier'], 48), 'counted' => $row['counted'], 'needed' => $row['needed'], 'progress' => (int) floor($row['share'] * 100)])
-            ->values()->all();
+            ->all());
     }
 
     /**

@@ -83,10 +83,9 @@ final class TranslationNotices extends Component
         $fresh = $user->notifications()->where('type', SiteTextReviewNotice::class)->whereKey($this->justRead)->latest()->orderByDesc('id')->get();
         $rest = $user->notifications()->where('type', SiteTextReviewNotice::class)->whereKeyNot($this->justRead)->latest()->orderByDesc('id')->limit(max(0, self::SHOWN - $fresh->count()))->get();
 
-        return $fresh->map(fn (DatabaseNotification $notice): array => self::notice($notice, true))
+        return array_values($fresh->map(fn (DatabaseNotification $notice): array => self::notice($notice, true))
             ->concat($rest->map(fn (DatabaseNotification $notice): array => self::notice($notice, false)))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /** The viewer, while they translate; nobody else has these notices to read. */

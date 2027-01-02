@@ -22,8 +22,8 @@ use Livewire\Component;
  * Filament's navigation through AdminShellNavigation, so a destination the
  * user may not open is never drawn. It runs no queries of its own: the
  * workspace is the panel's brand — the project's site name, read once per
- * request with the rest of its settings — and the account block reads the
- * user already authenticated for this request.
+ * request with the rest of its settings — and leads to the site's home page;
+ * the account block reads the user already authenticated for this request.
  */
 final class Sidebar extends Component
 {
@@ -33,11 +33,12 @@ final class Sidebar extends Component
 
     public function render(): View
     {
-        $workspace = (string) filament()->getBrandName();
+        $workspace = AdminShellNavigation::text(filament()->getBrandName());
 
         return view('livewire.admin.sidebar', [
             'workspace' => $workspace,
             'workspaceMark' => Str::upper(Str::substr($workspace, 0, 1)),
+            'siteUrl' => route('feed'),
             'sections' => AdminShellNavigation::sections(),
             'account' => $this->account(),
             'logoutUrl' => filament()->getLogoutUrl(),

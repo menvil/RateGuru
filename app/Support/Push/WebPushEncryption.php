@@ -77,6 +77,6 @@ final class WebPushEncryption
             throw new InvalidArgumentException('openssl could not seal the message.');
         }
 
-        return $salt.pack('N', self::RECORD_SIZE).chr(strlen($serverPublic)).$serverPublic.$sealed.$tag;
+        return $salt.pack('N', self::RECORD_SIZE).chr(P256::POINT_BYTES).$serverPublic.$sealed.$tag;
     }
 }

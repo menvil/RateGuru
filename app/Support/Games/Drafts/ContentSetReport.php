@@ -64,7 +64,7 @@ final readonly class ContentSetReport
             question: $round->question,
             mode: $round->mode,
             unscored: $round->unscored,
-            options: $round->options->map(fn (GameRoundOption $option): VersusOptionDraft => self::optionOf($option))->values()->all(),
+            options: array_values($round->options->map(fn (GameRoundOption $option): VersusOptionDraft => self::optionOf($option))->all()),
         );
     }
 
@@ -104,10 +104,9 @@ final readonly class ContentSetReport
      */
     public function profilesWithoutShareImage(): array
     {
-        return $this->set->profiles
+        return array_values($this->set->profiles
             ->filter(fn (GameResultProfile $profile): bool => $profile->share_asset_id === null)
             ->map(fn (GameResultProfile $profile): string => $profile->name)
-            ->values()
-            ->all();
+            ->all());
     }
 }

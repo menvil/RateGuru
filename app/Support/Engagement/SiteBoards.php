@@ -125,14 +125,14 @@ final class SiteBoards
         // Named only while the board would still rank them: a winner sanctioned since is not named.
         $users = EngagementBoard::ranked(User::query()->whereKey($firsts->flatten()->pluck('user_id')))->get()->keyBy('id');
 
-        return $periods->map(fn (EngagementBoardPeriod $closed): array => [
+        return array_values($periods->map(fn (EngagementBoardPeriod $closed): array => [
             'period' => $closed->period,
-            'winners' => $firsts->get($closed->period, collect())->map(fn (EngagementBoardPlace $place): ?User => $users->get($place->user_id))->filter()->values()->all(),
+            'winners' => array_values($firsts->get($closed->period, collect())->map(fn (EngagementBoardPlace $place): ?User => $users->get($place->user_id))->filter()->all()),
             'score' => ($first = $firsts->get($closed->period)?->first()) === null ? null : self::score($board, (int) $first->score),
             'members' => (int) $closed->members,
             // Everyone it placed, the Personas filling it too: as a running period's players are counted on its page.
             'players' => EngagementBoardPlace::query()->where('board_id', $board->id)->where('period', $closed->period)->count(),
-        ])->values()->all();
+        ])->all());
     }
 
     /** @return Builder<EngagementBoardScore> a period's scores of the accounts the board ranks (EngagementBoard::ranked()) */

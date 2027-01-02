@@ -325,7 +325,7 @@ class EngagementConditionEditor extends Component
      *
      * Held a few minutes: the lists change seldom, and every change to a row draws the editor again.
      *
-     * @return array<string, array{label: string, values: array<string, string>}>
+     * @return array<string, array{label: string, values: array<int|string, string>}> by filter, each value's name by the value: an id reads as a number
      */
     public static function filterValues(): array
     {
@@ -338,7 +338,7 @@ class EngagementConditionEditor extends Component
         Cache::forget(self::FILTER_VALUES_KEY);
     }
 
-    /** @return array<string, array{label: string, values: array<string, string>}> */
+    /** @return array<string, array{label: string, values: array<int|string, string>}> */
     private static function readFilterValues(): array
     {
         $values = [

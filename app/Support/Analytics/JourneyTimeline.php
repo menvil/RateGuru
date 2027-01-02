@@ -224,7 +224,7 @@ final class JourneyTimeline
     {
         $steps = [];
         $add = function (CarbonImmutable $at, string $rank, string $icon, string $title, string $body, ?string $meta = null, array $facts = []) use (&$steps): void {
-            $steps[] = ['at' => $at, 'rank' => self::RANK[$rank], 'order' => count($steps), 'icon' => $icon, 'title' => $title, 'body' => $body, 'meta' => $meta, 'facts' => $facts];
+            $steps[] = ['at' => $at, 'rank' => self::RANK[$rank], 'order' => count($steps), 'icon' => $icon, 'title' => $title, 'body' => $body, 'meta' => $meta, 'facts' => self::factsOf($facts)];
         };
 
         $this->visitSteps($add);
@@ -235,6 +235,26 @@ final class JourneyTimeline
         usort($steps, fn (array $a, array $b): int => [$a['at'], $a['rank'], $a['order']] <=> [$b['at'], $b['rank'], $b['order']]);
 
         return $steps;
+    }
+
+    /**
+     * The facts a step shows, as a visit's presence report told them
+     * (PresenceFactsView::lines()): each its label and value.
+     *
+     * @param  array<mixed>  $told
+     * @return list<array{0: string, 1: string}>
+     */
+    private static function factsOf(array $told): array
+    {
+        $facts = [];
+
+        foreach ($told as $fact) {
+            if (is_array($fact) && is_string($fact[0] ?? null) && is_string($fact[1] ?? null)) {
+                $facts[] = [$fact[0], $fact[1]];
+            }
+        }
+
+        return $facts;
     }
 
     /** Each visit: where a session came from, or the page a session went on to; and signing in on it. */
@@ -313,7 +333,13 @@ final class JourneyTimeline
     private function recognised(array $visit): string
     {
         if ($visit['tags'] !== []) {
-            return 'Campaign tags: '.implode(' · ', array_map(fn (string $tag, string $value): string => $tag.'='.$value, array_keys($visit['tags']), $visit['tags'])).'.';
+            $tags = [];
+
+            foreach ($visit['tags'] as $tag => $value) {
+                $tags[] = $tag.'='.$value;
+            }
+
+            return 'Campaign tags: '.implode(' · ', $tags).'.';
         }
 
         $host = $visit['referrer'] ?? $visit['origin'];

@@ -125,7 +125,7 @@ final class EngagementBoardPage extends Page
                 'ends_on' => $data['ends_on'] === '' ? null : $data['ends_on'],
                 'countries' => array_values(array_filter(array_map(trim(...), explode(',', (string) $data['countries'])))),
                 'personas_until' => (int) $data['personas_until'],
-                'awards' => array_map(fn (array $award): array => ['up_to' => (int) $award['up_to'], 'medal' => (string) $award['medal']], $data['awards']),
+                'awards' => array_values(array_map(fn (array $award): array => ['up_to' => (int) $award['up_to'], 'medal' => (string) $award['medal']], $data['awards'])),
             ]);
         } catch (CannotManageEngagementException $exception) {
             if ($exception->isNotAllowed()) {

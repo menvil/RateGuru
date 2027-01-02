@@ -107,7 +107,13 @@ final readonly class VersusRoundCheck
 
     public static function optionName(int $position): string
     {
-        return 'Option '.chr(ord('A') + $position);
+        return 'Option '.self::optionLetter($position);
+    }
+
+    /** An option's letter by its place, from 0: A, B and on to Z, the furthest a letter goes. */
+    public static function optionLetter(int $position): string
+    {
+        return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'[max(0, min($position, 25))];
     }
 
     private static function crowdIssue(CrowdComparison $crowd): ?string

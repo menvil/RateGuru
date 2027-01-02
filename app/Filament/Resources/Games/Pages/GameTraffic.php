@@ -410,7 +410,7 @@ final class GameTraffic extends Page
         $issues = match (true) {
             $scope === null => ['Choose a source for the split.'],
             $clean === [] => ['Give at least one version a share.'],
-            default => TrafficShareValidator::issues($clean, $active->keys()->map(fn (mixed $id): int => (int) $id)->all()),
+            default => TrafficShareValidator::issues($clean, array_values($active->keys()->map(fn (mixed $id): int => (int) $id)->all())),
         };
 
         return [
@@ -453,7 +453,7 @@ final class GameTraffic extends Page
      */
     private static function addable(Collection $active, array $shares): array
     {
-        return $active->reject(fn (GameVersion $version): bool => array_key_exists((int) $version->id, $shares))->map(fn (GameVersion $version): array => ['id' => (int) $version->id, 'label' => $version->label()])->values()->all();
+        return array_values($active->reject(fn (GameVersion $version): bool => array_key_exists((int) $version->id, $shares))->map(fn (GameVersion $version): array => ['id' => (int) $version->id, 'label' => $version->label()])->all());
     }
 
     /**
@@ -493,7 +493,7 @@ final class GameTraffic extends Page
     /** @return list<int> */
     private function activeVersionIds(): array
     {
-        return GameVersion::query()->where('game_id', $this->gameId)->where('status', GameVersionStatus::Active)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        return array_values(GameVersion::query()->where('game_id', $this->gameId)->where('status', GameVersionStatus::Active)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
     }
 
     /** @return array<string, mixed> */
@@ -504,8 +504,8 @@ final class GameTraffic extends Page
 
         $versions = GameVersion::query()->where('game_id', $game->id)->with(['contentSet', 'flow'])->orderBy('number')->get()->keyBy('id');
         $active = $versions->filter(fn (GameVersion $version): bool => $version->isActive());
-        $activeIds = $active->keys()->map(fn (mixed $id): int => (int) $id)->all();
-        $unplayable = app(GameTrafficQuery::class)->unplayableVersionIds($versions->keys()->map(fn (mixed $id): int => (int) $id)->all());
+        $activeIds = array_values($active->keys()->map(fn (mixed $id): int => (int) $id)->all());
+        $unplayable = app(GameTrafficQuery::class)->unplayableVersionIds(array_values($versions->keys()->map(fn (mixed $id): int => (int) $id)->all()));
         $splits = app(GameTrafficQuery::class)->currentSplits((int) $game->id, GameAudience::Anonymous);
         $results = ExperimentsPage::canAccess();
         $groups = [];

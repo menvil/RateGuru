@@ -531,6 +531,26 @@ it('offers no workspace switcher or profile page', function () {
         ->not->toContain('Switch workspace');
 });
 
+it('leads from the site\'s name to its home page, in a tab of its own, on every admin page', function (string $path) {
+    $html = $this->actingAs(User::factory()->admin()->create(['locale' => 'ru']))->get($path)->assertOk()->getContent();
+
+    preg_match_all('/<a(?=[^>]*rg-admin-workspace)[^>]*>/s', $html, $links);
+
+    expect($links[0])->toHaveCount(1)
+        // The plain address, which the site opens in its reader's own language.
+        ->and($links[0][0])->toContain('href="'.url('/').'"')
+        ->toContain('target="_blank"')
+        ->toContain('rel="noopener"')
+        ->toContain('aria-label="RateGuru: open the site"');
+})->with(['/admin', '/admin/languages']);
+
+it('leads a translator to the site too', function () {
+    $this->actingAs(User::factory()->translator()->create())
+        ->get(TranslationCenterPage::getUrl())
+        ->assertOk()
+        ->assertSee('aria-label="RateGuru: open the site"', false);
+});
+
 it('puts the admin search under the workspace in the sidebar, not in the top bar', function () {
     $html = $this->actingAs(User::factory()->admin()->create())->get('/admin')->getContent();
 

@@ -26,7 +26,7 @@ final readonly class ConfirmationCurve
     /** @param  array<string, mixed>|null  $stored */
     public static function fromStored(?array $stored): self
     {
-        return $stored === null ? self::none() : new self(array_map('intval', (array) ($stored['counts'] ?? [])), (int) ($stored['accounts'] ?? 0));
+        return $stored === null ? self::none() : new self(array_values(array_map(intval(...), (array) ($stored['counts'] ?? []))), (int) ($stored['accounts'] ?? 0));
     }
 
     /** @return array{grid: list<int>, counts: list<int>, accounts: int} */

@@ -353,7 +353,8 @@
                                                 :max="$cap"
                                                 :unit="'of '.$voters"
                                                 :disabled="! $editable || ! $question['open']"
-                                                x-on:change="$wire.setRatingTotal({{ $question['id'] }}, $event.target.value)"
+                                                data-rg-drawn
+                                                x-on:change="rgAdminSent($el, $wire.setRatingTotal({{ $question['id'] }}, $el.value))"
                                             />
                                             <x-admin.ui.button size="sm" wire:click="evenSplit({{ $question['id'] }})" :disabled="! $editable || ! $question['open']">Even split</x-admin.ui.button>
                                         </div>
@@ -389,7 +390,8 @@
                                                             x-on:mouseup="if (justFocused) $event.preventDefault(); justFocused = false"
                                                             x-on:blur="justFocused = false"
                                                             x-on:keydown.enter.prevent="$el.blur()"
-                                                            x-on:change="$wire.setAnswerCount({{ $question['id'] }}, {{ $option['id'] }}, $event.target.value)"
+                                                            data-rg-drawn
+                                                            x-on:change="rgAdminSent($el, $wire.setAnswerCount({{ $question['id'] }}, {{ $option['id'] }}, $el.value))"
                                                             @disabled(! $editable || (! $option['open'] && $count <= 0))
                                                         />
                                                         <x-admin.ui.icon-button icon="plus" :label="'Move an answer to '.$option['label']" variant="ghost" size="sm" wire:click="moveAnswer({{ $question['id'] }}, {{ $option['id'] }}, 'up')" :disabled="! $editable || ! $option['open'] || $total - $count <= 0" />

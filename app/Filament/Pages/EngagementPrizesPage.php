@@ -145,9 +145,9 @@ final class EngagementPrizesPage extends Page
         $unknown = [];
 
         foreach ($entries as $entry) {
-            $held = Cache::get("engagement.prize_risk.{$entry->id}");
+            $held = self::riskHeld(Cache::get("engagement.prize_risk.{$entry->id}"));
 
-            if (is_array($held)) {
+            if ($held !== null) {
                 $risks[(int) $entry->id] = $held;
             } else {
                 $unknown[] = $entry;
@@ -162,6 +162,14 @@ final class EngagementPrizesPage extends Page
         return $risks;
     }
 
+    /** @return array{level: string, factors: list<string>}|null a risk as it is held, or none for anything else */
+    private static function riskHeld(mixed $held): ?array
+    {
+        return is_array($held) && is_string($held['level'] ?? null) && is_array($held['factors'] ?? null)
+            ? ['level' => $held['level'], 'factors' => array_values(array_filter($held['factors'], is_string(...)))]
+            : null;
+    }
+
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
@@ -170,7 +178,7 @@ final class EngagementPrizesPage extends Page
             ->when($this->tab === EngagementChallengeEntry::IN_REVIEW, fn ($query) => $query->orderBy('completed_at')->orderBy('id'), fn ($query) => $query->orderByDesc('decided_at')->orderByDesc('id'))
             ->limit(self::ROWS)->get();
         $deciding = $this->deciding === null ? null : EngagementChallengeEntry::query()->with(['challenge', 'user'])->find($this->deciding);
-        $risks = $this->tab === EngagementChallengeEntry::IN_REVIEW ? self::risks($entries->all(), $now) : [];
+        $risks = $this->tab === EngagementChallengeEntry::IN_REVIEW ? self::risks(array_values($entries->all()), $now) : [];
 
         return [
             'tabs' => collect(self::TABS)->map(fn (string $label, string $tab): array => [

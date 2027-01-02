@@ -89,7 +89,7 @@ final class DuelPlayView
         $state = DuelLadderState::ofAttempt($ladder, $settings, $fights, $attempt, $visitor);
         $hasAccount = DuelLadderState::hasAccount($attempt, $visitor);
         $wins = $fights->filter(fn (GameDuel $fight): bool => $fight->status === GameDuelStatus::Won)->count();
-        $rivals = self::rivals($ladder, $fights->all());
+        $rivals = self::rivals($ladder, array_values($fights->all()));
         $last = $fights->last();
         // A reveal belongs to the fight it was picked in; the last pick of a fight stays on screen with it.
         $reveal = $reveal !== null && $last !== null && (int) ($reveal['duel'] ?? 0) === (int) $last->id ? $reveal : null;

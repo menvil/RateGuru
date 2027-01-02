@@ -145,7 +145,7 @@ trait PreviewsDuel
         }
 
         // The fights read as the page draws them (PreviewAttempt), so the rules and the screen agree.
-        $fights = PreviewAttempt::fights($this->fights)->map(fn (GameDuel $fight): DuelFight => $fight->fight())->values()->all();
+        $fights = array_values(PreviewAttempt::fights($this->fights)->map(fn (GameDuel $fight): DuelFight => $fight->fight())->all());
 
         // Signed in as the preview plays it: logged in, or a guest who signed up on the way.
         return DuelLadderState::of($ladder, $this->previewSettings(), $fights, ! $this->visitor()->isAnonymous());

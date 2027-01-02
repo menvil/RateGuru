@@ -360,6 +360,7 @@ final class ListComments extends Page
         };
     }
 
+    /** @param  'hide'|'finalize'  $action */
     private function ask(string $action, int $id): void
     {
         $this->confirming = ['action' => $action, 'id' => $id];

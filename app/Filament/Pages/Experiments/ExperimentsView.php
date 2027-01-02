@@ -81,12 +81,12 @@ final class ExperimentsView
     {
         return new PeriodComparison(
             $audience,
-            $period->versions->map(fn (GameVersion $version): ComparedVersion => new ComparedVersion(
+            array_values($period->versions->map(fn (GameVersion $version): ComparedVersion => new ComparedVersion(
                 (int) $version->id,
                 (int) $version->number,
                 (int) $version->getRelation('pivot')->getAttribute('share_percent'),
                 $version->asksAnonymousForEmail(),
-            ))->values()->all(),
+            ))->all()),
             $funnels,
         );
     }

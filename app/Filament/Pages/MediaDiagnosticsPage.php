@@ -673,6 +673,7 @@ final class MediaDiagnosticsPage extends Page
         };
     }
 
+    /** @param  'release'|'purge'|'force'  $action */
     private function ask(string $action, int $assetId): void
     {
         Gate::authorize('view-media-diagnostics');

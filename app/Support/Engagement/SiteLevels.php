@@ -29,7 +29,7 @@ final class SiteLevels
     /** @return list<array{position: int, threshold: int, name: string, translations: array<string, string>}> */
     public function steps(): array
     {
-        return $this->steps ??= Cache::remember(self::CACHE_KEY, 300, fn (): array => EngagementLadderStep::query()
+        return $this->steps ??= Cache::remember(self::CACHE_KEY, 300, fn (): array => array_values(EngagementLadderStep::query()
             ->ofTheSite()
             ->orderBy('position')
             ->get()
@@ -39,8 +39,7 @@ final class SiteLevels
                 'name' => $step->name,
                 'translations' => is_array($step->name_translations) ? $step->name_translations : [],
             ])
-            ->values()
-            ->all());
+            ->all()));
     }
 
     /** A level's name in the language given — the page's by default — or the English where it has none. */

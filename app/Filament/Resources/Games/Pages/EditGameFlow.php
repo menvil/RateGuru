@@ -114,7 +114,7 @@ final class EditGameFlow extends Page
     /** What was pasted or typed to link a post to the selected step. */
     public string $postLink = '';
 
-    /** @var list<array{id: int, title: string, author: string}> */
+    /** @var list<array{id: int, title: string, author: string, votes: int, published: bool}> */
     public array $postMatches = [];
 
     /** Whether the post picker is open for the selected step. */
@@ -253,7 +253,7 @@ final class EditGameFlow extends Page
             return;
         }
 
-        $this->postMatches = app(GamePostPickerQuery::class)->linkable($link->words)
+        $this->postMatches = array_values(app(GamePostPickerQuery::class)->linkable($link->words)
             ->map(fn (Post $post): array => [
                 'id' => (int) $post->id,
                 'title' => (string) $post->title,
@@ -261,7 +261,7 @@ final class EditGameFlow extends Page
                 'votes' => (int) $post->upvotes_count + (int) $post->downvotes_count,
                 'published' => true,
             ])
-            ->values()->all();
+            ->all());
 
         if ($this->postMatches === []) {
             $this->postLinkError = 'No post title or author has these words.';
@@ -387,15 +387,16 @@ final class EditGameFlow extends Page
         }
 
         $rungs = $duel->rungs;
-        $rungs[(int) $index]['set'] = (int) $setId;
+        $persona = $rungs[(int) $index]['persona'];
         $set = collect($this->duelSets())->firstWhere('id', (int) $setId);
         $answered = array_column($set['personas'] ?? [], 'id');
 
-        if (! in_array($rungs[(int) $index]['persona'], $answered, true) && $answered !== []) {
+        if (! in_array($persona, $answered, true) && $answered !== []) {
             $free = array_values(array_diff($answered, array_column($rungs, 'persona')));
-            $rungs[(int) $index]['persona'] = $free[0] ?? $answered[0];
+            $persona = $free[0] ?? $answered[0];
         }
 
+        $rungs[(int) $index] = ['persona' => $persona, 'set' => (int) $setId];
         $this->writeRungs($rungs);
     }
 
@@ -408,7 +409,7 @@ final class EditGameFlow extends Page
         }
 
         $rungs = $duel->rungs;
-        $rungs[(int) $index]['persona'] = (int) $personaId;
+        $rungs[(int) $index] = ['persona' => (int) $personaId, 'set' => $rungs[(int) $index]['set']];
         $this->writeRungs($rungs);
     }
 
@@ -927,7 +928,7 @@ final class EditGameFlow extends Page
             'audiences' => array_map(fn (GameStepAudience $audience): array => ['value' => $audience->value, 'label' => $audience->label()], GameStepAudience::cases()),
             'signups' => array_map(fn (GameSignupMode $mode): array => ['value' => $mode->value, 'label' => $mode->label()], GameSignupMode::cases()),
             'advances' => [GameAdvanceMode::Auto->value => 'Automatic', GameAdvanceMode::Button->value => 'By button'],
-            'delays' => array_map(fn (int $half): float => $half / 2, range((int) (GameFlowStepSettings::ADVANCE_SECONDS_MIN * 2), (int) (GameFlowStepSettings::ADVANCE_SECONDS_MAX * 2))),
+            'delays' => array_map(fn (int $half): float => fdiv($half, 2), range((int) (GameFlowStepSettings::ADVANCE_SECONDS_MIN * 2), (int) (GameFlowStepSettings::ADVANCE_SECONDS_MAX * 2))),
             'nextGames' => Game::query()->whereKeyNot($game->id)->orderBy('title')->get(['id', 'title', 'status'])->map(fn (Game $other): array => ['id' => (int) $other->id, 'title' => $other->title, 'status' => $other->status->label()])->all(),
         ];
     }

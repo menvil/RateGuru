@@ -134,10 +134,9 @@ final class RatingScalesEditor extends Component
         $this->draftSame = $scale->same_in_every_language;
         $this->draftActive = $scale->is_active;
         $this->scaleWasActive = $scale->is_active;
-        $this->draftOptions = $scale->currentOptions()
+        $this->draftOptions = array_values($scale->currentOptions()
             ->map(fn (RatingOption $option): array => ['id' => $option->id, 'label' => $option->label, 'to' => (float) $option->range_to])
-            ->values()
-            ->all();
+            ->all());
         $this->draftCount = count($this->draftOptions);
     }
 
@@ -349,7 +348,7 @@ final class RatingScalesEditor extends Component
             'countries' => count($names) > 3 ? implode(', ', array_slice($names, 0, 3)).' +'.(count($names) - 3) : implode(', ', $names),
             'options' => $current->count(),
             'votes' => RatingVoteCountsQuery::votesOf($totals, $scale->options),
-            'even' => self::isEven($current->map(fn (RatingOption $option): float => (float) $option->range_to)->values()->all()),
+            'even' => self::isEven(array_values($current->map(fn (RatingOption $option): float => (float) $option->range_to)->all())),
             'active' => $scale->is_active,
             'translations' => $this->translations($scale->same_in_every_language, $current, $scale->is_active),
         ];
@@ -401,14 +400,14 @@ final class RatingScalesEditor extends Component
         $rows = [[
             'id' => 'own',
             'name' => 'Own options',
-            'options' => collect($own)->values()->map(fn (RatingOption $option, int $index): array => ['label' => $option->label, 'from' => (float) $index, 'to' => (float) ($index + 1)])->all(),
+            'options' => array_values(collect($own)->values()->map(fn (RatingOption $option, int $index): array => ['label' => $option->label, 'from' => (float) $index, 'to' => (float) ($index + 1)])->all()),
         ]];
 
         foreach ($scales as $scale) {
             $rows[] = [
                 'id' => (string) $scale->id,
                 'name' => $scale->name,
-                'options' => $scale->currentOptions()->map(fn (RatingOption $option): array => ['label' => $option->label, 'from' => (float) $option->range_from, 'to' => (float) $option->range_to])->values()->all(),
+                'options' => array_values($scale->currentOptions()->map(fn (RatingOption $option): array => ['label' => $option->label, 'from' => (float) $option->range_from, 'to' => (float) $option->range_to])->all()),
             ];
         }
 
@@ -428,7 +427,7 @@ final class RatingScalesEditor extends Component
     {
         $scale = $this->resultsIn === 'own' ? null : $switchedOn->firstWhere('id', (int) $this->resultsIn);
         $options = $scale === null ? $own : $scale->currentOptions();
-        $read = $line->results($totals, $options->modelKeys());
+        $read = $line->results($totals, array_values(array_map(intval(...), $options->modelKeys())));
         $highest = max([1.0, ...array_column($read, 'exact')]);
         $from = [['name' => 'Own options', 'votes' => RatingVoteCountsQuery::votesOf($totals, $group->options)]];
 

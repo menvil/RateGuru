@@ -53,14 +53,24 @@ final class LiveUpdates
             return null;
         }
 
+        $address = config('live_updates.address');
+        $page = (array) config('live_updates.page');
+        $seconds = fn (string $name): int => (int) ($page[$name] ?? 0);
+
         return [
             'key' => $this->keys()->key,
             'path' => (string) config('live_updates.path'),
-            'address' => config('live_updates.address'),
+            'address' => is_string($address) ? $address : null,
             'channel' => $this->channelOf($member),
             'authorize' => route('live-updates.authorize', absolute: false),
             'unread' => route('live-updates.unread', absolute: false),
-            ...array_map(intval(...), (array) config('live_updates.page')),
+            'late_after' => $seconds('late_after'),
+            'check_every' => $seconds('check_every'),
+            'look_every' => $seconds('look_every'),
+            'answer_within' => $seconds('answer_within'),
+            'leave_after' => $seconds('leave_after'),
+            'spread' => $seconds('spread'),
+            'again_after' => $seconds('again_after'),
         ];
     }
 
