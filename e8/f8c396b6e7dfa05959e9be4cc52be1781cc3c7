@@ -1,0 +1,30 @@
+app/Support/Analytics/Funnels/FunnelReport.php
+  s_b888557d4d545d::t_6b25826352de46 96-97
+app/Support/Analytics/Funnels/FunnelStepDraft.php
+  s_b888557d4d545d::t_6493be4892719d 29-35
+  s_b888557d4d545d::t_7a57ddd4addaa5 65
+app/Support/Analytics/Funnels/FunnelPeopleReport.php
+  s_b888557d4d545d::t_24f5cfe2a53aaa 103-104
+app/Support/Analytics/JourneyTimeline.php
+  s_b888557d4d545d::t_c2d2d3374bff4f 336-342
+  s_b888557d4d545d::t_f978d2c197ffaa 227,241-242,244,247,251
+  s_b888557d4d545d::t_b999223a1a8821 240,243,245-246,248-250,252-259
+app/Support/Analytics/Funnels/FunnelSplit.php
+  s_b888557d4d545d::t_ded9a97ad4e634 11-12,14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e8f8c396b6e7dfa05959e9be4cc52be1781cc3c7",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
