@@ -605,7 +605,7 @@ it('says before Block is pressed how many of the ticked go through each network�
     $flags = collect($page->viewData('list')['rows'])->mapWithKeys(fn (array $row): array => [$row['ref'] => $row['flag']])->all();
 
     expect($flags['3'])->toBe(['label' => 'Marked · block by hand', 'tone' => 'neutral', 'tip' => 'Marked 17 Nov · JuicyAds wasn’t told: Copy IDs and block it in the JuicyAds panel'])
-        ->and(collect($flags)->map(fn (array $flag): string => $flag['label'])->countBy()->all())->toBe(['Blocking…' => 4, 'Marked · block by hand' => 3]);
+        ->and(collect($flags)->map(fn (array $flag): string => $flag['label'])->countBy()->sortKeys()->all())->toBe(['Blocking…' => 4, 'Marked · block by hand' => 3]);
 
     // Its clicks still come: the mark alone stops nothing.
     TrafficBlock::query()->where('ref', '3')->update(['clicks_after' => 4]);
