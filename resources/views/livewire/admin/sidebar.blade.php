@@ -45,7 +45,7 @@
     >
         <div class="rg-admin-sidebar__header">
             {{-- The way to the site's home page, in a tab of its own: what is being edited here stays open, and a
-                 drawer it was pressed in closes back to the button that opened it. --}}
+                 drawer it was pressed in closes back to the button that opened it, and the rail's label goes. --}}
             <a
                 href="{{ $siteUrl }}"
                 target="_blank"
@@ -53,7 +53,7 @@
                 class="rg-admin-workspace rg-admin-workspace--link"
                 aria-label="{{ $workspace }}: open the site"
                 data-tooltip="Open the site"
-                x-on:click="hide()"
+                x-on:click="hideTip(); hide()"
                 x-on:mouseenter="showTip($el)"
                 x-on:mouseleave="hideTip()"
                 x-on:focus="showTip($el)"

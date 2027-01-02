@@ -185,12 +185,14 @@ it('opens the site\'s home page from its name in the sidebar, in another tab, at
     $page->script(<<<'JS'
         document.querySelector('.rg-admin-sidebar__header a').addEventListener('click', (event) => {
             event.preventDefault()
-            window.opened = [event.currentTarget.target, new URL(event.currentTarget.href).pathname].join(' ')
+            window.opened = [event.currentTarget.target, event.currentTarget.href === `${location.origin}/`].join(' ')
         })
     JS);
     $page->click('.rg-admin-sidebar__header a');
-    waitForScript($page, 'window.opened', '_blank /');
+    waitForScript($page, 'window.opened', '_blank true');
     $page->assertPathIs('/admin/posts');
+    // On the rail its label does not stay over the page left behind.
+    waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-shell-tooltip')).display", 'none');
 
     if ($width < 1024) {
         waitForAdminShellSidebarClosed($page, 'Open navigation');
