@@ -22,7 +22,9 @@
      * what the field holds, stays within min and max, and tells the input it
      * changed, so wire:model or x-model sees a step as it sees typing.
      * Attributes go to the input (wire:model="sortOrder"); a whole number
-     * typed is the server's to validate. Anything else — the field emptied to
+     * typed is the server's to validate; a field that sends its number itself
+     * instead is marked data-rg-drawn, to show what the server then draws
+     * (resources/js/admin/drawn-fields.js). Anything else — the field emptied to
      * type another number, a sign alone — is never told to wire:model, which
      * would unset an `int` property: the field waits for a number, and left
      * without one gets back the last number it held.
@@ -82,6 +84,8 @@
                 x-on:input.capture="if (whole($el.value)) { kept = $el.value } else { $event.stopImmediatePropagation() }"
                 {{-- A number typed, then something else: the field goes back to the number, and a change-only listener, which heard neither, is told it. --}}
                 x-on:change.capture="if (! whole($el.value)) { $event.stopImmediatePropagation(); restore($el); if ($el.value !== committed) $el.dispatchEvent(new Event('change', { bubbles: true })) } else { committed = $el.value }"
+                {{-- Given the number the server drew (data-rg-drawn): that is the one to go back to. --}}
+                x-on:rg-drawn="kept = committed = $el.value"
                 x-on:keydown.arrow-up.prevent="step(1)"
                 x-on:keydown.arrow-down.prevent="step(-1)"
                 @if ($error !== null) aria-invalid="true" @endif

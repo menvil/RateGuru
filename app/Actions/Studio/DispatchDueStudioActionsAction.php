@@ -134,7 +134,7 @@ final class DispatchDueStudioActionsAction
     /** @return list<int> */
     private function ids(StudioActionStatus $status, string $since, CarbonImmutable $before, int $batch): array
     {
-        return StudioAction::query()
+        return array_values(StudioAction::query()
             ->where('status', $status)
             ->whereIn('type', self::runnableTypes())
             ->where($since, '<=', $before)
@@ -143,7 +143,7 @@ final class DispatchDueStudioActionsAction
             ->limit($batch)
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /** @return list<string> */
@@ -155,7 +155,7 @@ final class DispatchDueStudioActionsAction
     /** @return list<int> */
     private function dueIds(CarbonImmutable $now, int $batch): array
     {
-        return StudioAction::query()
+        return array_values(StudioAction::query()
             ->where('status', StudioActionStatus::Pending)
             ->where('run_after', '<=', $now)
             ->whereIn('type', self::runnableTypes())
@@ -167,7 +167,7 @@ final class DispatchDueStudioActionsAction
             ->limit($batch)
             ->pluck('id')
             ->map(fn (mixed $id): int => (int) $id)
-            ->all();
+            ->all());
     }
 
     /**

@@ -63,8 +63,8 @@ trait LooksThroughNewSteps
 
             $failed = [];
 
-            foreach ($moments->pluck('person_key')->map(fn (mixed $person): int => (int) $person)->unique()->values()->chunk(self::PEOPLE) as $people) {
-                $failures = $look(array_values($people->all()));
+            foreach (array_chunk(array_values($moments->pluck('person_key')->map(fn (mixed $person): int => (int) $person)->unique()->all()), self::PEOPLE) as $people) {
+                $failures = $look($people);
 
                 if ($failures === null) {
                     // The steps stopped being read meanwhile: from here on again once they are.

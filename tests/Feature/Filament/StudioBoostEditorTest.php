@@ -39,6 +39,8 @@ use Livewire\Livewire;
  * with Reply; Re-time places the plan's own again around them; a member's
  * post asks whether everyone shown was checked to be an adult; and the
  * Action plan shows the final timeline, the comments already there in it.
+ * The calendar offers the moment the post was published as the start, and
+ * nothing before it.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -273,6 +275,47 @@ it('keeps a start in the hour the clocks repeat where it was when saved untouche
     expect($boost->fresh())
         ->publish_at->toDateTimeString()->toBe('2026-10-25 01:30:00')
         ->language->toBe('de');
+});
+
+it('offers the moment the post was published as the start, in the administrator\'s zone, and nothing before it', function () {
+    AdminTimeZone::remember('Europe/Kyiv');
+    $post = memberPublishedPost('2026-12-01 09:12:41');
+    $boost = studioBoostOf($post);
+
+    $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
+        ->call('goToStep', 'publication')
+        ->set('publicationMode', StudioPlanPublicationMode::AtDate->value)
+        ->assertViewHas('limits', fn (array $limits): bool => $limits['earliest'] === '2026-12-01T11:12:41' && $limits['posted'] === '2026-12-01T11:12:41')
+        ->assertSee('Post published');
+
+    // A minute before the post, whatever the page sends: refused, and nothing saved.
+    $page->set('publishAt', '2026-12-01T11:11')->call('save')
+        ->assertHasErrors(['publishAt' => 'Choose a start no earlier than the post was published.']);
+    expect($boost->fresh()->publish_at)->toBeNull();
+
+    $page->set('publishAt', '2026-12-01T11:12:41')->call('save')->assertHasNoErrors();
+    expect($boost->fresh()->publish_at->toDateTimeString())->toBe('2026-12-01 09:12:41');
+});
+
+it('starts at the very moment the post was published, in an hour the clocks repeat too', function () {
+    // 03:30 in Kyiv on 25 October 2026 happens twice; the post is of the second, in winter time.
+    AdminTimeZone::remember('Europe/Kyiv');
+    $boost = studioBoostOf(memberPublishedPost('2026-10-25 01:30:00'));
+
+    Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
+        ->set('publicationMode', StudioPlanPublicationMode::AtDate->value)
+        ->set('publishAt', '2026-10-25T03:30')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($boost->fresh()->publish_at->toDateTimeString())->toBe('2026-10-25 01:30:00');
+});
+
+it('lets a publication of its own carry any date, offering no post\'s moment', function () {
+    $plan = StudioPlan::factory()->create();
+
+    Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
+        ->assertViewHas('limits', fn (array $limits): bool => str_starts_with($limits['earliest'], '1970-01-02') && $limits['posted'] === null);
 });
 
 it('sends a boost\'s comment vote problems to its Discussion step', function () {

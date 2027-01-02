@@ -16,7 +16,8 @@ use function Pest\Laravel\actingAs;
  * and counted on them and in the Generate strip — a comment's breakdown
  * opened beside the tree, the votes drawn again after a reload and in one
  * list with the comments on the Timing tab — a comment moved there taking its
- * vote along, a vote given a moment of its own — and the step left at once
+ * vote along, a vote given a moment of its own — a count the buttons change
+ * after one was typed — and the step left at once
  * with every change saved, but asked about with one that can't be.
  */
 beforeEach(function () {
@@ -225,6 +226,25 @@ it('goes on from the step at once with every comment vote saved, and asks first 
     waitForScript($page, "document.querySelector('.rg-admin-studio__position').textContent.trim()", 'Step 3 of 3 · Publication');
 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->plan->id)->where('type', StudioActionType::VoteComment)->count())->toBe(3);
+});
+
+it('shows a comment\'s count as its buttons leave it after one was typed, and another comment\'s own in the same field', function () {
+    $page = visitDiscussionVotes($this->plan);
+    $breakdown = fn (string $comment): mixed => $page->script("document.querySelector('.rg-admin-studio__node[data-node=\"{$comment}\"] .rg-admin-studio__node-breakdown').click()");
+    $count = fn (string $comment): string => "document.querySelector('.rg-admin-studio__breakdown input[aria-label=\"Up votes on {$comment}\"]')?.value";
+
+    $breakdown('C1');
+    waitForScript($page, $count('C1'), '0');
+    $page->click('.rg-admin-studio__breakdown input[aria-label="Up votes on C1"]');
+    $page->keys('.rg-admin-studio__breakdown input[aria-label="Up votes on C1"]', ['ControlOrMeta+a', '2', 'Tab']);
+    waitForScript($page, treeUpVotes(), 2);
+
+    $page->click('button[aria-label="Fewer up votes on C1"]');
+    waitForScript($page, $count('C1'), '1');
+    waitForScript($page, treeUpVotes(), 1);
+
+    $breakdown('C2');
+    waitForScript($page, $count('C2'), '0');
 });
 
 it('picks the thread\'s mood among its settings, saying it in the Generate strip, whole at every width', function (int $width) {

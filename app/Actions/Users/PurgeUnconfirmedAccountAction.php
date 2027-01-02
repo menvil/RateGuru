@@ -131,12 +131,12 @@ final class PurgeUnconfirmedAccountAction
         }
 
         $others = $posts->reject(fn (Post $post): bool => (int) $post->user_id === $id);
-        $answered = RatingVote::query()
+        $answered = array_values(RatingVote::query()
             ->where('user_id', $id)
             ->distinct()
             ->pluck('post_id')
             ->map(fn (mixed $postId): int => (int) $postId)
-            ->all();
+            ->all());
         $comments = $this->lockTouchedComments($id);
 
         $this->eraseComments($id);
@@ -269,7 +269,7 @@ final class PurgeUnconfirmedAccountAction
                 // The physical deletion keeps open reports as evidence; the
                 // comment and its author are going, so they go too.
                 Report::query()->where('target_type', Comment::class)->where('target_id', $leafId)->delete();
-                $this->commentDeletion->deleteLeaf(Comment::withTrashed()->findOrFail($leafId));
+                $this->commentDeletion->deleteLeaf(Comment::withTrashed()->findOrFail((int) $leafId));
             }
         }
 

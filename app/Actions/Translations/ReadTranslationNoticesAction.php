@@ -16,7 +16,7 @@ final class ReadTranslationNoticesAction
     public function handle(User $user, int $limit): array
     {
         // Only as many as the list shows, newest first: older ones stay unread, for the next opening.
-        $unread = $user->unreadNotifications()->where('type', SiteTextReviewNotice::class)->reorder()->latest()->orderByDesc('id')->limit($limit)->pluck('id')->map(fn (mixed $id): string => (string) $id)->values()->all();
+        $unread = array_values($user->unreadNotifications()->where('type', SiteTextReviewNotice::class)->reorder()->latest()->orderByDesc('id')->limit($limit)->pluck('id')->map(fn (mixed $id): string => (string) $id)->all());
 
         $user->notifications()->whereKey($unread)->update(['read_at' => now()]);
 

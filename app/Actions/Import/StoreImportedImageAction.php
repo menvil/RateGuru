@@ -162,7 +162,7 @@ class StoreImportedImageAction
 
     private function originalNameHint(string $imageUrl, string $extension): string
     {
-        $baseName = basename(parse_url($imageUrl, PHP_URL_PATH) ?? '');
+        $baseName = basename((string) parse_url($imageUrl, PHP_URL_PATH));
         $nameWithoutExtension = $baseName !== '' ? pathinfo($baseName, PATHINFO_FILENAME) : '';
 
         return ($nameWithoutExtension !== '' ? $nameWithoutExtension : 'imported').'.'.$extension;

@@ -107,7 +107,7 @@ final class DecideChallengePrizeAction
 
             foreach ($candidates as $id) {
                 if (EngagementChallengeCode::query()->whereKey($id)->whereNull('given_at')->update(['entry_id' => $entry->id, 'given_at' => $now, 'updated_at' => $now]) === 1) {
-                    return EngagementChallengeCode::query()->findOrFail($id);
+                    return EngagementChallengeCode::query()->findOrFail((int) $id);
                 }
             }
         } while ($candidates->isNotEmpty());

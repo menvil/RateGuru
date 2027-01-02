@@ -35,10 +35,11 @@
                             :value="$publishAt"
                             :min="$limits['earliest']"
                             :max="$limits['latest']"
+                            :quick-picks="$limits['posted'] !== null ? [['label' => 'Post published', 'at' => $limits['posted']]] : null"
                             :timezone="$timezone"
                             :required="false"
                             :hint="$boosting
-                                ? 'Past or future, no earlier than the post, in '.$timezone.'. The new comments and their votes are timed from it: a past moment is written as a past date, a future one waits for it.'
+                                ? 'Past or future, no earlier than the post, in '.$timezone.'; the calendar offers the moment it was published. The new comments and their votes are timed from it: a past moment is written as a past date, a future one waits for it.'
                                 : 'Any date from 1970 to 2038, past or future, in '.$timezone.'. Comments and votes are timed from it.'"
                             :error="$errors->first('publishAt') ?: null"
                             wire:model.live="publishAt"

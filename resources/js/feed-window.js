@@ -181,6 +181,10 @@ export function feedWindow(list, { near, selection }) {
     const plan = () => {
         // A feed not on the page as it is drawn (a layout that hides it) has no screen to measure against.
         if (items.length === 0 || list.getClientRects().length === 0) {
+            // Nor anything to wait for: a wait left standing here would be over already, so it would be asked about at
+            // once, over and over, for as long as the feed is hidden. Shown again, or given cards, it is looked at anew.
+            waiting = held = starting = false;
+
             return null;
         }
 

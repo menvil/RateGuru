@@ -68,6 +68,8 @@ it('keeps a reply in place under a comment its writer deleted, behind a tombston
     // answer; what is under test is what happens once the person agrees.
     $page->script('() => { window.confirm = () => true; return true; }');
 
+    // The link brought the page's text before its scripts: a menu button pressed until they run opens nothing.
+    waitForScript($page, "document.getElementById('comment-{$comment->id}')._x_dataStack !== undefined");
     $page->click("#comment-{$comment->id} button[aria-controls=\"comment-actions-{$comment->id}\"]")
         ->click("#comment-{$comment->id} button[wire\\:click^=\"deleteComment\"]")
         ->assertSeeIn('@comment-tombstone', '[comment deleted]')

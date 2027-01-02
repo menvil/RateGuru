@@ -57,6 +57,7 @@ describe('the admin’s script on every admin page', () => {
         // A value only the draft has counts for a draft whose lists grow, not for one of a fixed shape.
         expect(window.rgAdminEditorChanges({ title: 'Cats', order: 4, extra: 'x' }, { title: 'Dogs', order: '4' })).toBe(1);
         expect(window.rgAdminEditorListChanges({ rounds: ['One', 'Two'] }, { rounds: ['One'] })).toBe(1);
+        expect(window.rgAdminSent).toBeTypeOf('function');
     });
 
     it('watches the scroll lock once Livewire starts', async () => {

@@ -18,9 +18,11 @@ import globals from 'globals';
 // sets a window.rg* not named here fails the check below.
 const siteGlobals = [
     // The administration's: the editor pages' bindings count unsaved changes with the first two, and Translation
-    // Center and the site texts leave the last two for the screen drawn after a language is switched.
+    // Center and the site texts leave the last two for the screen drawn after a language is switched; rgAdminSent is told
+    // of a value a field sends by itself (admin/drawn-fields.js).
     'rgAdminEditorChanges',
     'rgAdminEditorListChanges',
+    'rgAdminSent',
     'rgAdminSiteTextsRefocus',
     'rgAdminTranslationCenterRefocus',
     'rgApp',
