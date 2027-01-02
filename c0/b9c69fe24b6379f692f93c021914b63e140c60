@@ -1,0 +1,55 @@
+tests/Feature/ViewComponents/CommentItemComponentTest.php
+  s_b888557d4d545d::t_32163307c19c6a 95,104,118-120
+tests/js/comment-threads.test.js
+  s_b888557d4d545d::t_32163307c19c6a 2,226-341
+app/Livewire/Concerns/CastsCommentVotes.php
+  s_b888557d4d545d::t_0a1d902dbf1918 3,6,8,10,12-16,18-22,24-27,29-30,33-38,40-45,47,49-50,52
+resources/views/livewire/comments/comments-section.blade.php
+  s_b888557d4d545d::t_0a1d902dbf1918 18-21,26
+tests/Feature/Livewire/CommentThreadRepliesTest.php
+  s_b888557d4d545d::t_88291557cce848 424-426
+app/View/Components/Comments/CommentItem.php
+  s_b888557d4d545d::t_0a1d902dbf1918 22,25
+tests/Unit/Actions/StudioTrustedParametersTest.php
+  s_b888557d4d545d::t_32163307c19c6a 328
+tests/Feature/Engagement/SiteFactsTest.php
+  s_b888557d4d545d::t_32163307c19c6a 145-148
+resources/views/components/comments/comment-item.blade.php
+  s_b888557d4d545d::t_0a1d902dbf1918 119
+resources/views/livewire/comments/partials/voting.blade.php
+  s_b888557d4d545d::t_0a1d902dbf1918 1-14,19,21-24,29-30,35,37-40
+tests/Feature/Livewire/CommentVotingTest.php
+  s_b888557d4d545d::t_32163307c19c6a 5,12,15-62,65-66,68-82,84,90,92-94,101-102,104-106,110-111,113-115,117,120,122-126,128,131-145,148,150,154-157,160-166,169-170,174,176,179,182-190
+resources/js/comment-threads.js
+  s_b888557d4d545d::t_f6535546f0daa6 173
+  s_b888557d4d545d::t_0a1d902dbf1918 18-20,63-65,145-172,174-185
+tests/Feature/Livewire/CommentTombstonePresentationTest.php
+  s_b888557d4d545d::t_32163307c19c6a 54
+tests/Feature/Livewire/GuestVoteAttemptLogTest.php
+  s_b888557d4d545d::t_32163307c19c6a 7,79-80,165-167
+  s_b888557d4d545d::t_88291557cce848 185
+app/Livewire/Comments/CommentsSection.php
+  s_b888557d4d545d::t_0a1d902dbf1918 14-15,38-39,163-177,193,196-207,210-213,217-237
+tests/Feature/Livewire/GuestActionSignUpTest.php
+  s_b888557d4d545d::t_32163307c19c6a 4,38-42
+tests/Feature/Livewire/CommentsSectionTest.php
+  s_b888557d4d545d::t_88291557cce848 479-483,485
+tests/Feature/Settings/FeatureFlagsPublicUiTest.php
+  s_b888557d4d545d::t_32163307c19c6a 194,199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c0b9c69fe24b6379f692f93c021914b63e140c60",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
