@@ -367,8 +367,8 @@ opening (`answered`): a request that fails — for another post, or for the same
 one opened again — leaves the placeholder, never what an earlier opening
 showed. A post that is not
 public, or any post for a guest while guests may not view the site, leaves the
-dialog empty: the dialogs are on every page, the static ones too, so they keep
-the guest-viewing rule themselves. Each takes the focus and gives it back on
+dialog empty: the post's id is the browser's to send, so each dialog keeps the
+guest-viewing rule itself. Each takes the focus and gives it back on
 close; the menu a report is chosen from closes as its dialog opens, handing
 the focus to its own button first.
 
