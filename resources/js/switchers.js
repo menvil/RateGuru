@@ -37,7 +37,9 @@ function keep(url, field, value) {
 
             return response.ok;
         } catch {
-            // No connection: the browser says so itself.
+            // No answer at all: no connection, as a rule.
+            tellOfFailure(0);
+
             return false;
         }
     });

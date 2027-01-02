@@ -4,6 +4,7 @@ use App\Enums\PostStatus;
 use App\Livewire\Posts\PostShareDialog;
 use App\Livewire\Posts\PostViewer;
 use App\Models\Post;
+use App\Models\PostSave;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
@@ -48,8 +49,10 @@ it('shows a guest nothing of a post while guests may not view the site', functio
 ]);
 
 it('draws what a card opens on the pages with post cards alone', function (string $where, bool $cards) {
-    $post = Post::factory()->published()->create();
+    // The member's own post, and saved by them: each page of cards has one.
     $member = User::factory()->create(['username' => 'cardholder']);
+    $post = Post::factory()->published()->create(['user_id' => $member->id]);
+    PostSave::factory()->create(['user_id' => $member->id, 'post_id' => $post->id]);
     $this->actingAs($member);
 
     $page = $this->get(match ($where) {

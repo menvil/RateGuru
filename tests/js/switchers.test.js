@@ -121,23 +121,30 @@ describe('the switchers of a page', () => {
             const turnedAway = new Response('<html></html>', { status: 200 });
             Object.defineProperties(turnedAway, { redirected: { value: true }, url: { value: 'http://localhost:3000/login' } });
             stubFetch(turnedAway);
+            const one = switcher();
 
-            await switcher().choose('sfw');
+            await one.choose('sfw');
 
             expect(dispatch).not.toHaveBeenCalled();
+            expect([one.mode, one.$root.dataset.mode]).toEqual(['nsfw', 'nsfw']);
             expect(navigations).toHaveLength(1);
         });
 
-        it('changes nothing when the choice was not kept, and says why', async () => {
+        it.each([
+            ['the site refused it', () => answer(429), 'Too many requests.'],
+            ['there was no connection', () => Promise.reject(new TypeError('Failed to fetch')), 'Something went wrong.'],
+        ])('changes nothing when the choice was not kept, and says why: %s', async (_, answered, said) => {
             meta('rg-failed-request', JSON.stringify({ limited: 'Too many requests.', failed: 'Something went wrong.' }));
             const toasts = [];
             window.addEventListener('toast', (event) => toasts.push(event.detail.message));
-            stubFetch(answer(429));
+            stubFetch(answered);
+            const one = switcher();
 
-            await switcher().choose('sfw');
+            await one.choose('sfw');
 
             expect(dispatch).not.toHaveBeenCalled();
-            expect(toasts).toEqual(['Too many requests.']);
+            expect([one.mode, one.$root.dataset.mode]).toEqual(['nsfw', 'nsfw']);
+            expect(toasts).toEqual([said]);
         });
 
         it('changes nothing without a connection, and the next choice is sent', async () => {

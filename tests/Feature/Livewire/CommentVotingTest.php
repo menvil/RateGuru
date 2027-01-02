@@ -145,17 +145,21 @@ it('draws the viewer\'s own vote with the comment, and with a reply', function (
         ->and($html)->toContain('data-state="active"')->toContain('text-rg-good');
 });
 
-it('says a comment deleted since the page was drawn is gone, beside no buttons', function () {
+it('says a comment deleted since the page was drawn is gone, beside no buttons, and asks a guest to sign in for none', function (Closure $viewer) {
     $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create(['status' => CommentStatus::Visible]);
-    $section = sectionOf($comment, User::factory()->create());
+    $section = sectionOf($comment, $viewer());
 
     $comment->delete();
 
     $section->call('voteOnComment', $comment->id, VoteType::Up->value)
+        ->assertNotDispatched('open-auth-modal')
         ->assertReturned(fn (string $html): bool => drawnCommentVoting($html, $comment->id) === [
             'up' => null, 'down' => null, 'score' => null, 'disabled' => false, 'unavailable' => true, 'error' => __('ui.comments.unavailable'),
         ]);
-});
+})->with([
+    'a member' => [fn () => User::factory()->create()],
+    'a guest' => [fn () => null],
+]);
 
 it('reads one comment for a vote on it, not the thread again', function () {
     $post = Post::factory()->published()->create();
