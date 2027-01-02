@@ -9,8 +9,7 @@ namespace App\Support\Traffic\Worth;
  * slice above it so a slice with few accounts says little on its own:
  * p = (x + 30) / (n + 30 / p0), x the accounts and n the visitors who
  * reached the step, p0 the slice above's chance; the whole site is x / n.
- * How often accounts post and come back is shrunk the same way:
- * r = (x + 30·r0) / (n + 30). The chances of any other goal are worked out as
+ * The chances of any other goal are worked out as
  * those of an account, its visits in the accounts' place
  * (TrafficGoalSampleQuery).
  */
@@ -24,7 +23,7 @@ final class ChanceCalculator
     public const array MILESTONES = ['started', 'completed', 'email', 'shared', 'replayed', 'next_game', 'page', 'feed', 'post_opened', 'post_voted', 'post_rated', 'feed_voted', 'signup'];
 
     /**
-     * @param  list<array<string, mixed>>  $cells  sample rows: game_id, source_id, channel, device, country, rounds_answered, visits, accounts, {step}_n and {step}_x for each milestone, post_n, post_x, returned_n, returned_x
+     * @param  list<array<string, mixed>>  $cells  sample rows: game_id, source_id, channel, device, country, rounds_answered, visits, accounts, {step}_n and {step}_x for each milestone
      * @param  list<array{key: string, name: string, percent: int, countries: list<string>}>  $groups
      * @param  list<string>  $milestones  the steps the sample counted, beside opened and the rounds
      * @return list<array{slice: Slice, step: string, visitors: int, accounts: int, chance: float, slice_accounts: int, thin: bool, stands_on: string}>
@@ -52,9 +51,6 @@ final class ChanceCalculator
                 foreach ($milestones as $step) {
                     self::add($slices[$key]['steps'], $step, (int) ($cell[$step.'_n'] ?? 0), (int) ($cell[$step.'_x'] ?? 0));
                 }
-
-                self::add($slices[$key]['steps'], 'post_bonus', (int) ($cell['post_n'] ?? 0), (int) ($cell['post_x'] ?? 0));
-                self::add($slices[$key]['steps'], 'returned_bonus', (int) ($cell['returned_n'] ?? 0), (int) ($cell['returned_x'] ?? 0));
 
                 if ($answered > 0) {
                     $round = $slices[$key]['rounds'][$answered] ?? [0, 0];
@@ -101,11 +97,8 @@ final class ChanceCalculator
 
                 $parent = $slice['slice']->parent();
                 $p0 = $parent === null ? null : self::parentChance($parent, $step, $chances);
-                $bonus = in_array($step, ['post_bonus', 'returned_bonus'], true);
                 $chance = match (true) {
-                    $p0 === null => $x / $n,
-                    $bonus => ($x + self::PRIOR * $p0) / ($n + self::PRIOR),
-                    $p0 <= 0.0 => $x / $n,
+                    $p0 === null || $p0 <= 0.0 => $x / $n,
                     default => ($x + self::PRIOR) / ($n + self::PRIOR / $p0),
                 };
                 $chance = max(0.0, min(1.0, $chance));

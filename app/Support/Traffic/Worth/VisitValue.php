@@ -3,23 +3,27 @@
 namespace App\Support\Traffic\Worth;
 
 use App\Enums\TrafficValueBasis;
+use App\Exceptions\Analytics\InvalidFunnelException;
+use App\Models\TrafficVisit;
 use App\Support\Traffic\Money\TrafficMoney;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 
 /**
- * What a visit is worth so far (`value_real`): the account it brought and
- * the bonuses that account earned, times its group's share — and what it may
- * still bring (`value_expected`): before an account, the best of the steps it
- * reached, less the part of that chance its age has already used up; after
- * one, the bonuses whose windows are still open; once the visit is closed,
- * nothing more. A known visitor's visit may bring nothing more: it is worth
- * the price of a sign-in, times its group's share, when the visitor turned
- * out to have an account and signed in to it after arriving, and nothing when
- * they were known as they came. An account is priced as the visit's source
- * prices it in the visit's own set: its own account price when the set gives
- * it one, else the site's — always the site's for unpaid traffic.
+ * What a visit is worth. So far (`value_real`): the price of each goal it
+ * brought, times its group's share — an account, its first post and its
+ * return by the visit's own marks, any other by what was recorded of it
+ * (TrafficVisitGoal). Still to come (`value_expected`), of the goals it
+ * hasn't brought, each while it has time: before an account the best of the
+ * steps it reached, less the part of each chance its age has used up, and
+ * nothing once the visit is closed; after one, what an account leads on to.
+ * A known visitor's visit may bring nothing more: it is worth the price of a
+ * sign-in, times its group's share, when the visitor turned out to have an
+ * account and signed in to it after arriving, and nothing when they were
+ * known as they came. An account is priced as the visit's source prices it
+ * in the visit's own set: its own account price when the set gives it one,
+ * else the site's — always the site's for unpaid traffic.
  */
 final class VisitValue
 {
@@ -32,70 +36,73 @@ final class VisitValue
     public const int RETURN_BONUS_DAYS = 7;
 
     /**
-     * @param  bool  $signedIn  whether the visitor signed in, after arriving, to an account they already had
-     * @param  list<array{value: BigDecimal, basis: TrafficValueBasis, chance: float}>  $reached  the worth of each step the visit reached (StepWorth)
-     * @param  WorthPrices  $prices  the visit's own set
-     * @param  int|null  $sourceId  the visit's paid source, null for unpaid traffic
+     * @param  list<PricedGoal>  $goals  those of the visit's own set
+     * @param  WorthPrices  $prices  of the visit's own set, for its source
+     * @param  array<int, string>  $brought  the price of each goal recorded of it, by goal
+     * @param  array<string, array{value: BigDecimal, basis: TrafficValueBasis, chance: float}>  $reached  the steps before an account it reached, and what each is worth (GoalWorth::step())
+     * @param  array<int, ChanceTable>  $tables  by goal
      * @return array{real: string, expected: string}
      */
-    public static function of(
-        bool $known,
-        bool $signedIn,
-        CarbonImmutable $arrivedAt,
-        ?CarbonImmutable $holdsUntil,
-        ?CarbonImmutable $accountAt,
-        ?CarbonImmutable $signupAt,
-        bool $posted,
-        bool $returned,
-        array $reached,
-        WorthPrices $prices,
-        ?int $sourceId,
-        int $percent,
-        float $postRate,
-        float $returnRate,
-        ConfirmationCurve $curve,
-        CarbonImmutable $now,
-    ): array {
-        $prices = $prices->forSource($sourceId);
+    public static function of(TrafficVisit $visit, Slice $slice, array $goals, WorthPrices $prices, array $brought, bool $signedIn, array $reached, array $tables, ConfirmationCurve $curve, CarbonImmutable $now): array
+    {
+        $percent = (int) $visit->worth_percent;
 
-        if ($known) {
+        if ($visit->known) {
             return ['real' => TrafficMoney::stored($signedIn ? $prices->login($percent) : 0), 'expected' => TrafficMoney::stored(0)];
         }
 
-        if ($accountAt !== null) {
-            $signedUp = $signupAt ?? $accountAt;
-            $expected = BigDecimal::zero();
+        $real = self::earned($visit, $prices, $brought);
+        $open = array_filter($goals, fn (PricedGoal $goal): bool => ! isset($brought[$goal->goal->id]) && self::isOpen($visit, $goal, $now));
+        $toCome = function (string $step, float $spent) use ($open, $prices, $tables, $slice, $percent): BigDecimal {
+            $sum = BigDecimal::zero();
 
-            if (! $posted && $now->lessThan($signedUp->addDays(self::POST_BONUS_DAYS))) {
-                $expected = $expected->plus(self::share(TrafficMoney::of($prices->postBonus), $postRate, $percent));
+            foreach ($open as $goal) {
+                $chance = ($tables[$goal->goal->id] ?? new ChanceTable)->of($slice, $step)['chance'];
+                $sum = $sum->plus(self::share($goal->priceAt($prices), self::remaining($chance, $spent), $percent));
             }
 
-            if (! $returned && $now->lessThan($signedUp->addDays(self::RETURN_BONUS_DAYS))) {
-                $expected = $expected->plus(self::share(TrafficMoney::of($prices->returnedBonus), $returnRate, $percent));
+            return $sum;
+        };
+
+        if ($visit->account_at !== null) {
+            return ['real' => TrafficMoney::stored($real), 'expected' => TrafficMoney::stored($toCome('account', 0.0))];
+        }
+
+        $expected = BigDecimal::zero();
+        $closesAt = self::closesAt($visit->arrived_at, $visit->holds_until);
+
+        if ($now->lessThan($closesAt)) {
+            $spent = $curve->spent((int) $visit->arrived_at->diffInSeconds($now, true), (int) $visit->arrived_at->diffInSeconds($closesAt, true));
+
+            foreach ($reached as $step => $worth) {
+                // Set by hand, it is all the step is worth: what the visit brought already is a part of it.
+                $value = $worth['basis'] === TrafficValueBasis::Manual
+                    ? $worth['value']->minus($real)->multipliedBy(self::decimal(1 - $spent))
+                    : $toCome($step, $spent);
+                $expected = $value->isGreaterThan($expected) ? $value : $expected;
             }
-
-            return ['real' => TrafficMoney::stored($prices->earned($posted, $returned, $percent)), 'expected' => TrafficMoney::stored($expected)];
         }
 
-        $closesAt = self::closesAt($arrivedAt, $holdsUntil);
+        return ['real' => TrafficMoney::stored($real), 'expected' => TrafficMoney::stored($expected)];
+    }
 
-        if ($now->greaterThanOrEqualTo($closesAt)) {
-            return ['real' => TrafficMoney::stored(0), 'expected' => TrafficMoney::stored(0)];
+    /**
+     * What a visitor nobody knew brought so far: an account, its first post
+     * and its return, and every goal recorded of the visit.
+     *
+     * @param  WorthPrices  $prices  of the visit's own set, for its source
+     * @param  array<int, string>  $brought  the price of each goal recorded of it, by goal
+     */
+    public static function earned(TrafficVisit $visit, WorthPrices $prices, array $brought): BigDecimal
+    {
+        $percent = (int) $visit->worth_percent;
+        $earned = $visit->account_at === null ? BigDecimal::zero() : $prices->earned($visit->post_published_at !== null, $visit->returned_at !== null, $percent);
+
+        foreach ($brought as $price) {
+            $earned = $earned->plus(self::share($price, 1.0, $percent));
         }
 
-        $spent = $curve->spent((int) $arrivedAt->diffInSeconds($now, true), (int) $arrivedAt->diffInSeconds($closesAt, true));
-        $account = $prices->account($postRate, $returnRate, $percent);
-        $best = BigDecimal::zero();
-
-        foreach ($reached as $step) {
-            $value = $step['basis'] === TrafficValueBasis::Manual
-                ? $step['value']->multipliedBy(self::decimal(1 - $spent))
-                : $account->multipliedBy(self::decimal(self::remaining($step['chance'], $spent)));
-
-            $best = $value->isGreaterThan($best) ? $value : $best;
-        }
-
-        return ['real' => TrafficMoney::stored(0), 'expected' => TrafficMoney::stored($best)];
+        return $earned;
     }
 
     /**
@@ -123,13 +130,42 @@ final class VisitValue
         return $denominator <= 0.0 ? 0.0 : $chance * (1 - $spent) / $denominator;
     }
 
-    private static function share(BigDecimal $bonus, float $rate, int $percent): BigDecimal
-    {
-        return $bonus->multipliedBy(self::decimal($rate))->multipliedBy($percent)->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp);
-    }
-
     public static function decimal(float $value): BigDecimal
     {
         return BigDecimal::of(number_format(max(0.0, $value), 8, '.', ''));
+    }
+
+    /** Whether the visit can still bring a goal it hasn't: an account and what comes with one, before there is one, until the visit is closed; any other, while the goal has time. */
+    private static function isOpen(TrafficVisit $visit, PricedGoal $goal, CarbonImmutable $now): bool
+    {
+        if (! $goal->isMarkedOnVisit()) {
+            return $now->lessThan(($visit->holds_until ?? $visit->arrived_at)->addDays(max(1, self::days($goal))));
+        }
+
+        if ($visit->account_at === null) {
+            return true;
+        }
+
+        $signedUp = $visit->signup_at ?? $visit->account_at;
+
+        return match ($goal->goal->built_in?->price()) {
+            'post_bonus' => $visit->post_published_at === null && $now->lessThan($signedUp->addDays(self::POST_BONUS_DAYS)),
+            'returned_bonus' => $visit->returned_at === null && $now->lessThan($signedUp->addDays(self::RETURN_BONUS_DAYS)),
+            default => false,
+        };
+    }
+
+    private static function days(PricedGoal $goal): int
+    {
+        try {
+            return GoalTime::days($goal->goal->counts());
+        } catch (InvalidFunnelException) {
+            return 0;
+        }
+    }
+
+    private static function share(string $price, float $chance, int $percent): BigDecimal
+    {
+        return TrafficMoney::of($price)->multipliedBy(self::decimal($chance))->multipliedBy($percent)->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp);
     }
 }

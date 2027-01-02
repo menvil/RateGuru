@@ -5,6 +5,7 @@ namespace App\Actions\Traffic;
 use App\Models\TrafficChanceRun;
 use App\Models\TrafficPriceSet;
 use App\Models\TrafficStepChance;
+use App\Queries\Traffic\SliceWorthQuery;
 use App\Queries\Traffic\TrafficChanceSampleQuery;
 use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\ConfirmationCurve;
@@ -21,7 +22,7 @@ use Throwable;
  */
 final class WorkOutChancesAction
 {
-    public function __construct(private readonly TrafficChanceSampleQuery $sample) {}
+    public function __construct(private readonly TrafficChanceSampleQuery $sample, private readonly SliceWorthQuery $worth) {}
 
     public function handle(string $reason, CarbonImmutable $now): TrafficChanceRun
     {
@@ -95,7 +96,8 @@ final class WorkOutChancesAction
         $oldest = TrafficChanceRun::query()->where('status', 'finished')->orderByDesc('id')->skip($keep)->take(1)->value('id');
 
         if ($oldest !== null) {
-            TrafficChanceRun::query()->where('id', '<=', $oldest)->delete();
+            // The one every worth is read from stays, however long no goal could be counted since.
+            TrafficChanceRun::query()->where('id', '<=', $oldest)->whereKeyNot($this->worth->lastRun()?->id)->delete();
         }
     }
 }

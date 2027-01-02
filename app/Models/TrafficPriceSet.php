@@ -13,8 +13,7 @@ use LogicException;
  * What the outcomes of a visit are worth — a confirmed account, its two
  * bonuses, a sign-in to an account the visitor already had — with the country
  * groups, the account price of each paid source that has one of its own, and
- * the price of any other goal that has one (PricedGoalsQuery), and whether
- * the worth counts by the goals or by accounts.
+ * the price of any other goal that has one (PricedGoalsQuery).
  * Never changed once written: saving prices or groups adds a set, the newest
  * is in force, and every visit keeps the set in force when it came.
  *
@@ -26,7 +25,7 @@ use LogicException;
  * @property list<array{key: string, name: string, percent: int, countries: list<string>}> $country_groups
  * @property array<int|string, string>|null $source_account_prices
  * @property array<int|string, string>|null $goal_prices
- * @property bool $by_goals
+ * @property bool $by_goals true of every set saved now, and read nowhere: a rollback runs code that still asks whether the worth counts by goals or by accounts
  * @property string|null $summary
  * @property int|null $created_by_user_id
  * @property CarbonImmutable $created_at
@@ -71,12 +70,6 @@ class TrafficPriceSet extends Model
     public static function current(): self
     {
         return self::query()->orderByDesc('id')->firstOrFail();
-    }
-
-    /** Whether what came under the set is worth what the goals with a price make it, rather than the chance of an account: never while funnels, and the goals with them, are switched off. */
-    public function countsByGoals(): bool
-    {
-        return $this->by_goals && (bool) config('analytics.funnels.enabled');
     }
 
     /**

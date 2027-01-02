@@ -154,7 +154,7 @@ final class GameValue extends Page
                 StepLabels::PLAYING => ['Playing', 'Every play goes through these. The further a visitor gets, the likelier an account.'],
                 StepLabels::AFTER_THE_RESULT => ['After the result', 'What the visitor does on the result and on the steps after it.'],
                 StepLabels::ON_THE_SITE => ['On the site', 'What they do on the post or in the feed that the flow sends them to.'],
-                StepLabels::ACCOUNTS => ['Accounts', ($data['goals'] === null ? 'Signed up is worth the share that go on to confirm.' : 'Signed up is worth each goal with a price by the share that go on to reach it.').' Confirmed is what an account brings. Signing in to an existing account is worth its own price: not a new user, but someone we had already coming back. Both prices are set for the whole site; a paid source can have an account price of its own.'],
+                StepLabels::ACCOUNTS => ['Accounts', 'Signed up is worth each goal with a price by the share that go on to reach it. Confirmed is what an account brings. Signing in to an existing account is worth its own price: not a new user, but someone we had already coming back. Both prices are set for the whole site; a paid source can have an account price of its own.'],
             ],
             'rows' => $rows,
             'basis' => $this->basis($game, $data, $visited, $groups),
@@ -169,10 +169,7 @@ final class GameValue extends Page
                 'account' => (string) $data['account'],
                 'formula' => (['own' => 'Its own price ', 'mix' => 'Mixed price '][$data['priced']] ?? '')
                     .TrafficMoney::brief($data['prices']->accountPrice)
-                    .($data['goals'] === null
-                        ? ' + '.self::percent($data['postRate']).' post × '.TrafficMoney::brief($data['prices']->postBonus)
-                            .' + '.self::percent($data['returnRate']).' back × '.TrafficMoney::brief($data['prices']->returnedBonus)
-                        : implode('', array_map(fn (array $part): string => ' + '.self::percent($part['chance']).' '.$part['goal']->goal->name.' × '.TrafficMoney::brief($part['price']), array_filter($data['goals'], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price'))))
+                    .implode('', array_map(fn (array $part): string => ' + '.self::percent($part['chance']).' '.$part['goal']->goal->name.' × '.TrafficMoney::brief($part['price']), array_filter($data['goals'], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price')))
                     .($data['percent'] !== 100 ? ' · '.$data['percent'].'% for the group' : ''),
                 'scope' => $this->scopeLabel($visited, $groups),
                 'priceNote' => $this->priceNote($data, $set, $sources, $visited),
@@ -185,7 +182,6 @@ final class GameValue extends Page
             'reportUrl' => TrafficSourcesPage::getUrl(['tab' => 'report', 'game' => $game->id]),
             'sourcesUrl' => TrafficSourcesPage::getUrl(['tab' => 'sources']),
             'worked' => $data['worked'],
-            'byGoals' => $data['goals'] !== null,
         ];
     }
 

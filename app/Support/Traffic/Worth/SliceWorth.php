@@ -8,26 +8,23 @@ use App\Models\TrafficChanceRun;
 use Brick\Math\BigDecimal;
 
 /**
- * What the steps of a slice are worth as a set of prices counts it: by the
- * chance of an account (StepWorth), or by the goals with a price (GoalWorth).
- * Everything that shows or tells a worth in force asks this, so all of it
- * changes over at once (SliceWorthQuery).
+ * What the steps of a slice are worth at a set of prices, by the goals the
+ * set gives a price (GoalWorth). Everything that shows or tells a worth asks
+ * this (SliceWorthQuery).
  *
  * @phpstan-import-type Part from GoalWorth
  */
 final readonly class SliceWorth
 {
     /**
-     * @param  TrafficChanceRun|null  $run  the run the chances are of
-     * @param  ChanceTable  $table  the chances of an account
-     * @param  list<PricedGoal>|null  $goals  the goals the set counts by; null of one that counts by accounts
+     * @param  TrafficChanceRun|null  $run  the run the chances are of; null before any goal was counted
+     * @param  list<PricedGoal>  $goals  those with a price in the set
      * @param  array<int, ChanceTable>  $tables  the chances of each goal
      */
     public function __construct(
         public Slice $slice,
         public ?TrafficChanceRun $run,
-        public ChanceTable $table,
-        public ?array $goals = null,
+        public array $goals,
         public array $tables = [],
     ) {}
 
@@ -38,9 +35,7 @@ final readonly class SliceWorth
      */
     public function step(string $step, WorthPrices $prices, int $percent, bool $known = false, ?array $manual = null, array $brought = []): array
     {
-        return $this->goals === null
-            ? StepWorth::of($this->slice, $step, $prices, $percent, $known, $manual, $this->table)
-            : GoalWorth::step($this->slice, $step, $this->goals, $prices, $percent, $known, $manual, $this->tables, $brought);
+        return GoalWorth::step($this->slice, $step, $this->goals, $prices, $percent, $known, $manual, $this->tables, $brought);
     }
 
     /** What an account brings here on average. */
@@ -49,13 +44,13 @@ final readonly class SliceWorth
         return $this->step('account', $prices, $percent)['value'];
     }
 
-    /** @return list<Part>|null what each goal adds to that; null where the worth counts by accounts */
-    public function accountParts(WorthPrices $prices, int $percent): ?array
+    /** @return list<Part> what each goal adds to that */
+    public function accountParts(WorthPrices $prices, int $percent): array
     {
-        return $this->goals === null ? null : GoalWorth::of($this->slice, 'account', $this->goals, $prices, $percent, $this->tables)['parts'];
+        return GoalWorth::of($this->slice, 'account', $this->goals, $prices, $percent, $this->tables)['parts'];
     }
 
-    /** Whether the chances of a step lean on the slice above: an account's, whichever way the worth counts. */
+    /** Whether the chances of a step lean on the slice above: an account's. */
     public function isThin(string $step): bool
     {
         return $this->accounts()->of($this->slice, $step)['thin'];
@@ -68,6 +63,6 @@ final readonly class SliceWorth
 
     private function accounts(): ChanceTable
     {
-        return $this->goals === null ? $this->table : GoalWorth::accounts($this->goals, $this->tables);
+        return GoalWorth::accounts($this->goals, $this->tables);
     }
 }

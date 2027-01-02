@@ -22,7 +22,7 @@ use Throwable;
 /**
  * Works out the chance of each goal with a price from every step, for the
  * slices the chances of an account are worked out for, and keeps them with
- * the run those are of: what the worth by goals is made of (GoalWorth). Of
+ * the run those are of: what the worth is made of (GoalWorth). Of
  * each the prices in force name, and of any other that visits which came
  * under older ones still count by.
  *
@@ -34,7 +34,7 @@ use Throwable;
  * until the next night or until it changes; until it is counted the run has
  * its chances of the run before, so nothing is worth less for a night that
  * went wrong. A new run is read by nobody before each of its goals was asked
- * for once (SliceWorthQuery::lastGoalRun()).
+ * for once (SliceWorthQuery::lastRun()).
  */
 final class WorkOutGoalChancesAction
 {

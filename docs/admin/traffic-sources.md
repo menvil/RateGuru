@@ -61,22 +61,17 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    link here. On a game's Value tab, picking that source shows its steps at
    its own price; All sources mixes the sources' own prices in as their
    accounts came, and says so.
-   With the Funnels tab on, any goal can have a price too: Value → **Other
-   goals with a price** → **+ Goal**, type it and **Save prices**. To begin
-   with those count only in **Worth by goals, beside today's** under it: each step
-   with the chance of every goal with a price, what that is worth, both worths
-   and the difference, for the game, source, device and countries you pick. A new
-   goal is counted within a few minutes, from visits at least two weeks old; "Why
-   the two differ" under the table says what each way counts.
-   When the table looks right, **What the worth counts** → **Count by goals**
-   puts it in force: every visit from then on is worth the goals it brings and
-   may still bring, and reports, the games' pages and the `{value}` of postbacks
-   follow. A network that bids by value can start to spend differently, so look
-   at the differences first. Visits that came before keep counting as when they
-   came, and postbacks already sent keep their value. **Count by accounts again** takes
-   it back the same way, for the visits from then on. Until a goal with a price
-   has been counted, the button waits and says for which. Both changes stand in
-   **Price changes** with who made them.
+   Any other goal of Analytics → Funnels can have a price too: Value → **Other
+   goals with a price** → **+ Goal**, type it and **Save prices**. Every visit
+   from then on is worth it when it brings the goal, and the chance of it times
+   the price before that; visits that came before keep the prices they came
+   under. A network that bids by the `{value}` of its postbacks can start to
+   spend differently, so change prices with that in mind.
+   **What each step is worth, goal by goal** under it shows where the worth of a
+   step comes from: each goal with a price, its chance from the step and what
+   that makes, for the game, source, device and countries you pick. A new goal is
+   counted within a few minutes, from visits at least two weeks old; until then
+   it adds nothing, and the table says so.
 8. On **Traffic sources → Value → Values set by hand**, set the other steps of
    a game by hand while the data is thin: **Set a step**, pick the game and the
    step, type what it is worth and when it counts — always, or while a slice has

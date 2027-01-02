@@ -731,9 +731,9 @@ marks of the days that changed with it, or one that knows other steps
 (`moments_of`): a new step is filled from what was recorded before it. A day read again by itself takes the
 members of the days beside it along once anything of its visits changed.
 
-Right after, where what a visit is worth counts by goals, the goals with a price
-those steps reached are recorded of the visits that brought them
-(`RecordGoalsReachedAction`, `docs/architecture/traffic.md`, "Worth by goals"),
+Right after, the goals with a price those steps reached are recorded of the visits
+that brought them
+(`RecordGoalsReachedAction`, `docs/architecture/traffic.md`, "Worth"),
 after them the goals networks are told of (`TellGoalsReachedAction`, there too,
 "Postbacks of a goal"), and last the plays marked that reached a goal of the
 list their flow has (`MarkFlowGoalsReachedAction`, `docs/architecture/games.md`,

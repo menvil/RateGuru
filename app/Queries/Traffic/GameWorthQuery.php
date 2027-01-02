@@ -23,8 +23,8 @@ use Brick\Math\BigDecimal;
  * and the value set by hand; with what an account brings there — at a paid
  * source's own account price when it has one, at the site's for an unpaid
  * channel, and for every source at once at the sources' prices mixed as the
- * slice's accounts came from them. Counted by accounts or by the goals with
- * a price, as the prices in force are (SliceWorthQuery).
+ * slice's accounts came from them. Counted by the goals with a price
+ * (SliceWorthQuery).
  *
  * @phpstan-import-type Part from GoalWorth
  */
@@ -87,11 +87,9 @@ final class GameWorthQuery
      *     worked: bool,
      *     percent: int,
      *     account: BigDecimal,
-     *     postRate: float,
-     *     returnRate: float,
      *     prices: WorthPrices,
      *     priced: 'site'|'own'|'mix',
-     *     goals: list<Part>|null,
+     *     goals: list<Part>,
      * }
      */
     public function slice(Game $game, int $rounds, ?int $sourceId = null, ?string $channel = null, ?string $device = null, ?string $group = null): array
@@ -121,9 +119,6 @@ final class GameWorthQuery
             ];
         }
 
-        // How often accounts post and come back: no part of the worth by goals, each of which has a chance of its own.
-        $postRate = $worth->table->of($slice, 'post_bonus')['chance'];
-        $returnRate = $worth->table->of($slice, 'returned_bonus')['chance'];
         $accounts = (int) ($own['opened']->slice_accounts ?? 0);
         $stands = (string) ($own['opened']->stands_on ?? '');
 
@@ -136,8 +131,6 @@ final class GameWorthQuery
             'worked' => ! $worth->isEmpty(),
             'percent' => $percent,
             'account' => $worth->account($prices, $percent),
-            'postRate' => $postRate,
-            'returnRate' => $returnRate,
             'prices' => $prices,
             // Whose account price it is: the site's, the source's own, or the sources' mixed.
             'priced' => match (true) {
@@ -146,7 +139,7 @@ final class GameWorthQuery
                 $sourceId === null && $slice->channel === null && array_sum($this->worth->ownPriceAccounts($set->worth(), $run, $slice)[0]) > 0 => 'mix',
                 default => 'site',
             },
-            // What each goal adds to an account, where the worth counts by goals.
+            // What each goal adds to an account.
             'goals' => $worth->accountParts($prices, $percent),
         ];
     }

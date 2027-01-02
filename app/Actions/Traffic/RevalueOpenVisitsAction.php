@@ -3,7 +3,6 @@
 namespace App\Actions\Traffic;
 
 use App\Actions\Analytics\MarkAnalyticsDayAction;
-use App\Models\TrafficPriceSet;
 use App\Models\TrafficVisit;
 use App\Services\Traffic\TrafficVisitWorth;
 use App\Support\Traffic\Money\TrafficMoney;
@@ -16,11 +15,10 @@ use Illuminate\Support\Facades\DB;
 /**
  * Brings the worth of the visits still open up to date after the chances
  * were worked out anew, or as they age: new visitors' visits without an
- * account that may still bring one, and accounts whose bonuses' windows are
- * open — of the visits the tracker counts; a visit to the rest of the site
- * is worth nothing for good (TrafficVisit::scopeTracked()). One whose prices
- * count by goals, with an account or a goal it brought, is read for as long as
- * any goal can still have time. In batches by key, each visit locked while it
+ * account that may still bring one, and those with an account or a goal they
+ * brought for as long as any goal can still have time — of the visits the
+ * tracker counts; a visit to the rest of the site is worth nothing for good
+ * (TrafficVisit::scopeTracked()). In batches by key, each visit locked while it
  * is worked out; a value is written only when it moved, and a visit that
  * closed goes to 0.
  */
@@ -39,18 +37,15 @@ final class RevalueOpenVisitsAction
 
     public function __construct(private readonly TrafficVisitWorth $worth, private readonly MarkAnalyticsDayAction $analytics) {}
 
-    /** @param  bool  $byGoals  only the visits whose prices count by goals */
-    public function handle(CarbonImmutable $now, bool $byGoals = false): int
+    public function handle(CarbonImmutable $now): int
     {
         // A visit is open until its own close — a paid click a week after the window it was given, an unpaid visit two weeks after it came —
         // whatever the sources' windows are now; the longest window there can be bounds the scan.
         $coarse = $now->subDays(max(max(PresetSchema::ATTRIBUTION_DAYS) + VisitValue::PAID_CLOSES_AFTER_WINDOW_DAYS, VisitValue::UNPAID_CLOSES_AFTER_DAYS) + self::SWEPT_AFTER_CLOSE_DAYS);
         $paidHeldSince = $now->subDays(VisitValue::PAID_CLOSES_AFTER_WINDOW_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
         $unpaidSince = $now->subDays(VisitValue::UNPAID_CLOSES_AFTER_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
-        $accountsSince = $now->subDays(VisitValue::POST_BONUS_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
         $goalsSince = $now->subDays(max(PresetSchema::ATTRIBUTION_DAYS) + GoalTime::LONGEST_DAYS + self::SWEPT_AFTER_CLOSE_DAYS);
         $recheckedSince = $now->utc()->subDays((int) config('analytics.rollup.recheck_days') - 1)->toDateString();
-        $goalSets = TrafficPriceSet::query()->where('by_goals', true)->pluck('id')->all();
         $changed = 0;
         $after = 0;
 
@@ -58,7 +53,6 @@ final class RevalueOpenVisitsAction
             $ids = TrafficVisit::query()
                 ->tracked()
                 ->where('id', '>', $after)
-                ->when($byGoals, fn ($visits) => $visits->whereIn('price_set_id', $goalSets))
                 // The page ran, or the visitor signed up all the same: a click that reached nothing is worth nothing and stays out.
                 ->where(fn ($ran) => $ran->whereNotNull('opened_at')->orWhereNotNull('signup_at'))
                 ->where('known', false)
@@ -66,10 +60,7 @@ final class RevalueOpenVisitsAction
                     ->where(fn ($young) => $young->whereNull('account_at')->where('arrived_at', '>=', $coarse)->where(fn ($closing) => $closing
                         ->where(fn ($paid) => $paid->whereNotNull('holds_until')->where('holds_until', '>=', $paidHeldSince))
                         ->orWhere(fn ($unpaid) => $unpaid->whereNull('holds_until')->where('arrived_at', '>=', $unpaidSince))))
-                    ->orWhere(fn ($account) => $account->whereNotNull('account_at')->where('signup_at', '>=', $accountsSince))
-                    // One that brought a goal, too: counted by accounts while funnels were switched off, it is worth it again.
-                    ->when($goalSets !== [], fn ($more) => $more->orWhere(fn ($counted) => $counted->whereIn('price_set_id', $goalSets)->where('arrived_at', '>=', $goalsSince)
-                        ->where(fn ($more) => $more->whereNotNull('account_at')->orWhereHas('goals')))))
+                    ->orWhere(fn ($brought) => $brought->where('arrived_at', '>=', $goalsSince)->where(fn ($one) => $one->whereNotNull('account_at')->orWhereHas('goals'))))
                 ->orderBy('id')
                 ->limit(self::BATCH)
                 ->pluck('id')

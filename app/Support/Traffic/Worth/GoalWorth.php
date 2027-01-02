@@ -12,16 +12,16 @@ use Brick\Math\RoundingMode;
  * What reaching a step is worth by the goals that have a price: for each, the
  * chance that a new visitor who reached the step reaches it times its price,
  * added up, times the country group's share. A confirmed account is that goal
- * reached, whatever its chance was. In force where a set of prices counts by
- * goals, and shown beside the worth by accounts (StepWorth) where it doesn't.
+ * reached, whatever its chance was.
  *
  * @phpstan-type Part array{goal: PricedGoal, chance: float, price: string, value: BigDecimal, thin: bool}
  */
 final class GoalWorth
 {
     /**
-     * A step as it counts for a visit, beside what StepWorth says of it: a
-     * sign-in at its own price and nothing else of a known visitor; the value
+     * A step as it counts for a visit: a sign-in to an account the visitor
+     * already had at its own price, no chance of anything leading on from it,
+     * and nothing else of a known visitor; the value
      * set by hand when it always counts, or while the slice has too few
      * accounts to stand on; else what the goals make it. Its chance is that
      * of an account.

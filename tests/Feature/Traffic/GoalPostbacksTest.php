@@ -218,7 +218,6 @@ it('gives a goal that ends in an account the days an account has after the windo
 it('tells of a goal the worth of the visit has counted already', function () {
     priceGoals([$this->voters->id => '0.10']);
     goalChances(array_fill_keys([$this->voters->id, builtIn(BuiltInGoal::Account)->id, builtIn(BuiltInGoal::Published)->id, builtIn(BuiltInGoal::ReturnedWeek)->id], ['opened' => 0.1]));
-    countByGoals();
     tellsOf($this->voters);
     clickThatDid('ann', '20 11:00', [AnalyticsStep::PostVoted]);
     app()->forgetScopedInstances();
@@ -231,7 +230,6 @@ it('tells of a goal whose times share what they counted, recorded already', func
     $thrice = keptFunnel('Three votes', [FunnelStepType::Landed, FunnelStep::of(FunnelStepType::Voted, ['times' => 3])], ['is_goal' => true]);
     priceGoals([$thrice->id => '0.10']);
     goalChances(array_fill_keys(Funnel::query()->where('is_goal', true)->pluck('id')->all(), ['opened' => 0.1]));
-    countByGoals();
     tellsOf($thrice);
     $click = clickThatDid('ann', '20 11:00', []);
 

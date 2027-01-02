@@ -19,8 +19,8 @@ use Illuminate\Database\Eloquent\Builder;
  * window, by when an unconfirmed account is gone; an unpaid visit after 14
  * days — counted by game, source, channel, device, country and rounds
  * answered: how many reached each step and how many of those became a
- * confirmed account, how many accounts posted and came back, and how soon
- * accounts were confirmed. Conditional sums with every value bound.
+ * confirmed account, and how soon accounts were confirmed. Conditional sums
+ * with every value bound.
  */
 final class TrafficChanceSampleQuery implements RawSqlPersistenceBoundary
 {
@@ -40,12 +40,6 @@ final class TrafficChanceSampleQuery implements RawSqlPersistenceBoundary
             $selects[] = "SUM(CASE WHEN {$column} IS NOT NULL THEN 1 ELSE 0 END) AS {$step}_n";
             $selects[] = "SUM(CASE WHEN {$column} IS NOT NULL AND account_at IS NOT NULL THEN 1 ELSE 0 END) AS {$step}_x";
         }
-
-        $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? THEN 1 ELSE 0 END) AS post_n';
-        $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? AND post_published_at IS NOT NULL THEN 1 ELSE 0 END) AS post_x';
-        $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? THEN 1 ELSE 0 END) AS returned_n';
-        $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? AND returned_at IS NOT NULL THEN 1 ELSE 0 END) AS returned_x';
-        array_push($bindings, $now->subDays(VisitValue::POST_BONUS_DAYS), $now->subDays(VisitValue::POST_BONUS_DAYS), $now->subDays(VisitValue::RETURN_BONUS_DAYS), $now->subDays(VisitValue::RETURN_BONUS_DAYS));
 
         foreach (ConfirmationCurve::GRID as $index => $seconds) {
             $selects[] = "SUM(CASE WHEN account_at IS NOT NULL AND account_after_seconds <= ? THEN 1 ELSE 0 END) AS curve_{$index}";

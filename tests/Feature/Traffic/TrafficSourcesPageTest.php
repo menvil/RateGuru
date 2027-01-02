@@ -716,12 +716,12 @@ it('shows the campaign panel’s refusals of its budget, prices, format and day 
 it('keeps a price Value refused to correct, drawing no amount from it', function () {
     Livewire::withQueryParams(['tab' => 'value'])->test(TrafficSourcesPage::class)
         ->call('load')
-        ->set('prices.post_bonus', '1,5')
+        ->set('prices.account_price', '1,5')
         ->call('savePrices')
         ->assertOk()
-        ->assertHasErrors(['post_bonus'])
-        ->assertSet('prices.post_bonus', '1,5')
-        ->assertSee('post × —');
+        ->assertHasErrors(['account_price'])
+        ->assertSet('prices.account_price', '1,5')
+        ->assertSeeHtmlInOrder(['An account brings on average', '— + ']);
 });
 
 it('warns when two postbacks of a source go to the same goal of the network', function () {

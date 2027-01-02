@@ -15,7 +15,6 @@ use App\Models\TrafficVisitGoal;
 use App\Queries\Traffic\SliceWorthQuery;
 use App\Queries\Traffic\TrafficWorthQuery;
 use App\Support\Traffic\Money\TrafficMoney;
-use App\Support\Traffic\Worth\GoalVisitValue;
 use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\SliceWorth;
@@ -29,9 +28,8 @@ use Carbon\CarbonImmutable;
  * A visit's worth, worked out for it: what a step it reached is worth now
  * (the value a postback sends), and what the visit is worth so far and may
  * still bring — always at the prices of the visit's own set, its source's
- * own account price when that set gives it one, and counted as that set
- * counts: by the chance of an account, or by the goals with a price
- * (SliceWorthQuery). Reads the last run and each set once per instance, so a
+ * own account price when that set gives it one, by the goals that set gives a
+ * price (SliceWorthQuery). Reads the last run and each set once per instance, so a
  * nightly pass over thousands of visits asks for them once.
  */
 final class TrafficVisitWorth
@@ -39,10 +37,6 @@ final class TrafficVisitWorth
     private bool $runRead = false;
 
     private ?TrafficChanceRun $run = null;
-
-    private bool $goalRunRead = false;
-
-    private ?TrafficChanceRun $goalRun = null;
 
     /** @var array<int, TrafficPriceSet> */
     private array $sets = [];
@@ -108,30 +102,7 @@ final class TrafficVisitWorth
             $reached[$step] = $worth->step($step, $prices, (int) $visit->worth_percent, false, $manual[$step] ?? null);
         }
 
-        $curve = $this->worth->curve($worth->run);
-
-        if ($worth->goals !== null) {
-            return GoalVisitValue::of($visit, $worth->slice, $worth->goals, $prices, $this->pricesOfGoals($visit, $this->broughtBy($visit)), self::signedIn($visit), $reached, $worth->tables, $curve, $now);
-        }
-
-        return VisitValue::of(
-            (bool) $visit->known,
-            self::signedIn($visit),
-            $visit->arrived_at,
-            $visit->holds_until,
-            $visit->account_at,
-            $visit->signup_at,
-            $visit->post_published_at !== null,
-            $visit->returned_at !== null,
-            array_values($reached),
-            $prices,
-            $visit->source_id,
-            (int) $visit->worth_percent,
-            $worth->table->of($worth->slice, 'post_bonus')['chance'],
-            $worth->table->of($worth->slice, 'returned_bonus')['chance'],
-            $curve,
-            $now,
-        );
+        return VisitValue::of($visit, $worth->slice, $worth->goals, $prices, $this->pricesOfGoals($visit, $this->broughtBy($visit)), self::signedIn($visit), $reached, $worth->tables, $this->worth->curve($worth->run), $now);
     }
 
     /** The best a step the visit reached is worth — the account's worth, once it has one; a sign-in's, once it signed in: what {value_total} says. */
@@ -161,7 +132,7 @@ final class TrafficVisitWorth
         };
         $slice = $this->worthOf($visit);
         $prices = $this->pricesOf($visit);
-        $brought = $slice->goals === null ? [] : [...$this->broughtBy($visit), ...self::markedOn($visit, $slice->goals)];
+        $brought = [...$this->broughtBy($visit), ...self::markedOn($visit, $slice->goals)];
 
         if ($outcome !== null) {
             $worth = $slice->step($outcome, $prices, (int) $visit->worth_percent, (bool) $visit->known, brought: $brought);
@@ -198,7 +169,7 @@ final class TrafficVisitWorth
             return $worth;
         }
 
-        $earned = GoalVisitValue::earned($visit, $this->pricesOf($visit), $this->pricesOfGoals($visit, $brought));
+        $earned = VisitValue::earned($visit, $this->pricesOf($visit), $this->pricesOfGoals($visit, $brought));
 
         return $earned->isGreaterThan($worth['value']) ? [...$worth, 'value' => $earned, 'basis' => TrafficValueBasis::Outcome] : $worth;
     }
@@ -242,10 +213,10 @@ final class TrafficVisitWorth
         return $this->rounds[$versionId] ??= (int) GameVersion::query()->whereKey($versionId)->value('round_count');
     }
 
-    /** @return list<int> the goals recorded of the visit */
+    /** @return list<int> the goals recorded of the visit: none of one whose set prices only what its own marks tell */
     private function broughtBy(TrafficVisit $visit): array
     {
-        return TrafficVisitGoal::query()->where('visit_id', $visit->id)->pluck('goal_id')->all();
+        return $this->setOf($visit)->goalPrices() === [] ? [] : TrafficVisitGoal::query()->where('visit_id', $visit->id)->pluck('goal_id')->all();
     }
 
     /**
@@ -290,27 +261,17 @@ final class TrafficVisitWorth
         $set = $this->setOf($visit);
         $slice = $this->sliceOf($visit);
 
-        // The goals are a set's own; the chances of an account, every set's.
-        return $this->slices[($set->countsByGoals() ? $set->id : '').'@'.$slice->key()] ??= $this->sliceWorth->ofRuns($set, $slice, $set->countsByGoals() ? $this->goalRun() : null, $this->run(...));
+        // The goals are a set's own.
+        return $this->slices[$set->id.'@'.$slice->key()] ??= $this->sliceWorth->ofRun($set, $slice, $this->run());
     }
 
     private function run(): ?TrafficChanceRun
     {
         if (! $this->runRead) {
-            $this->run = $this->worth->lastRun();
+            $this->run = $this->sliceWorth->lastRun();
             $this->runRead = true;
         }
 
         return $this->run;
-    }
-
-    private function goalRun(): ?TrafficChanceRun
-    {
-        if (! $this->goalRunRead) {
-            $this->goalRun = $this->sliceWorth->lastGoalRun();
-            $this->goalRunRead = true;
-        }
-
-        return $this->goalRun;
     }
 }

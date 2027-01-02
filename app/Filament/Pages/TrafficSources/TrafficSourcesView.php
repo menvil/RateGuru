@@ -85,7 +85,6 @@ use App\Support\Traffic\Reports\SiteZoneList;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use App\Support\Traffic\Spend\SpendHint;
 use App\Support\Traffic\Worth\GoalTime;
-use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\StepLabels;
 use App\Support\Traffic\Worth\WorthPrices;
@@ -247,7 +246,7 @@ final class TrafficSourcesView
 
         return [...$data, ...match ($page->tab) {
             'campaigns' => $this->campaigns($page, $filter, $sources),
-            'value' => [...$this->value($filter, $sources), 'goals' => config('analytics.funnels.enabled') ? $this->goalPrices($page) : null],
+            'value' => [...$this->value($filter, $sources), 'goals' => $this->goalPrices($page)],
             'spend' => $this->spendTab($page, $filter, $sources),
             'sources' => $this->sourcesTab($sources),
             'logs' => $this->logsTab($page, $sources),
@@ -1740,7 +1739,7 @@ final class TrafficSourcesView
      * those that can be given one. One typed for a goal that is none any more
      * is there to be taken off: no price is saved with it.
      *
-     * @return array{set: int, counting: array{goals: bool, falls: bool, since: CarbonImmutable|null, waiting: list<string>, empty: list<string>}, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
+     * @return array{set: int, gone: list<int>, priced: list<array{id: int, name: string, note: string, href: string}>, offered: list<array{id: int, name: string}>}
      */
     private function goalPrices(TrafficSourcesPage $page): array
     {
@@ -1749,20 +1748,8 @@ final class TrafficSourcesView
         $offered = $this->goals->offered();
         $own = array_filter([...$offered['own'], ...$offered['builtIn']], fn (Funnel $goal): bool => $goal->built_in?->price() === null && ! array_key_exists($goal->id, $page->goalPrices));
 
-        $set = TrafficPriceSet::current();
-        $slices = app(SliceWorthQuery::class);
-        $name = fn (PricedGoal $priced): string => $priced->goal->name;
-
         return [
             'set' => $page->pricesFrom,
-            'counting' => [
-                'goals' => $set->by_goals,
-                // Nothing is left to count a goal from: by accounts until there is (SliceWorthQuery).
-                'falls' => $set->by_goals && $slices->lastGoalRun() === null,
-                'since' => $set->by_goals ? $this->countsByGoalsSince($set) : null,
-                'waiting' => $set->by_goals ? [] : array_map($name, $slices->uncounted($set)),
-                'empty' => $set->by_goals ? [] : array_map($name, $slices->withoutChances($set)),
-            ],
             'gone' => array_values(array_diff($typed, array_map(fn (Funnel $goal): int => $goal->id, $goals))),
             'priced' => array_map(fn (Funnel $goal): array => [
                 'id' => $goal->id,
@@ -1772,14 +1759,6 @@ final class TrafficSourcesView
             ], $goals),
             'offered' => array_values(array_map(fn (Funnel $goal): array => ['id' => $goal->id, 'name' => $goal->name], $own)),
         ];
-    }
-
-    /** When the worth began to count by goals: the first set to say so since the last that didn't. */
-    private function countsByGoalsSince(TrafficPriceSet $set): ?CarbonImmutable
-    {
-        $before = (int) TrafficPriceSet::query()->where('by_goals', false)->where('id', '<', $set->id)->max('id');
-
-        return TrafficPriceSet::query()->where('id', '>', $before)->orderBy('id')->first()?->created_at;
     }
 
     /**
@@ -1809,8 +1788,6 @@ final class TrafficSourcesView
         $internal = $sum(array_filter($summary, fn (array $row): bool => $row['channel'] === 'internal'));
         $set = TrafficPriceSet::current();
         $prices = $set->worth();
-        $postRate = isset($site['post_bonus']) ? (float) $site['post_bonus']->chance : ($total->accounts > 0 ? $total->posted / $total->accounts : 0.0);
-        $returnRate = isset($site['returned_bonus']) ? (float) $site['returned_bonus']->chance : ($total->accounts > 0 ? $total->returned / $total->accounts : 0.0);
         $groups = collect($set->country_groups);
         $byGroup = $this->reports->byCountryGroup($filter);
         $opened = array_sum(array_map(fn (ReportFigures $f): int => $f->opened, $byGroup));
@@ -1820,20 +1797,18 @@ final class TrafficSourcesView
         // left out; for rows with none yet, what one is expected to bring at the prices given, in the mix of groups.
         $worth = app(TrafficWorthQuery::class);
         $slices = app(SliceWorthQuery::class);
-        $goalRun = $set->countsByGoals() ? $slices->lastGoalRun() : null;
-        $everywhere = $slices->ofRuns($set, Slice::site(), $goalRun, fn (): ?TrafficChanceRun => $run);
-        $brings = fn (ReportFigures $f, WorthPrices $at): BigDecimal => match (true) {
-            $f->accounts > 0 => TrafficMoney::of($f->valueAccounts)->dividedBy($f->accounts, TrafficMoney::SCALE, RoundingMode::HalfUp),
-            $everywhere->goals !== null => $everywhere->account($at, $mix),
-            default => $at->account($postRate, $returnRate, $mix),
-        };
+        $counted = $slices->lastRun();
+        $everywhere = $slices->ofRun($set, Slice::site(), $counted);
+        $brings = fn (ReportFigures $f, WorthPrices $at): BigDecimal => $f->accounts > 0
+            ? TrafficMoney::of($f->valueAccounts)->dividedBy($f->accounts, TrafficMoney::SCALE, RoundingMode::HalfUp)
+            : $everywhere->account($at, $mix);
         // A slice of every source counts the sources' own account prices as its accounts came from them.
         $sliceWorth = [];
-        $stepWorth = function (string $step, ?string $device, ?string $group) use ($worth, $slices, $run, $goalRun, $set, $prices, $groups, $mix, &$sliceWorth): string {
+        $stepWorth = function (string $step, ?string $device, ?string $group) use ($worth, $slices, $counted, $set, $prices, $groups, $mix, &$sliceWorth): string {
             $slice = new Slice(device: $device, group: $group);
 
             if (! isset($sliceWorth[$slice->key()])) {
-                $of = $slices->ofRuns($set, $slice, $goalRun, fn (): ?TrafficChanceRun => $run);
+                $of = $slices->ofRun($set, $slice, $counted);
                 $sliceWorth[$slice->key()] = [$worth->pricesFor($prices, $of->run, $slice), $of];
             }
 
@@ -1859,12 +1834,10 @@ final class TrafficSourcesView
         return [
             'run' => $run === null ? null : ['at' => $run->finished_at, 'visits' => $run->visits_scanned, 'accounts' => (int) ($site['opened']->slice_accounts ?? 0)],
             'outcomes' => ['accounts' => $total->accounts, 'posted' => $total->posted, 'returned' => $total->returned, 'logins' => array_sum(array_map(fn (array $row): int => $row['path']['login'] ?? 0, $summary))],
-            'postRate' => $postRate,
-            'returnRate' => $returnRate,
-            // What each goal but the account adds to one, where the worth counts by goals.
-            'accountGoals' => $everywhere->goals === null ? null : array_values(array_map(
+            // What each goal but the account adds to one.
+            'accountGoals' => array_values(array_map(
                 fn (array $part): array => ['name' => $part['goal']->goal->name, 'chance' => $part['chance'], 'price' => $part['price']],
-                array_filter($everywhere->accountParts($prices, $mix) ?? [], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price'),
+                array_filter($everywhere->accountParts($prices, $mix), fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price'),
             )),
             'accountBrings' => (string) $brings($total, $prices->mixed($visitorsBySource, $newVisitors($total))),
             'sitePrice' => (string) $set->account_price,

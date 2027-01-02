@@ -20,10 +20,9 @@ use function Pest\Laravel\actingAs;
 /**
  * Traffic sources → Value in a real browser: another goal given a price beside
  * the three the site's prices name and saved with them, and each step's worth
- * by the goals beside today's, narrowed to a game and a device — at desktop
- * and phone width, the table wider than its card only inside it; and the worth
- * switched to count by them, and back; and a step set by hand, from the pencil
- * of the game's Value tab to the list and off it.
+ * goal by goal, narrowed to a game and a device — at desktop and phone width,
+ * the table wider than its card only inside it; and a step set by hand, from
+ * the pencil of the game's Value tab to the list and off it.
  */
 beforeEach(function () {
     config()->set('analytics.funnels.enabled', true);
@@ -63,19 +62,19 @@ beforeEach(function () {
     Artisan::call('traffic:work-out-worth');
 });
 
-/** The steps of the comparison as they read, each cell on one line. */
-function comparedSteps(mixed $page): array
+/** The steps of the table as they read, each cell on one line. */
+function stepsShown(mixed $page): array
 {
     return $page->script(<<<'JS'
         [...document.querySelectorAll('[data-testid="step-worth"] [role="row"][data-testid]')].map((row) => [...row.children].map((cell) => cell.innerText.trim().replace(/\s+/g, ' ')))
     JS);
 }
 
-it('shows what each step is worth both ways, narrowed to a game and a device', function (int $width) {
+it('shows what each step is worth goal by goal, narrowed to a game and a device', function (int $width) {
     $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
     waitForScript($page, "document.querySelectorAll('[data-testid=\"step-worth\"] [role=\"row\"][data-testid]').length", 4, 15.0);
 
-    expect(comparedSteps($page)[0])->toBe(['Page opened', '$0.225', '$0.245', '+$0.0200 +8.9%', '25% $0.125 today 25%', '10% $0.100 today 10%', '0.00% $0 today 0.00%', '20% $0.0200 today —'])
+    expect(stepsShown($page)[0])->toBe(['Page opened', '$0.245', '25% $0.125', '10% $0.100', '0.00% $0', '20% $0.0200'])
         ->and($page->script('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))->toBeTrue();
     $page->screenshot(fullPage: true, filename: "step-worth-{$width}");
 
@@ -166,27 +165,6 @@ it('gives another goal a price, saved with the site’s own', function () {
     eventually(fn () => expect(TrafficPriceSet::current()->goalPrices())->toBe([$this->voters->id => '0.1000', $medal->id => '0.0300']));
     waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('“Commented” is being counted')", true, 10.0);
 });
-
-it('counts by goals once asked, and by accounts again', function (int $width) {
-    $page = visitAdminEditor('/admin/traffic-sources?tab=value', $width);
-    $card = 'document.querySelector(\'[data-testid="traffic-value-counting"]\').textContent';
-    waitForScript($page, "document.querySelector('[data-testid=\"traffic-value-count-by\"]') !== null", true, 15.0);
-
-    $page->click('[data-testid="traffic-value-count-by"]');
-    waitForScript($page, "document.querySelector('#rg-admin-traffic-counting')?.checkVisibility() ?? false", true, 10.0);
-    $page->screenshot(filename: "worth-switch-{$width}");
-    $page->click('#rg-admin-traffic-counting .rg-admin-button--primary');
-    waitForScript($page, $card.'.includes("Count by accounts again")', true, 10.0);
-    eventually(fn () => expect(TrafficPriceSet::current()->by_goals)->toBeTrue());
-    waitForScript($page, "document.querySelector('[data-testid=\"step-worth\"]').textContent.includes('beside the one by accounts')", true, 10.0);
-    expect($page->script('document.documentElement.scrollWidth <= document.documentElement.clientWidth'))->toBeTrue();
-    $page->screenshot(fullPage: true, filename: "worth-by-goals-{$width}");
-
-    $page->click('[data-testid="traffic-value-count-by"]');
-    waitForScript($page, "document.querySelector('#rg-admin-traffic-counting')?.checkVisibility() ?? false", true, 10.0);
-    $page->click('#rg-admin-traffic-counting .rg-admin-button--primary');
-    eventually(fn () => expect(TrafficPriceSet::current()->by_goals)->toBeFalse());
-})->with([1440, 390]);
 
 it('sets a step by hand from the game’s Value tab, and takes it off', function (int $width) {
     $game = Game::query()->firstOrFail();

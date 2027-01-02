@@ -18063,7 +18063,7 @@ function arrivedAt(string $slug, array $arrival, string $token = OPEN_TOKEN): Te
  * A finished working-out of chances, as the nightly run leaves it: for each
  * slice key (`*`, `g12`, `g12|d:mobile` …) the chance of each step, with the
  * visitors who reached it and the slice's accounts — a slice of 30 or more
- * stands on its own.
+ * stands on its own. The chances are those of an account, the one goal counted.
  *
  * @param  array<string, array<string, array{chance: float, visitors?: int, accounts?: int}>>  $slices
  */
@@ -18077,6 +18077,8 @@ function finishedChanceRun(array $slices, int $sliceAccounts = 40): TrafficChanc
         'visits_scanned' => 1000,
         'started_at' => now()->subMinute(),
         'finished_at' => now(),
+        'goals' => [builtIn(BuiltInGoal::Account)->id => builtIn(BuiltInGoal::Account)->lock_version],
+        'goals_counted_at' => now(),
     ]);
 
     foreach ($slices as $key => $steps) {
@@ -18096,6 +18098,16 @@ function finishedChanceRun(array $slices, int $sliceAccounts = 40): TrafficChanc
                 'chance' => number_format($row['chance'], 8, '.', ''),
                 'thin' => $sliceAccounts < 30,
                 'stands_on' => $key,
+            ]);
+            TrafficGoalChance::query()->create([
+                'run_id' => $run->id,
+                'goal_id' => builtIn(BuiltInGoal::Account)->id,
+                'slice_key' => $key,
+                'step' => $step,
+                'visitors' => $row['visitors'] ?? 100,
+                'reached' => $row['accounts'] ?? (int) round(($row['visitors'] ?? 100) * $row['chance']),
+                'chance' => number_format($row['chance'], 8, '.', ''),
+                'thin' => $sliceAccounts < 30,
             ]);
         }
     }
@@ -18404,12 +18416,6 @@ function goalChances(array $chances, bool $thin = false): TrafficChanceRun
     }
 
     return $run;
-}
-
-/** The worth of the visits that come from now on counts by the goals with a price. */
-function countByGoals(): TrafficPriceSet
-{
-    return app(SaveTrafficPricesAction::class)->countBy(auth()->user(), true, TrafficPriceSet::current()->id);
 }
 
 /** A paid click of a new visitor on the game, matured, that did the steps told a minute apart; the marks are those of the visit's own. */
