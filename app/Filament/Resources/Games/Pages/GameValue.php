@@ -32,9 +32,9 @@ use Livewire\Attributes\Url;
 
 /**
  * A game's Value tab, as the reference draws it: what each step of a play is
- * worth — the chance that a new visitor who reached it becomes a confirmed
- * account, from the last working-out, times what an account brings — by
- * source, device and country group; the steps grouped as playing, after the
+ * worth — for each goal with a price, the chance that a new visitor who
+ * reached it reaches the goal, from the last working-out, times that price,
+ * added up — by source, device and country group; the steps grouped as playing, after the
  * result, on the site and the account, each with how many reached it, its
  * chance, its worth and its tags — the Halfway round, the goal of a flow, the
  * postbacks that send it, a value set by hand. All of it to look at: a step
@@ -285,7 +285,7 @@ final class GameValue extends Page
             ! $data['worked'] => ['text' => 'Not worked out yet: the chances need paid and unpaid visits two weeks old or more. Until then a step is worth what you set by hand, or $0, and an account what it brings.', 'leaning' => true],
             $data['visitors'] === 0 => ['text' => 'No visits to '.$game->title.' in this slice yet, so it is worked out from '.$stands.'. It moves to its own figures as accounts come in.', 'leaning' => true],
             $data['thin'] => ['text' => 'Only '.$data['accounts'].' confirmed '.($data['accounts'] === 1 ? 'account' : 'accounts').' in '.$want.' (fewer than 30), so it leans on '.$stands.' until more come in.', 'leaning' => true],
-            default => ['text' => 'Worked out from '.$data['accounts'].' confirmed accounts in '.$want.', from visits whose 7-day window has closed. Updated every night.', 'leaning' => false],
+            default => ['text' => 'Worked out from '.$data['accounts'].' confirmed accounts in '.$want.', each goal from visits that had all the time it gives. Updated every night.', 'leaning' => false],
         };
     }
 

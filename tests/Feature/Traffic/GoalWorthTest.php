@@ -451,6 +451,7 @@ it('keeps the run every worth is read from, however long no goal could be counte
     foreach (range(1, 4) as $night) {
         app()->forgetScopedInstances();
         $this->artisan('traffic:work-out-worth')->assertSuccessful();
+        $this->artisan('traffic:purge-expired')->assertSuccessful();
     }
 
     expect(TrafficChanceRun::query()->orderBy('id')->pluck('id')->first())->toBe($counted->id)

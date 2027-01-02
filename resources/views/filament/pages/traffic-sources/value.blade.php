@@ -271,7 +271,7 @@
         <section class="rg-admin-games__value-card">
             <h3 class="rg-admin-games__value-card-title">How the chances are worked out</h3>
             <ul class="rg-admin-traffic__how-list">
-                <li><x-admin.ui.icon name="calendar" :size="12" />Each goal, from visits that had the whole time it can take: at least two weeks, and over six for a first post. Fresher visits would make its chance look lower than it is.</li>
+                <li><x-admin.ui.icon name="calendar" :size="12" />From visits that are over, each goal from those that had all the time it gives: a month for a first post. Fresher visits would make its chance look lower than it is.</li>
                 <li><x-admin.ui.icon name="layers" :size="12" />Per game, source, device and country group: a finisher from one network and from a channel post are worth different amounts.</li>
                 <li><x-admin.ui.icon name="merge" :size="12" />Where fewer than 30 visits brought a goal, its chance leans on the level above: the source, then the game, then the whole site. The more visits bring it, the more it stands on its own.</li>
                 <li><x-admin.ui.icon name="refresh-cw" :size="12" />Worked out again every night{{ $run !== null ? ', last '.$run['at']?->diffForHumans().' from '.number_format($run['visits']).' visits' : '' }}. Reports value visits still inside their window at these chances until their real outcome arrives.</li>

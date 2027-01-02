@@ -869,7 +869,7 @@ it('judges Sites & zones by each source’s own thresholds and against its own a
 
 it('waits days after a site’s first click before calling it losing, and for twice its target price of an account, saying so on the site', function () {
     // The worth stands on 30 accounts.
-    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
+    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'goals_counted_at' => now(), 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
     TrafficStepChance::query()->forceCreate(['run_id' => $run->id, 'slice_key' => '*', 'step' => 'opened', 'visitors' => 900, 'accounts' => 30, 'slice_accounts' => 30, 'chance' => '0.03333333', 'thin' => false, 'stands_on' => '*']);
     $this->source->forceFill(['target_cpa' => '0.50'])->save();
     // Ten clicks a site, every one opening the page, each worth 30% of its price.
@@ -895,7 +895,7 @@ it('waits days after a site’s first click before calling it losing, and for tw
 
 it('counts a site’s days of waiting from its first click in the rule’s own 30 days, whatever the period shows', function () {
     // The worth stands on 30 accounts.
-    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
+    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'goals_counted_at' => now(), 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
     TrafficStepChance::query()->forceCreate(['run_id' => $run->id, 'slice_key' => '*', 'step' => 'opened', 'visitors' => 900, 'accounts' => 30, 'slice_accounts' => 30, 'chance' => '0.03333333', 'thin' => false, 'stands_on' => '*']);
     $campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id]);
     // Ten clicks a day at $0.25, each worth 30% of its price: $2.50 a day, past the rule's $2.
@@ -1227,7 +1227,7 @@ it('lists a place that sent no visit only where Low reach judges it, and never a
 
     // Once a site of the source reaches RateGuru, the one that reached nothing is Low reach — even where the money's gate is 0 and the worth
     // is measured, which call a place with no figures profitable, and its figure is one the spend was shared out from.
-    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
+    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'goals_counted_at' => now(), 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
     TrafficStepChance::query()->forceCreate(['run_id' => $run->id, 'slice_key' => '*', 'step' => 'opened', 'visitors' => 900, 'accounts' => 30, 'slice_accounts' => 30, 'chance' => '0.03333333', 'thin' => false, 'stands_on' => '*']);
     $this->source->forceFill(['block_min_spend' => '0'])->save();
     paidImpressions($this->source, '2026-11-16', 100, '0.20', ['site_ref' => '70001']);
@@ -1245,7 +1245,7 @@ it('lists a place that sent no visit only where Low reach judges it, and never a
 it('keeps a verdict, a losing site’s wait and a profit its spend already paid the lost impressions for over Low reach, which stands in for the rest', function () {
     config(['traffic.reach.min_impressions' => 50, 'traffic.reach.below_percent_of_source' => 70]);
     // The worth stands on 30 accounts.
-    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
+    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'goals_counted_at' => now(), 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
     TrafficStepChance::query()->forceCreate(['run_id' => $run->id, 'slice_key' => '*', 'step' => 'opened', 'visitors' => 900, 'accounts' => 30, 'slice_accounts' => 30, 'chance' => '0.03333333', 'thin' => false, 'stands_on' => '*']);
     // Ten clicks are enough here for bots and for a weak start.
     $this->source->forceFill(['block_bot_clicks' => 10, 'block_start_clicks' => 10])->save();

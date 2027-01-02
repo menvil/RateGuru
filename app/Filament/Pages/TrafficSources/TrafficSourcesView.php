@@ -36,7 +36,6 @@ use App\Models\TrafficBlockListing;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficCampaignEvent;
 use App\Models\TrafficCampaignStagePeriod;
-use App\Models\TrafficChanceRun;
 use App\Models\TrafficConversion;
 use App\Models\TrafficPostback;
 use App\Models\TrafficPostbackRule;
@@ -807,7 +806,6 @@ final class TrafficSourcesView
         $month = TrafficReportFilter::lastDays(30, $now);
         $general = BlockRule::effective(TrafficSetting::current()->only(BlockRule::KEYS));
         $sources = TrafficSource::query()->get(['id', 'target_cpa', ...BlockRule::KEYS]);
-        $run = TrafficChanceRun::query()->where('status', 'finished')->orderByDesc('id')->first();
         $startRates = [];
         $openRates = [];
 
@@ -825,7 +823,7 @@ final class TrafficSourcesView
             'openRates' => $openRates,
             'campaignTargets' => TrafficCampaign::query()->whereNotNull('target_cpa')->pluck('target_cpa', 'id')->map(fn (mixed $target): string => (string) $target)->all(),
             'sourceTargets' => $sources->mapWithKeys(fn (TrafficSource $source): array => [(int) $source->id => $source->target_cpa])->all(),
-            'worthKnown' => $run !== null && (int) TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', '*')->where('step', 'opened')->value('slice_accounts') >= 30,
+            'worthKnown' => $this->blocks->worthAccounts() >= TrafficBlocksQuery::WORTH_KNOWN_AT,
             'blocks' => $this->blocksWithListings()->keyBy(fn (TrafficBlock $block): string => $block->source_id.':'.$block->level->value.':'.$block->ref),
             'firstClicks' => $this->firstClicks($month, isset($filter->where['source_id']) ? (int) $filter->where['source_id'] : null),
             'windowFrom' => CarbonImmutable::parse($month->fromDay, 'UTC'),
@@ -1778,7 +1776,8 @@ final class TrafficSourcesView
      */
     private function value(TrafficReportFilter $filter, $sources): array
     {
-        $run = TrafficChanceRun::query()->where('status', 'finished')->orderByDesc('id')->first();
+        $slices = app(SliceWorthQuery::class);
+        $run = $slices->lastRun();
         $site = $run === null ? collect() : TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', '*')->get()->keyBy('step');
         $summary = $this->reports->summary($filter);
         $sum = fn (iterable $rows): ReportFigures => collect($rows)->reduce(fn (ReportFigures $total, array $row): ReportFigures => $total->plus($row['figures']), new ReportFigures);
@@ -1796,19 +1795,17 @@ final class TrafficSourcesView
         // What the accounts brought, each at its own group's share and its source's account price — sign-ins to accounts visitors already had
         // left out; for rows with none yet, what one is expected to bring at the prices given, in the mix of groups.
         $worth = app(TrafficWorthQuery::class);
-        $slices = app(SliceWorthQuery::class);
-        $counted = $slices->lastRun();
-        $everywhere = $slices->ofRun($set, Slice::site(), $counted);
+        $everywhere = $slices->ofRun($set, Slice::site(), $run);
         $brings = fn (ReportFigures $f, WorthPrices $at): BigDecimal => $f->accounts > 0
             ? TrafficMoney::of($f->valueAccounts)->dividedBy($f->accounts, TrafficMoney::SCALE, RoundingMode::HalfUp)
             : $everywhere->account($at, $mix);
         // A slice of every source counts the sources' own account prices as its accounts came from them.
         $sliceWorth = [];
-        $stepWorth = function (string $step, ?string $device, ?string $group) use ($worth, $slices, $counted, $set, $prices, $groups, $mix, &$sliceWorth): string {
+        $stepWorth = function (string $step, ?string $device, ?string $group) use ($worth, $slices, $run, $set, $prices, $groups, $mix, &$sliceWorth): string {
             $slice = new Slice(device: $device, group: $group);
 
             if (! isset($sliceWorth[$slice->key()])) {
-                $of = $slices->ofRun($set, $slice, $counted);
+                $of = $slices->ofRun($set, $slice, $run);
                 $sliceWorth[$slice->key()] = [$worth->pricesFor($prices, $of->run, $slice), $of];
             }
 

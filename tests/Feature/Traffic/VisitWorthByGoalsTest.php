@@ -313,6 +313,11 @@ it('loses no goal of a person whose other visit counted later, where writing one
 });
 
 it('records nothing, and keeps no place, while no goal but the three of an account has a price', function () {
+    TrafficPriceSet::query()->whereKeyNot(TrafficPriceSet::query()->min('id'))->delete();
+    paidVisit('zoe', '20 10:00', [AnalyticsStep::PostVoted]);
+    expect(recordGoals())->toBe(0)->and(AnalyticsRollupState::current()->goals_recorded_to)->toBeNull();
+
+    priceGoals([$this->voters->id => '0.10']);
     paidVisit('ann', '20 11:00', [AnalyticsStep::PostVoted]);
     recordGoals();
     expect(AnalyticsRollupState::current()->goals_recorded_to)->not->toBeNull();

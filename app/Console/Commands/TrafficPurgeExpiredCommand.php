@@ -25,6 +25,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\TrafficVisitPost;
 use App\Models\UserActivityDay;
 use App\Queries\Analytics\AnalyticsRollupQuery;
+use App\Queries\Traffic\SliceWorthQuery;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -141,9 +142,9 @@ final class TrafficPurgeExpiredCommand extends Command
             app(MarkAnalyticsDayAction::class)->handle($day, $now);
         }
 
-        // Only runs older than the oldest one kept: a working-out begun since is newer still, and stays.
+        // Only runs older than the oldest one kept: a working-out begun since is newer still, and stays. So does the one every worth is read from, however long no goal could be counted since.
         $oldestKept = TrafficChanceRun::query()->orderByDesc('id')->limit(max(1, (int) config('traffic.chance_runs_kept')))->pluck('id')->min();
-        $deleted['chance runs'] = $oldestKept === null ? 0 : $this->purge(TrafficChanceRun::query()->where('id', '<', $oldestKept), $chunk);
+        $deleted['chance runs'] = $oldestKept === null ? 0 : $this->purge(TrafficChanceRun::query()->where('id', '<', $oldestKept)->whereKeyNot(app(SliceWorthQuery::class)->lastRun()?->id), $chunk);
 
         foreach ($deleted as $what => $count) {
             $this->info("Deleted {$count} {$what}.");

@@ -372,7 +372,9 @@ and every other country — a visit whose country isn't known among them — at
 - **A rollback.** Earlier releases could also count the worth by accounts alone,
   and ask `traffic_price_sets.by_goals` which of the two a set counts by. Every
   set saved now has it on, so such a release run again counts the visits under it
-  by goals too; nothing here reads it.
+  by goals too. For the visits under older sets it reads how often accounts post
+  and come back, so every run still works those two rates out. Nothing here reads
+  either.
 
 ## Conversions
 

@@ -95,6 +95,17 @@ it('counts a round for every visit that answered it or more', function () {
         ->and($site['round_2']['accounts'])->toBe(3);
 });
 
+it('shrinks how often accounts post towards the slice above', function () {
+    $rows = ChanceCalculator::calculate([
+        worthCell(['visits' => 100, 'accounts' => 40, 'post_n' => 40, 'post_x' => 20]),
+        worthCell(['game_id' => 2, 'visits' => 100, 'accounts' => 10, 'post_n' => 10, 'post_x' => 0]),
+    ], WORTH_GROUPS);
+    $find = fn (string $key) => collect($rows)->first(fn (array $row) => $row['slice']->key() === $key && $row['step'] === 'post_bonus');
+
+    expect($find('*')['chance'])->toEqualWithDelta(20 / 50, 1e-9)
+        ->and($find('g2')['chance'])->toEqualWithDelta((0 + 30 * 0.4) / (10 + 30), 1e-9);
+});
+
 it('reads a chance from the slice or the nearest one above, thin when it is not its own', function () {
     $table = new ChanceTable(['g1' => ['started' => ['chance' => '0.03', 'thin' => false]], '*' => ['started' => ['chance' => '0.02', 'thin' => false]]]);
 

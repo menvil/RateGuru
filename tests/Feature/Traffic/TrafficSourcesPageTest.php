@@ -1020,7 +1020,7 @@ it('explains on Blocking how blocking works, with the rule’s thresholds as set
     // In a browser it reads the source's last 30 days: no clicks yet, so the rule's own share counts.
     $open()->call('load')->assertSee('of the source’s own average, or than 5% always, whatever the average: no clicks from it in the last 30 days yet, so 40% alone counts.');
 
-    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
+    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'goals_counted_at' => now(), 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
     TrafficStepChance::query()->forceCreate(['run_id' => $run->id, 'slice_key' => '*', 'step' => 'opened', 'visitors' => 900, 'accounts' => 42, 'slice_accounts' => 42, 'chance' => '0.04666667', 'thin' => false, 'stands_on' => '*']);
 
     $open()->assertSee('after its first click, so its accounts can arrive; judged now that the worth stands on 42 accounts.');
