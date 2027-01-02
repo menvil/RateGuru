@@ -1,0 +1,29 @@
+app/Enums/FunnelStart.php
+  s_b888557d4d545d::t_7d7a5a44e656bd 50,52-53
+app/Enums/SegmentParameter.php
+  s_b888557d4d545d::t_7356dced1653fe 21
+app/Enums/FunnelStepType.php
+  s_b888557d4d545d::t_6b28aef911777e 47
+app/Enums/AnalyticsDimension.php
+  s_b888557d4d545d::t_7356dced1653fe 25
+app/Enums/FeedContentMode.php
+  s_b888557d4d545d::t_18858e27d78966 60,69-70
+app/Enums/TrafficDimension.php
+  s_b888557d4d545d::t_cbb2072d8e57e1 25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1cbb3d0032818833613b2c34972ba7a85420a3de",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
