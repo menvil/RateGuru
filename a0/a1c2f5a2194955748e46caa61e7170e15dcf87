@@ -1,0 +1,11 @@
+tests/Browser/AdminShellBrowserTest.php
+  ai_agent 194-197
+resources/views/livewire/admin/sidebar.blade.php
+  ai_agent 47-56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a0a1c2f5a2194955748e46caa61e7170e15dcf87",
+  "prompts": {}
+}
