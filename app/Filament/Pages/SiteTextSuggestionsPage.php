@@ -378,10 +378,14 @@ final class SiteTextSuggestionsPage extends Page
             $paginator = $list();
         }
 
+        // The Batches tab lists batches, every other tab suggestions.
+        $made = array_filter($paginator->items(), fn (SiteTextBatch|SiteTextSuggestion $listed): bool => $listed instanceof SiteTextBatch);
+        $suggestions = array_filter($paginator->items(), fn (SiteTextBatch|SiteTextSuggestion $listed): bool => $listed instanceof SiteTextSuggestion);
+
         // History: a change on the site is offered Revert only while no other change to its line waits.
         if ($this->tab === 'history') {
-            $busy = $query->linesWithAChangeWaiting($paginator->items());
-            $latest = $query->lastOnTheSiteOf($paginator->items());
+            $busy = $query->linesWithAChangeWaiting($suggestions);
+            $latest = $query->lastOnTheSiteOf($suggestions);
         }
 
         return [
@@ -396,8 +400,8 @@ final class SiteTextSuggestionsPage extends Page
             'languages' => self::languageOptions(),
             'paginator' => $paginator,
             'rows' => $this->tab === 'batches'
-                ? array_map(fn (SiteTextBatch $made): array => $this->batchRow($made, $language), $paginator->items())
-                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes, $busy, $latest), $paginator->items()),
+                ? array_map(fn (SiteTextBatch $batch): array => $this->batchRow($batch, $language), $made)
+                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes, $busy, $latest), $suggestions),
             // Accepted: how many wait to be put in a batch, and the batch narrowed to.
             'unbatched' => $this->tab === 'accepted' ? $query->unbatchedCount($language) : 0,
             'batch' => $batch,
