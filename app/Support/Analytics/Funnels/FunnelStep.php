@@ -155,7 +155,7 @@ final readonly class FunnelStep
      * The moments the step is read from: any one of the conditions, each the
      * columns of analytics_moments with the values they may have.
      *
-     * @return non-empty-list<array<string, non-empty-list<int|string>>>
+     * @return non-empty-list<array<'step'|'subject'|'version_id'|'detail', non-empty-list<int|string>>>
      */
     public function conditions(): array
     {
@@ -167,20 +167,16 @@ final readonly class FunnelStep
             }
         }
 
-        $moments = array_map(fn (AnalyticsStep $step): string => $step->value, $this->type->moments());
+        $moments = $this->moments();
 
         if ($this->type === FunnelStepType::CameBack) {
             return array_map(fn (string $moment): array => ['step' => [$moment]], $moments);
         }
 
-        if (isset($this->refinement['rating'])) {
-            $moments = [AnalyticsStep::PostRated->value, AnalyticsStep::GuestRated->value];
-        }
-
         if ($this->type === FunnelStepType::AfterResult) {
-            [$moment, $detail] = isset($this->refinement['did']) ? self::AFTER_RESULT[(string) $this->refinement['did']] : [null, null];
+            $detail = $this->didAfterResult()[1] ?? null;
 
-            return [['step' => $moment === null ? $moments : [$moment->value], ...$of, ...($detail === null ? [] : ['detail' => [$detail]])]];
+            return [['step' => $moments, ...$of, ...($detail === null ? [] : ['detail' => [$detail]])]];
         }
 
         $detail = match ($this->type) {
@@ -198,7 +194,19 @@ final readonly class FunnelStep
     /** @return non-empty-list<string> the moments that can be the step as it is narrowed, each once */
     public function moments(): array
     {
-        return array_values(array_unique(array_merge(...array_column($this->conditions(), 'step'))));
+        if (isset($this->refinement['rating'])) {
+            return [AnalyticsStep::PostRated->value, AnalyticsStep::GuestRated->value];
+        }
+
+        $did = $this->didAfterResult();
+
+        return $did !== null ? [$did[0]->value] : array_map(fn (AnalyticsStep $step): string => $step->value, $this->type->moments());
+    }
+
+    /** @return array{0: AnalyticsStep, 1: string|null}|null what was done after the result (AFTER_RESULT), where the step says */
+    private function didAfterResult(): ?array
+    {
+        return isset($this->refinement['did']) ? self::AFTER_RESULT[(string) $this->refinement['did']] : null;
     }
 
     /** @param  array<string, int|string|bool>  $refinement */
