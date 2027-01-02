@@ -59,7 +59,7 @@
                 <div class="max-w-xl">
                     <h2 class="text-base font-semibold text-rg-text">{{ __('ui.content_mode.title') }}</h2>
                     <p class="mt-1 mb-4 text-sm text-rg-muted">{{ __('ui.content_mode.description') }}</p>
-                    <livewire:feed.content-mode-switcher layout="menu" />
+                    <x-content-mode-switcher layout="menu" />
                 </div>
             </div>
 

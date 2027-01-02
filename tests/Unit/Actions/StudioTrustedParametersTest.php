@@ -325,7 +325,7 @@ it('lets nothing but the executor give a vote action a date', function (string $
 })->with([
     // Cast for the cards' voting and the post page's alike, through the trait they share.
     'a vote on a post' => ['VotePostAction', 'Actions/Votes/VotePostAction.php', ['Livewire/Concerns/CastsPostVotes.php']],
-    'a vote on a comment' => ['VoteCommentAction', 'Actions/Votes/VoteCommentAction.php', ['Services/Comments/CommentVotingService.php']],
+    'a vote on a comment' => ['VoteCommentAction', 'Actions/Votes/VoteCommentAction.php', ['Livewire/Concerns/CastsCommentVotes.php']],
     'a rating answer' => ['VoteRatingOptionAction', 'Actions/Rating/VoteRatingOptionAction.php', ['Livewire/Concerns/AnswersRatingQuestions.php']],
 ]);
 

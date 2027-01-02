@@ -8,16 +8,17 @@
  * Latin alone for English (about 48 KB), Latin and Cyrillic for Russian.
  */
 @import '@fontsource-variable/inter';
-@import 'tailwindcss';
+/*
+ * Tailwind builds the classes named in the files listed here, and looks in no others: left to itself it reads the whole
+ * repository, and a word in a document or a server's configuration became a rule every page carried.
+ */
+@import 'tailwindcss' source(none);
 @plugin '@tailwindcss/forms';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
-@source '../**/*.blade.php';
-@source '../**/*.js';
-@source '../../app/Support/View/ButtonLook.php';
-/* Tests name classes too, in the markup they render and the lines they look for: no page draws those. */
-@source not '../../tests';
+@source '../views/**/*.blade.php';
+@source '../js/**/*.js';
+/* Some classes are chosen in PHP: a button's look, a picture's shape, a Livewire component's own. */
+@source '../../app/**/*.php';
 
 @theme {
     --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',

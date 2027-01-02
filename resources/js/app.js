@@ -31,6 +31,7 @@ import './feed-links.js';
 import './post-video.js';
 import './traffic.js';
 import './timezone.js';
+import './switchers.js';
 // Registration's challenge: in the bundle, not fetched when a form shows one. A chunk fetched later can be gone by then
 // — a release rolled back, or another one out since the page loaded — and a sign-up form without its challenge cannot
 // be sent where Turnstile is enforced.
@@ -124,21 +125,21 @@ whenPageIs(() => {
 // Installed from the browser's own menu as much as from the offer: kept on any page.
 window.addEventListener('appinstalled', () => import('./push.js').then(({ appInstalled }) => appInstalled()));
 
-// Shows a theme preference on the page, and remembers nothing.
+// Shows a theme preference on the page, and remembers nothing. Every theme button on the page names the theme in use:
+// told of it here, they all follow — on a page wire:navigate brought in too, where they started before this ran.
 function rgApplyTheme(pref) {
     var applied = pref === 'system'
         ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
         : pref;
     document.documentElement.dataset.theme = applied;
     document.documentElement.dataset.themePreference = pref;
+    window.dispatchEvent(new CustomEvent('rg-theme-applied'));
 }
 
 // A theme the visitor chose: shown, and kept in this browser.
 window.rgSetTheme = function (pref) {
     rgApplyTheme(pref);
     try { localStorage.setItem('rateguru.theme.preference', pref); } catch { /* No storage, as in private browsing: shown, and not kept. */ }
-    // Every theme button on the page names the theme in use: they all follow.
-    window.dispatchEvent(new CustomEvent('rg-theme-applied'));
 };
 
 // Re-apply theme after wire:navigate swaps the page, because the server always

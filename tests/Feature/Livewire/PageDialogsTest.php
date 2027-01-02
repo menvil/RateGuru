@@ -4,33 +4,34 @@ use App\Enums\PostStatus;
 use App\Livewire\Posts\PostShareDialog;
 use App\Livewire\Posts\PostViewer;
 use App\Models\Post;
+use App\Models\PostSave;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\View\AppLayoutData;
+use Illuminate\Support\Facades\File;
 use Livewire\Livewire;
 
 /*
  * The page's one share dialog, picture viewer and report dialog
- * (docs/architecture/performance.md, "One dialog per page"): they are on every
- * page, the static ones too, so they keep the rules of the post's own page
- * themselves — a post that is not public, and any post for a guest while
- * guests may not view the site, leaves them empty.
+ * (docs/architecture/performance.md, "One dialog per page"): the first two are
+ * on the pages with post cards alone. A browser can ask them for any post, so
+ * they keep the rules of the post's own page themselves — a post that is not
+ * public, and any post for a guest while guests may not view the site, leaves
+ * them empty.
  */
 
 beforeEach(function () {
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
-    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_share_buttons' => true]])->save();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_share_buttons' => true, 'show_saved_posts' => true]])->save();
     app(ProjectSettingsManager::class)->flush();
 });
 
-it('shows a guest nothing of a post while guests may not view the site, not even from a page they may open', function (string $dialog, string $mark) {
+it('shows a guest nothing of a post while guests may not view the site', function (string $dialog, string $mark) {
     $settings = ProjectSettings::query()->findOrFail(1);
     $settings->forceFill(['feature_flags' => [...$settings->feature_flags, 'allow_guest_viewing' => false]])->save();
     app(ProjectSettingsManager::class)->flush();
     $post = Post::factory()->published()->withImage(path: 'posts/1/dish.jpg')->create(['title' => 'Kept from guests']);
-
-    // The static pages stay open to guests, and the dialogs are on them.
-    $this->get(route('pages.privacy'))->assertOk()->assertSee('data-testid="'.($dialog === PostViewer::class ? 'post-viewer' : 'share-dialog').'"', false);
 
     Livewire::test($dialog)
         ->call('show', $post->id, 1)
@@ -46,6 +47,76 @@ it('shows a guest nothing of a post while guests may not view the site, not even
     'the share dialog' => [PostShareDialog::class, 'data-testid="share-buttons"'],
     'the viewer' => [PostViewer::class, 'data-testid="post-card-fullscreen-image"'],
 ]);
+
+it('draws what a card opens on the pages with post cards alone', function (string $where, bool $cards) {
+    // The member's own post, and saved by them: each page of cards has one.
+    $member = User::factory()->create(['username' => 'cardholder']);
+    $post = Post::factory()->published()->create(['user_id' => $member->id]);
+    PostSave::factory()->create(['user_id' => $member->id, 'post_id' => $post->id]);
+    $this->actingAs($member);
+
+    $page = $this->get(match ($where) {
+        'the feed' => route('feed'),
+        'the SFW feed' => route('feed.sfw'),
+        'a profile' => route('profile.show', ['username' => 'cardholder']),
+        'the saved posts' => route('saved-posts.index'),
+        'the post\'s own page' => route('posts.show', $post),
+        'a static page' => route('pages.privacy'),
+        'a game' => route('games.play', ['slug' => tap(publishableGameDraft(2), fn (array $draft) => liveGame($draft))['game']->slug]),
+    })->assertOk();
+
+    foreach (['share-dialog', 'post-viewer', 'post-detail-overlay-host', 'post-detail-overlay-backdrop-root'] as $dialog) {
+        // Whether the feed has the panel is the view mode's to say: its split view draws a selected post itself.
+        if (str_contains($where, 'feed') && str_starts_with($dialog, 'post-detail')) {
+            continue;
+        }
+
+        $cards ? $page->assertSee('data-testid="'.$dialog.'"', false) : $page->assertDontSee('data-testid="'.$dialog.'"', false);
+    }
+})->with([
+    ['the feed', true],
+    ['the SFW feed', true],
+    ['a profile', true],
+    ['the saved posts', true],
+    ['the post\'s own page', false],
+    ['a static page', false],
+    ['a game', false],
+]);
+
+it('writes the page\'s content before what opens over it', function (string $where) {
+    $post = Post::factory()->published()->create();
+    $html = (string) $this->get(match ($where) {
+        'the feed' => route('feed'),
+        'the post\'s own page' => route('posts.show', $post),
+        'a game' => route('games.play', ['slug' => tap(publishableGameDraft(2), fn (array $draft) => liveGame($draft))['game']->slug]),
+    })->assertOk()->getContent();
+
+    $content = strpos($html, '</main>');
+    $dialogs = collect(['auth-modal-root', 'mobile-nav-drawer', 'post-detail-overlay-host', 'post-detail-overlay-backdrop-root'])
+        ->map(fn (string $dialog): int|false => strpos($html, 'data-testid="'.$dialog.'"'))
+        ->reject(fn (int|false $at): bool => $at === false);
+
+    expect($content)->not->toBeFalse()
+        ->and($dialogs)->not->toBeEmpty()
+        ->and($dialogs->min())->toBeGreaterThan($content);
+})->with(['the feed', 'the post\'s own page', 'a game']);
+
+it('knows every page that draws post cards', function () {
+    $views = collect(File::allFiles(resource_path('views')))
+        ->filter(fn (SplFileInfo $view): bool => str_contains((string) file_get_contents($view->getPathname()), '<x-feed.post-card'))
+        ->map(fn (SplFileInfo $view): string => str_replace(resource_path('views').'/', '', $view->getPathname()))
+        // The developers' page of parts opens nothing.
+        ->reject(fn (string $view): bool => str_starts_with($view, 'dev/'))
+        ->sort()->values()->all();
+
+    // A view added here belongs to a page whose route AppLayoutData::ROUTES_WITH_POST_CARDS must name: without it the
+    // card's Share, its picture and its panel open nothing there.
+    expect($views)->toBe([
+        'livewire/feed/partials/cards.blade.php',
+        'livewire/profile/profile-page.blade.php',
+        'livewire/saved-posts/saved-posts-page.blade.php',
+    ])->and(AppLayoutData::ROUTES_WITH_POST_CARDS)->toBe(['feed', 'feed.sfw', 'profile.show', 'saved-posts.index']);
+});
 
 it('shows no picture of a post that is not public', function () {
     $draft = Post::factory()->draft()->withImage(path: 'posts/1/draft.jpg')->create(['title' => 'Not out yet']);

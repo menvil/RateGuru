@@ -315,7 +315,13 @@ it('lets a publication of its own carry any date, offering no post\'s moment', f
     $plan = StudioPlan::factory()->create();
 
     Livewire::test(EditStudioPlan::class, ['record' => $plan->id])
-        ->assertViewHas('limits', fn (array $limits): bool => str_starts_with($limits['earliest'], '1970-01-02') && $limits['posted'] === null);
+        ->assertViewHas('limits', fn (array $limits): bool => str_starts_with($limits['earliest'], '1970-01-02') && $limits['posted'] === null)
+        ->set('publicationMode', StudioPlanPublicationMode::AtDate->value)
+        ->set('publishAt', '2009-03-04T05:06')
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect($plan->fresh()->publish_at?->format('Y-m-d H:i'))->toBe('2009-03-04 05:06');
 });
 
 it('sends a boost\'s comment vote problems to its Discussion step', function () {

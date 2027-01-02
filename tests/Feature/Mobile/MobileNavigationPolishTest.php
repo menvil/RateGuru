@@ -22,7 +22,7 @@ it('lays out the guest mobile header, navigation, search and feed gutters', func
         ->toContain('data-testid="header-content-mode"');
 
     expect($layout)
-        ->toMatch('/data-testid="mobile-nav-brand".*?<\/a>\s*<div class="shrink-0" data-testid="mobile-nav-content-mode">\s*<livewire:feed\.content-mode-switcher layout="compact" \/>\s*<\/div>\s*<x-locale-switcher compact align="start" \/>\s*<div class="shrink-0" data-testid="mobile-nav-theme">\s*<livewire:theme\.theme-switcher layout="compact" \/>\s*<\/div>\s*<button[^>]*data-testid="mobile-nav-close"/s');
+        ->toMatch('/data-testid="mobile-nav-brand".*?<\/a>\s*<div class="shrink-0" data-testid="mobile-nav-content-mode">\s*<x-content-mode-switcher layout="compact" \/>\s*<\/div>\s*<x-locale-switcher compact align="start" \/>\s*<div class="shrink-0" data-testid="mobile-nav-theme">\s*<x-theme-switcher :preference="\$themePreference" layout="compact" \/>\s*<\/div>\s*<button[^>]*data-testid="mobile-nav-close"/s');
 
     expect($html)
         // An eighty five percent mobile drawer, without a fixed narrow width.

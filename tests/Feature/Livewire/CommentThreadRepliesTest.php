@@ -410,8 +410,6 @@ it('reads the viewer\'s votes on the replies a thread has loaded, and on the res
         CommentVote::factory()->create(['user_id' => $viewer->id, 'comment_id' => $voted->id, 'type' => VoteType::Up]);
     }
 
-    // A voting button is drawn once, by the response that first shows its
-    // comment; later ones keep it as it is.
     $active = '/aria-pressed="true"\s+data-state="active"/';
     $articleOf = fn (string $html, Comment $reply): string => preg_match('/<article\s+id="comment-'.$reply->id.'".*?<\/article>/s', $html, $article) === 1 ? $article[0] : '';
     $section = Livewire::actingAs($viewer)->test(CommentsSection::class, ['postId' => $post->id]);
@@ -423,7 +421,9 @@ it('reads the viewer\'s votes on the replies a thread has loaded, and on the res
 
     $shown = repliesAnswer($section->call('showAllReplies', $root->id));
 
-    expect(preg_match_all($active, $shown))->toBe(1)
+    // The thread whole, the reply the page has among its replies: both votes, and nobody else's.
+    expect(preg_match_all($active, $shown))->toBe(2)
+        ->and(preg_match($active, $articleOf($shown, $loaded)))->toBe(1)
         ->and(preg_match($active, $articleOf($shown, $later)))->toBe(1);
 });
 

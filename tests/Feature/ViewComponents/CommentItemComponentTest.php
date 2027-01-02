@@ -92,16 +92,19 @@ it('keeps comment actions out of the reply and vote row', function () {
     expect($actionsRow)->not->toContain('aria-label="Comment actions"');
 });
 
-it('renders live comment voting for persisted comments', function () {
+it('names the comment on its vote buttons, and draws its score, for a saved comment', function () {
     $comment = Comment::factory()->create([
         'status' => CommentStatus::Visible,
+        'upvotes_count' => 5,
+        'downvotes_count' => 2,
     ]);
 
     $html = Blade::render('<x-comments.comment-item :comment="$comment" />', [
         'comment' => $comment,
     ]);
 
-    expect($html)->toContain('comment-voting-'.$comment->id);
+    expect($html)->toContain('data-comment-voting="'.$comment->id.'"')
+        ->toMatch('/data-comment-voting.*value="up".*font-semibold[^>]*>\s*3\s*<.*value="down"/s');
 });
 
 it('does not break comment item report button for unsaved comment preview', function () {
@@ -115,6 +118,9 @@ it('does not break comment item report button for unsaved comment preview', func
 
     expect($html)
         ->toContain('Preview')
+        // Its vote buttons are drawn, for no comment to send a vote to.
+        ->toMatch('/data-testid="comment-voting".*value="up".*value="down"/s')
+        ->not->toContain('data-comment-voting')
         ->not->toContain('data-testid="comment-report"');
 });
 

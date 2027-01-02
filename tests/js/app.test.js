@@ -211,13 +211,16 @@ describe('app', () => {
             expect(root.dataset.themePreference).toBe('system');
         });
 
-        it('applies the browser’s choice again on a page wire:navigate brought, which the server drew dark', () => {
+        it('applies the browser’s choice again on a page wire:navigate brought, which the server drew dark, and tells its theme buttons', () => {
             localStorage.setItem(KEY, 'light');
             root.dataset.theme = 'dark';
+            const named = [];
+            window.addEventListener('rg-theme-applied', () => named.push(root.dataset.theme));
 
             pageIn();
 
             expect(root.dataset.theme).toBe('light');
+            expect(named).toEqual(['light']);
         });
 
         it('applies the account’s choice on that page over the browser’s', () => {

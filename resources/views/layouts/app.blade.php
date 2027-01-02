@@ -97,15 +97,7 @@
             class="min-h-screen"
             x-data="{ mobileNavOpen: false, mobileSearchOpen: @js(filled(request('search'))) }"
         >
-            @if ($focused)
-                {{-- A focused page draws its own bar. The sign-in dialog stays, in the
-                     header's z-[60] stacking context, for the game's sign-up step. --}}
-                @guest
-                    <div class="relative z-[60]">
-                        <x-auth.modal />
-                    </div>
-                @endguest
-            @else
+            @unless ($focused)
             {{-- z-[60]: must sit above the post-detail overlay (z-50), or the header's own
                  dropdowns (user menu, notifications, search suggestions) open invisibly
                  behind the open panel — they cannot escape the header's stacking context. --}}
@@ -146,7 +138,7 @@
                         </a>
 
                         <div class="hidden sm:block" data-testid="header-content-mode" data-header-fit="7" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
-                            <livewire:feed.content-mode-switcher />
+                            <x-content-mode-switcher />
                         </div>
                     </div>
 
@@ -208,7 +200,7 @@
                             @endif
 
                             <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
-                                <livewire:theme.theme-switcher />
+                                <x-theme-switcher :preference="$themePreference" />
                             </div>
 
                             <div
@@ -376,7 +368,7 @@
                             @endif
 
                             <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
-                                <livewire:theme.theme-switcher />
+                                <x-theme-switcher :preference="$themePreference" />
                             </div>
                         </div>
                     @endauth
@@ -402,17 +394,48 @@
                         class="flex items-center gap-2"
                     />
                 </div>
-
-                @guest
-                    {{-- Rendered once, and inside the header like the upload modal: the
-                         header's z-[60] stacking context is what puts a dialog above the
-                         page, the post-detail overlay and the header itself. Outside the
-                         action row on purpose, so it is not one more item in its layout. --}}
-                    <x-auth.modal />
-                @endguest
             </header>
             <script>{!! file_get_contents(resource_path('js/header-fit.js')) !!}</script>
-            @endif
+            @endunless
+
+            <div @class(['mx-auto grid w-full max-w-[1440px]', 'lg:grid-cols-[240px_minmax(0,1fr)]' => ! $focused])>
+                @unless ($focused)
+                    @include('layouts.partials.app-sidebar')
+                @endunless
+
+                <div class="min-w-0">
+                    @isset($header)
+                        <section class="border-b border-rg-border bg-rg-surface">
+                            <div class="px-4 py-6 sm:px-6 lg:px-8">
+                                {{ $header }}
+                            </div>
+                        </section>
+                    @endisset
+
+                    <x-account-restriction-notice />
+                    <x-account-confirmation-notice />
+
+                    <main
+                        class="{{ $focused ? 'px-0 py-0' : ($isFeedRoute ? 'px-2 py-4 sm:px-6 sm:py-6 lg:px-6' : 'px-4 py-10 sm:px-6 lg:px-8') }}"
+                        data-testid="app-main"
+                    >
+                        {{ $slot ?? '' }}
+                        @yield('content')
+                    </main>
+                </div>
+            </div>
+
+            {{-- What opens over the page comes after what the page shows, though it is drawn closed: a browser reads the
+                 page in the order it is written, so the first picture is asked for that much sooner
+                 (docs/architecture/performance.md, "The content before the dialogs"). Each stands above the page by its
+                 own z-index, not by its place here. --}}
+            @guest
+                {{-- The one sign-in dialog, a game's sign-up step included. As high as the header (z-[60]) and after it,
+                     so above it, the page and the post panel; below the menu (z-[65]) and the toasts (z-[70]). --}}
+                <div class="relative z-[60]">
+                    <x-auth.modal />
+                </div>
+            @endguest
 
             @unless ($focused)
             {{-- Mobile navigation drawer --}}
@@ -500,11 +523,11 @@
                             <x-brand-wordmark />
                         </a>
                         <div class="shrink-0" data-testid="mobile-nav-content-mode">
-                            <livewire:feed.content-mode-switcher layout="compact" />
+                            <x-content-mode-switcher layout="compact" />
                         </div>
                         <x-locale-switcher compact align="start" />
                         <div class="shrink-0" data-testid="mobile-nav-theme">
-                            <livewire:theme.theme-switcher layout="compact" />
+                            <x-theme-switcher :preference="$themePreference" layout="compact" />
                         </div>
                         <button
                             type="button"
@@ -533,10 +556,14 @@
             </div>
             @endunless
 
+            @php
+                $hasPostCards = request()->routeIs(...\App\Support\View\AppLayoutData::ROUTES_WITH_POST_CARDS);
+            @endphp
+
             {{-- The feed in its split view draws a selected post itself (its detail column, and
                  its own overlay on a phone); every other page with post cards — a profile, the
                  saved posts — has only this one, whatever the view mode. --}}
-            @if(! $focused && ($projectSettings->featureFlag('post_detail_overlay_mode', false) || ! request()->routeIs('feed', \App\Livewire\Feed\FeedPage::SFW_ROUTE)))
+            @if($hasPostCards && ($projectSettings->featureFlag('post_detail_overlay_mode', false) || ! request()->routeIs('feed', \App\Livewire\Feed\FeedPage::SFW_ROUTE)))
                 {{-- Global post detail overlay: shared across the feed, profile, and saved-posts
                      pages so clicking a post always opens the same sliding panel. The backdrop
                      has no Livewire-driven content, so plain window-event Alpine state is safe
@@ -584,33 +611,6 @@
 
                 <livewire:feed.post-drawer wire:key="global-post-detail-overlay-drawer" :as-overlay="true" />
             @endif
-
-            <div @class(['mx-auto grid w-full max-w-[1440px]', 'lg:grid-cols-[240px_minmax(0,1fr)]' => ! $focused])>
-                @unless ($focused)
-                    @include('layouts.partials.app-sidebar')
-                @endunless
-
-                <div class="min-w-0">
-                    @isset($header)
-                        <section class="border-b border-rg-border bg-rg-surface">
-                            <div class="px-4 py-6 sm:px-6 lg:px-8">
-                                {{ $header }}
-                            </div>
-                        </section>
-                    @endisset
-
-                    <x-account-restriction-notice />
-                    <x-account-confirmation-notice />
-
-                    <main
-                        class="{{ $focused ? 'px-0 py-0' : ($isFeedRoute ? 'px-2 py-4 sm:px-6 sm:py-6 lg:px-6' : 'px-4 py-10 sm:px-6 lg:px-8') }}"
-                        data-testid="app-main"
-                    >
-                        {{ $slot ?? '' }}
-                        @yield('content')
-                    </main>
-                </div>
-            </div>
         </div>
 
         {{-- The votes waiting for an account, counted at the bottom of the page (docs/architecture/guest-votes.md);
@@ -637,8 +637,10 @@
         @endauth
 
         {{-- The page's one share dialog and one picture viewer, opened from any post card on it. --}}
-        <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
-        <livewire:posts.post-viewer wire:key="page-post-viewer" />
+        @if ($hasPostCards)
+            <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
+            <livewire:posts.post-viewer wire:key="page-post-viewer" />
+        @endif
 
         @if ($cookieNoticeDue)
             <x-cookie-notice />

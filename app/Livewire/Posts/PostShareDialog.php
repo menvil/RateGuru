@@ -42,8 +42,8 @@ final class PostShareDialog extends Component
 
     public function render(PublishedPostDetailsQuery $posts, ProjectSettingsManager $settings): View
     {
-        // Mounted on every page, the static ones too, which a guest reaches while guests may not view the
-        // site: checked here too, as the post's id is the client's to set, not only where the dialog is opened.
+        // Checked here too, not only where the dialog is opened: the post's id is the client's to set, and a guest
+        // may still have a page open from before guests were kept out of the site.
         $post = $this->postId !== null && Gate::allows('read', Post::class) && $settings->featureEnabled('show_share_buttons') ? $posts->find($this->postId) : null;
 
         return view('livewire.posts.post-share-dialog', ['post' => $post instanceof Post ? $post : null]);

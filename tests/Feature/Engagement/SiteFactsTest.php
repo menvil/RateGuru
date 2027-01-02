@@ -19,7 +19,6 @@ use App\Enums\SocialProvider;
 use App\Enums\VoteType;
 use App\Livewire\Comments\CommentForm;
 use App\Livewire\Comments\CommentsSection;
-use App\Livewire\Comments\CommentVoting;
 use App\Livewire\Posts\PostVoting;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\Category;
@@ -143,10 +142,10 @@ it('recognises the author of a comment upvoted, once a voter however often it is
     $voter = User::factory()->create();
     $comment = Comment::factory()->for(Post::factory()->published())->for($author)->create(['status' => CommentStatus::Visible]);
 
-    $voting = Livewire::actingAs($voter)->test(CommentVoting::class, ['commentId' => $comment->id]);
-    $voting->call('vote', VoteType::Up->value);
-    $voting->call('vote', VoteType::Down->value);
-    $voting->call('vote', VoteType::Up->value);
+    $section = Livewire::actingAs($voter)->test(CommentsSection::class, ['postId' => $comment->post_id]);
+    $section->call('voteOnComment', $comment->id, VoteType::Up->value);
+    $section->call('voteOnComment', $comment->id, VoteType::Down->value);
+    $section->call('voteOnComment', $comment->id, VoteType::Up->value);
 
     expect(engagementSignalsOf($author))->toBe(['my_comment.upvoted'])
         ->and(engagementSignalsOf($voter))->toBe([]);

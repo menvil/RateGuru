@@ -130,3 +130,11 @@ it('keeps linking the styles while Vite’s dev server runs, though a build is t
         ->and(throughViteDevServer(fn (): array => pageStylesIn($this->get('/games/'.$slug)->assertOk()->getContent())))
         ->toBe(['styles' => [], 'sheets' => ['http://vite.test/resources/css/app.css', 'http://vite.test/resources/css/game.css']]);
 });
+
+it('builds the classes named in the site\'s own files, wherever one is chosen, and in no others', function () {
+    $css = (string) file_get_contents(resource_path('css/app.css'));
+    preg_match_all("/^@source '([^']+)';$/m", $css, $sources);
+
+    expect($css)->toContain("@import 'tailwindcss' source(none);")
+        ->and($sources[1])->toBe(['../views/**/*.blade.php', '../js/**/*.js', '../../app/**/*.php']);
+});

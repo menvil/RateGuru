@@ -200,4 +200,23 @@ it('gives the focus back to the content mode button once a mode is chosen from i
 
     waitForScript($page, "document.querySelector('{$toggle}').getAttribute('aria-expanded')", 'false');
     waitForScript($page, "document.activeElement === document.querySelector('{$toggle}')");
+    // The header's switcher shows it too, once it is kept.
+    waitForScript($page, "[...document.querySelectorAll('[data-testid=\"content-mode-current\"]')].map((mode) => mode.textContent.trim()).join()", 'SFW,SFW');
+});
+
+it('still shows the mode chosen on a page once the visitor comes back to it', function () {
+    $page = visit('/')->resize(1440, 900);
+    $shown = "[...document.querySelectorAll('[data-testid=\"content-mode-current\"]')].map((mode) => mode.textContent.trim()).join()";
+
+    $page->click('[data-testid="app-header"] [data-testid="content-mode-toggle"]');
+    $page->click('[data-testid="app-header"] [data-testid="content-mode-choice-sfw"]');
+    waitForScript($page, $shown, 'SFW,SFW');
+
+    // By a link Livewire follows itself, and back: the page is the one it kept.
+    $page->script("window.Livewire.navigate('/about')");
+    waitForScript($page, "location.pathname === '/about' && document.querySelector('[data-testid=\"feed-page\"]') === null");
+    $page->script('history.back()');
+    waitForScript($page, "location.pathname === '/' && document.querySelector('[data-testid=\"feed-page\"]') !== null");
+
+    waitForScript($page, $shown, 'SFW,SFW');
 });

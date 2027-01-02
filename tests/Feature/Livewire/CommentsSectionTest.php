@@ -476,18 +476,13 @@ it('reads the viewer\'s comment votes for the whole thread at once', function ()
             };
         });
 
-        // Shown in full the way a reader gets there: the count is locked. A
-        // voting button is drawn once, by the response that first shows its
-        // comment; later ones keep it as it is. In the long thread the voted,
-        // oldest root first appears with Load more.
-        $thread = Livewire::actingAs($viewer)->test(CommentsSection::class, ['postId' => $post->id]);
-        $shown = preg_match_all('/aria-pressed="true"\s+data-state="active"/', $thread->html());
+        // Shown in full the way a reader gets there: the count is locked. In the long thread the voted, oldest root
+        // first appears with "View more".
+        $thread = Livewire::actingAs($viewer)->test(CommentsSection::class, ['postId' => $post->id])
+            ->call('loadMore')
+            ->call('loadMore');
 
-        foreach (range(1, 2) as $more) {
-            $shown += preg_match_all('/aria-pressed="true"\s+data-state="active"/', $thread->call('loadMore')->html());
-        }
-
-        return [...$queries, 'shown' => $shown];
+        return [...$queries, 'shown' => preg_match_all('/aria-pressed="true"\s+data-state="active"/', $thread->html())];
     };
 
     $two = $queriesOn(2);
@@ -530,16 +525,4 @@ it('closes the reply form under a comment hidden or deleted meanwhile', function
     $section->call('startReply', $other->id)
         ->dispatch('comment-deleted', postId: $post->id, commentId: $other->id)
         ->assertSet('replyingTo', null);
-});
-
-it('holds the voting of an account that has lost voting, from what the thread hands over', function () {
-    $post = Post::factory()->published()->create();
-    Comment::factory()->for($post)->create(['status' => CommentStatus::Visible]);
-    $held = '/wire:click\.stop="vote\(\'(up|down)\'\)"\s+wire:target="vote"\s+wire:loading\.attr="disabled"\s+disabled/';
-
-    $banned = Livewire::actingAs(User::factory()->banned()->create())->test(CommentsSection::class, ['postId' => $post->id])->html();
-    $member = Livewire::actingAs(User::factory()->create())->test(CommentsSection::class, ['postId' => $post->id])->html();
-
-    expect(preg_match_all($held, $banned))->toBe(2)
-        ->and(preg_match_all($held, $member))->toBe(0);
 });

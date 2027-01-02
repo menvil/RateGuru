@@ -209,9 +209,20 @@ files of their own.
   in `url()` or quoted as `image-set()` and `@import` give one (`BuiltFiles`:
   the static address, or the site), so the fonts still come from the static
   address. Other addresses are left as they are.
+- **Only classes the site names.** Tailwind builds the classes it finds in the
+  files `app.css` lists — the views, the scripts, `app/` — and looks nowhere
+  else (`source(none)`). Left to itself it reads the whole repository: words in
+  the documents and the servers' configuration had become about 6 KB of rules
+  every page carried, and a build differed with what lay in the working copy.
 - **Size.** `tests/Browser/BuiltPageStylesTest.php` keeps what a page writes in
-  under 200 KB, measured on a real build. The site's styles are about 105 KB,
+  under 200 KB, measured on a real build. The site's styles are about 97 KB,
   a game's about 23 KB more.
+- **No stylesheet of a game's own.** A game draws a fraction of the site's
+  rules, so one holding only those was built and timed: the page's 30 KB
+  (brotli) became 24. On a phone with 9 Mbit/s and 80 ms the first paint came at
+  the same moment; with 1.6 Mbit/s and 150 ms it came about 60 ms sooner. Both
+  pages take the same two rounds of a new connection. In return, every view a
+  game may draw would have to be listed, and one left out would lose its look.
 - **The dev server.** While Vite's hot file is there the styles stay links,
   which Vite swaps as their sources change. The administration links its own
   theme, as before.
@@ -342,11 +353,27 @@ What a page still reads twice, and why it stays:
 Settings, the viewer's role, the language and the visitor's country are read
 once a request or come from the cache: none of them is read again by a page.
 
+## The content before the dialogs
+
+The layout writes the page's own content straight after the header, and what
+opens over it — the sign-in dialog, the phone's menu, the sliding post panel —
+after that, though each is drawn closed. A browser reads the page in the order
+it is written and asks for the first picture when it reaches it. With the
+dialogs in front, a post's picture came after 34 KB of the compressed page; now
+it comes after 27 KB, and a game's first two after 25 KB rather than 30 KB. A
+server starts a new connection with about 14 KB and doubles it with each round
+trip, so that is one round trip less before the picture is asked for.
+
+A dialog's place in the page says nothing of its layer: each has a z-index of
+its own.
+
 ## One dialog per page
 
 A list of posts draws each card's own controls, not a copy of every dialog they
 open. The page carries one of each, in the layout, and a card opens it for its
-post:
+post. Share, the full-screen picture and the sliding post panel are only on the
+pages that list posts as cards (`AppLayoutData::ROUTES_WITH_POST_CARDS`); a game,
+a post's own page and a static page draw none of them:
 
 - **Share** — `livewire:posts.post-share-dialog`, opened by `open-share`
   (`postId`).
@@ -365,8 +392,8 @@ opening (`answered`): a request that fails — for another post, or for the same
 one opened again — leaves the placeholder, never what an earlier opening
 showed. A post that is not
 public, or any post for a guest while guests may not view the site, leaves the
-dialog empty: the dialogs are on every page, the static ones too, so they keep
-the guest-viewing rule themselves. Each takes the focus and gives it back on
+dialog empty: the post's id is the browser's to send, so each dialog keeps the
+guest-viewing rule itself. Each takes the focus and gives it back on
 close; the menu a report is chosen from closes as its dialog opens, handing
 the focus to its own button first.
 
@@ -376,6 +403,26 @@ than a component that shows nothing to everyone else.
 On a feed of 12 posts this took the page's HTML from 466 to 268 KB for a
 guest and from 705 to 372 KB for a member, and a member's Livewire components
 on it from 45 to 24.
+
+## The header's switchers
+
+The theme's and the content mode's switchers are on every page twice, in the
+header and in the drawer, and each was a Livewire component: four of the nine
+a guest's post page started with. They are plain page controls now
+(`x-theme-switcher`, `x-content-mode-switcher`, `resources/js/switchers.js`).
+
+- **The theme** was the page's own business already: the button turns it, and
+  every button follows the event the page tells of it by. Only a member's
+  choice is sent, to be kept on the account (`POST /account/theme`); a
+  guest's stays in the browser, and the press asks nothing of the server.
+- **The content mode** is sent to be kept (`POST /content-mode`: the cookie,
+  and a member's account), and then told to the page (`content-mode-changed`)
+  as before, for the other switchers and the feed to follow.
+- Choices are sent one after another, so the last one made is the last one
+  kept; one that failed is said as any failed request is.
+
+A guest's post page went from 9 components to 5 and from 134 KB to 131, and
+is drawn about 2 ms sooner.
 
 ## One voting per list
 
@@ -431,6 +478,41 @@ On a feed of 12 posts with 2 questions this took a member's Livewire
 components from 48 to 13 and a guest's from 45 to 10, and the page's HTML
 from 480 to 420 KB for a member and from 394 to 334 KB for a guest. The
 page's Alpine components stay as many: the card's own carries its votes.
+
+## One voting for a post's comments
+
+Every comment and reply carried a Livewire component for its two arrows and
+its score, each with a snapshot of its own and started in the browser on its
+own. Now the section that draws the comments takes their votes.
+
+- **The comment draws its buttons** with Blade
+  (`livewire.comments.partials.voting`), from what the section already read
+  for the whole page: the scores with the comments, the viewer's votes in one
+  query (`CommentsSection::viewerVotes()`).
+- **One listener for them all.** The section's root hears a press on any vote
+  button and its script (`votePressed()`, `resources/js/comment-threads.js`)
+  sends it to `CommentsSection::voteOnComment()`, which takes a vote on the
+  post's own comments alone, casts it as before (`CastsCommentVotes`, around
+  `VoteCommentAction`), and answers with that comment's buttons drawn anew —
+  as the vote left them, or with why it was refused. The section is not drawn
+  again (`Renderless`).
+- **In the page**, a comment's buttons are off while its vote is on its way,
+  and a second press meanwhile sends nothing; the answer is morphed into
+  place, wherever the section has drawn that comment by then, and the button
+  pressed keeps the focus.
+
+On a post with five threads, one of them of 200 replies, measured on the same
+machine one after the other (the median of seven drawings, three for the
+thread):
+
+| | before | after |
+|---|---|---|
+| guest, the section's Livewire components | 18 | 2 |
+| guest, the section's HTML | 102 KB | 76 KB |
+| guest, time to draw the section | 38 ms | 25 ms |
+| guest, "Show 197 more replies" | 1,106 KB, 326 ms | 813 KB, 199 ms |
+| moderator, the section's HTML | 156 KB | 130 KB |
+| moderator, "Show 197 more replies" | 1,730 KB, 384 ms | 1,436 KB, 246 ms |
 
 ## The endless feed
 
@@ -558,8 +640,7 @@ feed of 12 posts this took 4 queries — the all-tags count among them — and
 
 A post's comments come a page of threads at a time ("View more", five more),
 and each thread used to bring every one of its replies with it: a post with
-one long thread drew all of them, each with its own voting component, the
-moment it was opened.
+one long thread drew all of them the moment it was opened.
 
 - **A thread shows its first replies** (`CommentListQuery::FIRST_REPLIES`, 3),
   oldest first as before, and a "Show N more replies" for the rest. They are
@@ -577,10 +658,9 @@ moment it was opened.
   with Livewire's morph markers, as an island is drawn), and the section's
   script puts it into the list (`rgCommentsSection`,
   `resources/js/comment-threads.js`), as the endless feed puts its next cards
-  after the last. A reply already on the page stays the element it was, its
-  voting with it — Livewire sends a placeholder for a voting component the
-  page has — and the answer's new replies go around it in the thread's order,
-  so the list is what the section would have drawn. Every other thread, an
+  after the last. A reply already on the page stays the element it was, and the
+  answer's new replies go around it in the thread's order, so the list is what
+  the section would have drawn. Every other thread, an
   open menu and a reply being written are not touched, and drawing the section
   again later (a new order, "View more", a reply posted) finds the thread
   whole and every element where it would draw it. The thread is read on its
@@ -653,11 +733,11 @@ once, for whoever asks for it. Its button's response, measured the same way
 | moderator, time to show them | 4,647 ms | 801 ms |
 
 The answer sheds the rest of the section, but the thread itself is almost
-all of it: each of its 197 replies is about 5.7 KB of HTML, a fifth of it its
-own voting component's snapshot, and the three it had shown come back as
-well, their voting as placeholders. What would make it smaller is a lighter
-reply — its voting without a component of its own — or the thread brought a
-page at a time; neither is done. The times fell more than the size: the page
+all of it: each of its 197 replies was then about 5.7 KB of HTML, a fifth of
+it the snapshot of a voting component of its own, since gone ("One voting for
+a post's comments", above), and the three it had shown come back as well.
+What would make it smaller still is the thread brought a page at a time; that
+is not done. The times fell more than the size: the page
 no longer compares the whole section with the answer before it adds the
 thread, and the server draws one thread. Times move with the machine's load;
 the sizes do not.

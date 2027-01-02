@@ -15,6 +15,9 @@ import { typingIn } from './email-first.js';
 // Whether asked for or there already, it is washed with colour for a moment, to be found at a glance
 // (resources/css/site/comment-arrived.css).
 //
+// A vote on a comment goes to the section too (CommentsSection::voteOnComment()), heard once for every button in it, and
+// the buttons drawn anew take the place of that comment's own. They are off while the vote is on its way.
+//
 // Reply, and the comment button under a post, put the cursor where the words go: whoever presses one goes on to write.
 
 // Whether the focus is still where pressing the button left it: on the button, or on whatever holds it — the page, a
@@ -57,7 +60,14 @@ window.rgWriteComment = (within) => {
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({
+        // The comments a vote of the viewer's is on its way to.
+        voting: new Set(),
+
         init() {
+            // Back to a page Livewire kept (wire:navigate) as it was left, a vote still on its way: no answer comes to
+            // it here.
+            this.$root.querySelectorAll('[data-comment-voting][data-held]').forEach((voting) => this.hold(voting, false));
+
             this.follow = () => this.revealLinked();
             // Another comment's link on the same page changes the address alone.
             window.addEventListener('hashchange', this.follow);
@@ -66,6 +76,15 @@ document.addEventListener('alpine:init', () => {
 
         destroy() {
             window.removeEventListener('hashchange', this.follow);
+        },
+
+        // A comment's vote buttons, off while its vote is on its way; marked, to tell them from buttons the viewer
+        // may not press at all.
+        hold(voting, held) {
+            voting?.toggleAttribute('data-held', held);
+            voting?.querySelectorAll('button[value]').forEach((button) => {
+                button.disabled = held;
+            });
         },
 
         revealLinked() {
@@ -133,6 +152,47 @@ document.addEventListener('alpine:init', () => {
                 // Nothing opened: the button stays, to ask again.
             } finally {
                 keyboard?.remove();
+            }
+        },
+
+        async votePressed(event) {
+            const button = event.target.closest('[data-comment-voting] button[value]');
+
+            if (button === null || button.disabled) {
+                return;
+            }
+
+            const comment = Number(button.closest('[data-comment-voting]').dataset.commentVoting);
+
+            // Once more before the answer would take the vote back, the section having drawn the buttons anew
+            // meanwhile.
+            if (this.voting.has(comment)) {
+                return;
+            }
+
+            const focused = document.activeElement === button;
+            // Found again each time: the section may be drawn anew, or the comment gone from it, before the answer.
+            const shown = () => this.$root.querySelector(`[data-comment-voting="${comment}"]`);
+
+            this.voting.add(comment);
+            this.hold(shown(), true);
+
+            try {
+                const html = await this.$wire.voteOnComment(comment, button.value);
+
+                if (shown()) {
+                    window.Alpine.morph(shown(), html);
+                }
+            } catch (_) {
+                // Not cast: the page tells of it (failed-requests.js), and the buttons are there to press again.
+                this.hold(shown(), false);
+            } finally {
+                this.voting.delete(comment);
+            }
+
+            // A button turned off lets go of the focus: back to it, for whoever votes by the keyboard.
+            if (focused && stillAt(button)) {
+                button.focus({ preventScroll: true });
             }
         },
 
