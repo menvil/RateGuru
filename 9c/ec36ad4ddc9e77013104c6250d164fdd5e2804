@@ -1,0 +1,27 @@
+app/Support/Translations/ProjectTranslationCatalog.php
+  ai_agent 28,458,463,468,473,478,483,488,490,493,965
+app/Support/Games/Publishing/GamePublishReadiness.php
+  ai_agent 73
+app/Support/Games/Play/GameShare.php
+  ai_agent 27
+app/Support/Games/Duel/DuelPlayView.php
+  ai_agent 92
+app/Support/Games/Play/GamePlayView.php
+  ai_agent 18,34,492,568
+app/Filament/Resources/Games/Pages/EditGameContent.php
+  ai_agent 563,945-946,974,1254,1269,1343
+app/Support/Games/Drafts/ContentSetReport.php
+  ai_agent 67,107,110
+app/Support/Games/Play/PreviewAttempt.php
+  ai_agent 34,37,39,44
+app/Support/Games/Publishing/VersionSnapshotBuilder.php
+  ai_agent 98,106,230,242,254,256,262,271
+app/Support/Games/Versus/VersusRoundCheck.php
+  ai_agent 110-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9cec36ad4ddc9e77013104c6250d164fdd5e2804",
+  "prompts": {}
+}
