@@ -259,6 +259,61 @@ describe('feed-window', () => {
             expect(kept(list)).toEqual([]);
         });
 
+        describe('with nothing to measure against', () => {
+            // Each wait the window can be in, and what the page is like as it begins.
+            const waits = {
+                waiting: async (page) => {
+                    page.y = 15 * 500;
+                },
+                held: async (page) => {
+                    states.get(0).postMenuOpen = true;
+                    await scrollTo(page, 15 * 500);
+                },
+                starting: async (page) => {
+                    await scrollTo(page, 15 * 500);
+                    page.y = 0;
+                },
+            };
+
+            const gone = {
+                'hidden by its layout': (list) => {
+                    const shown = list.getClientRects;
+                    list.getClientRects = () => [];
+
+                    return () => (list.getClientRects = shown);
+                },
+                'with its last card gone': (list) => {
+                    const cards = [...list.children];
+                    list.replaceChildren();
+
+                    return () => list.append(...cards);
+                },
+            };
+
+            it.each(Object.keys(gone).flatMap((how) => Object.keys(waits).map((wait) => [how, wait])))('asks for nothing more %s, however it was waiting (%s)', async (how, wait) => {
+                const { list, page } = feed(30);
+                const keeper = await open(list);
+                await waits[wait](page);
+                window.dispatchEvent(new Event('scroll'));
+                await tick();
+                expect(keeper.describe()[wait]).toBe(true);
+
+                const back = gone[how](list);
+                // The one look a wait asks for, and no other after it.
+                await vi.advanceTimersByTimeAsync(1_100);
+
+                expect(vi.getTimerCount()).toBe(0);
+                expect(keeper.describe()).toMatchObject({ waiting: false, held: false, starting: false });
+
+                // Back on the page, it is looked at anew.
+                back();
+                keeper.changed();
+                await vi.advanceTimersByTimeAsync(1_100);
+
+                expect(keeper.describe()).toMatchObject({ onScreen: [page.y / 500, page.y / 500 + 1], waiting: false, starting: false });
+            });
+        });
+
         it('looks no more once stopped while it waits for the next frame', async () => {
             const { list, page } = feed(30);
             page.y = 15 * 500;
