@@ -218,7 +218,7 @@ final class GameVersions extends Page
         $sets = app(GameDraftQuery::class)->contentSets((int) $game->id);
         $flows = GameFlow::query()->where('game_id', $game->id)->whereNull('archived_at')->with(['steps', 'listedGoal'])->orderBy('position')->orderBy('id')->get();
         $versions = GameVersion::query()->where('game_id', $game->id)->with(['contentSet', 'flow', 'publishedBy'])->withCount('attempts')->orderByDesc('number')->get();
-        $gameIds = Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        $gameIds = array_values(Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
         $traffic = app(GameTrafficQuery::class);
         $shares = [];
 
@@ -259,7 +259,7 @@ final class GameVersions extends Page
             }
         }
         $readiness = $chosenSet !== null && $chosenFlow !== null
-            ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), (int) $game->id), $duelSets)
+            ? GamePublishReadiness::of($game, $chosenSet, $chosenFlow, $gameIds, app(GameFlowFactsQuery::class)->for(array_values($chosenFlow->steps->map(fn (GameFlowStep $step) => $step->draft())->all()), (int) $game->id), $duelSets)
             : null;
         // What the version would freeze untranslated, or translated from older English: a warning, never a hold.
         $chosenSetModel = $sets->firstWhere('id', $this->publishSetId);
@@ -269,7 +269,7 @@ final class GameVersions extends Page
         $latestFromPair = $versions->first(fn (GameVersion $version): bool => (int) $version->content_set_id === $this->publishSetId && (int) $version->flow_id === $this->publishFlowId);
         $changedSince = $latestFromPair === null ? null : app(GameUnpublishedChangesQuery::class)->sinceVersion($game, $latestFromPair, $this->publishSetId, $this->publishFlowId);
         $inTraffic = array_values(array_unique(array_merge(array_keys($shares['anonymous']), array_keys($shares['authenticated']), array_keys($splits))));
-        $unplayable = $traffic->unplayableVersionIds($versions->modelKeys());
+        $unplayable = $traffic->unplayableVersionIds(array_values(array_map(intval(...), $versions->modelKeys())));
 
         return [
             'header' => $this->editorHeader($game, 'versions', ['versions' => $versions->isNotEmpty() ? (string) $versions->count() : null]),
@@ -287,7 +287,7 @@ final class GameVersions extends Page
                 'id' => (int) $flow->id,
                 'name' => $flow->name,
                 'chain' => $flow->steps->map(fn (GameFlowStep $step): string => $step->type->label())->implode(' → '),
-                'valid' => GameFlowValidator::issues($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all(), $flow->namedGoal()) === [],
+                'valid' => GameFlowValidator::issues(array_values($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->all()), $flow->namedGoal()) === [],
             ])->all(),
             'readiness' => $readiness,
             'freezes' => $chosenSet !== null && $chosenFlow !== null ? $this->freezes($game, $chosenSet, $chosenFlow, $duelSets) : [],

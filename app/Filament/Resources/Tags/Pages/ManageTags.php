@@ -266,30 +266,32 @@ final class ManageTags extends Page
         $status = app(ContentTranslationStatus::class);
         $translate = $status->canTranslate();
 
-        return $this->rows = Tag::query()
+        $tags = Tag::query()
             // Counted as DeleteTagAction counts them: a post its author
             // deleted still holds the tag until it is purged.
             ->withCount(['posts' => fn (Builder $posts): Builder => $posts->withoutGlobalScope(SoftDeletingScope::class)])
             ->orderByDesc('posts_count')
             ->orderBy('name')
             ->orderBy('id')
-            ->get()
-            ->mapWithKeys(function (Tag $tag) use ($status, $translate): array {
-                $chips = $status->chips($tag->name_translations);
+            ->get();
+        $rows = [];
 
-                return [$tag->id => [
-                    'id' => $tag->id,
-                    'name' => $tag->name,
-                    'slug' => $tag->slug,
-                    'posts' => (int) $tag->posts_count,
-                    'chips' => $chips,
-                    'missing' => ContentTranslationStatus::missing($chips),
-                    'search' => mb_strtolower("{$tag->name} {$tag->slug}"),
-                    'translate' => $translate ? $status->translateUrl(ProjectContentSection::Tags, $tag->id, ['name' => $chips]) : null,
-                    'url' => self::getUrl(['edit' => $tag->id]),
-                ]];
-            })
-            ->all();
+        foreach ($tags as $tag) {
+            $chips = $status->chips($tag->name_translations);
+            $rows[$tag->id] = [
+                'id' => $tag->id,
+                'name' => $tag->name,
+                'slug' => $tag->slug,
+                'posts' => (int) $tag->posts_count,
+                'chips' => $chips,
+                'missing' => ContentTranslationStatus::missing($chips),
+                'search' => mb_strtolower("{$tag->name} {$tag->slug}"),
+                'translate' => $translate ? $status->translateUrl(ProjectContentSection::Tags, $tag->id, ['name' => $chips]) : null,
+                'url' => self::getUrl(['edit' => $tag->id]),
+            ];
+        }
+
+        return $this->rows = $rows;
     }
 
     /**

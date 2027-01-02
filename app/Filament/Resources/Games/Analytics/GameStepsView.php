@@ -43,7 +43,7 @@ final class GameStepsView
             // Of as many plays the latest, as the version Rounds reached is of (GameAnalyticsView::busiest()).
             ->sortByDesc(fn (int $plays, int|string $id): array => [$plays, (int) $versions->get((int) $id)?->number]);
         // The earliest first: what the others are compared with.
-        $shown = array_values($versions->only($started->keys()->take(self::VERSIONS)->all())->sortBy('number')->all());
+        $shown = array_values($versions->only($started->keys()->take(self::VERSIONS)->map(fn (int|string $id): int => (int) $id)->all())->sortBy('number')->all());
 
         if ($shown === []) {
             return ['seen' => [], 'kept' => self::kept($scope), 'compared' => null, 'after' => null];
@@ -63,7 +63,7 @@ final class GameStepsView
     }
 
     /**
-     * @param  list<GameVersion>  $shown
+     * @param  non-empty-list<GameVersion>  $shown
      * @param  list<int>  $plays
      * @param  array<int, array<int, int>>  $reach  by version, by the mark's place from 0
      * @param  array<int, int>  $seen
@@ -72,6 +72,8 @@ final class GameStepsView
     private function compared(array $shown, array $plays, array $reach, array $seen, string $besides): array
     {
         $marks = array_map(fn (GameVersion $version): int => $version->round_count, $shown);
+        // Of as long ones the first: its scale names the marks of all.
+        $longest = array_reduce($shown, fn (GameVersion $longest, GameVersion $version): GameVersion => $version->round_count > $longest->round_count ? $version : $longest, $shown[0]);
         $halfway = array_map(fn (GameVersion $version): ?int => $version->scale()->halfway($version->round_count), $shown);
         $at = fn (int $index, int $mark): int => $reach[$shown[$index]->id][$mark - 1] ?? 0;
         $named = fn (array $at): string => implode(' · ', array_map(fn (GameVersion $version, int $mark): string => $version->scale()->mark($mark), $shown, $at));
@@ -96,7 +98,7 @@ final class GameStepsView
             ],
             'marks' => [
                 $first,
-                ...array_map(fn (int $mark): array => $row('mark-'.$mark, $shown[array_search(max($marks), $marks, true)]->scale()->mark($mark), null, fn (int $index): ?int => $mark > $marks[$index] ? null : $at($index, $mark)), range(1, max(1, ...$marks))),
+                ...array_map(fn (int $mark): array => $row('mark-'.$mark, $longest->scale()->mark($mark), null, fn (int $index): ?int => $mark > $marks[$index] ? null : $at($index, $mark)), range(1, max(1, ...$marks))),
                 $last,
             ],
             'each' => $shown[0]->scale()->each(),

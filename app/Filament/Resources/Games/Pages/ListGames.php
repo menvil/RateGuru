@@ -123,7 +123,7 @@ final class ListGames extends Page
             'statusName' => $status?->label(),
             'mechanicName' => $mechanic?->label(),
             'paginator' => $paginator,
-            'rows' => $this->rows($paginator->items()),
+            'rows' => $this->rows(array_values($paginator->items())),
             'filtered' => trim((string) $this->q) !== '' || $status !== null || $mechanic !== null,
             'empty' => (int) $stats['total'] === 0 && $status === null,
         ];

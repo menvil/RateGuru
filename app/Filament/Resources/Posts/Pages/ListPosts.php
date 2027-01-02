@@ -231,7 +231,7 @@ final class ListPosts extends Page
 
     public function askToHideSelected(): void
     {
-        $ids = app(ModerationPostsQuery::class)->among($this->selectedIds())->where('posts.status', PostStatus::Published)->pluck('posts.id')->map(fn (mixed $id): int => (int) $id)->all();
+        $ids = array_values(app(ModerationPostsQuery::class)->among($this->selectedIds())->where('posts.status', PostStatus::Published)->pluck('posts.id')->map(fn (mixed $id): int => (int) $id)->all());
 
         if ($ids !== []) {
             $this->ask('hide', $ids);
@@ -630,7 +630,7 @@ final class ListPosts extends Page
     /**
      * The confirmation on screen, with the posts it is about as they are now.
      *
-     * @return array{action: string, posts: list<array{id: int, title: string, meta: string}>}|null
+     * @return array{action: string, games: list<GameLosingPosts>, erases: array{files: int, posts: list<string>, avatars: list<string>, games: list<GameLosingPosts>, uses: list<string>, unknown: int}|null, posts: list<array{id: int, title: string, meta: string}>}|null
      */
     private function confirmation(): ?array
     {
@@ -647,9 +647,9 @@ final class ListPosts extends Page
         return [
             'action' => $this->confirming['action'],
             // Hiding takes a post from the live games that show it; the others are out of view already.
-            'games' => $this->confirming['action'] === 'hide' ? app(GamesLosingPostsQuery::class)->ifTheyLeft(array_map(intval(...), $posts->modelKeys())) : [],
+            'games' => $this->confirming['action'] === 'hide' ? app(GamesLosingPostsQuery::class)->ifTheyLeft(array_values(array_map(intval(...), $posts->modelKeys()))) : [],
             'erases' => $this->confirming['action'] === 'erase' ? $this->whatErasingTakes($posts->firstOrFail()) : null,
-            'posts' => $posts->map(fn (Post $post): array => [
+            'posts' => array_values($posts->map(fn (Post $post): array => [
                 'id' => (int) $post->id,
                 'title' => $post->title,
                 'meta' => implode(' · ', array_filter([
@@ -659,7 +659,7 @@ final class ListPosts extends Page
                         ? number_format((int) $post->reports_count).' '.Str::plural('report', (int) $post->reports_count)
                         : ($this->confirming['action'] === 'finalize' ? self::status($post)['label'] : ($post->created_at !== null ? ModerationListFormat::when($post->created_at) : null)),
                 ])),
-            ])->all(),
+            ])->all()),
         ];
     }
 
@@ -678,8 +678,8 @@ final class ListPosts extends Page
 
         return [
             'files' => count($plan->assetIds),
-            'posts' => Post::withTrashed()->whereKey($others)->orderBy('id')->get(['id', 'title'])->map(fn (Post $other): string => '#'.$other->id.' '.$other->title)->values()->all(),
-            'avatars' => User::query()->whereKey($plan->avatarUserIds)->orderBy('id')->get(['id', 'username', 'name'])->map(fn (User $user): string => (string) ($user->username ?? $user->name))->values()->all(),
+            'posts' => array_values(Post::withTrashed()->whereKey($others)->orderBy('id')->get(['id', 'title'])->map(fn (Post $other): string => '#'.$other->id.' '.$other->title)->all()),
+            'avatars' => array_values(User::query()->whereKey($plan->avatarUserIds)->orderBy('id')->get(['id', 'username', 'name'])->map(fn (User $user): string => (string) ($user->username ?? $user->name))->all()),
             'games' => app(GamesLosingPostsQuery::class)->ifTheyLeft($plan->postIds),
             'uses' => $plan->otherUses,
             'unknown' => $plan->assetIds === [] ? 0 : MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->whereNull('checksum_sha256')->whereNull('metadata->files_removed_at')->count(),
@@ -776,7 +776,7 @@ final class ListPosts extends Page
     {
         // Each classifier's latest row, chosen by the database, before the
         // limit: one answering often never pushes another's out.
-        return $asset->classifications()
+        return array_values($asset->classifications()
             ->select(['id', 'classifier', 'mode', 'status', 'scores'])
             ->whereNotExists(MediaClassification::query()
                 ->from('media_classifications as newer')
@@ -803,8 +803,7 @@ final class ListPosts extends Page
 
                 return $name.': '.($scores !== '' ? $scores : 'nothing found');
             })
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -865,7 +864,10 @@ final class ListPosts extends Page
         return self::ids($this->selected);
     }
 
-    /** @param list<int> $ids */
+    /**
+     * @param  'reject'|'hide'|'finalize'|'erase'  $action
+     * @param  list<int>  $ids
+     */
     private function ask(string $action, array $ids): void
     {
         $this->confirming = ['action' => $action, 'ids' => $ids];
