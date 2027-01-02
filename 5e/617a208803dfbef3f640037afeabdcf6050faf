@@ -1,0 +1,39 @@
+app/Livewire/Admin/CampaignGoals.php
+  ai_agent 244,254
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  ai_agent 440,1385,1388,1630
+app/Livewire/Admin/FunnelPeople.php
+  ai_agent 330
+app/Livewire/Admin/RatingScalesEditor.php
+  ai_agent 137,139,351,403,410,430
+app/Livewire/Admin/Sidebar.php
+  ai_agent 36
+app/Livewire/Admin/StudioPlanDiscussionEditor.php
+  ai_agent 1067,1394,1550,1557
+app/Livewire/Feed/UploadPostForm.php
+  ai_agent 677,681,718-721,726,730,737,746,754,760,763,770-773,775,783
+app/Livewire/Admin/TranslationNotices.php
+  ai_agent 86,88
+app/Livewire/Admin/EngagementConditionEditor.php
+  ai_agent 328,341
+app/Livewire/Admin/GoalPostbacks.php
+  ai_agent 103
+app/Livewire/Voting/RatingVoting.php
+  ai_agent 30
+app/Livewire/Concerns/PreviewsDuel.php
+  ai_agent 148
+app/Livewire/Feed/FeedPage.php
+  ai_agent 8,172,306,317-322,329,332
+app/Livewire/Admin/FunnelEditor.php
+  ai_agent 193-194
+app/Livewire/Feed/PostFeed.php
+  ai_agent 135,240,274,293,296
+app/Livewire/Reports/ReportModal.php
+  ai_agent 118-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "5e617a208803dfbef3f640037afeabdcf6050faf",
+  "prompts": {}
+}

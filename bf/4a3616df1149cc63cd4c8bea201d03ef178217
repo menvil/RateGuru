@@ -1,0 +1,17 @@
+app/Support/Rating/RatingVotingStateLoader.php
+  ai_agent 55-56,86,126
+app/Support/Feed/PostCardViewerState.php
+  ai_agent 65
+app/Support/Rating/RatingConfigurationManager.php
+  ai_agent 82,85
+app/Support/Votes/TasteMatch.php
+  ai_agent 42
+app/Support/Rating/RatingVoteDistribution.php
+  ai_agent 54
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bf4a3616df1149cc63cd4c8bea201d03ef178217",
+  "prompts": {}
+}
