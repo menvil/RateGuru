@@ -32,7 +32,7 @@ final class UnarchiveRatingOptionAction
         }
 
         return $this->mutationLock->run($option->rating_group_id, function (RatingGroup $group) use ($option): bool {
-            $locked = $group->options()->lockForUpdate()->find($option->getKey());
+            $locked = $group->options()->lockForUpdate()->whereKey($option->getKey())->first();
 
             if ($locked === null || $locked->archived_at === null) {
                 return false;

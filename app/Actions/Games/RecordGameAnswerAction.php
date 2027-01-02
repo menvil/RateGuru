@@ -4,6 +4,7 @@ namespace App\Actions\Games;
 
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
 use App\Actions\Traffic\MarkTrafficVisitAction;
+use App\Enums\GameAnswerOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
@@ -101,7 +102,7 @@ final class RecordGameAnswerAction
             }
 
             if ($roundIndex + 1 === $snapshot->roundCount()) {
-                $outcomes = GameAnswer::query()->where('attempt_id', $locked->id)->orderBy('round_index')->pluck('outcome')->all();
+                $outcomes = array_values(GameAnswer::query()->where('attempt_id', $locked->id)->orderBy('round_index')->get(['outcome'])->map(fn (GameAnswer $answer): GameAnswerOutcome => $answer->outcome)->all());
                 $result = GameScorer::result($snapshot, $outcomes);
                 $steps = $snapshot->flowSteps();
                 $gameStep = GameFlowRunner::ofType($steps, GameFlowStepType::Game);

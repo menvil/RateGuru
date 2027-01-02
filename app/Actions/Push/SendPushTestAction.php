@@ -51,7 +51,7 @@ final class SendPushTestAction
 
             $now = CarbonImmutable::now();
 
-            return PushSubscription::query()->active()->where('user_id', $locked->id)->orderBy('id')->get()
+            return array_values(PushSubscription::query()->active()->where('user_id', $locked->id)->orderBy('id')->get()
                 ->map(fn (PushSubscription $subscription): int => (int) PushDelivery::query()->create([
                     'subscription_id' => $subscription->id,
                     'kind' => PushKind::Test,
@@ -63,7 +63,7 @@ final class SendPushTestAction
                     'due_at' => $now,
                     'expires_at' => $now->addMinutes(15),
                     'sent_by_user_id' => $locked->id,
-                ])->id)->all();
+                ])->id)->all());
         });
 
         if ($ids === []) {

@@ -38,6 +38,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use DateTimeInterface;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Brings the site's history into the journal Engagement reads
@@ -115,7 +116,7 @@ final class BackfillEngagementFactsAction
             ->whereNull('users.anonymized_at')
             ->leftJoin('media_assets', 'media_assets.id', '=', 'users.avatar_asset_id');
 
-        $this->read($query, ['users.id', 'users.created_at', 'users.email_verified_at', 'users.email_first_verified_at', 'users.avatar_asset_id', 'users.display_name', 'users.bio', 'users.timezone', 'users.visit_country', 'users.signup_country', 'media_assets.created_at as avatar_at'], function (object $user) use ($facts, $now): void {
+        $this->read($query, ['users.id', 'users.created_at', 'users.email_verified_at', 'users.email_first_verified_at', 'users.avatar_asset_id', 'users.display_name', 'users.bio', 'users.timezone', 'users.visit_country', 'users.signup_country', 'media_assets.created_at as avatar_at'], function (User $user) use ($facts, $now): void {
             $id = (int) $user->id;
             $signedUp = self::at($user->created_at);
 
@@ -138,7 +139,7 @@ final class BackfillEngagementFactsAction
 
             // On the date of each year in the member's own zone, as the live recorder finds it — 29 February kept on 28
             // February in other years.
-            $local = $signedUp->setTimezone(EngagementDay::zoneOf($user instanceof User ? $user : new User((array) $user)));
+            $local = $signedUp->setTimezone(EngagementDay::zoneOf($user));
 
             for ($years = 1; $local->addYearsNoOverflow($years)->lessThanOrEqualTo($now); $years++) {
                 $facts->add($id, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $local->addYearsNoOverflow($years)->utc(), $years);
@@ -150,7 +151,7 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(SocialAccount::query(), 'social_accounts.user_id');
 
-        $this->read($query, ['social_accounts.id', 'social_accounts.user_id', 'social_accounts.provider', 'social_accounts.created_at'], function (object $row) use ($facts): void {
+        $this->read($query, ['social_accounts.id', 'social_accounts.user_id', 'social_accounts.provider', 'social_accounts.created_at'], function (SocialAccount $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::AccountSocialLinked, EngagementSubject::of('provider', self::value($row->provider)), self::at($row->created_at) ?? CarbonImmutable::now());
         }, 'social_accounts.id');
     }
@@ -160,15 +161,16 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(PostVote::query(), 'post_votes.user_id')->join('posts', 'posts.id', '=', 'post_votes.post_id');
 
-        $this->read($query, ['post_votes.id', 'post_votes.user_id', 'post_votes.post_id', 'post_votes.created_at', 'posts.user_id as author_id', 'posts.category_id'], function (object $row) use ($facts): void {
+        $this->read($query, ['post_votes.id', 'post_votes.user_id', 'post_votes.post_id', 'post_votes.created_at', 'posts.user_id as author_id', 'posts.category_id'], function (PostVote $row) use ($facts): void {
             $at = self::at($row->created_at) ?? CarbonImmutable::now();
-            $filters = self::category($row->category_id);
+            $filters = self::category($row->getAttribute('category_id'));
+            $authorId = (int) $row->getAttribute('author_id');
 
             $facts->add((int) $row->user_id, EngagementSignal::VoteCast, EngagementSubject::post((int) $row->post_id), $at, null, $filters);
             $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
 
-            if ((int) $row->author_id !== (int) $row->user_id) {
-                $facts->add((int) $row->author_id, EngagementSignal::MyPostVoted, EngagementSubject::of('post', (int) $row->post_id, 'user', (int) $row->user_id), $at, null, $filters);
+            if ($authorId !== (int) $row->user_id) {
+                $facts->add($authorId, EngagementSignal::MyPostVoted, EngagementSubject::of('post', (int) $row->post_id, 'user', (int) $row->user_id), $at, null, $filters);
             }
         }, 'post_votes.id');
     }
@@ -177,10 +179,10 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(RatingVote::query(), 'rating_votes.user_id')->join('posts', 'posts.id', '=', 'rating_votes.post_id');
 
-        $this->read($query, ['rating_votes.id', 'rating_votes.user_id', 'rating_votes.post_id', 'rating_votes.rating_group_id', 'rating_votes.created_at', 'posts.category_id'], function (object $row) use ($facts): void {
+        $this->read($query, ['rating_votes.id', 'rating_votes.user_id', 'rating_votes.post_id', 'rating_votes.rating_group_id', 'rating_votes.created_at', 'posts.category_id'], function (RatingVote $row) use ($facts): void {
             $at = self::at($row->created_at) ?? CarbonImmutable::now();
 
-            $facts->add((int) $row->user_id, EngagementSignal::RatingAnswered, EngagementSubject::of('post', (int) $row->post_id, 'question', (int) $row->rating_group_id), $at, null, self::category($row->category_id));
+            $facts->add((int) $row->user_id, EngagementSignal::RatingAnswered, EngagementSubject::of('post', (int) $row->post_id, 'question', (int) $row->rating_group_id), $at, null, self::category($row->getAttribute('category_id')));
             $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
         }, 'rating_votes.id');
     }
@@ -195,7 +197,7 @@ final class BackfillEngagementFactsAction
      */
     private function comments(BackfillWriter $facts): void
     {
-        $this->read(self::byMembers(Comment::withTrashed(), 'comments.user_id'), ['comments.id', 'comments.user_id', 'comments.created_at'], function (object $row) use ($facts): void {
+        $this->read(self::byMembers(Comment::withTrashed(), 'comments.user_id'), ['comments.id', 'comments.user_id', 'comments.created_at'], function (Comment $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::CommentPosted, EngagementSubject::comment((int) $row->id), self::at($row->created_at) ?? CarbonImmutable::now());
         }, 'comments.id');
     }
@@ -206,11 +208,11 @@ final class BackfillEngagementFactsAction
             ->join('comments as parents', 'parents.id', '=', 'replies.parent_id')
             ->whereColumn('parents.user_id', '!=', 'replies.user_id');
 
-        $this->read($query, ['replies.id', 'replies.user_id', 'replies.parent_id', 'replies.created_at', 'parents.user_id as parent_author_id'], function (object $row) use ($facts): void {
+        $this->read($query, ['replies.id', 'replies.user_id', 'replies.parent_id', 'replies.created_at', 'parents.user_id as parent_author_id'], function (Comment $row) use ($facts): void {
             $at = self::at($row->created_at) ?? CarbonImmutable::now();
 
             $facts->add((int) $row->user_id, EngagementSignal::CommentReplied, EngagementSubject::comment((int) $row->parent_id), $at);
-            $facts->add((int) $row->parent_author_id, EngagementSignal::MyCommentReplied, EngagementSubject::of('comment', (int) $row->parent_id, 'user', (int) $row->user_id), $at);
+            $facts->add((int) $row->getAttribute('parent_author_id'), EngagementSignal::MyCommentReplied, EngagementSubject::of('comment', (int) $row->parent_id, 'user', (int) $row->user_id), $at);
         }, 'replies.id');
     }
 
@@ -226,10 +228,10 @@ final class BackfillEngagementFactsAction
             ->where('posts.status', PostStatus::Published->value)
             ->whereNull('posts.deleted_at');
 
-        $this->read($query, ['comments.id', 'comments.user_id', 'comments.created_at', 'posts.category_id'], function (object $row) use ($facts): void {
+        $this->read($query, ['comments.id', 'comments.user_id', 'comments.created_at', 'posts.category_id'], function (Comment $row) use ($facts): void {
             $at = (self::at($row->created_at) ?? CarbonImmutable::now())->addHours(RecordKeptCommentsAction::KEPT_HOURS);
 
-            $facts->add((int) $row->user_id, EngagementSignal::CommentKept, EngagementSubject::comment((int) $row->id), $at, null, self::category($row->category_id));
+            $facts->add((int) $row->user_id, EngagementSignal::CommentKept, EngagementSubject::comment((int) $row->id), $at, null, self::category($row->getAttribute('category_id')));
         }, 'comments.id');
     }
 
@@ -241,8 +243,8 @@ final class BackfillEngagementFactsAction
             ->where('comment_votes.type', VoteType::Up->value)
             ->whereColumn('comments.user_id', '!=', 'comment_votes.user_id');
 
-        $this->read($query, ['comment_votes.id', 'comment_votes.user_id', 'comment_votes.comment_id', 'comment_votes.created_at', 'comments.user_id as author_id'], function (object $row) use ($facts): void {
-            $facts->add((int) $row->author_id, EngagementSignal::MyCommentUpvoted, EngagementSubject::of('comment', (int) $row->comment_id, 'user', (int) $row->user_id), self::at($row->created_at) ?? CarbonImmutable::now());
+        $this->read($query, ['comment_votes.id', 'comment_votes.user_id', 'comment_votes.comment_id', 'comment_votes.created_at', 'comments.user_id as author_id'], function (CommentVote $row) use ($facts): void {
+            $facts->add((int) $row->getAttribute('author_id'), EngagementSignal::MyCommentUpvoted, EngagementSubject::of('comment', (int) $row->comment_id, 'user', (int) $row->user_id), self::at($row->created_at) ?? CarbonImmutable::now());
         }, 'comment_votes.id');
     }
 
@@ -254,7 +256,7 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(Post::query()->withTrashed(), 'posts.user_id');
 
-        $this->read($query, ['posts.id', 'posts.user_id', 'posts.created_at', 'posts.published_at', 'posts.category_id'], function (object $row) use ($facts): void {
+        $this->read($query, ['posts.id', 'posts.user_id', 'posts.created_at', 'posts.published_at', 'posts.category_id'], function (Post $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::PostSubmitted, EngagementSubject::post((int) $row->id), self::at($row->created_at) ?? CarbonImmutable::now(), null, self::category($row->category_id));
 
             if ($row->published_at !== null) {
@@ -265,7 +267,7 @@ final class BackfillEngagementFactsAction
 
     private function saves(BackfillWriter $facts): void
     {
-        $this->read(self::byMembers(PostSave::query(), 'post_saves.user_id'), ['post_saves.id', 'post_saves.user_id', 'post_saves.post_id', 'post_saves.created_at'], function (object $row) use ($facts): void {
+        $this->read(self::byMembers(PostSave::query(), 'post_saves.user_id'), ['post_saves.id', 'post_saves.user_id', 'post_saves.post_id', 'post_saves.created_at'], function (PostSave $row) use ($facts): void {
             $facts->add((int) $row->user_id, EngagementSignal::PostSaved, EngagementSubject::post((int) $row->post_id), self::at($row->created_at) ?? CarbonImmutable::now());
         }, 'post_saves.id');
     }
@@ -273,7 +275,7 @@ final class BackfillEngagementFactsAction
     /** A member following someone, and the author's new follower. */
     private function follows(BackfillWriter $facts): void
     {
-        $this->read(self::byMembers(Follow::query(), 'follows.follower_id'), ['follows.id', 'follows.follower_id', 'follows.author_id', 'follows.created_at'], function (object $row) use ($facts): void {
+        $this->read(self::byMembers(Follow::query(), 'follows.follower_id'), ['follows.id', 'follows.follower_id', 'follows.author_id', 'follows.created_at'], function (Follow $row) use ($facts): void {
             $at = self::at($row->created_at) ?? CarbonImmutable::now();
 
             $facts->add((int) $row->follower_id, EngagementSignal::AuthorFollowed, EngagementSubject::user((int) $row->author_id), $at);
@@ -285,7 +287,7 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(Report::query(), 'reports.reporter_id')->where('reports.status', ReportStatus::Resolved->value);
 
-        $this->read($query, ['reports.id', 'reports.reporter_id', 'reports.resolved_at', 'reports.updated_at'], function (object $row) use ($facts): void {
+        $this->read($query, ['reports.id', 'reports.reporter_id', 'reports.resolved_at', 'reports.updated_at'], function (Report $row) use ($facts): void {
             $facts->add((int) $row->reporter_id, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $row->id), self::at($row->resolved_at ?? $row->updated_at) ?? CarbonImmutable::now());
         }, 'reports.id');
 
@@ -307,7 +309,7 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(GameAttempt::query(), 'game_attempts.user_id');
 
-        $this->read($query, ['game_attempts.id', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_attempts.matches', 'game_attempts.score', 'game_attempts.max_score', 'game_attempts.started_at', 'game_attempts.completed_at', 'game_attempts.created_at'], function (object $row) use ($facts): void {
+        $this->read($query, ['game_attempts.id', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id', 'game_attempts.matches', 'game_attempts.score', 'game_attempts.max_score', 'game_attempts.started_at', 'game_attempts.completed_at', 'game_attempts.created_at'], function (GameAttempt $row) use ($facts): void {
             $user = (int) $row->user_id;
             $subject = EngagementSubject::of('attempt', (int) $row->id);
             $game = [EngagementFilter::Game->value => (string) $row->game_id];
@@ -338,9 +340,9 @@ final class BackfillEngagementFactsAction
     {
         $query = self::byMembers(GameAnswer::query()->join('game_attempts', 'game_attempts.id', '=', 'game_answers.attempt_id'), 'game_attempts.user_id');
 
-        $this->read($query, ['game_answers.id', 'game_answers.attempt_id', 'game_answers.round_index', 'game_answers.outcome', 'game_answers.answered_at', 'game_answers.created_at', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id'], function (object $row) use ($facts): void {
-            $filters = [EngagementFilter::Game->value => (string) $row->game_id];
-            $mode = $this->snapshot((int) $row->version_id)?->round((int) $row->round_index)?->mode;
+        $this->read($query, ['game_answers.id', 'game_answers.attempt_id', 'game_answers.round_index', 'game_answers.outcome', 'game_answers.answered_at', 'game_answers.created_at', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id'], function (GameAnswer $row) use ($facts): void {
+            $filters = [EngagementFilter::Game->value => (string) $row->getAttribute('game_id')];
+            $mode = $this->snapshot((int) $row->getAttribute('version_id'))?->round((int) $row->round_index)?->mode;
 
             if ($mode !== null) {
                 $filters[EngagementFilter::RoundType->value] = $mode->value;
@@ -352,7 +354,7 @@ final class BackfillEngagementFactsAction
                 $filters[EngagementFilter::Outcome->value] = $outcome === GameAnswerOutcome::Correct->value ? 'right' : 'wrong';
             }
 
-            $facts->add((int) $row->user_id, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', (int) $row->attempt_id, 'round', (int) $row->round_index), self::at($row->answered_at ?? $row->created_at) ?? CarbonImmutable::now(), null, $filters);
+            $facts->add((int) $row->getAttribute('user_id'), EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', (int) $row->attempt_id, 'round', (int) $row->round_index), self::at($row->answered_at ?? $row->created_at) ?? CarbonImmutable::now(), null, $filters);
         }, 'game_answers.id');
     }
 
@@ -362,15 +364,15 @@ final class BackfillEngagementFactsAction
         $query = self::byMembers(GameDuel::query()->join('game_attempts', 'game_attempts.id', '=', 'game_duels.attempt_id'), 'game_attempts.user_id')
             ->whereIn('game_duels.status', [GameDuelStatus::Won->value, GameDuelStatus::Lost->value]);
 
-        $this->read($query, ['game_duels.id', 'game_duels.attempt_id', 'game_duels.rung', 'game_duels.status', 'game_duels.completed_at', 'game_duels.updated_at', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id'], function (object $row) use ($facts): void {
-            $user = (int) $row->user_id;
-            $game = [EngagementFilter::Game->value => (string) $row->game_id];
+        $this->read($query, ['game_duels.id', 'game_duels.attempt_id', 'game_duels.rung', 'game_duels.status', 'game_duels.completed_at', 'game_duels.updated_at', 'game_attempts.user_id', 'game_attempts.game_id', 'game_attempts.version_id'], function (GameDuel $row) use ($facts): void {
+            $user = (int) $row->getAttribute('user_id');
+            $game = [EngagementFilter::Game->value => (string) $row->getAttribute('game_id')];
             $at = self::at($row->completed_at ?? $row->updated_at) ?? CarbonImmutable::now();
             $won = self::value($row->status) === GameDuelStatus::Won->value;
 
             $facts->add($user, $won ? EngagementSignal::DuelWon : EngagementSignal::DuelLost, EngagementSubject::of('duel', (int) $row->id), $at, null, $game);
 
-            $rungs = count($this->snapshot((int) $row->version_id)->duel->rungs ?? []);
+            $rungs = count($this->snapshot((int) $row->getAttribute('version_id'))->duel->rungs ?? []);
 
             if ($won && $rungs > 0 && (int) $row->rung === $rungs - 1) {
                 $facts->add($user, EngagementSignal::DuelLadderCompleted, EngagementSubject::of('attempt', (int) $row->attempt_id), $at, null, $game);
@@ -384,7 +386,7 @@ final class BackfillEngagementFactsAction
      */
     private function days(BackfillWriter $facts): void
     {
-        $active = fn (object $row) => ($at = self::at($row->created_at)) === null ? null : $facts->add((int) $row->user_id, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
+        $active = fn (Model $row) => ($at = self::at($row->getAttribute('created_at'))) === null ? null : $facts->add((int) $row->getAttribute('user_id'), EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
 
         $this->read(self::byMembers(Comment::withTrashed(), 'comments.user_id'), ['comments.id', 'comments.user_id', 'comments.created_at'], $active, 'comments.id');
         $this->read(self::byMembers(Post::withTrashed(), 'posts.user_id'), ['posts.id', 'posts.user_id', 'posts.created_at'], $active, 'posts.id');
@@ -427,11 +429,14 @@ final class BackfillEngagementFactsAction
     }
 
     /**
-     * Every row of a query in batches by its key, each handed on.
+     * Every row of a query in batches by its key, each handed on as the query's model — a column a join brought in read
+     * by its name.
      *
-     * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  list<string>  $columns
-     * @param  Closure(object): void  $each
+     * @param  Closure(TModel): void  $each
      */
     private function read(Builder $query, array $columns, Closure $each, string $key = 'id'): void
     {

@@ -25,7 +25,7 @@ final class DeleteRatingScaleAction
         }
 
         $this->mutationLock->run($scale->rating_group_id, function (RatingGroup $group) use ($scale): void {
-            $locked = RatingScale::query()->where('rating_group_id', $group->id)->lockForUpdate()->find($scale->getKey());
+            $locked = RatingScale::query()->where('rating_group_id', $group->id)->lockForUpdate()->whereKey($scale->getKey())->first();
 
             if ($locked === null) {
                 return;
