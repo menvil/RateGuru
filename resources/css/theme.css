@@ -53,11 +53,11 @@
 
     /*
      * Drawn over a picture or a video — a post video's buttons, a Versus round's label and its crowd's share — and so
-     * the same in both themes, since what is under them does not change with the theme; only the line under the
-     * crowd's share has its own in the dark one, below.
+     * the same in both themes: what is under them does not change with the theme. The soft one is for small words, and
+     * near white: a bright picture leaves anything fainter too hard to read.
      */
     --rg-on-media: #ffffff;
-    --rg-on-media-soft: rgba(255, 255, 255, 0.75);
+    --rg-on-media-soft: rgba(255, 255, 255, 0.95);
     --rg-media-edge: rgba(255, 255, 255, 0.12);
     --rg-media-scrim: rgba(5, 5, 10, 0.55);
     --rg-media-scrim-strong: rgba(5, 5, 10, 0.7);
@@ -67,8 +67,7 @@
      * A game's own colours: the time left swept over a button, a share way's sign on the network's colour, the badge
      * over the picture picked, and the two cards that stay dark whatever the theme — the result kept back (Result
      * Preview) and the result as it is shared. On the dark theme's page those two would be lost, so it has its own
-     * values, below, for what draws their edges and for the small line over the shared one's picture; the rest is the
-     * same in both.
+     * values, below, for what draws their edges; the rest is the same in both.
      */
     --rg-game-timer: rgba(255, 255, 255, 0.22);
     --rg-game-share-sign: #ffffff;
@@ -89,7 +88,7 @@
     --rg-game-card-sign: rgba(255, 255, 255, 0.28);
     --rg-game-card-shade-top: rgba(5, 5, 10, 0);
     --rg-game-card-shade-bottom: rgba(5, 5, 10, 0.86);
-    --rg-game-card-kicker: rgba(255, 255, 255, 0.72);
+    --rg-game-card-kicker: rgba(255, 255, 255, 0.97);
     --rg-game-card-line: rgba(255, 255, 255, 0.86);
 
     --rg-radius-sm: 8px;
@@ -165,10 +164,6 @@ html[data-theme="dark"] {
 
     /* The result as it is shared: its foot is as dark as the page, so its edge says where it ends. */
     --rg-game-card-border: #44445a;
-
-    /* Small words over a picture, near white: a bright picture leaves the softer ones too faint to read. */
-    --rg-game-card-kicker: rgba(255, 255, 255, 0.97);
-    --rg-on-media-soft: rgba(255, 255, 255, 0.95);
 }
 
 html[data-theme="light"] {

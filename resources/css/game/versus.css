@@ -205,10 +205,6 @@
         letter-spacing: -0.04em;
     }
 
-    .rg-game__option--answer .rg-game__overlay-share {
-        color: var(--rg-accent-2);
-    }
-
     .rg-game__overlay-label {
         font-size: 12px;
         font-weight: 700;
