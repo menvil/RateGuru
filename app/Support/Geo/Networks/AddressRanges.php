@@ -150,22 +150,29 @@ final class AddressRanges
 
         sort($packed, SORT_STRING);
         $merged = [];
-        $top = -1;
+        $open = null;
 
         foreach ($packed as $record) {
             $first = substr($record, 0, 16);
             $last = substr($record, 16);
 
-            if ($top >= 0 && (strcmp($first, $merged[$top][1]) <= 0 || $first === self::next($merged[$top][1]))) {
-                if (strcmp($last, $merged[$top][1]) > 0) {
-                    $merged[$top][1] = $last;
+            if ($open !== null && (strcmp($first, $open[1]) <= 0 || $first === self::next($open[1]))) {
+                if (strcmp($last, $open[1]) > 0) {
+                    $open[1] = $last;
                 }
 
                 continue;
             }
 
-            $merged[] = [$first, $last];
-            $top++;
+            if ($open !== null) {
+                $merged[] = $open;
+            }
+
+            $open = [$first, $last];
+        }
+
+        if ($open !== null) {
+            $merged[] = $open;
         }
 
         return $merged;
@@ -238,8 +245,10 @@ final class AddressRanges
     private static function next(string $address): string
     {
         for ($byte = 15; $byte >= 0; $byte--) {
-            if ($address[$byte] !== "\xff") {
-                return substr($address, 0, $byte).chr(ord($address[$byte]) + 1).str_repeat("\0", 15 - $byte);
+            $value = ord($address[$byte]);
+
+            if ($value < 255) {
+                return substr($address, 0, $byte).chr($value + 1).str_repeat("\0", 15 - $byte);
             }
         }
 

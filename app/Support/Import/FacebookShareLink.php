@@ -57,6 +57,7 @@ final class FacebookShareLink
             && ($host === 'facebook.com' || str_ends_with($host, '.facebook.com'));
     }
 
+    /** @phpstan-assert-if-true numeric-string $value */
     private static function isId(mixed $value): bool
     {
         return is_string($value) && preg_match('/^\d{5,25}$/', $value) === 1;

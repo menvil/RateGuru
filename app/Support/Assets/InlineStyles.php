@@ -71,7 +71,7 @@ final class InlineStyles
         $compiled = "{$this->compiledDirectory}/styles-{$name}-".hash('crc32b', self::BUILT_FILE_ADDRESS).'.php';
 
         try {
-            if (is_file($compiled) && is_array($segments = require $compiled)) {
+            if (is_file($compiled) && ($segments = self::compiledSegments(require $compiled)) !== null) {
                 return $segments;
             }
         } catch (Throwable) {
@@ -88,6 +88,26 @@ final class InlineStyles
         }
 
         $this->compile($compiled, $name, $segments);
+
+        return $segments;
+    }
+
+    /** @return list<string>|null the segments a compiled file returned, or none for a file that is not what compile() writes */
+    private static function compiledSegments(mixed $kept): ?array
+    {
+        if (! is_array($kept)) {
+            return null;
+        }
+
+        $segments = [];
+
+        foreach ($kept as $segment) {
+            if (! is_string($segment)) {
+                return null;
+            }
+
+            $segments[] = $segment;
+        }
 
         return $segments;
     }

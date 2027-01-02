@@ -113,9 +113,18 @@ final class ProviderRoundTripLanguage
     {
         $trips = $session->get(self::SESSION_KEY);
         $since = now()->getTimestamp() - self::SECONDS;
+        $kept = [];
 
-        return is_array($trips)
-            ? array_filter($trips, fn (mixed $trip): bool => is_array($trip) && is_int($trip['at'] ?? null) && $trip['at'] > $since)
-            : [];
+        foreach (is_array($trips) ? $trips : [] as $state => $trip) {
+            if (is_array($trip) && is_int($trip['at'] ?? null) && $trip['at'] > $since) {
+                $kept[$state] = [
+                    'edition' => is_string($trip['edition'] ?? null) ? $trip['edition'] : null,
+                    'reading' => is_string($trip['reading'] ?? null) ? $trip['reading'] : null,
+                    'at' => $trip['at'],
+                ];
+            }
+        }
+
+        return $kept;
     }
 }
