@@ -43,7 +43,7 @@ final class PersonaBoardScores
         PersonaActivity::Occasional->value => 2,
     ];
 
-    /** @var array<string, array<int, list<array{share: float, max_score: int, scored: int, rounds: int, since: CarbonImmutable}>>> the Personas of a game, or of all, by their id */
+    /** @var array<int|string, array<int, list<array{share: float, max_score: int, scored: int, rounds: int, since: CarbonImmutable}>>> the Personas of a game, by the game's id, or of all, by `all`; each by their id */
     private array $personas = [];
 
     /** @var array<int, int>|null each Persona's games a week, by its id */
@@ -140,7 +140,7 @@ final class PersonaBoardScores
 
             foreach ($matched as $personaId => $counts) {
                 $found[$personaId][] = [
-                    'share' => $counts['target'] / $counts['scored'],
+                    'share' => fdiv($counts['target'], $counts['scored']),
                     'max_score' => $snapshot->maxScore(),
                     'scored' => $snapshot->scoredRoundCount(),
                     'rounds' => $snapshot->roundCount(),

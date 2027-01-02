@@ -78,7 +78,7 @@ final readonly class StreakTracker
      * Days of a member's counted at once — a guest's, claimed — each as one acted on is, the earliest first: those after
      * the last counted kept over the days between by the freezes held, as the member's own actions are.
      *
-     * @param  list<string>  $days
+     * @param  array<int, string>  $days
      */
     public function countDays(int $userId, array $days, CarbonImmutable $at): void
     {
@@ -215,8 +215,8 @@ final readonly class StreakTracker
     /** @return list<string> a member's streak days before a day, the earliest first */
     private static function streakDays(int $userId, string $before): array
     {
-        return EngagementFact::query()->where('user_id', $userId)->where('signal', EngagementSignal::StreakDay->value)
-            ->where('local_day', '<', $before)->orderBy('local_day')->distinct()->pluck('local_day')->map(fn (mixed $day): string => (string) $day)->all();
+        return array_values(EngagementFact::query()->where('user_id', $userId)->where('signal', EngagementSignal::StreakDay->value)
+            ->where('local_day', '<', $before)->orderBy('local_day')->distinct()->pluck('local_day')->map(fn (mixed $day): string => (string) $day)->all());
     }
 
     /**

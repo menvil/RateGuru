@@ -37,7 +37,7 @@ final readonly class SiteQuests
 
         $today = EngagementDay::forUser($user, $now);
         $quests = EngagementQuest::query()->active()->orderBy('position')->orderBy('id')->get();
-        $offers = $this->quests->offersOf($user, $quests->all(), $today);
+        $offers = $this->quests->offersOf($user, array_values($quests->all()), $today);
         $groups = [];
         $next = [];
         // The names of the medals their rewards give, in one read for every quest.
@@ -74,13 +74,13 @@ final readonly class SiteQuests
             ];
         }
 
-        return collect(EngagementQuest::KINDS)->keys()
+        return array_values(collect(EngagementQuest::KINDS)->keys()
             ->filter(fn (string $kind): bool => isset($groups[$kind]))
             ->map(fn (string $kind): array => [
                 'kind' => $kind,
                 'refreshesIn' => isset($next[$kind]) ? $this->until($user, $next[$kind], $now) : null,
                 'quests' => $groups[$kind],
-            ])->values()->all();
+            ])->all());
     }
 
     /** How long until the member's own midnight of a day, in their language: "5 hours 12 minutes". */

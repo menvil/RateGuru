@@ -21,6 +21,8 @@ use InvalidArgumentException;
  * reward, its rules, its tasks with their progress in the member's days in it,
  * how long is left, and where their prize stands. All in the member's
  * language, the administrator's texts through Translation Center.
+ *
+ * @phpstan-type Card array{key: string, name: string, description: string|null, prize: string|null, prizesLeft: int|null, reward: string, rules: string|null, state: string, prizeState: string, code: string|null, days: int, timeLeft: string|null, tasks: list<array{text: string, counted: int, needed: int, done: bool}>}
  */
 final readonly class SiteChallenges
 {
@@ -32,9 +34,7 @@ final readonly class SiteChallenges
         private EngagementConditionQuery $conditions,
     ) {}
 
-    /**
-     * @return list<array{key: string, name: string, description: string|null, prize: string|null, prizesLeft: int|null, reward: string, rules: string|null, state: string, prizeState: string, code: string|null, days: int, timeLeft: string|null, tasks: list<array{text: string, counted: int, needed: int, done: bool}>}>
-     */
+    /** @return list<Card> */
     public function for(User $member, CarbonImmutable $now): array
     {
         $since = $now->subDays(self::SHOWN_AFTER_DAYS);
@@ -60,7 +60,7 @@ final readonly class SiteChallenges
         // The names of the medals their rewards give, in one read for every card.
         $medalNames = QuestRewards::medalNamesFor($entries->map(fn (EngagementChallengeEntry $entry): array => $entry->challenge->rewards ?? [])->all());
 
-        return $entries->map(fn (EngagementChallengeEntry $entry): ?array => $this->card(
+        return array_values($entries->map(fn (EngagementChallengeEntry $entry): ?array => $this->card(
             $member,
             $entry,
             $now,
@@ -68,7 +68,7 @@ final readonly class SiteChallenges
             // Prizes given to an account since deleted count as given: claimedPrizes(), read for every challenge at once.
             (int) $counts->get($entry->challenge_id)?->getAttribute('claimed') + (int) $counts->get($entry->challenge_id)?->getAttribute('given_away'),
             $medalNames,
-        ))->filter()->values()->all();
+        ))->filter()->all());
     }
 
     /**
@@ -84,7 +84,7 @@ final readonly class SiteChallenges
 
     /**
      * @param  array<string, string>  $medalNames  the names of the medals the rewards give, by key
-     * @return array<string, mixed>|null
+     * @return Card|null
      */
     private function card(User $member, EngagementChallengeEntry $entry, CarbonImmutable $now, int $seated, int $claimed, array $medalNames): ?array
     {
