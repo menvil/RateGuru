@@ -241,7 +241,7 @@ final class CampaignGoals extends Component
 
         $everyones = $this->goals()->everyones();
         $campaignId = isset($this->where['campaign_id']) ? (int) $this->where['campaign_id'] : null;
-        $rows = $channel === 'placement' ? [] : app(CampaignsInStageQuery::class)->newest($sourceId, $this->stage, $campaignId)
+        $rows = $channel === 'placement' ? [] : array_values(app(CampaignsInStageQuery::class)->newest($sourceId, $this->stage, $campaignId)
             ->load(['source:id,name', 'goal'])
             ->map(fn (TrafficCampaign $campaign): array => [
                 'key' => CampaignGoalReadings::row($campaign->source_id, $campaign->id),
@@ -251,7 +251,7 @@ final class CampaignGoals extends Component
                 'sub' => implode(' · ', array_unique([$campaign->source->name, $campaign->external_id])),
                 'goal' => $campaign->goal ?? $everyones,
                 'own' => $campaign->goal !== null,
-            ])->values()->all();
+            ])->all());
 
         if ($channel !== 'network' && $this->stage === 'all' && $campaignId === null) {
             foreach (TrafficSource::query()->where('type', TrafficSourceType::Placement)->when($sourceId !== null, fn ($sources) => $sources->whereKey($sourceId))->orderBy('name')->get(['id', 'name', 'place_site']) as $source) {

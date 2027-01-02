@@ -27,6 +27,7 @@ class RatingVoting extends Component
 {
     use AnswersRatingQuestions, CreditsGameSiteActivity, OpensAuthModal;
 
+    /** @var view-string */
     protected string $viewName = 'livewire.voting.rating-voting';
 
     public ?Post $post = null;

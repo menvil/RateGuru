@@ -115,12 +115,10 @@ final class ReportModal extends Component
      */
     public function getReasonsProperty(): array
     {
-        return collect(ReportReason::cases())
-            ->map(fn (ReportReason $reason) => [
-                'value' => $reason->value,
-                'label' => $this->labelForReason($reason),
-            ])
-            ->all();
+        return array_map(fn (ReportReason $reason): array => [
+            'value' => $reason->value,
+            'label' => $this->labelForReason($reason),
+        ], ReportReason::cases());
     }
 
     private function labelForReason(ReportReason $reason): string

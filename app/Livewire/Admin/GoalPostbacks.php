@@ -100,7 +100,7 @@ final class GoalPostbacks extends Component
         $now = CarbonImmutable::now();
         $period = GrowthAnalyticsPage::readPeriod($this->period, $this->from, $this->to);
         $query = app(GoalPostbacksQuery::class);
-        $rules = $query->rules($goal->id)->all();
+        $rules = array_values($query->rules($goal->id)->all());
         $outcomes = $query->outcomes($goal->id, $period->start(), $period->end(), $now);
         $latest = $query->latest($goal->id, self::LATEST);
         $accounts = GoalPostback::isToldBy(TrafficEvent::Account, $goal) ? $query->toldOfAccounts() : [];

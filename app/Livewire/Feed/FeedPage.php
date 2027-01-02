@@ -5,6 +5,7 @@ namespace App\Livewire\Feed;
 use App\Enums\FeedContentMode;
 use App\Livewire\Concerns\CountsPostViews;
 use App\Models\RatingGroup;
+use App\Models\RatingOption;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategorySlugsQuery;
 use App\Queries\Feed\MatchedUsersQuery;
@@ -168,7 +169,7 @@ class FeedPage extends Component
         $ratings[$groupKey] = $this->toggleFilterValue(
             $ratings[$groupKey] ?? [],
             $optionKey,
-            $group->options->pluck('key')->all(),
+            self::optionKeys($group),
         );
         $this->ratings = $ratings;
         $this->normalizeFilters();
@@ -302,7 +303,7 @@ class FeedPage extends Component
         foreach ($this->activeGroups() as $group) {
             $values = $this->normalizeFilterValues(
                 $filters[$group->key] ?? [],
-                $group->options->pluck('key')->all(),
+                self::optionKeys($group),
             );
 
             if ($values !== []) {
@@ -313,17 +314,22 @@ class FeedPage extends Component
         return $normalized;
     }
 
+    /** @return list<string> */
+    private static function optionKeys(RatingGroup $group): array
+    {
+        return array_values($group->options->map(fn (RatingOption $option): string => $option->key)->all());
+    }
+
     /**
      * @param  list<string>  $allowed
      * @return list<string>
      */
     private function normalizeFilterValues(mixed $value, array $allowed): array
     {
-        return collect((array) $value)
+        return array_values(collect((array) $value)
             ->filter(fn ($item): bool => is_string($item) && in_array($item, $allowed, true))
             ->unique()
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
