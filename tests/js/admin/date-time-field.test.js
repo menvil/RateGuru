@@ -416,6 +416,19 @@ describe('the date and time field', () => {
             expect(data.open).toBe(true);
         });
 
+        it('places nothing when it is closed before it was drawn', () => {
+            const { data } = field();
+            const ticks = [];
+            data.$nextTick = (callback) => ticks.push(callback);
+            const place = vi.spyOn(data, 'place');
+
+            data.show();
+            data.close(false);
+            ticks.forEach((tick) => tick());
+
+            expect(place).not.toHaveBeenCalled();
+        });
+
         it('closes without taking the draft, the focus left where it went', () => {
             const { data } = field({ value: '2026-10-26T14:30' });
             const elsewhere = html('<input>');

@@ -15,8 +15,18 @@ const sending = new WeakMap();
 const isDrawn = (target) => target instanceof HTMLInputElement && target.hasAttribute('data-rg-drawn');
 
 const show = (input) => {
-    if (! typing.has(input) && ! sending.get(input) && input.value !== input.defaultValue) {
-        input.value = input.defaultValue;
+    if (typing.has(input) || sending.get(input) || input.value === input.defaultValue) {
+        return;
+    }
+
+    // Just entered, its number is selected for the next one to replace it: a new value would let go of the selection,
+    // and the digit typed next would be added to the number.
+    const selected = input === document.activeElement && input.selectionStart === 0 && input.selectionEnd === input.value.length;
+
+    input.value = input.defaultValue;
+
+    if (selected) {
+        input.select();
     }
 };
 

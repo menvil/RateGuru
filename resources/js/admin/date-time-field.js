@@ -346,6 +346,11 @@ export function dateTimeField(config) {
             Object.assign(this.$refs.dialog.style, { top: '', left: '', maxHeight: '' });
             this.open = true;
             this.$nextTick(() => {
+                // Closed again before it was drawn: there is nothing to place.
+                if (! this.open) {
+                    return;
+                }
+
                 this.place();
                 this.$nextTick(() => this.focusDay());
             });

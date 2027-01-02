@@ -124,7 +124,8 @@ it('starts a published post\'s comments at the moment it was published, from a b
     waitForScript($page, "document.querySelector('#rg-admin-studio-publish-at-hint').textContent.includes('Asia/Tokyo')");
 
     $page->click('#rg-admin-studio-publish-at');
-    waitForScript($page, "!! {$preset} && ! {$preset}.disabled");
+    // Open, with the focus on a day: the one it opens on.
+    waitForScript($page, "document.activeElement?.closest('{$dialog}') !== null && ! {$preset}.disabled");
     $page->script("{$preset}.click()");
     waitForScript($page, "document.querySelector('{$dialog} .rg-admin-date-time__summary').textContent.trim().startsWith('Thu 10 Dec 2026 · 18:12:41')");
 

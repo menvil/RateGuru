@@ -99,6 +99,22 @@ describe('a field that shows what the server drew', () => {
         expect(input.value).toBe('2');
     });
 
+    it('keeps the number of a field just entered selected, for the next one to replace it', () => {
+        input.value = '1';
+        input.focus();
+        input.select();
+        redraw('14');
+
+        expect(input.value).toBe('14');
+        expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
+
+        // Where the caret was put by hand, nothing is selected.
+        input.setSelectionRange(2, 2);
+        redraw('156');
+
+        expect([input.selectionStart, input.selectionEnd]).toEqual([3, 3]);
+    });
+
     it('reaches a field its component draws elsewhere on the page', () => {
         input.value = '3';
         input.setAttribute('value', '4');
