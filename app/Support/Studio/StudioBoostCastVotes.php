@@ -66,8 +66,8 @@ final class StudioBoostCastVotes
         }
 
         $personas = User::query()->select('id')->where('role', UserRole::Persona);
-        $post = PostVote::query()->where('post_id', $plan->target_post_id)->whereIn('user_id', $personas)
-            ->orderBy('user_id')->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
+        $post = array_values(PostVote::query()->where('post_id', $plan->target_post_id)->whereIn('user_id', $personas)
+            ->orderBy('user_id')->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all());
         $ratings = [];
 
         foreach (RatingVote::query()->where('post_id', $plan->target_post_id)->whereIn('user_id', $personas)
