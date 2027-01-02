@@ -75,8 +75,11 @@ it('leads from the bell to what it tells, where a switch is kept as it is turned
     $page = visit(route('feed'));
     openNotificationBell($page)->click('@notification-settings-link')
         ->assertPathIs(route('profile.edit', absolute: false))
-        ->assertChecked('@notice-kind-votes')
-        ->click('label[for="notice-kind-votes"]')
+        ->assertChecked('@notice-kind-votes');
+    // Turned before the page's scripts have run, the switch keeps nothing.
+    waitForScript($page, "document.readyState === 'complete' && !! window.Livewire && window.Livewire.all().length > 0");
+
+    $page->click('label[for="notice-kind-votes"]')
         ->assertSeeIn('@notice-choices-saved', 'Saved')
         ->assertNotChecked('@notice-kind-votes');
 
