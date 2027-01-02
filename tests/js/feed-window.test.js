@@ -275,42 +275,60 @@ describe('feed-window', () => {
                 },
             };
 
+            // How the feed goes, and how it comes back: shown again, the browser tells its observer of the width it has;
+            // given cards, the feed says so itself.
             const gone = {
-                'hidden by its layout': (list) => {
+                'hidden by its layout': (list, page) => {
                     const shown = list.getClientRects;
                     list.getClientRects = () => [];
+                    page.width = 0;
+                    resizing.resize(list);
 
-                    return () => (list.getClientRects = shown);
+                    return () => {
+                        list.getClientRects = shown;
+                        page.width = 600;
+                        resizing.resize(list);
+                    };
                 },
-                'with its last card gone': (list) => {
+                'with its last card gone': (list, page, keeper) => {
                     const cards = [...list.children];
                     list.replaceChildren();
+                    keeper.changed();
 
-                    return () => list.append(...cards);
+                    return () => {
+                        list.append(...cards);
+                        keeper.changed();
+                    };
                 },
             };
 
             it.each(Object.keys(gone).flatMap((how) => Object.keys(waits).map((wait) => [how, wait])))('asks for nothing more %s, however it was waiting (%s)', async (how, wait) => {
                 const { list, page } = feed(30);
                 const keeper = await open(list);
+                resizing.resize(list);
                 await waits[wait](page);
                 window.dispatchEvent(new Event('scroll'));
                 await tick();
                 expect(keeper.describe()[wait]).toBe(true);
 
-                const back = gone[how](list);
+                const back = gone[how](list, page, keeper);
                 // The one look a wait asks for, and no other after it.
                 await vi.advanceTimersByTimeAsync(1_100);
 
                 expect(vi.getTimerCount()).toBe(0);
                 expect(keeper.describe()).toMatchObject({ waiting: false, held: false, starting: false });
 
-                // Back on the page, it is looked at anew.
+                // Back at another place on the page, it is looked at anew: the cards there are drawn and started, and
+                // those far from it kept out.
+                states.forEach((state) => (state.postMenuOpen = false));
+                page.y = 8 * 500;
                 back();
-                keeper.changed();
                 await vi.advanceTimersByTimeAsync(1_100);
 
-                expect(keeper.describe()).toMatchObject({ onScreen: [page.y / 500, page.y / 500 + 1], waiting: false, starting: false });
+                expect(keeper.describe()).toMatchObject({ onScreen: [8, 9], waiting: false, held: false, starting: false });
+                expect(drawn(list)).toEqual(range(6, 11));
+                expect(keeper.describe().unstarted).not.toContain(8);
+                expect(vi.getTimerCount()).toBe(0);
             });
         });
 
