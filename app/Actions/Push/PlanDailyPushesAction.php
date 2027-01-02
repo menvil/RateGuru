@@ -125,10 +125,10 @@ final class PlanDailyPushesAction
      */
     private function planBatch(Collection $batch, array $offered, Collection $messages, Collection $campaigns, bool $votesWait, bool $boardsOn, CarbonImmutable $now): int
     {
-        $deviceIds = $batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->values()->all();
+        $deviceIds = array_values($batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->all());
         $history = $this->facts->history($deviceIds, $now)->groupBy('subscription_id');
-        $accountsSeen = $this->facts->accountsLastSeen($batch->keys()->filter(fn (string $key): bool => str_starts_with($key, 'u:'))->map(fn (string $key): int => (int) substr($key, 2))->values()->all());
-        $allOwners = $batch->map(fn (array $person, string $key): array => self::owners($key, $person['devices']))->flatten()->unique()->values()->all();
+        $accountsSeen = $this->facts->accountsLastSeen(array_values($batch->keys()->filter(fn (string $key): bool => str_starts_with($key, 'u:'))->map(fn (string $key): int => (int) substr($key, 2))->all()));
+        $allOwners = array_values($batch->flatMap(fn (array $person, string $key): array => self::owners($key, $person['devices']))->unique()->all());
         // Votes wait only while the site lets them: with guest votes switched off, none is told about.
         $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
         $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
@@ -139,8 +139,8 @@ final class PlanDailyPushesAction
         $toldGuests = $this->duels->told($campaigns, $guests, $guests);
         $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
         // Only members rank on the leaderboards: the passes of the batch's accounts, read at once.
-        $memberIds = $batch->keys()->map(fn (int|string $key): string => (string) $key)->filter(fn (string $key): bool => str_starts_with($key, 'u:'))
-            ->map(fn (string $key): int => (int) substr($key, 2))->values()->all();
+        $memberIds = array_values($batch->keys()->map(fn (int|string $key): string => (string) $key)->filter(fn (string $key): bool => str_starts_with($key, 'u:'))
+            ->map(fn (string $key): int => (int) substr($key, 2))->all());
         $overtakes = $boardsOn && $memberIds !== [] ? $this->overtakes->since($memberIds, $now->subHours(self::OVERTAKEN_LOOKBACK_HOURS)) : [];
         // What each member was told of their passes: by the account, whichever device it went to, never by the
         // device's — a browser shared with another account carries that account's pushes too.
@@ -229,7 +229,8 @@ final class PlanDailyPushesAction
             foreach ($kind === PushKind::Rematch && $rematch !== null ? $playedOn($rematch) : $wanting($kind) as $device) {
                 $fill = match (true) {
                     $about === null => [],
-                    $kind === PushKind::Overtaken => self::overtakenFill($about['pass'], $device->locale),
+                    // Only a pass told of is an Overtaken push's: a duel's and a rematch's name the game, the rival, the score.
+                    isset($about['pass']) => self::overtakenFill($about['pass'], $device->locale),
                     default => ['{game}' => DuelPushFactsQuery::title($about['game'], $device->locale), '{rival}' => $about['rival'], '{score}' => $about['score']],
                 };
                 $rows[] = [
@@ -330,9 +331,9 @@ final class PlanDailyPushesAction
     /** @return list<int> the administrators the Test mode reaches */
     private function administrators(): array
     {
-        return User::query()->whereIn('id', PushSubscription::query()->active()->whereNotNull('user_id')->select('user_id'))->get()
+        return array_values(User::query()->whereIn('id', PushSubscription::query()->active()->whereNotNull('user_id')->select('user_id'))->get()
             ->filter(fn (User $user): bool => $user->can('manage-push-notifications'))
-            ->map(fn (User $user): int => (int) $user->id)->values()->all();
+            ->map(fn (User $user): int => (int) $user->id)->all());
     }
 
     /**

@@ -115,7 +115,7 @@ final class ApplyTrafficBlocksAction
             }
 
             // A list nothing shows is replaced: what is marked here by hand is on it, as far as the administrator said, and goes along.
-            $this->takeMarksAlong((int) $connection->source_id, $blocks->pluck('level')->unique()->all());
+            $this->takeMarksAlong((int) $connection->source_id, array_values($blocks->map(fn (TrafficBlock $block): TrafficBlockLevel => $block->level)->unique()->all()));
             $blocks = $read();
         }
 
@@ -126,7 +126,7 @@ final class ApplyTrafficBlocksAction
         $campaigns = TrafficCampaign::query()->where('source_id', $connection->source_id)->orderBy('id')->get(['id', 'external_id', 'status']);
         // Every campaign's ID with the network, archived ones too — a list that holds a block being unblocked is one to take it off — and those a block is sent to.
         $external = $campaigns->mapWithKeys(fn (TrafficCampaign $campaign): array => [(int) $campaign->id => (string) $campaign->external_id])->all();
-        $running = $campaigns->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+        $running = array_values($campaigns->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
 
         foreach ($blocks->groupBy(fn (TrafficBlock $block): string => $block->level->value.'|'.($block->campaign_id ?? '*')) as $group) {
             if (! $this->stillTheConnection($connection, $fence)) {
@@ -246,8 +246,8 @@ final class ApplyTrafficBlocksAction
                 continue;
             }
 
-            $add = $pending->filter(fn (TrafficBlock $block): bool => in_array($campaignId, $to[(int) $block->id], true))->map(fn (TrafficBlock $block): string => (string) $block->ref)->values()->all();
-            $remove = $removing->filter(fn (TrafficBlock $block): bool => in_array($campaignId, $from[(int) $block->id], true))->map(fn (TrafficBlock $block): string => (string) $block->ref)->values()->all();
+            $add = array_values($pending->filter(fn (TrafficBlock $block): bool => in_array($campaignId, $to[(int) $block->id], true))->map(fn (TrafficBlock $block): string => (string) $block->ref)->all());
+            $remove = array_values($removing->filter(fn (TrafficBlock $block): bool => in_array($campaignId, $from[(int) $block->id], true))->map(fn (TrafficBlock $block): string => (string) $block->ref)->all());
 
             try {
                 $result = $connector instanceof ReplacesBlockLists
@@ -353,7 +353,7 @@ final class ApplyTrafficBlocksAction
                 TrafficBlockListing::query()->whereIn('block_id', $everywhere)->whereNotIn('campaign_id', $targets)->where('listed', false)->where('maybe_listed', false)->delete();
             }
 
-            TrafficBlockListing::takeBackMarks($group->pluck('id')->diff($waits)->values()->all());
+            TrafficBlockListing::takeBackMarks(array_values($group->pluck('id')->map(fn (mixed $id): int => (int) $id)->diff($waits)->all()));
 
             $standing = TrafficBlockListing::query()->whereIn('block_id', $group->pluck('id')->all())->orderBy('campaign_id')->get()->groupBy('block_id');
             $outcomes = [];

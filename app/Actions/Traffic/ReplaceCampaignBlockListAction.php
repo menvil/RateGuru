@@ -152,9 +152,9 @@ final class ReplaceCampaignBlockListAction
      */
     private function markSent(TrafficCampaign $campaign, TrafficBlockLevel $level, array $refs): array
     {
-        $unsaid = TrafficBlock::query()->where('source_id', $campaign->source_id)->where('level', $level)->whereIn('ref', $refs)
+        $unsaid = array_values(TrafficBlock::query()->where('source_id', $campaign->source_id)->where('level', $level)->whereIn('ref', $refs)
             ->whereDoesntHave('listings', fn ($listing) => $listing->where('campaign_id', $campaign->id)->where(fn ($sent) => $sent->where('listed', true)->orWhere('maybe_listed', true)))
-            ->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
+            ->pluck('id')->map(fn (mixed $id): int => (int) $id)->all());
 
         foreach (array_chunk($unsaid, 500) as $chunk) {
             TrafficBlockListing::query()->upsert(
@@ -170,9 +170,9 @@ final class ReplaceCampaignBlockListAction
     /** @return list<string> what RateGuru put on a list no call shows, or may have */
     private function sentThere(TrafficCampaign $campaign, TrafficBlockLevel $level): array
     {
-        return TrafficBlockListing::query()->where('campaign_id', $campaign->id)->whereHas('block', fn ($block) => $block->where('level', $level))
+        return array_values(TrafficBlockListing::query()->where('campaign_id', $campaign->id)->whereHas('block', fn ($block) => $block->where('level', $level))
             ->with('block:id,ref')->orderBy('block_id')->get()
             ->filter(fn (TrafficBlockListing $listing): bool => $listing->wasSent())
-            ->map(fn (TrafficBlockListing $listing): string => (string) $listing->block->ref)->values()->all();
+            ->map(fn (TrafficBlockListing $listing): string => (string) $listing->block->ref)->all());
     }
 }

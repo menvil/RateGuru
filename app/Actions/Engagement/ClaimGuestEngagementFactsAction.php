@@ -96,9 +96,9 @@ final class ClaimGuestEngagementFactsAction
             // would be: one after its last kept over the days between by the freezes it holds, one before it filling its
             // place — so a day done as a guest between two of the account's joins them.
             $settings = StreakSettings::current();
-            $guestDays = $facts->filter(fn (EngagementFact $fact): bool => $settings->counts($fact->signal))
+            $guestDays = array_values($facts->filter(fn (EngagementFact $fact): bool => $settings->counts($fact->signal))
                 ->map(fn (EngagementFact $fact): string => EngagementDay::of(CarbonImmutable::instance($fact->occurred_at), $zone))
-                ->unique()->values()->all();
+                ->unique()->all());
 
             app(StreakTracker::class)->countDays((int) $locked->id, $guestDays, CarbonImmutable::now());
 

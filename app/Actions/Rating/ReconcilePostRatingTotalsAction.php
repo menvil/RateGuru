@@ -37,13 +37,13 @@ final class ReconcilePostRatingTotalsAction
 
         return DB::transaction(function () use ($suspects, $repair): array {
             // A post deleted since is gone with its totals (PostGraphDeletionService).
-            $locked = Post::withTrashed()
+            $locked = array_values(Post::withTrashed()
                 ->whereKey($suspects)
                 ->orderBy('id')
                 ->lockForUpdate()
                 ->pluck('id')
                 ->map(fn (mixed $id): int => (int) $id)
-                ->all();
+                ->all());
             $differing = $this->counts->differingPosts($locked);
 
             if ($repair && $differing !== []) {

@@ -28,7 +28,7 @@ final class UpdateRatingOptionAction
         return $this->mutationLock->run(
             $option->rating_group_id,
             function (RatingGroup $group) use ($option, $data): RatingOption {
-                $lockedOption = $group->options()->lockForUpdate()->findOrFail($option->getKey());
+                $lockedOption = $group->options()->lockForUpdate()->findOrFail((int) $option->getKey());
                 $willBeActive = (bool) ($data['is_active'] ?? $lockedOption->is_active);
 
                 // Read under the lock: the editor that sent this may have been

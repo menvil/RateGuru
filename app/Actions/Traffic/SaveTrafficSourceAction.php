@@ -202,7 +202,7 @@ final class SaveTrafficSourceAction
 
         $validator->after(function ($validator) use ($network, $source, $rules): void {
             if ($network) {
-                foreach (LinkParams::violations(is_array($source['link_params'] ?? null) ? $source['link_params'] : [], (array) config('traffic.reserved_params', [])) as $problem) {
+                foreach (LinkParams::violations(is_array($source['link_params'] ?? null) ? $source['link_params'] : [], array_values(array_map(strval(...), (array) config('traffic.reserved_params', [])))) as $problem) {
                     $validator->errors()->add($problem['index'] >= 0 ? "source.link_params.{$problem['index']}.{$problem['field']}" : 'source.link_params', $problem['message']);
                 }
             } elseif (($source['link_params'] ?? []) !== []) {

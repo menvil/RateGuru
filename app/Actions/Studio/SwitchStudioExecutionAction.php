@@ -38,7 +38,7 @@ final class SwitchStudioExecutionAction
     /** @throws CannotManageStudioActionException with nothing written */
     public function handle(User $admin, bool $on): void
     {
-        $current = User::query()->find($admin->getKey());
+        $current = User::query()->whereKey($admin->getKey())->first();
 
         if ($current === null || ! $current->can('manage-studio-plans') || ! $current->can('manage-project-settings')) {
             throw CannotManageStudioActionException::becauseUserIsNotAllowed();
