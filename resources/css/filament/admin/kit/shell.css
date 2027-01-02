@@ -79,7 +79,7 @@
     .rg-admin-sidebar__header .rg-admin-workspace {
         flex: 1;
         min-width: 0;
-        padding-block: 0;
+        padding-block: var(--rg-admin-space-1);
     }
 
     /* FRM-01 under the workspace, as in the reference sidebar. */

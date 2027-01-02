@@ -179,7 +179,8 @@ This section is the target design from the prototype. Production builds it as de
 
 - **Frame:** sidebar 300 · main column. The main column is a top bar (62), an optional header band, then a
   scrolling body on the app ground with a 28 gutter.
-- **Sidebar (NAV-01):** workspace switcher (name 16/600, subtitle 13 tertiary); global search (40, “Search
+- **Sidebar (NAV-01):** the site's name (16/600, subtitle 13 tertiary), a link to its home page in a new tab, marked
+  by a 14 arrow after the name (on the rail, the mark with an “Open the site” tooltip); global search (40, “Search
   posts, users”, `⌘K` focuses it; results popover 6 padding, rows 44 high, Escape closes, Enter opens the first
   result); navigation sections; user menu at the bottom (avatar 36, name 15/500, role 13 tertiary).
 - **Navigation structure:**
@@ -2498,7 +2499,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Translate on Project settings | opens Translation Center on the section | on the first missing text of the card or the page, in the first offered language it is missing from | the text is what was asked about |
 | Global search | sidebar search over records, settings, pages, languages and media | the same field and results, over the records Filament's global search finds | see [Transitional omissions](#transitional-omissions) |
 | Sidebar header | ~73 high, its hairline below the top bar's | 62, as tall as the top bar | the two hairlines run as one line |
-| Workspace switcher | a switcher button with a chevron | a static identity block | there is only one workspace |
+| Workspace switcher | a switcher button with a chevron | a link to the site's home page, with an arrow after the name | there is only one workspace, and the site is what its admin goes to look at |
 | Translation AI period and Refresh | “Updated”, the period and Refresh in the top bar | in the header band, under the model filter | they drive this page's own state, and the top bar holds no screen's controls |
 | Translation AI model statuses | Default, Active and Retired models, from a fixed list | Current or Not current, from the models recorded and the one configured | the application knows which model is configured and which were used, not a lifecycle of models |
 | Translation AI health | Configured (success, dot) before telemetry existed; Degraded in red | Configured is neutral; Degraded is warning, as STS-01 has it | a configured key is not proof that translation works |

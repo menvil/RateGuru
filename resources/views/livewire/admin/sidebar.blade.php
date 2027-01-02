@@ -44,13 +44,30 @@
         x-bind:class="{ 'rg-admin-sidebar--open': open }"
     >
         <div class="rg-admin-sidebar__header">
-            <div class="rg-admin-workspace">
+            {{-- The way to the site's home page, in a tab of its own: what is being edited here stays open, and a
+                 drawer it was pressed in closes back to the button that opened it. --}}
+            <a
+                href="{{ $siteUrl }}"
+                target="_blank"
+                rel="noopener"
+                class="rg-admin-workspace rg-admin-workspace--link"
+                aria-label="{{ $workspace }}: open the site"
+                data-tooltip="Open the site"
+                x-on:click="hide()"
+                x-on:mouseenter="showTip($el)"
+                x-on:mouseleave="hideTip()"
+                x-on:focus="showTip($el)"
+                x-on:blur="hideTip()"
+            >
                 <span class="rg-admin-workspace__mark" aria-hidden="true">{{ $workspaceMark }}</span>
                 <span class="rg-admin-workspace__text">
-                    <span class="rg-admin-workspace__name">{{ $workspace }}</span>
+                    <span class="rg-admin-workspace__title">
+                        <span class="rg-admin-workspace__name">{{ $workspace }}</span>
+                        <x-admin.ui.icon name="arrow-up-right" :size="14" class="rg-admin-workspace__open" />
+                    </span>
                     <span class="rg-admin-workspace__subtitle">Admin</span>
                 </span>
-            </div>
+            </a>
             <x-admin.ui.icon-button
                 icon="x"
                 label="Close navigation"
