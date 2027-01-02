@@ -1,0 +1,248 @@
+app/Models/RatingVote.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 10-12
+app/Livewire/SavedPosts/SavedPostsPage.php
+  s_b888557d4d545d::t_b1d52dc3610086 38,52-58
+  s_b888557d4d545d::t_fa2b3fb5c502a6 6
+app/Models/RatingOption.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 20
+app/Actions/Moderation/ApprovePostAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 60-63
+app/Support/Push/NewDuelRivals.php
+  s_b888557d4d545d::t_b1d52dc3610086 25-29
+app/Livewire/Games/PlayGame.php
+  s_b888557d4d545d::t_b1d52dc3610086 571
+app/Models/GameAttempt.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 50-51
+app/Services/Comments/CommentRetentionPurgeService.php
+  s_b888557d4d545d::t_b1d52dc3610086 101
+app/Livewire/Admin/StudioPlanDiscussionEditor.php
+  s_b888557d4d545d::t_ae8aa037ec1f18 1590,1613
+  s_b888557d4d545d::t_b1d52dc3610086 622,1588,1607-1608,1792
+app/Livewire/Admin/UserEditor.php
+  s_b888557d4d545d::t_b1d52dc3610086 217,391
+app/Models/PostAuthorAnswer.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 8-10
+app/Http/Requests/ProfileUpdateRequest.php
+  s_b888557d4d545d::t_b1d52dc3610086 21-22,24,30,38,61,66,73-79
+app/Actions/Profile/UpdateUserIdentityAction.php
+  s_b888557d4d545d::t_1d0bad708a688b 75-78
+app/Http/Controllers/Auth/EmailVerificationPromptController.php
+  s_b888557d4d545d::t_b1d52dc3610086 17
+app/Actions/Push/PlanDailyPushesAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 197,201
+app/Actions/Engagement/RecordAnniversariesAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 75
+app/Actions/Traffic/SaveTrafficSourceAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 251
+app/Support/Seo/ProfileStructuredData.php
+  s_b888557d4d545d::t_b1d52dc3610086 25
+app/Filament/Resources/Posts/Pages/ListPosts.php
+  s_b888557d4d545d::t_b1d52dc3610086 647-648,650,652-653,660,662,708-710,717,751
+app/Support/Games/Play/GamePlayView.php
+  s_b888557d4d545d::t_1d0bad708a688b 290,298-299,304
+app/Models/GameVersion.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 46-48
+app/Livewire/Admin/RatingScalesEditor.php
+  s_b888557d4d545d::t_b1d52dc3610086 88,103,170,175,290,304,559-565
+  s_b888557d4d545d::t_1d0bad708a688b 239
+app/Models/GameFlow.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 31
+app/Filament/Support/ContentTranslationStatus.php
+  s_b888557d4d545d::t_b1d52dc3610086 204
+app/Models/RatingGroup.php
+  s_b888557d4d545d::t_b1d52dc3610086 127
+app/Filament/Resources/Games/Pages/EditGameContent.php
+  s_b888557d4d545d::t_b1d52dc3610086 1029,1042
+app/Actions/Users/UpdateUserAccountAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 155
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  s_b888557d4d545d::t_ae8aa037ec1f18 850
+  s_b888557d4d545d::t_1d0bad708a688b 37,1630
+app/Queries/Seo/SitemapQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 89
+app/Actions/Engagement/ClaimEngagementMomentAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 74
+app/Actions/Games/SaveContentSetAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 248
+app/Models/GameVersionContentSet.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 19-20
+app/Livewire/Posts/RecentlyDeletedPostsPage.php
+  s_b888557d4d545d::t_fa2b3fb5c502a6 9
+  s_b888557d4d545d::t_b1d52dc3610086 52,65,72-78
+app/Livewire/Feed/UploadPostForm.php
+  s_b888557d4d545d::t_b1d52dc3610086 271-272,379
+app/Livewire/Admin/StudioPlanPostVotesEditor.php
+  s_b888557d4d545d::t_ae8aa037ec1f18 860
+app/Models/TrafficBlockListing.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 29-30
+app/Actions/Engagement/RecordKeptCommentsAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 69-71
+app/Support/Traffic/Worth/CountryGroups.php
+  s_b888557d4d545d::t_b1d52dc3610086 24
+app/Livewire/Profile/EditProfileForm.php
+  s_b888557d4d545d::t_b1d52dc3610086 46
+app/Models/GameResultProfile.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 29
+app/Actions/Traffic/WorkOutGoalChancesAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 165
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_b888557d4d545d::t_b1d52dc3610086 756-759,772,2516
+  s_b888557d4d545d::t_f89ea6f87ad532 2424
+app/Filament/Resources/Games/Analytics/GameStepsView.php
+  s_b888557d4d545d::t_b1d52dc3610086 180
+app/Actions/Games/LeaveGameAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 52,54
+app/Queries/Analytics/JourneyQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 267
+app/Support/Engagement/SiteMedals.php
+  s_b888557d4d545d::t_fa2b3fb5c502a6 176,179,181,189,194-197,205
+app/Livewire/Votes/WaitingVotesSummary.php
+  s_b888557d4d545d::t_b1d52dc3610086 58
+app/Models/TrafficCampaignPrice.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 22
+app/Models/GameRoundOption.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 25
+app/Support/Engagement/PersonaBoardScores.php
+  s_b888557d4d545d::t_b1d52dc3610086 86,131-132
+app/Actions/Moderation/FinalizeCommentRemovalAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 78
+app/Queries/Traffic/TrafficReportQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 498,526-527
+app/Livewire/Admin/FunnelPeople.php
+  s_b888557d4d545d::t_b1d52dc3610086 91
+app/Queries/Media/OtherMediaUsesQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 57-58
+app/Livewire/Admin/StepValuesByHand.php
+  s_b888557d4d545d::t_b1d52dc3610086 238,249-250
+app/Livewire/Profile/ProfilePage.php
+  s_b888557d4d545d::t_b1d52dc3610086 165
+app/Filament/Pages/ProjectSettingsPage.php
+  s_b888557d4d545d::t_b1d52dc3610086 694
+app/Actions/Studio/CompleteStudioDiscussionGenerationAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 107
+app/Livewire/Admin/FunnelList.php
+  s_b888557d4d545d::t_b1d52dc3610086 143,145,151
+  s_b888557d4d545d::t_1d0bad708a688b 150
+app/Support/StudioAi/StudioDiscussionContext.php
+  s_b888557d4d545d::t_b1d52dc3610086 107
+app/Models/User.php
+  s_b888557d4d545d::t_b1d52dc3610086 557
+app/Models/EngagementTitleHolder.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 18
+app/Actions/Moderation/FinalizePostRemovalAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 95
+app/Models/TrafficBlock.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 39
+app/Models/TrafficCampaign.php
+  s_b888557d4d545d::t_2f5185b6ea93cd 52
+app/Queries/Games/GamesLosingPostsQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 124
+app/Queries/Analytics/FunnelQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 632
+app/Models/GameFlowStep.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 34
+app/Actions/Rating/SaveRatingScaleAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 101
+app/Models/GameTrafficPeriod.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 36
+app/Filament/Pages/Analytics/AnalyticsView.php
+  s_b888557d4d545d::t_1d0bad708a688b 169
+phpstan.neon
+  s_b888557d4d545d::t_f89ea6f87ad532 6
+app/Filament/Pages/TrafficSources/TrafficSourcesView.php
+  s_b888557d4d545d::t_b1d52dc3610086 1077,1108
+app/Models/GameRoundPersonaPick.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 19
+app/Livewire/Notifications/NotificationBell.php
+  s_b888557d4d545d::t_b1d52dc3610086 44-46
+app/Filament/Resources/Reports/Pages/ListReports.php
+  s_b888557d4d545d::t_b1d52dc3610086 253
+app/Services/Media/ModerationMediaUrlResolver.php
+  s_b888557d4d545d::t_b1d52dc3610086 42
+app/Models/GameEmailCapture.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 22
+app/Queries/Studio/StudioFlaggedCommentsQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 60,68-72
+app/Models/TrafficCampaignStagePeriod.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 18
+app/Console/Commands/TrafficBlockLosersCommand.php
+  s_b888557d4d545d::t_b1d52dc3610086 49
+app/Models/TrafficStepValue.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 24
+app/Livewire/Comments/CommentsSection.php
+  s_b888557d4d545d::t_b1d52dc3610086 487-489,506,526-528,547
+app/Livewire/Feed/PostDrawer.php
+  s_b888557d4d545d::t_b1d52dc3610086 110,112,131
+app/Models/GameAssignment.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 26-27
+app/Models/GameDuel.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 29
+app/Filament/Resources/StudioPlans/StudioPlanFormat.php
+  s_b888557d4d545d::t_1d0bad708a688b 109
+app/Queries/Media/FailedUploadsQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 149
+app/Filament/Resources/Games/Pages/EditGameFlow.php
+  s_b888557d4d545d::t_b1d52dc3610086 569
+app/Support/StudioAi/StudioDiscussionProposal.php
+  s_b888557d4d545d::t_b1d52dc3610086 272,288-292
+app/Actions/Traffic/ApplyTrafficBlocksAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 210,343
+app/Actions/Moderation/RestorePostAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 55
+app/Models/GameAnswer.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 22
+app/Filament/Resources/Games/Analytics/GameAnalyticsView.php
+  s_b888557d4d545d::t_b1d52dc3610086 983
+app/Models/GameRound.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 29
+app/Models/GameContentSet.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 29
+app/Filament/Pages/Analytics/LandingsTab.php
+  s_b888557d4d545d::t_b1d52dc3610086 200
+app/Actions/Posts/FinalizePostMediaAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 88-91
+app/Livewire/Moderation/InlinePostModeration.php
+  s_b888557d4d545d::t_fa2b3fb5c502a6 10
+  s_b888557d4d545d::t_b1d52dc3610086 118,120,132,134,167,172,174,192
+app/Services/Posts/PostRetentionPurgeService.php
+  s_b888557d4d545d::t_b1d52dc3610086 74
+app/Support/StudioAi/StudioThreadPlanner.php
+  s_b888557d4d545d::t_b1d52dc3610086 211
+app/Models/TrafficCampaignEvent.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 21
+app/Actions/Games/StartDuelAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 51
+  s_b888557d4d545d::t_fa2b3fb5c502a6 18
+app/Filament/Pages/EngagementPrizesPage.php
+  s_b888557d4d545d::t_b1d52dc3610086 202
+app/Models/RatingScale.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 34
+app/Actions/Ranking/RecalculatePostScoreAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 36
+app/Actions/Studio/SaveStudioVotesAction.php
+  s_b888557d4d545d::t_b1d52dc3610086 143-147
+app/Queries/Engagement/EngagementConditionQuery.php
+  s_b888557d4d545d::t_b1d52dc3610086 252
+app/Models/PushDelivery.php
+  s_b888557d4d545d::t_c72d3ea693ab2f 40
+app/Filament/Support/TranslationAiDiagnostics.php
+  s_b888557d4d545d::t_b1d52dc3610086 204
+app/Filament/Pages/MediaDiagnosticsPage.php
+  s_b888557d4d545d::t_b1d52dc3610086 602
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0b74fd970f95025e0ecf65a26754b65585e4a0b4",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
