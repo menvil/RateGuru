@@ -1,0 +1,15 @@
+app/Support/Traffic/Worth/ConfirmationCurve.php
+  ai_agent 29
+app/Models/TrafficBlockListing.php
+  ai_agent 89
+app/Support/Traffic/Spend/SpendAllocator.php
+  ai_agent 57-59,66-69,72-74
+app/Support/Traffic/Money/TrafficMoney.php
+  ai_agent 35-39,99-103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4e1fc363f3dab61dde33134bb9434b5d36e9c56a",
+  "prompts": {}
+}
