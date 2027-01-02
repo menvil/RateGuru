@@ -10,7 +10,8 @@ namespace App\Support\Traffic\Worth;
  * p = (x + 30) / (n + 30 / p0), x the accounts and n the visitors who
  * reached the step, p0 the slice above's chance; the whole site is x / n.
  * How often accounts post and come back is shrunk the same way:
- * r = (x + 30·r0) / (n + 30). The chances of any other goal are worked out as
+ * r = (x + 30·r0) / (n + 30), for an earlier release alone, should a rollback
+ * run one again. The chances of any other goal are worked out as
  * those of an account, its visits in the accounts' place
  * (TrafficGoalSampleQuery).
  */

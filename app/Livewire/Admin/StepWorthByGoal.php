@@ -24,22 +24,19 @@ use App\Support\Traffic\Worth\Slice;
 use App\Support\Traffic\Worth\StepLabels;
 use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
-use Brick\Math\RoundingMode;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
- * Traffic sources → Value: what each step is worth by the goals with a price,
- * beside what it is worth by accounts, for a game or for all of them, a
- * source, a device and a country group — goal by goal, so where the two
- * differ is seen (GoalWorthQuery), and which of them is in force. Reading
- * alone: the page around it changes that.
+ * Traffic sources → Value: what each step is worth and which goal makes it
+ * so, for a game or for all of them, a source, a device and a country group
+ * (GoalWorthQuery). Reading alone: the page around it changes the prices.
  *
  * @phpstan-import-type Step from GoalWorthQuery
  */
-final class StepWorthComparison extends Component
+final class StepWorthByGoal extends Component
 {
     /** The set of prices the page shows: another draws the table anew. */
     #[Locked]
@@ -58,7 +55,7 @@ final class StepWorthComparison extends Component
 
     public function boot(): void
     {
-        abort_unless(TrafficSourcesPage::canAccess() && config('analytics.funnels.enabled'), 403);
+        abort_unless(TrafficSourcesPage::canAccess(), 403);
     }
 
     /** A step was set by hand beside it, or taken off: the table says so of its row. */
@@ -82,10 +79,10 @@ final class StepWorthComparison extends Component
             $this->group === '' ? null : $this->group,
         );
         $rounds = $game === null ? 1 : $games->rounds($game);
-        $read = $worth->compare($slice, $rounds);
-        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['byAccounts']->isZero() || ! $step['byGoals']->isZero() || $step['byHand'] !== null);
+        $read = $worth->steps($slice, $rounds);
+        $shown = array_filter($read['steps'], fn (array $step): bool => ! $step['value']->isZero() || $step['byHand'] !== null);
 
-        return view('livewire.admin.step-worth-comparison', [
+        return view('livewire.admin.step-worth-by-goal', [
             'filters' => $options,
             'goals' => array_map(fn (PricedGoal $priced): array => [
                 'id' => $priced->goal->id,
@@ -98,7 +95,6 @@ final class StepWorthComparison extends Component
             'left' => count($read['steps']) - count($shown),
             'read' => $read['run'] === null ? null : ['at' => $read['run']->goals_counted_at?->format('j M H:i'), 'visits' => number_format($read['visitors'])],
             'percent' => $read['percent'],
-            'inForce' => $read['inForce'],
             'notes' => $this->notes($read, $game === null && $slice->key() === '*'),
         ]);
     }
@@ -138,21 +134,15 @@ final class StepWorthComparison extends Component
      */
     private function row(string $step, array $row, string $name, array $counted): array
     {
-        $difference = $row['byGoals']->minus($row['byAccounts']);
-
         return [
             'step' => $step,
             'name' => $name,
-            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null, 'byAccounts' => null] : [
+            'goals' => array_map(fn (array $part): array => ! isset($counted[$part['goal']->goal->id]) ? ['chance' => null, 'value' => null] : [
                 'chance' => GameValue::percent($part['chance']),
                 'value' => self::money($part['value']),
-                'byAccounts' => $part['byAccounts'] === null ? null : GameValue::percent($part['byAccounts']['chance']),
             ], $row['parts']),
-            'byGoals' => self::money($row['byGoals']),
-            'byAccounts' => self::money($row['byAccounts']),
+            'value' => self::money($row['value']),
             'byHand' => $row['byHand'] === null ? null : TrafficMoney::fine($row['byHand']),
-            'difference' => self::signed($difference),
-            'percent' => $row['byAccounts']->isZero() ? null : self::share($difference, $row['byAccounts']),
         ];
     }
 
@@ -220,17 +210,5 @@ final class StepWorthComparison extends Component
     private static function money(BigDecimal $amount): string
     {
         return $amount->isZero() ? '$0' : TrafficMoney::fine($amount);
-    }
-
-    private static function signed(BigDecimal $amount): string
-    {
-        return $amount->isZero() ? 'none' : ($amount->isNegative() ? '−' : '+').TrafficMoney::fine($amount->abs());
-    }
-
-    private static function share(BigDecimal $difference, BigDecimal $of): string
-    {
-        $percent = $difference->multipliedBy(100)->dividedBy($of, 1, RoundingMode::HalfUp);
-
-        return $percent->isZero() ? '0%' : ($percent->isNegative() ? '−' : '+').rtrim(rtrim((string) $percent->abs(), '0'), '.').'%';
     }
 }

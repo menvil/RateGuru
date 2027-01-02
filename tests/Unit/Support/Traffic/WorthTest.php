@@ -1,12 +1,16 @@
 <?php
 
+use App\Enums\BuiltInGoal;
 use App\Enums\TrafficStepValueMode;
 use App\Enums\TrafficValueBasis;
+use App\Models\Funnel;
+use App\Models\TrafficVisit;
 use App\Support\Traffic\Worth\ChanceCalculator;
 use App\Support\Traffic\Worth\ChanceTable;
 use App\Support\Traffic\Worth\ConfirmationCurve;
+use App\Support\Traffic\Worth\GoalWorth;
+use App\Support\Traffic\Worth\PricedGoal;
 use App\Support\Traffic\Worth\Slice;
-use App\Support\Traffic\Worth\StepWorth;
 use App\Support\Traffic\Worth\VisitValue;
 use App\Support\Traffic\Worth\WorthPrices;
 use Brick\Math\BigDecimal;
@@ -16,6 +20,30 @@ const WORTH_GROUPS = [
     ['key' => 't1', 'name' => 'Tier 1', 'percent' => 100, 'countries' => ['US', 'GB']],
     ['key' => 'rest', 'name' => 'Rest', 'percent' => 50, 'countries' => []],
 ];
+
+/** The three goals every set gives a price: an account, its first post and its return. @return list<PricedGoal> */
+function accountGoals(): array
+{
+    return array_map(fn (BuiltInGoal $goal, int $id): PricedGoal => new PricedGoal((new Funnel)->forceFill(['id' => $id, 'built_in' => $goal]), '0'), [BuiltInGoal::Account, BuiltInGoal::Published, BuiltInGoal::ReturnedWeek], [1, 2, 3]);
+}
+
+/** A tenth of those who start confirm an account, and half of those post, as half come back. @return array<int, ChanceTable> by goal */
+function halfOfAccountsGoOn(): array
+{
+    $table = fn (string $started, string $account): ChanceTable => new ChanceTable(['*' => ['started' => ['chance' => $started, 'thin' => false], 'account' => ['chance' => $account, 'thin' => false]]]);
+
+    return [1 => $table('0.1', '1'), 2 => $table('0.05', '0.5'), 3 => $table('0.05', '0.5')];
+}
+
+/** What a visit that started a game is worth at the prices. @return array{real: string, expected: string} */
+function valueOfVisit(WorthPrices $prices, array $visit, CarbonImmutable $now, bool $signedIn = false): array
+{
+    $visit = (new TrafficVisit)->setDateFormat('Y-m-d H:i:s')->forceFill(['known' => false, 'worth_percent' => 100, ...$visit]);
+    $own = $prices->forSource($visit->source_id);
+    $started = GoalWorth::step(new Slice, 'started', accountGoals(), $own, (int) $visit->worth_percent, false, null, halfOfAccountsGoOn());
+
+    return VisitValue::of($visit, new Slice, accountGoals(), $own, [], $signedIn, ['started' => $started], halfOfAccountsGoOn(), ConfirmationCurve::none(), $now);
+}
 
 /** One sample cell: visits of a game, source, device and country, with the steps they reached. */
 function worthCell(array $cell): array
@@ -86,50 +114,48 @@ it('reads a chance from the slice or the nearest one above, thin when it is not 
         ->and($table->of(new Slice(2), 'opened'))->toBe(['chance' => 0.0, 'thin' => true]);
 });
 
-it('works out what a step is worth, in order: sign-in, known, account, a value by hand, the chance', function () {
+it('works out what a step is worth, in order: sign-in, known, account, a value by hand, the chances of the goals', function () {
     $prices = new WorthPrices('0.5', '1', '0.2', '0.3');
-    $table = new ChanceTable(['*' => ['started' => ['chance' => '0.1', 'thin' => false], 'post_bonus' => ['chance' => '0.5', 'thin' => false], 'returned_bonus' => ['chance' => '0.5', 'thin' => false]]]);
-    $site = Slice::site();
-    $account = BigDecimal::of('1.1');
+    $tables = halfOfAccountsGoOn();
+    $step = fn (string $step, Slice $slice = new Slice, int $percent = 100, bool $known = false, ?array $manual = null, ?WorthPrices $at = null): array => GoalWorth::step($slice, $step, accountGoals(), $at ?? $prices, $percent, $known, $manual, $tables);
+    $byHand = fn (TrafficStepValueMode $mode): array => ['value' => '0.07', 'mode' => $mode];
 
-    expect(StepWorth::of($site, 'started', $prices, 100, true, null, $table)['basis'])->toBe(TrafficValueBasis::None)
+    expect($step('started', known: true)['basis'])->toBe(TrafficValueBasis::None)
         // A sign-in is its own price times the group's share, whatever the chances or a value by hand; no new account leads on from it.
-        ->and(StepWorth::of($site, 'login', $prices, 60, false, ['value' => '0.07', 'mode' => TrafficStepValueMode::Always], $table))->toEqual(['value' => BigDecimal::of('0.18000000'), 'basis' => TrafficValueBasis::Outcome, 'chance' => 0.0])
-        ->and((string) StepWorth::of($site, 'login', $prices, 100, true, null, $table)['value'])->toBe('0.30000000')
-        ->and((string) StepWorth::of($site, 'login', new WorthPrices('0.5', '1', '0.2', '0'), 100, false, null, $table)['value'])->toBe('0.00000000')
+        ->and($step('login', percent: 60, manual: $byHand(TrafficStepValueMode::Always)))->toEqual(['value' => BigDecimal::of('0.18000000'), 'basis' => TrafficValueBasis::Outcome, 'chance' => 0.0])
+        ->and((string) $step('login', known: true)['value'])->toBe('0.30000000')
+        ->and((string) $step('login', at: new WorthPrices('0.5', '1', '0.2', '0'))['value'])->toBe('0.00000000')
         // Every other step of a known visitor is worth nothing, the account too.
-        ->and((string) StepWorth::of($site, 'account', $prices, 100, true, null, $table)['value'])->toBe('0')
-        ->and((string) StepWorth::of($site, 'account', $prices, 50, false, null, $table)['value'])->toBe('0.55000000')
-        ->and((string) StepWorth::of($site, 'started', $prices, 100, false, null, $table)['value'])->toBe((string) $account->multipliedBy('0.1')->toScale(8))
-        ->and(StepWorth::of($site, 'started', $prices, 100, false, null, $table)['basis'])->toBe(TrafficValueBasis::Measured)
-        ->and((string) StepWorth::of($site, 'started', $prices, 100, false, ['value' => '0.07', 'mode' => TrafficStepValueMode::Always], $table)['value'])->toBe('0.07000000')
-        ->and(StepWorth::of($site, 'started', $prices, 100, false, ['value' => '0.07', 'mode' => TrafficStepValueMode::Thin], $table)['basis'])->toBe(TrafficValueBasis::Measured)
-        ->and(StepWorth::of(new Slice(9), 'started', $prices, 100, false, ['value' => '0.07', 'mode' => TrafficStepValueMode::Thin], $table)['basis'])->toBe(TrafficValueBasis::Manual);
+        ->and((string) $step('account', known: true)['value'])->toBe('0')
+        // $0.50 + ½ × $1 + ½ × $0.20, at half the price.
+        ->and((string) $step('account', percent: 50)['value'])->toBe('0.55000000')
+        // 10% × $0.50 + 5% × $1 + 5% × $0.20.
+        ->and($step('started'))->toEqual(['value' => BigDecimal::of('0.11000000'), 'basis' => TrafficValueBasis::Measured, 'chance' => 0.1])
+        ->and((string) $step('started', manual: $byHand(TrafficStepValueMode::Always))['value'])->toBe('0.07000000')
+        ->and($step('started', manual: $byHand(TrafficStepValueMode::Thin))['basis'])->toBe(TrafficValueBasis::Measured)
+        ->and($step('started', new Slice(9), manual: $byHand(TrafficStepValueMode::Thin))['basis'])->toBe(TrafficValueBasis::Manual);
 });
 
 it('works out what a visit brought and may still bring', function () {
-    $prices = new WorthPrices('0.5', '1', '0.2', '0.3');
     $now = CarbonImmutable::parse('2026-11-17 12:00:00');
     $arrived = $now->subDay();
-    $holds = $arrived->addDays(7);
-    $reached = [['value' => BigDecimal::of('0.05'), 'basis' => TrafficValueBasis::Measured, 'chance' => 0.1]];
-    $value = fn (...$changes) => VisitValue::of(...[
-        'known' => false, 'signedIn' => false, 'arrivedAt' => $arrived, 'holdsUntil' => $holds, 'accountAt' => null, 'signupAt' => null, 'posted' => false, 'returned' => false,
-        'reached' => $reached, 'prices' => $prices, 'sourceId' => null, 'percent' => 100, 'postRate' => 0.0, 'returnRate' => 0.0, 'curve' => ConfirmationCurve::none(), 'now' => $now, ...$changes,
-    ]);
+    $value = fn (bool $signedIn = false, ?CarbonImmutable $at = null, mixed ...$marks): array => valueOfVisit(new WorthPrices('0.5', '1', '0.2', '0.3'), ['arrived_at' => $arrived, 'holds_until' => $arrived->addDays(7), ...$marks], $at ?? $now, $signedIn);
 
-    expect($value())->toBe(['real' => '0.00000000', 'expected' => '0.05000000'])
+    // 10% × $0.50 + 5% × $1 + 5% × $0.20.
+    expect($value())->toBe(['real' => '0.00000000', 'expected' => '0.11000000'])
         ->and($value(known: true))->toBe(['real' => '0.00000000', 'expected' => '0.00000000'])
         // A visitor who signed in after arriving brought the sign-in's price at the group's share, and is expected to bring nothing more.
-        ->and($value(known: true, signedIn: true, percent: 50))->toBe(['real' => '0.15000000', 'expected' => '0.00000000'])
-        ->and($value(known: true, signedIn: true, now: $holds->addDays(30)))->toBe(['real' => '0.30000000', 'expected' => '0.00000000'])
-        ->and($value(now: $holds->addDays(7)))->toBe(['real' => '0.00000000', 'expected' => '0.00000000'])
-        ->and($value(accountAt: $now, signupAt: $now, posted: true, percent: 50, returnRate: 0.5))->toBe(['real' => '0.75000000', 'expected' => '0.05000000']);
+        ->and($value(signedIn: true, known: true, worth_percent: 50))->toBe(['real' => '0.15000000', 'expected' => '0.00000000'])
+        ->and($value(signedIn: true, at: $now->addDays(37), known: true))->toBe(['real' => '0.30000000', 'expected' => '0.00000000'])
+        // A week after the click holds the visitor no longer, nothing more is expected.
+        ->and($value(at: $arrived->addDays(14)))->toBe(['real' => '0.00000000', 'expected' => '0.00000000'])
+        // An account that posted: half of them come back.
+        ->and($value(account_at: $now, signup_at: $now, post_published_at: $now, worth_percent: 50))->toBe(['real' => '0.75000000', 'expected' => '0.05000000']);
 });
 
 it('prices an account at its paid source’s own price, the site’s for every other source and for unpaid traffic', function () {
     $prices = new WorthPrices('0.5', '1', '0.2', '0.3', [7 => '0.8000']);
-    $table = new ChanceTable(['*' => ['started' => ['chance' => '0.1', 'thin' => false], 'post_bonus' => ['chance' => '0.5', 'thin' => false], 'returned_bonus' => ['chance' => '0.5', 'thin' => false]]]);
+    $account = fn (Slice $slice, string $step = 'account', int $percent = 50): array => GoalWorth::step($slice, $step, accountGoals(), $prices, $percent, false, null, halfOfAccountsGoOn());
 
     expect($prices->accountPriceOf(7))->toBe('0.8000')
         ->and($prices->accountPriceOf(8))->toBe('0.5')
@@ -140,34 +166,29 @@ it('prices an account at its paid source’s own price, the site’s for every o
         ->and($prices->forSource(7)->sourceAccountPrices)->toBe([])
         ->and($prices->forSource(7)->forSource(null)->accountPrice)->toBe('0.8000')
         // The bonuses and the group's share come on top of the source's own price: (0.8 + ½ × 1 + ½ × 0.2) × 50 %.
-        ->and((string) StepWorth::of(new Slice(1, 7), 'account', $prices, 50, false, null, $table)['value'])->toBe('0.70000000')
-        ->and((string) StepWorth::of(new Slice(1, 8), 'account', $prices, 50, false, null, $table)['value'])->toBe('0.55000000')
-        ->and((string) StepWorth::of(new Slice(1, null, 'search'), 'account', $prices, 50, false, null, $table)['value'])->toBe('0.55000000')
-        // A step is the chance of an account times what an account from that source brings; the chance itself never moves.
-        ->and(StepWorth::of(new Slice(1, 7), 'started', $prices, 100, false, null, $table))->toEqual(['value' => BigDecimal::of('0.14000000'), 'basis' => TrafficValueBasis::Leaning, 'chance' => 0.1])
-        ->and((string) StepWorth::of(new Slice(1, 8), 'started', $prices, 100, false, null, $table)['value'])->toBe('0.11000000')
+        ->and((string) $account(new Slice(1, 7))['value'])->toBe('0.70000000')
+        ->and((string) $account(new Slice(1, 8))['value'])->toBe('0.55000000')
+        ->and((string) $account(new Slice(1, null, 'search'))['value'])->toBe('0.55000000')
+        // A step is the chance of an account times what one from that source brings; the chance itself never moves.
+        ->and($account(new Slice(1, 7), 'started', 100))->toEqual(['value' => BigDecimal::of('0.14000000'), 'basis' => TrafficValueBasis::Leaning, 'chance' => 0.1])
+        ->and((string) $account(new Slice(1, 8), 'started', 100)['value'])->toBe('0.11000000')
         // A sign-in keeps its own price, whatever the source.
-        ->and((string) StepWorth::of(new Slice(1, 7), 'login', $prices, 100, false, null, $table)['value'])->toBe('0.30000000');
+        ->and((string) $account(new Slice(1, 7), 'login', 100)['value'])->toBe('0.30000000');
 });
 
 it('values what a paid visit brought and may still bring at its source’s own account price', function () {
-    $prices = new WorthPrices('0.5', '1', '0.2', '0.3', [7 => '0.8000']);
     $now = CarbonImmutable::parse('2026-11-17 12:00:00');
-    $arrived = $now->subDay();
-    $value = fn (...$changes) => VisitValue::of(...[
-        'known' => false, 'signedIn' => false, 'arrivedAt' => $arrived, 'holdsUntil' => $arrived->addDays(7), 'accountAt' => $now, 'signupAt' => $now, 'posted' => true, 'returned' => false,
-        'reached' => [], 'prices' => $prices, 'sourceId' => 7, 'percent' => 50, 'postRate' => 0.0, 'returnRate' => 0.5, 'curve' => ConfirmationCurve::none(), 'now' => $now, ...$changes,
-    ]);
+    $came = ['arrived_at' => $now->subDay(), 'holds_until' => $now->addDays(6)];
+    $account = [...$came, 'account_at' => $now, 'signup_at' => $now, 'post_published_at' => $now, 'worth_percent' => 50];
+    $value = fn (?int $sourceId, array $visit): array => valueOfVisit(new WorthPrices('0.5', '1', '0.2', '0.3', [7 => '0.8000']), ['source_id' => $sourceId, ...$visit], $now);
 
     // (0.8 + 1) × 50 % brought; half the return bonus still to come.
-    expect($value())->toBe(['real' => '0.90000000', 'expected' => '0.05000000'])
-        ->and($value(sourceId: 8))->toBe(['real' => '0.75000000', 'expected' => '0.05000000'])
-        ->and($value(sourceId: null))->toBe(['real' => '0.75000000', 'expected' => '0.05000000'])
-        // Before an account, what it may still bring is the chance of one times the source's own account worth.
-        ->and($value(accountAt: null, signupAt: null, posted: false, percent: 100, returnRate: 0.0, reached: [['value' => BigDecimal::of('0.08'), 'basis' => TrafficValueBasis::Measured, 'chance' => 0.1]]))
-        ->toBe(['real' => '0.00000000', 'expected' => '0.08000000'])
-        ->and($value(accountAt: null, signupAt: null, posted: false, percent: 100, returnRate: 0.0, sourceId: 8, reached: [['value' => BigDecimal::of('0.05'), 'basis' => TrafficValueBasis::Measured, 'chance' => 0.1]]))
-        ->toBe(['real' => '0.00000000', 'expected' => '0.05000000']);
+    expect($value(7, $account))->toBe(['real' => '0.90000000', 'expected' => '0.05000000'])
+        ->and($value(8, $account))->toBe(['real' => '0.75000000', 'expected' => '0.05000000'])
+        ->and($value(null, $account))->toBe(['real' => '0.75000000', 'expected' => '0.05000000'])
+        // Before an account, what it may still bring is the chance of one at the source's own price, and of what comes with it.
+        ->and($value(7, $came))->toBe(['real' => '0.00000000', 'expected' => '0.14000000'])
+        ->and($value(8, $came))->toBe(['real' => '0.00000000', 'expected' => '0.11000000']);
 });
 
 it('mixes the sources’ own account prices in as the accounts came from them', function () {

@@ -32,9 +32,9 @@ use Livewire\Attributes\Url;
 
 /**
  * A game's Value tab, as the reference draws it: what each step of a play is
- * worth — the chance that a new visitor who reached it becomes a confirmed
- * account, from the last working-out, times what an account brings — by
- * source, device and country group; the steps grouped as playing, after the
+ * worth — for each goal with a price, the chance that a new visitor who
+ * reached it reaches the goal, from the last working-out, times that price,
+ * added up — by source, device and country group; the steps grouped as playing, after the
  * result, on the site and the account, each with how many reached it, its
  * chance, its worth and its tags — the Halfway round, the goal of a flow, the
  * postbacks that send it, a value set by hand. All of it to look at: a step
@@ -154,7 +154,7 @@ final class GameValue extends Page
                 StepLabels::PLAYING => ['Playing', 'Every play goes through these. The further a visitor gets, the likelier an account.'],
                 StepLabels::AFTER_THE_RESULT => ['After the result', 'What the visitor does on the result and on the steps after it.'],
                 StepLabels::ON_THE_SITE => ['On the site', 'What they do on the post or in the feed that the flow sends them to.'],
-                StepLabels::ACCOUNTS => ['Accounts', ($data['goals'] === null ? 'Signed up is worth the share that go on to confirm.' : 'Signed up is worth each goal with a price by the share that go on to reach it.').' Confirmed is what an account brings. Signing in to an existing account is worth its own price: not a new user, but someone we had already coming back. Both prices are set for the whole site; a paid source can have an account price of its own.'],
+                StepLabels::ACCOUNTS => ['Accounts', 'Signed up is worth each goal with a price by the share that go on to reach it. Confirmed is what an account brings. Signing in to an existing account is worth its own price: not a new user, but someone we had already coming back. Both prices are set for the whole site; a paid source can have an account price of its own.'],
             ],
             'rows' => $rows,
             'basis' => $this->basis($game, $data, $visited, $groups),
@@ -169,10 +169,7 @@ final class GameValue extends Page
                 'account' => (string) $data['account'],
                 'formula' => (['own' => 'Its own price ', 'mix' => 'Mixed price '][$data['priced']] ?? '')
                     .TrafficMoney::brief($data['prices']->accountPrice)
-                    .($data['goals'] === null
-                        ? ' + '.self::percent($data['postRate']).' post × '.TrafficMoney::brief($data['prices']->postBonus)
-                            .' + '.self::percent($data['returnRate']).' back × '.TrafficMoney::brief($data['prices']->returnedBonus)
-                        : implode('', array_map(fn (array $part): string => ' + '.self::percent($part['chance']).' '.$part['goal']->goal->name.' × '.TrafficMoney::brief($part['price']), array_filter($data['goals'], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price'))))
+                    .implode('', array_map(fn (array $part): string => ' + '.self::percent($part['chance']).' '.$part['goal']->goal->name.' × '.TrafficMoney::brief($part['price']), array_filter($data['goals'], fn (array $part): bool => $part['goal']->goal->built_in?->price() !== 'account_price')))
                     .($data['percent'] !== 100 ? ' · '.$data['percent'].'% for the group' : ''),
                 'scope' => $this->scopeLabel($visited, $groups),
                 'priceNote' => $this->priceNote($data, $set, $sources, $visited),
@@ -185,7 +182,6 @@ final class GameValue extends Page
             'reportUrl' => TrafficSourcesPage::getUrl(['tab' => 'report', 'game' => $game->id]),
             'sourcesUrl' => TrafficSourcesPage::getUrl(['tab' => 'sources']),
             'worked' => $data['worked'],
-            'byGoals' => $data['goals'] !== null,
         ];
     }
 
@@ -289,7 +285,7 @@ final class GameValue extends Page
             ! $data['worked'] => ['text' => 'Not worked out yet: the chances need paid and unpaid visits two weeks old or more. Until then a step is worth what you set by hand, or $0, and an account what it brings.', 'leaning' => true],
             $data['visitors'] === 0 => ['text' => 'No visits to '.$game->title.' in this slice yet, so it is worked out from '.$stands.'. It moves to its own figures as accounts come in.', 'leaning' => true],
             $data['thin'] => ['text' => 'Only '.$data['accounts'].' confirmed '.($data['accounts'] === 1 ? 'account' : 'accounts').' in '.$want.' (fewer than 30), so it leans on '.$stands.' until more come in.', 'leaning' => true],
-            default => ['text' => 'Worked out from '.$data['accounts'].' confirmed accounts in '.$want.', from visits whose 7-day window has closed. Updated every night.', 'leaning' => false],
+            default => ['text' => 'Worked out from '.$data['accounts'].' confirmed accounts in '.$want.', each goal from visits that had all the time it gives. Updated every night.', 'leaning' => false],
         };
     }
 

@@ -19,14 +19,14 @@ use Throwable;
 
 /**
  * Records the goals with a price each visit brought (TrafficVisitGoal), for
- * the visits whose own set of prices counts by goals, and brings what such a
+ * the visits whose own set of prices gives them one, and brings what such a
  * visit is worth up to date with it. For analytics:refresh-visits, right
  * after it wrote the moments (analytics_moments): of whoever took a step
  * since the last time (LooksThroughNewSteps), what they reached is credited
  * as the chances are counted (TrafficGoalSampleQuery). A goal is recorded of
  * a visit once, and stays though a visit since would be credited instead.
  * One that can't be counted keeps no other from being recorded. Nothing is
- * read while no visit counts by goals.
+ * read while no such goal has a price.
  */
 final class RecordGoalsReachedAction
 {
@@ -48,11 +48,13 @@ final class RecordGoalsReachedAction
         }
 
         $now = CarbonImmutable::now();
-        $sets = $this->goals->countingSets($now);
+        $sets = $this->goals->setsInUse($now);
         $wanted = $this->wanted($sets);
+        // Nothing is recorded of a visit from before the first set that gives one of them a price.
+        $since = collect($sets)->whereIn('id', array_merge(...array_column($wanted, 'sets')))->first()?->created_at;
         $recorded = 0;
 
-        $this->lookThrough('goals_recorded_to', 'goals_record_tries', $wanted === [] ? null : $sets[0]->created_at, $deadline, function (array $people) use ($wanted, $now, &$recorded): ?array {
+        $this->lookThrough('goals_recorded_to', 'goals_record_tries', $since, $deadline, function (array $people) use ($wanted, $now, &$recorded): ?array {
             $failed = [];
 
             foreach ($wanted as $goalId => ['goal' => $goal, 'sets' => $of]) {

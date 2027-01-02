@@ -7,11 +7,10 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 
 /**
- * What a confirmed account is worth to the site, from the prices of a set:
- * the account itself, plus its first post and its return on another day by
- * how often accounts do them, times the share its country group is worth;
- * and what a sign-in to an account the visitor already had is worth, its own
- * price times that share. A paid source can have an account price of its
+ * What the outcomes of a visit are worth to the site, from the prices of a
+ * set: a confirmed account, its first post and its return on another day,
+ * times the share its country group is worth; and a sign-in to an account
+ * the visitor already had, its own price times that share. A paid source can have an account price of its
  * own in the set; the prices for a source (forSource) use it in place of the
  * site's, and those for every source at once (mixed) weigh it in by how many
  * of the accounts came from that source. The bonuses and the group's share
@@ -80,16 +79,6 @@ final readonly class WorthPrices
         return new self((string) $sum->dividedBy($accounts, TrafficMoney::SCALE, RoundingMode::HalfUp), $this->postBonus, $this->returnedBonus, $this->loginPrice, isAverage: true);
     }
 
-    /** A: what an account from a group of this percent is expected to be worth. */
-    public function account(float $postRate, float $returnRate, int $percent): BigDecimal
-    {
-        return TrafficMoney::of($this->accountPrice)
-            ->plus(TrafficMoney::of($this->postBonus)->multipliedBy(self::rate($postRate)))
-            ->plus(TrafficMoney::of($this->returnedBonus)->multipliedBy(self::rate($returnRate)))
-            ->multipliedBy($percent)
-            ->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp);
-    }
-
     /** What an account brought: the price, and each bonus it earned, times its group's share. */
     public function earned(bool $posted, bool $returned, int $percent): BigDecimal
     {
@@ -104,10 +93,5 @@ final readonly class WorthPrices
     public function login(int $percent): BigDecimal
     {
         return TrafficMoney::of($this->loginPrice)->multipliedBy($percent)->dividedBy(100, TrafficMoney::SCALE, RoundingMode::HalfUp);
-    }
-
-    private static function rate(float $rate): BigDecimal
-    {
-        return BigDecimal::of(number_format(max(0.0, min(1.0, $rate)), 8, '.', ''));
     }
 }

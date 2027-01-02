@@ -41,6 +41,7 @@ final class TrafficChanceSampleQuery implements RawSqlPersistenceBoundary
             $selects[] = "SUM(CASE WHEN {$column} IS NOT NULL AND account_at IS NOT NULL THEN 1 ELSE 0 END) AS {$step}_x";
         }
 
+        // How often accounts post and come back: read by an earlier release alone, should a rollback run one again.
         $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? THEN 1 ELSE 0 END) AS post_n';
         $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? AND post_published_at IS NOT NULL THEN 1 ELSE 0 END) AS post_x';
         $selects[] = 'SUM(CASE WHEN account_at IS NOT NULL AND signup_at <= ? THEN 1 ELSE 0 END) AS returned_n';

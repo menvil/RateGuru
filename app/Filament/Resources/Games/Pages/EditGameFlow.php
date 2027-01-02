@@ -897,7 +897,6 @@ final class EditGameFlow extends Page
             ], $this->steps, array_keys($this->steps)),
             'stepWorth' => $step === null ? [] : $this->worthRows($step, $rounds, $worth),
             'worthWorkedOut' => $mobile['worked'],
-            'worthByGoals' => $mobile['goals'] !== null,
             'valueUrl' => GameResource::getUrl('value', ['record' => $game]),
             'goalCard' => $this->goalCard($drafts, $chosenGoal, $goal, $goalStep, $fullResult),
             'goalSteps' => $goal instanceof ListedGoal ? $this->goalSteps($goal) : null,

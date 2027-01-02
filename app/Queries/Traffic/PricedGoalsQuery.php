@@ -12,17 +12,13 @@ use Carbon\CarbonImmutable;
  * The goals that have a price in a set of prices: a confirmed account, a
  * first post and coming back, whose prices are the set's own columns, then
  * every other given one, by name — one archived since too, until its price is
- * taken off. None while funnels are switched off.
+ * taken off.
  */
 final class PricedGoalsQuery
 {
     /** @return list<PricedGoal> */
     public function in(TrafficPriceSet $set): array
     {
-        if (! config('analytics.funnels.enabled')) {
-            return [];
-        }
-
         $prices = $set->goalPrices();
         $columns = array_filter(array_combine(array_map(fn (BuiltInGoal $goal): string => $goal->value, BuiltInGoal::cases()), array_map(fn (BuiltInGoal $goal): ?string => $goal->price(), BuiltInGoal::cases())));
         $found = Funnel::query()->where('is_goal', true)
@@ -39,7 +35,7 @@ final class PricedGoalsQuery
 
     /**
      * Every goal something is worth now: those the set in force gives a price,
-     * then any other of a set visits still count by.
+     * then any other of a set that visits still count by came under.
      *
      * @return list<PricedGoal>
      */
@@ -47,7 +43,7 @@ final class PricedGoalsQuery
     {
         $goals = [];
 
-        foreach ([TrafficPriceSet::current(), ...$this->countingSets($now)] as $set) {
+        foreach ([TrafficPriceSet::current(), ...$this->setsInUse($now)] as $set) {
             foreach ($this->in($set) as $priced) {
                 $goals[$priced->goal->id] ??= $priced;
             }
@@ -57,18 +53,16 @@ final class PricedGoalsQuery
     }
 
     /**
-     * The sets that count by goals a visit of the days a goal is counted from
-     * can have come under, the oldest first. None while funnels are switched
-     * off.
+     * The sets a visit of the days a goal is counted from can have come
+     * under, the oldest first.
      *
      * @return list<TrafficPriceSet>
      */
-    public function countingSets(CarbonImmutable $now): array
+    public function setsInUse(CarbonImmutable $now): array
     {
         $since = (int) TrafficPriceSet::query()->where('created_at', '<=', $now->subDays(TrafficChanceSampleQuery::DAYS))->max('id');
 
-        return array_values(TrafficPriceSet::query()->where('by_goals', true)->where('id', '>=', $since)->orderBy('id')->get()
-            ->filter(fn (TrafficPriceSet $set): bool => $set->countsByGoals())->all());
+        return array_values(TrafficPriceSet::query()->where('id', '>=', $since)->orderBy('id')->get()->all());
     }
 
     /** @return array<int, string> the price of each goal that has one now */

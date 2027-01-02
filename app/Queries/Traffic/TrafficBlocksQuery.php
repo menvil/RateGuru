@@ -10,7 +10,6 @@ use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficConnectorFailure;
 use App\Models\TrafficBlock;
 use App\Models\TrafficBlockEvent;
-use App\Models\TrafficChanceRun;
 use App\Models\TrafficSource;
 use App\Models\TrafficStepChance;
 use App\Support\Traffic\Blocking\BlockStanding;
@@ -39,6 +38,8 @@ final class TrafficBlocksQuery
 
     /** A site or zone an administrator unblocked — in RateGuru, or in the network's panel — is left to them for as long as the rule's figures reach back. */
     public const int UNBLOCKED_KEPT_DAYS = 30;
+
+    public function __construct(private readonly SliceWorthQuery $worth) {}
 
     /**
      * A source's blocks: those in force by level and by who made them — an
@@ -189,10 +190,10 @@ final class TrafficBlocksQuery
             ->all();
     }
 
-    /** How many accounts the last finished run of chances measured on the whole site: losing is judged from WORTH_KNOWN_AT. */
+    /** How many accounts the run every worth is read from measured on the whole site: losing is judged from WORTH_KNOWN_AT. */
     public function worthAccounts(): int
     {
-        $run = TrafficChanceRun::query()->where('status', 'finished')->orderByDesc('id')->first(['id']);
+        $run = $this->worth->lastRun();
 
         return $run === null ? 0 : (int) TrafficStepChance::query()->where('run_id', $run->id)->where('slice_key', '*')->where('step', 'opened')->value('accounts');
     }

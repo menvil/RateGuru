@@ -11,13 +11,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 
 /**
- * Works out what each step is worth from the matured visits, brings the open
- * visits' worth up to date, then works out the chances of every goal with a
- * price (docs/architecture/traffic.md, "Worth"). Nightly; and every five
- * minutes with --when-changed, which does the work only when the country
- * groups were changed since the last run — and, when the goals with a price
- * or what they count were, works out their chances alone. The open visits
- * whose own prices count by goals follow the goals' chances once those are.
+ * Reads the matured visits, works out from them the chances of every goal
+ * with a price, and brings the open visits' worth up to date
+ * (docs/architecture/traffic.md, "Worth"). Nightly; and every five minutes
+ * with --when-changed, which does the work only when the country groups were
+ * changed since the last run — and, when the goals with a price or what they
+ * count were, works out their chances alone.
  */
 final class TrafficWorkOutWorthCommand extends Command
 {
@@ -31,23 +30,22 @@ final class TrafficWorkOutWorthCommand extends Command
         $last = TrafficChanceRun::query()->where('status', 'finished')->orderByDesc('id')->first();
         $whenChanged = (bool) $this->option('when-changed');
 
-        if (! $whenChanged || $this->groupsChanged($last)) {
+        $anew = ! $whenChanged || $this->groupsChanged($last);
+
+        if ($anew) {
             $last = $chances->handle($whenChanged ? 'groups' : 'nightly', $now);
-            $changed = $revalue->handle($now);
-            $this->info("Worked out from {$last->visits_scanned} visits; {$changed} open visits revalued.");
+            $this->info("Worked out from {$last->visits_scanned} visits.");
         } elseif ($last === null || ! $goals->isBehind($last)) {
             return self::SUCCESS;
         }
 
         $counted = $goals->handle($last);
-
-        // By another instance: the one before may have read the chances of the run before.
-        if ((int) $counted > 0 && TrafficPriceSet::query()->where('by_goals', true)->exists()) {
-            $byGoals = app(RevalueOpenVisitsAction::class)->handle($now, byGoals: true);
-            $this->info("{$byGoals} open visits that count by goals revalued.");
-        }
-
         $this->info($counted === null ? 'The chances of the goals wait for the moments to be up to date.' : "The chances of {$counted} goals worked out.");
+
+        // Every night, whether or not a goal was counted: the visits age, and those past their time close.
+        if ($anew || (int) $counted > 0) {
+            $this->info("{$revalue->handle($now)} open visits revalued.");
+        }
 
         return self::SUCCESS;
     }

@@ -203,7 +203,7 @@ it('judges each source’s sites by its own thresholds and against its own avera
 
 it('calls a site losing only days after its first click, and once it has spent twice its campaign’s or its source’s target price of an account', function () {
     // The worth stands on 30 accounts.
-    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
+    $run = TrafficChanceRun::query()->forceCreate(['status' => 'finished', 'goals_counted_at' => now(), 'reason' => 'nightly', 'price_set_id' => TrafficPriceSet::current()->id, 'matured_before' => now(), 'started_at' => now(), 'finished_at' => now()]);
     TrafficStepChance::query()->forceCreate(['run_id' => $run->id, 'slice_key' => '*', 'step' => 'opened', 'visitors' => 900, 'accounts' => 30, 'slice_accounts' => 30, 'chance' => '0.03333333', 'thin' => false, 'stands_on' => '*']);
     // A source ready to pay $0.50 for an account: a site is judged from $1 spent, far below the rule's $2 or 200 clicks.
     $source = blockingPopAds([], source: ['target_cpa' => '0.50']);

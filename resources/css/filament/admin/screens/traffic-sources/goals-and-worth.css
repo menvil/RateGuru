@@ -176,7 +176,7 @@
         vertical-align: middle;
     }
 
-    /* Traffic sources → Value: the worth by goals beside today's, and the goals with a price. */
+    /* Traffic sources → Value: what each step is worth goal by goal, and the goals with a price. */
     .rg-admin-step-worth {
         min-width: 0;
     }
@@ -192,9 +192,9 @@
     }
 
     .rg-admin-step-worth__table {
-        /* An amount runs to the eighth decimal, "+$0.00000012". */
-        --rg-admin-table-columns: minmax(140px, 1.2fr) 108px 108px 116px repeat(var(--rg-admin-goal-columns), minmax(112px, 1fr));
-        --rg-admin-table-min-width: calc(472px + var(--rg-admin-goal-columns) * 112px);
+        /* An amount runs to the eighth decimal, "$0.00000012". */
+        --rg-admin-table-columns: minmax(140px, 1.2fr) 108px repeat(var(--rg-admin-goal-columns), minmax(112px, 1fr));
+        --rg-admin-table-min-width: calc(248px + var(--rg-admin-goal-columns) * 112px);
         border-block: 1px solid var(--rg-admin-border-default);
     }
 
@@ -207,16 +207,6 @@
         flex-direction: column;
         align-items: flex-end;
         padding-block: 6px;
-    }
-
-    .rg-admin-step-worth__why > summary {
-        cursor: pointer;
-        font-size: var(--rg-admin-text-ui);
-        color: var(--rg-admin-text-secondary);
-    }
-
-    .rg-admin-step-worth__why > ul {
-        margin-top: var(--rg-admin-space-2);
     }
 
     .rg-admin-goal-price {

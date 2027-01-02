@@ -122,7 +122,14 @@ few banners, sign-ups confirmed, never confirmed and still waiting, and
 sign-ins to existing accounts. It rewrites what happened after each of
 `TrafficDemoSeeder`'s clicks, so the two agree, and takes about five minutes.
 Both run once and are not called by `DatabaseSeeder`; if the history run stops
-halfway, start again from `migrate:fresh`.
+halfway, start again from `migrate:fresh`. What the steps and the visits are
+worth comes after, once the steps of these visits were read: by themselves while
+the scheduler runs, or with
+
+```bash
+php artisan analytics:refresh-visits --seconds=600
+php artisan traffic:work-out-worth
+```
 
 ## Demo site visitors
 

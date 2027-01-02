@@ -25,10 +25,10 @@ use Throwable;
  * days (RefreshAnalyticsGameCellsAction): a few reads a minute, which a
  * game's figures read from the assignments, events and attempts until they
  * are done. Then, of the steps just written, the goals with a price each
- * visit brought are recorded, where visits count by goals
- * (RecordGoalsReachedAction), and the networks told of the goals a postback
- * rule is on for (TellGoalsReachedAction), and the plays marked that reached
- * a goal of Analytics → Funnels their flow has (MarkFlowGoalsReachedAction).
+ * visit brought are recorded (RecordGoalsReachedAction), and the networks told
+ * of the goals a postback rule is on for (TellGoalsReachedAction), and the
+ * plays marked that reached a goal of Analytics → Funnels their flow has
+ * (MarkFlowGoalsReachedAction).
  */
 final class AnalyticsRefreshVisitsCommand extends Command
 {
