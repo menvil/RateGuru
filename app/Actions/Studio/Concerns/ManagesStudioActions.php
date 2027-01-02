@@ -25,7 +25,7 @@ trait ManagesStudioActions
     /** @throws CannotManageStudioActionException */
     private static function ensureAllowed(User $admin): void
     {
-        $current = User::query()->find($admin->getKey());
+        $current = User::query()->whereKey($admin->getKey())->first();
 
         if ($current === null || ! $current->can('manage-studio-plans')) {
             throw CannotManageStudioActionException::becauseUserIsNotAllowed();

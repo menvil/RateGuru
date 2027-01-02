@@ -80,8 +80,8 @@ final class PublishGameVersionAction
             }
 
             $report = ContentSetReport::of($set);
-            $drafts = $flow->steps->map(fn (GameFlowStep $step) => $step->draft())->values()->all();
-            $readiness = GamePublishReadiness::of($locked, $report, $flow, Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all(), app(GameFlowFactsQuery::class)->for($drafts, (int) $locked->id), $duelSets);
+            $drafts = array_values($flow->steps->map(fn (GameFlowStep $step) => $step->draft())->all());
+            $readiness = GamePublishReadiness::of($locked, $report, $flow, array_values(Game::query()->pluck('id')->map(fn (mixed $id): int => (int) $id)->all()), app(GameFlowFactsQuery::class)->for($drafts, (int) $locked->id), $duelSets);
 
             if (! $readiness->isReady()) {
                 throw CannotManageGameException::because('This version can’t be published yet: '.$readiness->problems()[0]);

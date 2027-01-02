@@ -10,8 +10,24 @@ export const periodPicker = () => ({
     open: false,
     upward: false,
     show() {
+        this.fitCalendar();
         this.open = true;
         this.$nextTick(() => this.place(this.$refs.trigger, this.$refs.panel));
+    },
+    // The calendar's months fitted to the room the panel gives it now, before the panel shows a day. A window widened
+    // or narrowed while the panel was closed would otherwise open on the months that fitted before and change them a
+    // frame later, under a click. The panel is drawn for the measure and hidden again in the same task: nothing of it
+    // is painted.
+    fitCalendar() {
+        const panel = this.$refs.panel;
+        const field = panel.querySelector('.rg-admin-date-range');
+        const display = panel.style.display;
+
+        panel.style.display = '';
+        const room = field.clientWidth;
+        panel.style.display = display;
+
+        window.Alpine.$data(field).fit(room);
     },
     // Under the trigger, or over it, between the window's bars, as the filter menu (placePanel).
     place(trigger, panel) {

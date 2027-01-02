@@ -111,7 +111,7 @@ final class SyncTrafficNetworkAction
 
             if ($connector instanceof ReadsCampaigns) {
                 // Details only for the campaigns still running: an archived one has nothing to sync.
-                $running = TrafficCampaign::query()->where('source_id', $source->id)->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('external_id')->map(fn ($id): string => (string) $id)->all();
+                $running = array_values(TrafficCampaign::query()->where('source_id', $source->id)->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('external_id')->map(fn ($id): string => (string) $id)->all());
                 $details = $this->readCampaigns($connector, $session, $running, $connection);
 
                 if ($details instanceof ConnectorException) {

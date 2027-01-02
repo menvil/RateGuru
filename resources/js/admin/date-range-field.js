@@ -182,8 +182,14 @@ export function dateRangeField(config) {
         anchor() {
             return anchorMonth({ start: this.start, end: this.end, today: this.today(), minimum: this.minimum, maximum: this.maximum, count: this.count });
         },
-        // Two months where they fit side by side, one where they don't.
+        // Two months where they fit side by side, one where they don't. A calendar with no room is not drawn — its
+        // panel closed — and keeps the months it has: opened again, it shows them at once rather than one month for a
+        // frame, then two from a month earlier.
         fit(room) {
+            if (room === 0) {
+                return;
+            }
+
             const count = room >= 472 ? 2 : 1;
 
             if (count !== this.count) {
